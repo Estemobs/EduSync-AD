@@ -49,7 +49,7 @@ type Config struct {
 
 	// Kerberos/GSSAPI
 	Krb5Realm      string // Realm Kerberos (ex. "EDUSYNC.LOCAL")
-	Krb5Principal  string // Principal client contenu dans le keytab (ex. "svc_edusync")
+	Krb5Principal  string // Principal client du keytab (ex. "svc_edusync") ; vide = premier principal du keytab
 	Krb5KeytabPath string // Chemin vers le keytab (pour SASL)
 	Krb5SPN        string // Service Principal Name (ex. "ldap/dc.edusync.local@EDUSYNC.LOCAL")
 	Krb5ConfigPath string // Chemin vers krb5.conf (optionnel, défaut système)
@@ -94,9 +94,6 @@ func (c *Config) Validate() error {
 		}
 		if c.Krb5KeytabPath == "" {
 			return errors.New("ad: Krb5KeytabPath obligatoire pour SASL/GSSAPI")
-		}
-		if c.Krb5Principal == "" {
-			return errors.New("ad: Krb5Principal obligatoire pour SASL/GSSAPI")
 		}
 		if c.Krb5SPN == "" {
 			return errors.New("ad: Krb5SPN obligatoire pour SASL/GSSAPI")
@@ -292,7 +289,15 @@ func newKrb5Client(cfg Config) (*client.Client, error) {
 
 	// Le keytab authentifie le compte de service (principal client) ; le SPN
 	// désigne le service LDAP cible et n'est utilisé qu'au moment du bind.
-	cl := client.NewWithKeytab(cfg.Krb5Principal, cfg.Krb5Realm, kt, krb5Conf)
+	principal := cfg.Krb5Principal
+	if principal == "" {
+		// Older configs have no principal field: use the keytab's first entry.
+		if len(kt.Entries) == 0 {
+			return nil, fmt.Errorf("keytab %s vide", cfg.Krb5KeytabPath)
+		}
+		principal = strings.Join(kt.Entries[0].Principal.Components, "/")
+	}
+	cl := client.NewWithKeytab(principal, cfg.Krb5Realm, kt, krb5Conf)
 	if err := cl.Login(); err != nil {
 		return nil, fmt.Errorf("login Kerberos: %w", err)
 	}
@@ -334,6 +339,11 @@ func (p *Pool) Get(ctx context.Context) (*ldap.Conn, error) {
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
+	// Close may have run while we waited for a slot.
+	if p.isClosed() {
+		<-p.sem
+		return nil, errors.New("ad: pool fermé")
+	}
 
 	// Essayer de réutiliser une connexion idle
 	select {
@@ -360,7 +370,10 @@ func (p *Pool) Put(conn *ldap.Conn) {
 	if conn == nil {
 		return
 	}
-	if p.isClosed() {
+	// Hold closeMu so Close cannot drain idle between the check and the send.
+	p.closeMu.Lock()
+	defer p.closeMu.Unlock()
+	if p.closed {
 		_ = conn.Close()
 		<-p.sem
 		return
@@ -459,8 +472,8 @@ func (p *Pool) isHealthy(conn *ldap.Conn) bool {
 // Les connexions encore empruntées sont fermées lors de leur Put.
 func (p *Pool) Close() error {
 	p.closeMu.Lock()
+	defer p.closeMu.Unlock()
 	p.closed = true
-	p.closeMu.Unlock()
 	for {
 		select {
 		case conn := <-p.idle:
