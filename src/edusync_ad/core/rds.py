@@ -1,4 +1,4 @@
-"""M21 — RDS / Bureau à distance : collections, RemoteApp, profils UPD/FSLogix.
+r"""M21 — RDS / Bureau à distance : collections, RemoteApp, profils UPD/FSLogix.
 
 Le déploiement RDS (RD Connection Broker) se pilote en **Remote PowerShell
 depuis une machine Windows** possédant le module ``RemoteDesktop`` : ce module
@@ -131,7 +131,7 @@ def split_multi(text: str) -> list[str]:
 
 
 def normalize_group_ref(group: str, domain: str = "") -> str:
-    """Format ``DOMAINE\Groupe`` attendu par RDS (``\\`` déjà présent = inchangé)."""
+    r"""Format ``DOMAINE\Groupe`` attendu par RDS (``\\`` déjà présent = inchangé)."""
     group = (group or "").strip()
     if not group:
         return ""

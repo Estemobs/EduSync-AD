@@ -11,9 +11,13 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"os"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-ldap/ldap/v3"
+	"github.com/go-ldap/ldap/v3/gssapi"
 	"github.com/jcmturner/gokrb5/v8/client"
 	"github.com/jcmturner/gokrb5/v8/config"
 	"github.com/jcmturner/gokrb5/v8/keytab"
@@ -45,6 +49,7 @@ type Config struct {
 
 	// Kerberos/GSSAPI
 	Krb5Realm      string // Realm Kerberos (ex. "EDUSYNC.LOCAL")
+	Krb5Principal  string // Principal client contenu dans le keytab (ex. "svc_edusync")
 	Krb5KeytabPath string // Chemin vers le keytab (pour SASL)
 	Krb5SPN        string // Service Principal Name (ex. "ldap/dc.edusync.local@EDUSYNC.LOCAL")
 	Krb5ConfigPath string // Chemin vers krb5.conf (optionnel, défaut système)
@@ -89,6 +94,9 @@ func (c *Config) Validate() error {
 		}
 		if c.Krb5KeytabPath == "" {
 			return errors.New("ad: Krb5KeytabPath obligatoire pour SASL/GSSAPI")
+		}
+		if c.Krb5Principal == "" {
+			return errors.New("ad: Krb5Principal obligatoire pour SASL/GSSAPI")
 		}
 		if c.Krb5SPN == "" {
 			return errors.New("ad: Krb5SPN obligatoire pour SASL/GSSAPI")
@@ -147,6 +155,7 @@ type Pool struct {
 	idle     chan *ldap.Conn // connexions disponibles
 	tlsCfg   *tls.Config     // configuration TLS partagée
 	closed   bool
+	closeMu  sync.Mutex // protège closed
 	dialFunc func(ctx context.Context, addr string) (net.Conn, error)
 	cache    *ExplorerCache // cache explorateur (arbre, recherches)
 	cacheAD  *ADCache       // cache AD SQLite (T2), optionnel
@@ -281,7 +290,9 @@ func newKrb5Client(cfg Config) (*client.Client, error) {
 		})
 	}
 
-	cl := client.NewWithKeytab(cfg.Krb5SPN, cfg.Krb5Realm, kt, krb5Conf)
+	// Le keytab authentifie le compte de service (principal client) ; le SPN
+	// désigne le service LDAP cible et n'est utilisé qu'au moment du bind.
+	cl := client.NewWithKeytab(cfg.Krb5Principal, cfg.Krb5Realm, kt, krb5Conf)
 	if err := cl.Login(); err != nil {
 		return nil, fmt.Errorf("login Kerberos: %w", err)
 	}
@@ -313,7 +324,7 @@ func buildTLSConfig(cfg Config) (*tls.Config, error) {
 // Get récupère une connexion du pool (crée si nécessaire).
 // La connexion est déjà liée (Bind) et prête à l'emploi.
 func (p *Pool) Get(ctx context.Context) (*ldap.Conn, error) {
-	if p.closed {
+	if p.isClosed() {
 		return nil, errors.New("ad: pool fermé")
 	}
 
@@ -346,10 +357,12 @@ func (p *Pool) Get(ctx context.Context) (*ldap.Conn, error) {
 
 // Put remet une connexion dans le pool (ou la ferme si le pool est plein/fermé).
 func (p *Pool) Put(conn *ldap.Conn) {
-	if p.closed || conn == nil {
-		if conn != nil {
-			_ = conn.Close()
-		}
+	if conn == nil {
+		return
+	}
+	if p.isClosed() {
+		_ = conn.Close()
+		<-p.sem
 		return
 	}
 	select {
@@ -423,12 +436,10 @@ func (p *Pool) dial(ctx context.Context) (*ldap.Conn, error) {
 
 // bindSASLGSSAPI effectue l'authentification SASL/GSSAPI (Kerberos).
 func (p *Pool) bindSASLGSSAPI(conn *ldap.Conn) error {
-	// Utiliser le client Kerberos pour obtenir un mécanisme GSSAPI
-	gssapi, err := p.krb5Cli.GSSAPIClient()
-	if err != nil {
-		return fmt.Errorf("échec de la création du client GSSAPI: %w", err)
-	}
-	if err := conn.BindSASL(gssapi); err != nil {
+	// go-ldap attend le SPN sans realm (ex. "ldap/dc.edusync.local").
+	spn, _, _ := strings.Cut(p.cfg.Krb5SPN, "@")
+	gss := &gssapi.Client{Client: p.krb5Cli}
+	if err := conn.GSSAPIBind(gss, spn, ""); err != nil {
 		return fmt.Errorf("bind SASL/GSSAPI échoué: %w", err)
 	}
 	return nil
@@ -445,13 +456,25 @@ func (p *Pool) isHealthy(conn *ldap.Conn) bool {
 }
 
 // Close ferme toutes les connexions du pool.
+// Les connexions encore empruntées sont fermées lors de leur Put.
 func (p *Pool) Close() error {
+	p.closeMu.Lock()
 	p.closed = true
-	close(p.sem)
-	for conn := range p.idle {
-		_ = conn.Close()
+	p.closeMu.Unlock()
+	for {
+		select {
+		case conn := <-p.idle:
+			_ = conn.Close()
+		default:
+			return nil
+		}
 	}
-	return nil
+}
+
+func (p *Pool) isClosed() bool {
+	p.closeMu.Lock()
+	defer p.closeMu.Unlock()
+	return p.closed
 }
 
 // BaseDN retourne le DN de base du domaine.
@@ -459,10 +482,8 @@ func (p *Pool) BaseDN() string {
 	return p.cfg.BaseDN
 }
 
-// readFile wrapper pour tests (remplaçable).
-var readFile = func(path string) ([]byte, error) {
-	return nil, fmt.Errorf("ad: lecture fichier non implémentée: %s", path)
-}
+// readFile lit un fichier (certificat CA) ; remplaçable dans les tests.
+var readFile = os.ReadFile
 
 // SetReadFile permet d'injecter une fonction de lecture pour les tests.
 func SetReadFile(f func(string) ([]byte, error)) {
