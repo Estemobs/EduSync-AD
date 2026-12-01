@@ -101,6 +101,10 @@ func TestPathsIsole(t *testing.T) {
 }
 
 func TestConfigShow(t *testing.T) {
+	// Isole le test de la configuration réelle de l'utilisateur.
+	dir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "config"))
+	t.Setenv("APPDATA", filepath.Join(dir, "config"))
 	out, err := execution(t, "config", "show")
 	if err != nil {
 		t.Fatalf("config show: %v", err)
