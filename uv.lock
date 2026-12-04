@@ -327,7 +327,7 @@ wheels = [
 
 [[package]]
 name = "edusync-ad"
-version = "1.14.0"
+version = "1.17.1"
 source = { editable = "." }
 dependencies = [
     { name = "cryptography" },

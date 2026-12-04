@@ -1,6 +1,16 @@
 # État d'avancement — EduSync AD (Migration Go)
 
-> **Mise à jour : 15 octobre 2026** — Données issues de `ROADMAP_GO_MIGRATION.md` §0 et du code réel.
+> **Mise à jour : 1er décembre 2026** — revérifié dans le code.
+>
+> - Les modules avancés M12→M30 ont **déjà un backend Go (`internal/…`) et une
+>   commande CLI (`cmd/edusync-cli/…`)** testés ; ce qui manque est le câblage
+>   de l'UI Wails. M31 (DFS/IIS/WebDAV/FTP) reste absent en Go.
+> - Correctif du 1er décembre 2026 : `main` ne compilait plus depuis la PR #1
+>   (signatures `UserGet`/`UserCreateSimulate`, bind SASL/GSSAPI vers des API
+>   inexistantes). Corrigé, ainsi que `Pool.Close()` (blocage) et la lecture du
+>   CA personnalisé (stub).
+>
+> Données précédentes (15 octobre 2026) issues de `ROADMAP_GO_MIGRATION.md` §0.
 
 ---
 
@@ -9,8 +19,8 @@
 | Composant | Version Python (production) | Version Go (migration) |
 |-----------|----------------------------|------------------------|
 | **Core v1.x (M1-M11)** | ✅ Déployé (1.17.1) | 🔨 Câblage en cours |
-| **Modules avancés (M12-M24)** | ✅ Déployé | ⬜ Non commencé |
-| **Modules v4.0 (M25-M32)** | 🚧 M32 en cours | ⬜ Non commencé |
+| **Modules avancés (M12-M24)** | ✅ Déployé | 🔨 Backend + CLI, UI à câbler |
+| **Modules v4.0 (M25-M32)** | 🚧 M32 en cours | 🔨 Backend + CLI (sauf M31), UI à câbler |
 | **Fondations (T0-T2)** | ✅ Livré | ✅ Config, Crypto, Modèles, Audit, Pool AD, CLI, UI Wails |
 
 ---
@@ -21,7 +31,7 @@
 |--------|---------------|---------|------------------|
 | **M1** | Création de comptes / Arrivées | ✅ **Fini** (commit `f705d80`) | — (simulation, exécution, doublons, groupes auto, export étiquettes) |
 | **M2** | Migration / Restructuration | 🔨 Page + routes | `migrationPlan` / `migrationSimulate` / `migrationExecute` + 3 gabarits |
-| **M3** | Gestion des départs | ⬜ **Absent** | Backend `depart.go`, routes, gabarit, CLI, i18n |
+| **M3** | Gestion des départs | 🔨 Backend + CLI | Routes UI, gabarit, i18n (backend `internal/ad/depart.go` et CLI `departs.go` présents) |
 | **M4** | Réinitialisation MDP | ✅ **Fini** (commit `7eacd2b`) | — (3 modes OU/groupe/CSV, politiques élèves/perso, forçage MDP, export CSV) |
 | **M5** | Explorateur AD | 🔨 Routes + i18n | Handlers `Search`/`BuildTree` + 3 gabarits |
 | **M6** | Export CSV/PDF | 🔨 Routes + i18n | Handlers réels (stubs actuels) + gabarit |
@@ -39,19 +49,19 @@
 
 | Module | État Python | État Go |
 |--------|-------------|---------|
-| M12 Photos d'identité | ✅ | ⬜ |
-| M13 Profils utilisateurs | ✅ | ⬜ |
-| M14 Quotas FSRM | ✅ | ⬜ |
-| M15 Scripts logon/logoff | ✅ | ⬜ |
-| M16 Heures de connexion | ✅ | ⬜ |
-| M17 Dossiers personnels | ✅ | ⬜ |
-| M18 Espaces partagés classe | ✅ | ⬜ |
-| M19 Microsoft 365 / Entra ID | ✅ | ⬜ |
-| M20 Exchange | ✅ | ⬜ |
-| M21 RDS / Bureau à distance | ✅ | ⬜ |
-| M22 Import/Export avancés | ✅ | ⬜ |
-| M23 Modèles de groupes | ✅ | ⬜ |
-| M24 Étiquettes avancées | ✅ | ⬜ |
+| M12 Photos d'identité | ✅ | 🔨 Backend + CLI, UI à câbler |
+| M13 Profils utilisateurs | ✅ | 🔨 Backend + CLI, UI à câbler |
+| M14 Quotas FSRM | ✅ | 🔨 Backend + CLI, UI à câbler |
+| M15 Scripts logon/logoff | ✅ | 🔨 Backend + CLI, UI à câbler |
+| M16 Heures de connexion | ✅ | 🔨 Backend + CLI, UI à câbler |
+| M17 Dossiers personnels | ✅ | 🔨 Backend + CLI, UI à câbler |
+| M18 Espaces partagés classe | ✅ | 🔨 Backend + CLI, UI à câbler |
+| M19 Microsoft 365 / Entra ID | ✅ | 🔨 Backend + CLI, UI à câbler |
+| M20 Exchange | ✅ | 🔨 Backend + CLI, UI à câbler |
+| M21 RDS / Bureau à distance | ✅ | 🔨 Backend + CLI, UI à câbler |
+| M22 Import/Export avancés | ✅ | 🔨 Backend + CLI, UI à câbler |
+| M23 Modèles de groupes | ✅ | 🔨 Backend + CLI, UI à câbler |
+| M24 Étiquettes avancées | ✅ | 🔨 Backend + CLI, UI à câbler |
 
 ---
 
@@ -59,14 +69,14 @@
 
 | Module | État Python | État Go |
 |--------|-------------|---------|
-| M25 Multisite | ✅ | ⬜ |
-| M26 RBAC (Délégation) | ✅ | ⬜ |
-| M27 Portail auto-service | ✅ | ⬜ |
-| M28 API REST + Webhooks | ✅ | ⬜ |
-| M29 IA / Assistant | ✅ | ⬜ |
-| M30 Conformité & Sécurité | ✅ | ⬜ |
+| M25 Multisite | ✅ | 🔨 Backend + CLI, UI à câbler |
+| M26 RBAC (Délégation) | ✅ | 🔨 Backend + CLI, UI à câbler |
+| M27 Portail auto-service | ✅ | 🔨 Backend + CLI, UI à câbler |
+| M28 API REST + Webhooks | ✅ | 🔨 Backend + CLI, UI à câbler |
+| M29 IA / Assistant | ✅ | 🔨 Backend + CLI, UI à câbler |
+| M30 Conformité & Sécurité | ✅ | 🔨 Backend + CLI, UI à câbler |
 | M31 DFS/IIS/WebDAV/FTP | ✅ | ⬜ |
-| M32 Sauvegarde/Restauration | 🚧 En cours | ⬜ |
+| M32 Sauvegarde/Restauration | 🚧 En cours | 🔨 Backend (`internal/backup`), CLI + UI à faire |
 
 ---
 

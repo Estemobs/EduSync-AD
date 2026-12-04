@@ -99,7 +99,13 @@ type SimulateResult struct {
 }
 
 // UserCreateSimulate simule la création d'un utilisateur (sans écrire).
-func (p *Pool) UserCreateSimulate(ctx context.Context, params UserCreateParams, conn *ldap.Conn) (*SimulateResult, error) {
+func (p *Pool) UserCreateSimulate(ctx context.Context, params UserCreateParams) (*SimulateResult, error) {
+	return p.userCreateSimulateConn(ctx, params, nil)
+}
+
+// userCreateSimulateConn est UserCreateSimulate sur une connexion déjà
+// empruntée (conn != nil) ou sur une connexion du pool (conn == nil).
+func (p *Pool) userCreateSimulateConn(ctx context.Context, params UserCreateParams, conn *ldap.Conn) (*SimulateResult, error) {
 	if err := params.Validate(); err != nil {
 		return nil, err
 	}
@@ -171,32 +177,32 @@ func (p *Pool) UserCreate(ctx context.Context, params UserCreateParams) (*User, 
 	// Le RDN est échappé comme `ldap3.utils.dn.escape_rdn` côté Python : un nom
 	// contenant « , » ou « + » ne doit pas couper le DN en deux.
 
-	// Récupérer une connexion du pool qui sera réutilisée pour toutes les étapes
-	conn, err := p.Get(ctx)
-	if err != nil {
+	dn := fmt.Sprintf("CN=%s,%s", EchapperRDN(params.DisplayName), params.OU)
+	if err := p.verifier("create_user", dn, params.OU); err != nil {
 		return nil, err
 	}
-	defer p.Put(conn)
-
-	if err := p.verifier("create_user", params.OU); err != nil {
-		return nil, err
-	}
+	// L'ajout aux groupes relève de manage_groups (comme Python, où chaque
+	// add_user_to_group est contrôlé séparément).
 	for _, groupDN := range params.Groups {
 		if err := p.verifier("manage_groups", groupDN); err != nil {
 			return nil, err
 		}
 	}
 
-	sim, err := p.UserCreateSimulate(ctx, params, conn)
+	// Une seule connexion du pool, réutilisée pour toutes les étapes.
+	conn, err := p.Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer p.Put(conn)
+
+	sim, err := p.userCreateSimulateConn(ctx, params, conn)
 	if err != nil {
 		return nil, err
 	}
 	if !sim.WouldSucceed {
 		return nil, errors.New(sim.Error)
 	}
-
-	// DN final (déjà échappé)
-	dn := fmt.Sprintf("CN=%s,%s", EchapperRDN(params.DisplayName), params.OU)
 
 	// Attributs de l'utilisateur
 	attrs := map[string][]string{
@@ -244,7 +250,7 @@ func (p *Pool) UserCreate(ctx context.Context, params UserCreateParams) (*User, 
 	}
 
 	// Récupérer l'utilisateur créé (réutilise la même connexion)
-	return p.UserGet(ctx, dn, conn)
+	return p.userGetConn(ctx, dn, conn)
 }
 
 // userAccountControl calcule la valeur de userAccountControl.
@@ -257,7 +263,13 @@ func userAccountControl(enabled bool) int {
 }
 
 // UserGet récupère un utilisateur par son DN.
-func (p *Pool) UserGet(ctx context.Context, dn string, conn *ldap.Conn) (*User, error) {
+func (p *Pool) UserGet(ctx context.Context, dn string) (*User, error) {
+	return p.userGetConn(ctx, dn, nil)
+}
+
+// userGetConn récupère un utilisateur par son DN en réutilisant conn si elle
+// est fournie (sinon une connexion est empruntée au pool puis rendue).
+func (p *Pool) userGetConn(ctx context.Context, dn string, conn *ldap.Conn) (*User, error) {
 	if conn == nil {
 		var err error
 		conn, err = p.Get(ctx)
@@ -269,7 +281,7 @@ func (p *Pool) UserGet(ctx context.Context, dn string, conn *ldap.Conn) (*User, 
 
 	req := ldap.NewSearchRequest(dn, ldap.ScopeBaseObject, ldap.NeverDerefAliases, 1, 0, false,
 		"(objectClass=user)",
-		[]string{"dn", "sAMAccountName", "userPrincipalName", "displayName", "givenName", "sn",
+		[]string{"cn", "sAMAccountName", "userPrincipalName", "displayName", "givenName", "sn",
 			"description", "mail", "userAccountControl", "memberOf", "distinguishedName"},
 		nil)
 
