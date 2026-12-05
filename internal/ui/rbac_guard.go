@@ -12,9 +12,17 @@ import (
 // delegation everyone is super-admin, as in the Python version. An
 // unreadable delegations.json fails closed (read-only).
 func (s *Server) politique(sess *session) *rbac.Policy {
-	p, err := rbac.BuildPolicy(sess.Utilisateur, sess.Domaine, s.cheminDelegations())
+	return s.politiquePour(sess.Utilisateur, sess.Domaine)
+}
+
+// politiquePour builds the policy of an operator; unreadable delegations
+// fail closed (read-only).
+func (s *Server) politiquePour(utilisateur, domaine string) *rbac.Policy {
+	s.delegationsMu.Lock()
+	defer s.delegationsMu.Unlock()
+	p, err := rbac.BuildPolicy(utilisateur, domaine, s.cheminDelegations())
 	if err != nil {
-		return &rbac.Policy{Operator: sess.Utilisateur, Domain: sess.Domaine, Role: rbac.LectureSeule,
+		return &rbac.Policy{Operator: utilisateur, Domain: domaine, Role: rbac.LectureSeule,
 			Source: "délégations illisibles : " + err.Error()}
 	}
 	return p
@@ -48,7 +56,9 @@ func (s *Server) refuser(w http.ResponseWriter, r *http.Request, sess *session, 
 	entree := nouvelleEntree("refus_rbac", "", "echec", r.Method+" "+r.URL.Path+" : "+permission)
 	entree.Utilisateur = sess.Utilisateur
 	entree.Domaine = sess.Domaine
-	_ = s.journal.Record(entree)
+	if s.journal != nil {
+		_ = s.journal.Record(entree)
+	}
 
 	langue := s.langue(r)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")

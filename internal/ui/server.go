@@ -392,6 +392,9 @@ type Server struct {
 	// Serveur de l'API REST et dispatcher des webhooks (M28).
 	apiMu sync.Mutex
 	api   *apiEnCours
+
+	// Serialises delegation reads and read-modify-write edits (M26).
+	delegationsMu sync.Mutex
 }
 
 // New prépare le serveur d'interface (templates, assets, journal).
@@ -646,8 +649,8 @@ func (s *Server) routes() *http.ServeMux {
 	// Coffre-fort local des mots de passe
 	mux.HandleFunc("GET /app/vault", s.requireAuthSession(s.exiger("reset_password", s.pageVault)))
 	mux.HandleFunc("POST /app/vault/rechercher", s.requireAuthSession(s.exiger("reset_password", s.vaultRechercher)))
-	mux.HandleFunc("POST /app/vault/supprimer", s.requireAuthSession(s.exiger("reset_password", s.vaultSupprimer)))
-	mux.HandleFunc("POST /app/vault/purger", s.requireAuthSession(s.exiger("reset_password", s.vaultPurger)))
+	mux.HandleFunc("POST /app/vault/supprimer", s.requireAuthSession(s.exiger("admin", s.vaultSupprimer)))
+	mux.HandleFunc("POST /app/vault/purger", s.requireAuthSession(s.exiger("admin", s.vaultPurger)))
 
 	// Multisite / multi-domaine (M25)
 	mux.HandleFunc("GET /app/multisite", s.requireAuthSession(s.exiger("admin", s.pageMultisite)))
@@ -1080,6 +1083,8 @@ func (s *Server) getPool(sess *session) (*ad.Pool, error) {
 	if err != nil {
 		return nil, err
 	}
+	utilisateur, domaine := sess.Utilisateur, sess.Domaine
+	pool.SetPolicyProvider(func() ad.Policy { return s.politiquePour(utilisateur, domaine) })
 	s.adPools[poolKey] = pool
 	return pool, nil
 }
@@ -1267,10 +1272,6 @@ func (s *Server) requireAuth(handler func(w http.ResponseWriter, r *http.Request
 			s.erreur(w, Tr(s.langue(r), "erreur.connexion_ad")+": "+err.Error())
 			return
 		}
-		// Every AD write goes through the pool's RBAC guard (M26). Set on
-		// each request so delegation changes apply without a new login.
-		pool.SetPolicy(s.politique(sess))
-
 		handler(w, r, sess, pool)
 	}
 }
@@ -4283,6 +4284,8 @@ func (s *Server) rbacAjouter(w http.ResponseWriter, r *http.Request, sess *sessi
 		return
 	}
 	langue := s.langue(r)
+	s.delegationsMu.Lock()
+	defer s.delegationsMu.Unlock()
 	grants, err := rbac.ChargerGrants(s.cheminDelegations())
 	if err != nil {
 		s.rbacMessage(w, langue, err.Error(), true)
@@ -4330,6 +4333,8 @@ func (s *Server) rbacSupprimer(w http.ResponseWriter, r *http.Request, sess *ses
 		s.rbacMessage(w, langue, Tr(langue, "rbac.id_obligatoire"), true)
 		return
 	}
+	s.delegationsMu.Lock()
+	defer s.delegationsMu.Unlock()
 	grants, err := rbac.ChargerGrants(s.cheminDelegations())
 	if err != nil {
 		s.rbacMessage(w, langue, err.Error(), true)

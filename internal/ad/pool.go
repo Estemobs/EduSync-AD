@@ -14,6 +14,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/go-ldap/ldap/v3"
@@ -154,10 +155,10 @@ type Pool struct {
 	closed   bool
 	closeMu  sync.Mutex // protège closed
 	dialFunc func(ctx context.Context, addr string) (net.Conn, error)
-	cache    *ExplorerCache // cache explorateur (arbre, recherches)
-	cacheAD  *ADCache       // cache AD SQLite (T2), optionnel
-	krb5Cli  *client.Client // client Kerberos pour SASL/GSSAPI
-	policy   Policy         // garde-fou RBAC (M26), optionnel
+	cache    *ExplorerCache                // cache explorateur (arbre, recherches)
+	cacheAD  *ADCache                      // cache AD SQLite (T2), optionnel
+	krb5Cli  *client.Client                // client Kerberos pour SASL/GSSAPI
+	policyFn atomic.Pointer[func() Policy] // garde-fou RBAC (M26), optionnel
 }
 
 // Policy est le garde-fou de permissions (M26). Un *rbac.Policy la satisfait.
@@ -169,16 +170,38 @@ type Policy interface {
 // ErrInsufficientRights signale une action refusée par le garde-fou RBAC.
 var ErrInsufficientRights = errors.New("ad: droits insuffisants")
 
-// SetPolicy attache (ou détache avec nil) le garde-fou RBAC du pool.
-func (p *Pool) SetPolicy(policy Policy) { p.policy = policy }
+// SetPolicy attache (ou détache avec nil) un garde-fou RBAC fixe.
+func (p *Pool) SetPolicy(policy Policy) {
+	if policy == nil {
+		p.policyFn.Store(nil)
+		return
+	}
+	p.SetPolicyProvider(func() Policy { return policy })
+}
 
-// verifierApplique verifie une permission pour les cibles données. Sans
-// politique attachée, aucune vérification n'est appliquée (tests, scripts).
+// SetPolicyProvider attaches a function returning the current policy; it is
+// called on every check, so delegation changes apply at once. Safe for
+// concurrent use.
+func (p *Pool) SetPolicyProvider(provider func() Policy) {
+	if provider == nil {
+		p.policyFn.Store(nil)
+		return
+	}
+	p.policyFn.Store(&provider)
+}
+
+// verifier verifie une permission pour les cibles données. Sans politique
+// attachée, aucune vérification n'est appliquée (tests, scripts).
 func (p *Pool) verifier(permission string, dns ...string) error {
-	if p.policy == nil {
+	fn := p.policyFn.Load()
+	if fn == nil {
 		return nil
 	}
-	if err := p.policy.Check(permission, dns...); err != nil {
+	policy := (*fn)()
+	if policy == nil {
+		return nil
+	}
+	if err := policy.Check(permission, dns...); err != nil {
 		return fmt.Errorf("%w: %v", ErrInsufficientRights, err)
 	}
 	return nil

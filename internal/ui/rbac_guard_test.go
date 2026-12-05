@@ -66,6 +66,12 @@ func TestRBACAdminPagesNeedAdmin(t *testing.T) {
 	if w := demander(t, s, "GET", "/app/vault", nil, entetes); w.Code != http.StatusOK {
 		t.Errorf("/app/vault : code %d, attendu 200", w.Code)
 	}
+	// Deleting or purging vault entries is an administrator action.
+	for _, chemin := range []string{"/app/vault/supprimer", "/app/vault/purger"} {
+		if w := demander(t, s, "POST", chemin, url.Values{}, entetes); w.Code != http.StatusForbidden {
+			t.Errorf("%s : code %d, attendu 403", chemin, w.Code)
+		}
+	}
 
 	entrees, err := s.journal.List(audit.Filter{})
 	if err != nil {
@@ -115,7 +121,11 @@ func TestRBACAdminRoutesAreGuarded(t *testing.T) {
 				t.Errorf("route non protégée : %s", strings.TrimSpace(ligne))
 			}
 		}
-		if strings.Contains(ligne, " /app/vault") && !strings.Contains(ligne, `exiger("reset_password"`) {
+		attendu := `exiger("reset_password"`
+		if strings.Contains(ligne, " /app/vault/supprimer") || strings.Contains(ligne, " /app/vault/purger") {
+			attendu = `exiger("admin"`
+		}
+		if strings.Contains(ligne, " /app/vault") && !strings.Contains(ligne, attendu) {
 			t.Errorf("route du coffre non protégée : %s", strings.TrimSpace(ligne))
 		}
 	}
