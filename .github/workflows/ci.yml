@@ -80,12 +80,12 @@ jobs:
           go-version: "1.27.x"
           cache: true
 
-      # WebKitGTK est requis pour Wails v3 (cgo). X11 est requis par
+      # GTK 4 + WebKitGTK 6.0 sont requis par Wails v3 (cgo, sans -tags gtk3). X11 est requis par
       # wails/v3/pkg/application (global_shortcut_linux_x11.go).
       - name: Dépendances système
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libx11-dev
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev libx11-dev
 
       - name: Build desktop
         run: |
