@@ -2,8 +2,10 @@ package backup
 
 import (
 	"database/sql"
+	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -47,7 +49,18 @@ func TestSnapshotSQLiteFileCopiesOpenDatabase(t *testing.T) {
 	}
 }
 
+func TestSqliteURIRelativePath(t *testing.T) {
+	abs, _ := filepath.Abs("data/app.db")
+	u, err := url.Parse(sqliteURI("data/app.db", ""))
+	if err != nil || u.Scheme != "file" || u.Path != filepath.ToSlash(abs) {
+		t.Errorf("URI = %v (%v), chemin attendu %s", u, err, abs)
+	}
+}
+
 func TestSqliteURIWindowsPath(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("chemin à lettre de lecteur : Windows uniquement")
+	}
 	if got := sqliteURI(`C:/Users/a b/journal.db`, "mode=ro"); got != "file:///C:/Users/a%20b/journal.db?mode=ro" {
 		t.Errorf("URI = %s", got)
 	}

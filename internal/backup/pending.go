@@ -17,18 +17,26 @@ func CheminRestaurationEnAttente(repertoireDonnees string) string {
 	return filepath.Join(repertoireDonnees, NomRestaurationEnAttente)
 }
 
+// NomErreurRestauration is written in the staging folder when applying fails,
+// so the UI can show why the restore is still pending.
+const NomErreurRestauration = "erreur.txt"
+
 // AppliquerRestaurationEnAttente moves a staged restore (staging/config and
 // staging/data, as written by RestorerDansNouvelleMachine) into the live
-// folders, then removes the staging folder. It returns the files applied; with
-// nothing staged it returns (nil, nil). On error the staging folder is kept.
-func AppliquerRestaurationEnAttente(repertoireConfig, repertoireDonnees string) ([]string, error) {
+// folders, config first then data, and removes the staging folder. The
+// journal goes to cheminJournal when it is set (custom audit path). Every
+// replaced file is first copied aside; if any step fails, the files already
+// replaced are put back, the error is recorded in staging/erreur.txt and the
+// staging folder is kept. With nothing staged it returns (nil, nil).
+func AppliquerRestaurationEnAttente(repertoireConfig, repertoireDonnees, cheminJournal string) ([]string, error) {
 	staging := CheminRestaurationEnAttente(repertoireDonnees)
 	if _, err := os.Stat(staging); os.IsNotExist(err) {
 		return nil, nil
 	}
-	var appliques []string
-	for racine, cible := range map[string]string{"config": repertoireConfig, "data": repertoireDonnees} {
-		source := filepath.Join(staging, racine)
+	type remplacement struct{ source, dest, nom string }
+	var plan []remplacement
+	for _, racine := range []struct{ nom, cible string }{{"config", repertoireConfig}, {"data", repertoireDonnees}} {
+		source := filepath.Join(staging, racine.nom)
 		err := filepath.WalkDir(source, func(chemin string, d os.DirEntry, err error) error {
 			if err != nil {
 				if os.IsNotExist(err) && chemin == source {
@@ -43,26 +51,64 @@ func AppliquerRestaurationEnAttente(repertoireConfig, repertoireDonnees string) 
 			if err != nil {
 				return err
 			}
-			dest := filepath.Join(cible, rel)
-			if err := copierFichier(chemin, dest); err != nil {
-				return fmt.Errorf("restauration de %s: %w", rel, err)
+			dest := filepath.Join(racine.cible, rel)
+			if racine.nom == "data" && rel == NomJournal && cheminJournal != "" {
+				dest = cheminJournal
 			}
-			// A stale WAL of the replaced database would be replayed onto
-			// the restored one and corrupt it.
-			for _, suffixe := range []string{"-wal", "-shm"} {
-				_ = os.Remove(dest + suffixe)
-			}
-			appliques = append(appliques, filepath.Join(racine, rel))
+			plan = append(plan, remplacement{chemin, dest, filepath.Join(racine.nom, rel)})
 			return nil
 		})
 		if err != nil {
-			return appliques, err
+			return nil, noterErreurRestauration(staging, err)
+		}
+	}
+
+	// Keep the originals aside so a failure part-way can be rolled back.
+	originaux := filepath.Join(staging, ".originaux")
+	type sauvegarde struct{ dest, copie string }
+	var faits []sauvegarde
+	retablir := func() {
+		for i := len(faits) - 1; i >= 0; i-- {
+			if faits[i].copie == "" {
+				_ = os.Remove(faits[i].dest)
+			} else {
+				_ = copierFichier(faits[i].copie, faits[i].dest)
+			}
+		}
+	}
+	var appliques []string
+	for i, r := range plan {
+		copie := ""
+		if _, err := os.Stat(r.dest); err == nil {
+			copie = filepath.Join(originaux, fmt.Sprintf("%04d", i))
+			if err := copierFichier(r.dest, copie); err != nil {
+				retablir()
+				return nil, noterErreurRestauration(staging, fmt.Errorf("copie de %s: %w", r.nom, err))
+			}
+		}
+		if err := copierFichier(r.source, r.dest); err != nil {
+			retablir()
+			return nil, noterErreurRestauration(staging, fmt.Errorf("restauration de %s: %w", r.nom, err))
+		}
+		faits = append(faits, sauvegarde{r.dest, copie})
+		appliques = append(appliques, r.nom)
+	}
+	// A stale WAL of a replaced database would be replayed onto the restored
+	// one and corrupt it.
+	for _, r := range plan {
+		for _, suffixe := range []string{"-wal", "-shm"} {
+			_ = os.Remove(r.dest + suffixe)
 		}
 	}
 	if err := os.RemoveAll(staging); err != nil {
 		return appliques, fmt.Errorf("suppression de %s: %w", staging, err)
 	}
 	return appliques, nil
+}
+
+func noterErreurRestauration(staging string, err error) error {
+	_ = os.WriteFile(filepath.Join(staging, NomErreurRestauration), []byte(err.Error()), 0o600)
+	return err
 }
 
 // copierFichier writes src to dest atomically (temp file + rename), 0600.

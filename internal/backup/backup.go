@@ -481,6 +481,9 @@ func lireFichier(source string, snapshotSQLite bool) ([]byte, error) {
 // sqliteURI builds a file: URI for path, escaping characters such as `#`,
 // `?` or `%` and handling Windows drive letters.
 func sqliteURI(path, query string) string {
+	if abs, err := filepath.Abs(path); err == nil {
+		path = abs
+	}
 	p := filepath.ToSlash(path)
 	if !strings.HasPrefix(p, "/") {
 		p = "/" + p

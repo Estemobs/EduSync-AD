@@ -1073,9 +1073,11 @@ var messages = map[string]map[string]string{
 		"profils.executer":                "Exécuter",
 
 		// Sauvegarde / restauration (M32)
+		"backup.en_attente_erreur":      "Échec au dernier démarrage, état précédent conservé :",
+		"backup.cle_locale":             "Archive chiffrée avec la clé de ce poste : elle ne pourra être restaurée qu'ici. Saisissez un mot de passe pour une archive portable.",
 		"backup.en_attente":             "Une restauration est prête : elle sera appliquée au prochain démarrage de l'application.",
 		"backup.securite_impossible":    "Sauvegarde de sécurité impossible : %s",
-		"backup.securite":               "Sauvegarde de sécurité de l'état actuel : %s",
+		"backup.securite":               "Sauvegarde de sécurité de l'état actuel : %s (clé actuelle conservée dans %s).",
 		"backup.config_illisible":       "Configuration illisible, non incluse : %s",
 		"backup.coffre_en_clair":        "Une archive non chiffrée ne peut pas contenir le coffre : cochez « Chiffrer », saisissez un mot de passe ou excluez le coffre.",
 		"backup.titre":                  "Sauvegarde et restauration",
@@ -2170,9 +2172,11 @@ var messages = map[string]map[string]string{
 		"profils.executer":                "Execute",
 
 		// Backup / restore (M32)
+		"backup.en_attente_erreur":      "Failed at the last start, previous state kept:",
+		"backup.cle_locale":             "Archive encrypted with this machine's key: it can only be restored here. Enter a password for a portable archive.",
 		"backup.en_attente":             "A restore is ready: it will be applied the next time the application starts.",
 		"backup.securite_impossible":    "Cannot create the safety backup: %s",
-		"backup.securite":               "Safety backup of the current state: %s",
+		"backup.securite":               "Safety backup of the current state: %s (current key kept in %s).",
 		"backup.config_illisible":       "Unreadable settings, not included: %s",
 		"backup.coffre_en_clair":        "An unencrypted archive cannot contain the vault: tick “Encrypt”, enter a password or exclude the vault.",
 		"backup.titre":                  "Backup and restore",

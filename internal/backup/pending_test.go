@@ -26,7 +26,7 @@ func TestAppliquerRestaurationEnAttente(t *testing.T) {
 	ecrire(filepath.Join(staging, "data", "journal.db"), "nouveau")
 	ecrire(filepath.Join(staging, "data", "modeles", "a.json"), "{}")
 
-	appliques, err := AppliquerRestaurationEnAttente(configDir, dataDir)
+	appliques, err := AppliquerRestaurationEnAttente(configDir, dataDir, "")
 	if err != nil {
 		t.Fatalf("application: %v", err)
 	}
@@ -50,7 +50,62 @@ func TestAppliquerRestaurationEnAttente(t *testing.T) {
 	}
 
 	// Nothing staged: no-op.
-	if appliques, err := AppliquerRestaurationEnAttente(configDir, dataDir); err != nil || appliques != nil {
+	if appliques, err := AppliquerRestaurationEnAttente(configDir, dataDir, ""); err != nil || appliques != nil {
 		t.Errorf("sans attente: %v %v", appliques, err)
+	}
+}
+
+func TestAppliquerRestaurationRollsBackOnFailure(t *testing.T) {
+	racine := t.TempDir()
+	configDir, dataDir := filepath.Join(racine, "config"), filepath.Join(racine, "data")
+	staging := CheminRestaurationEnAttente(dataDir)
+	for chemin, contenu := range map[string]string{
+		filepath.Join(configDir, "config.json"):             "actuelle",
+		filepath.Join(staging, "config", "config.json"):     "restaurée",
+		filepath.Join(staging, "data", "modeles", "a.json"): "{}",
+	} {
+		if err := os.MkdirAll(filepath.Dir(chemin), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(chemin, []byte(contenu), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A file where the "modeles" folder should go makes the data step fail
+	// after config.json was already replaced.
+	if err := os.MkdirAll(dataDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dataDir, "modeles"), []byte("bloque"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := AppliquerRestaurationEnAttente(configDir, dataDir, ""); err == nil {
+		t.Fatal("une erreur est attendue")
+	}
+	if got, _ := os.ReadFile(filepath.Join(configDir, "config.json")); string(got) != "actuelle" {
+		t.Errorf("config.json non rétablie : %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(staging, NomErreurRestauration)); err != nil {
+		t.Errorf("erreur non consignée : %v", err)
+	}
+}
+
+func TestAppliquerRestaurationCustomJournalPath(t *testing.T) {
+	racine := t.TempDir()
+	dataDir := filepath.Join(racine, "data")
+	journal := filepath.Join(racine, "ailleurs", "journal.db")
+	src := filepath.Join(CheminRestaurationEnAttente(dataDir), "data", NomJournal)
+	if err := os.MkdirAll(filepath.Dir(src), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(src, []byte("restauré"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := AppliquerRestaurationEnAttente(filepath.Join(racine, "config"), dataDir, journal); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(journal); string(got) != "restauré" {
+		t.Errorf("journal personnalisé = %q", got)
 	}
 }

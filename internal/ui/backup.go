@@ -95,8 +95,12 @@ func (s *Server) pageBackup(w http.ResponseWriter, r *http.Request, sess *sessio
 	d.Controleur = sess.Controleur
 	d.SauvegardesDossier = s.dossierSauvegardes()
 	d.SauvegardesArchives = s.listerArchives()
-	if _, err := os.Stat(backup.CheminRestaurationEnAttente(s.dossierCoffre())); err == nil {
+	staging := backup.CheminRestaurationEnAttente(s.dossierCoffre())
+	if _, err := os.Stat(staging); err == nil {
 		d.RestaurationEnAttente = true
+		if erreur, err := os.ReadFile(filepath.Join(staging, backup.NomErreurRestauration)); err == nil {
+			d.RestaurationErreur = string(erreur)
+		}
 	}
 	s.rendre(w, http.StatusOK, "backup.html", d)
 }
@@ -173,6 +177,9 @@ func (s *Server) backupCreate(w http.ResponseWriter, r *http.Request, sess *sess
 	nom := filepath.Base(res.ArchiveChemin)
 	s.journaliserSauvegarde(sess, "sauvegarde", nom, "succes", strings.Join(res.Inclus, ","))
 	w.Header().Set("HX-Trigger", "sauvegardes-modifiees")
+	if opts.Chiffrer && opts.MotDePasse == "" {
+		avertissements = append(avertissements, Tr(langue, "backup.cle_locale"))
+	}
 	s.backupMessage(w, Tr(langue, "backup.creee", nom, res.NbFichiers), append(avertissements, res.Avertissements...), false)
 }
 
@@ -228,6 +235,16 @@ func (s *Server) backupRestore(w http.ResponseWriter, r *http.Request, sess *ses
 		return
 	}
 
+	// The archive may bring its own secret.key: keep the current one next to
+	// the safety copy, otherwise that copy could no longer be decrypted.
+	cleSecurite := securite.ArchiveChemin + ".key"
+	if _, err := os.Stat(cle); err == nil {
+		if err := copierCle(cle, cleSecurite); err != nil {
+			s.backupMessage(w, Tr(langue, "backup.restauration_echec"), []string{Tr(langue, "backup.securite_impossible", err.Error())}, true)
+			return
+		}
+	}
+
 	// Restore into a staging folder; it is applied at the next start, once
 	// no SQLite file is open (see backup.AppliquerRestaurationEnAttente).
 	staging := backup.CheminRestaurationEnAttente(s.dossierCoffre())
@@ -252,7 +269,15 @@ func (s *Server) backupRestore(w http.ResponseWriter, r *http.Request, sess *ses
 		return
 	}
 	s.journaliserSauvegarde(sess, "restauration", nom, "succes", "en attente du redémarrage")
-	w.Header().Set("HX-Trigger", "sauvegardes-modifiees")
 	s.backupMessage(w, Tr(langue, "backup.restauration_ok", len(res.ElementsRestores)),
-		append([]string{Tr(langue, "backup.securite", filepath.Base(securite.ArchiveChemin))}, res.Avertissements...), false)
+		append([]string{Tr(langue, "backup.securite", filepath.Base(securite.ArchiveChemin), filepath.Base(cleSecurite))}, res.Avertissements...), false)
+}
+
+// copierCle copies a key file with 0600 permissions.
+func copierCle(src, dest string) error {
+	data, err := os.ReadFile(src)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(dest, data, 0o600)
 }

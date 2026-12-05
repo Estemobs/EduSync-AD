@@ -8,6 +8,7 @@
   {{if .RestaurationEnAttente}}
   <p class="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
     {{tr .Langue "backup.en_attente"}}
+    {{if .RestaurationErreur}}<span class="mt-1 block font-mono text-xs">{{tr .Langue "backup.en_attente_erreur"}} {{.RestaurationErreur}}</span>{{end}}
   </p>
   {{end}}
 

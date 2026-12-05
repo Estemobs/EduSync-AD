@@ -118,9 +118,12 @@ func TestBackupRestoreIsAppliedAtNextStart(t *testing.T) {
 	if got, _ := os.ReadFile(configPath); !strings.Contains(string(got), "modifie.local") {
 		t.Errorf("config en service modifiée pendant l'exécution : %s", got)
 	}
-	// A safety backup of the current state was made.
-	if archives, _ := filepath.Glob(filepath.Join(dir, "sauvegardes", "*")); len(archives) != 2 {
+	// A safety backup of the current state was made, with the current key.
+	if archives, _ := filepath.Glob(filepath.Join(dir, "sauvegardes", "*.aes")); len(archives) != 2 {
 		t.Errorf("sauvegarde de sécurité absente : %v", archives)
+	}
+	if cles, _ := filepath.Glob(filepath.Join(dir, "sauvegardes", "*.aes.key")); len(cles) != 1 {
+		t.Errorf("clé de la sauvegarde de sécurité absente : %v", cles)
 	}
 	page := demander(t, s, "GET", "/app/backup", nil, entetes)
 	if !strings.Contains(page.Body.String(), "Une restauration est prête") {
