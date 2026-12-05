@@ -10,7 +10,7 @@
 > - 5/12 : M32 corrigé et doté d'une CLI (`backup create|verify|restore`) ;
 >   les archives Go ne passaient pas leur propre vérification (empreinte
 >   SHA-256 fausse, manifeste absent du ZIP).
-> - Restent : **M31** (absent en Go), **UI de M32**, **`edusync-cli migrate
+> - Restent : **M31** (absent en Go), **`edusync-cli migrate
 >   --from-python`**, la première **release Go** (alpha 1).
 
 ---
@@ -21,7 +21,7 @@
 |-----------|----------------------------|------------------------|
 | **Core v1.x (M1-M11)** | ✅ Déployé (1.17.1) | ✅ Câblé (UI + backend), à valider sur AD réel |
 | **Modules avancés (M12-M24)** | ✅ Déployé | ✅ Backend + CLI + pages UI |
-| **Modules v4.0 (M25-M32)** | 🚧 M32 en cours | ✅ M25-M30 · ⬜ M31 · 🔨 M32 (backend + CLI, UI à faire) |
+| **Modules v4.0 (M25-M32)** | 🚧 M32 en cours | ✅ M25-M30, M32 · ⬜ M31 |
 | **Fondations (T0-T2)** | ✅ Livré | ✅ Config, Crypto, Modèles, Audit, Pool AD, CLI, UI Wails, cache AD |
 
 ---
@@ -67,7 +67,7 @@ label (M24).
 | M29 IA / Assistant | ✅ | ✅ Backend + CLI + UI |
 | M30 Conformité & Sécurité | ✅ | ✅ Backend + CLI + UI |
 | M31 DFS/IIS/WebDAV/FTP | ✅ | ⬜ Absent |
-| M32 Sauvegarde/Restauration | 🚧 En cours | 🔨 Backend + CLI (`backup create\|verify\|restore`), UI à faire |
+| M32 Sauvegarde/Restauration | 🚧 En cours | ✅ Backend + CLI + UI (`/app/backup`) |
 
 ---
 
@@ -103,7 +103,7 @@ label (M24).
 
 ## Prochaine action immédiate
 
-1. UI de M32 (sauvegarde / vérification / restauration) en réutilisant `internal/backup`.
+1. ~~UI de M32~~ (livrée le 5/12).
 2. `edusync-cli migrate --from-python` (reprise des données de la version Python).
 3. Alpha 1 Go (Windows Setup.exe + Linux AppImage/tar.gz), puis campagne de tests sur AD Samba.
 4. M31 (DFS/IIS/WebDAV/FTP).

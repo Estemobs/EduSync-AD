@@ -1,0 +1,237 @@
+package ui
+
+import (
+	"context"
+	"fmt"
+	"html"
+	"net/http"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/estemobs/EduSync-AD/internal/backup"
+	"github.com/estemobs/EduSync-AD/internal/config"
+)
+
+// ─── Sauvegarde / restauration (M32) ──────────────────────────────────────
+
+// ArchiveUI describes one archive of the backup folder for the template.
+type ArchiveUI struct {
+	Nom    string
+	Taille string
+	Date   string
+}
+
+// dossierSauvegardes is where the UI writes and lists archives.
+func (s *Server) dossierSauvegardes() string {
+	return filepath.Join(s.dossierCoffre(), "sauvegardes")
+}
+
+// destinationRestauration returns "" (native folders) in normal use. When the
+// server runs on an explicit config path (tests, portable mode), restoring
+// into the user's native folders would touch another installation, so the
+// archive goes next to that config instead.
+func (s *Server) destinationRestauration() string {
+	if s.opts.ConfigPath != "" {
+		return filepath.Join(filepath.Dir(s.opts.ConfigPath), "restauration")
+	}
+	return ""
+}
+
+// listerArchives returns the archives of the backup folder, newest first.
+func (s *Server) listerArchives() []ArchiveUI {
+	entrees, err := os.ReadDir(s.dossierSauvegardes())
+	if err != nil {
+		return nil
+	}
+	type archive struct {
+		ArchiveUI
+		mod time.Time
+	}
+	var archives []archive
+	for _, e := range entrees {
+		if e.IsDir() || (!strings.HasSuffix(e.Name(), ".zip") && !strings.HasSuffix(e.Name(), ".zip.aes")) {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil {
+			continue
+		}
+		archives = append(archives, archive{ArchiveUI{
+			Nom:    e.Name(),
+			Taille: tailleLisible(info.Size()),
+			Date:   info.ModTime().Format("02/01/2006 15:04"),
+		}, info.ModTime()})
+	}
+	sort.Slice(archives, func(i, j int) bool { return archives[i].mod.After(archives[j].mod) })
+	res := make([]ArchiveUI, len(archives))
+	for i, a := range archives {
+		res[i] = a.ArchiveUI
+	}
+	return res
+}
+
+func tailleLisible(octets int64) string {
+	switch {
+	case octets >= 1<<20:
+		return fmt.Sprintf("%.1f Mo", float64(octets)/(1<<20))
+	case octets >= 1<<10:
+		return fmt.Sprintf("%.1f Ko", float64(octets)/(1<<10))
+	default:
+		return fmt.Sprintf("%d o", octets)
+	}
+}
+
+// cheminArchive resolves a file name posted by the form to an archive of the
+// backup folder, refusing anything else (paths, unknown files).
+func (s *Server) cheminArchive(nom string) (string, bool) {
+	if nom == "" || nom != filepath.Base(nom) || strings.HasPrefix(nom, ".") {
+		return "", false
+	}
+	for _, a := range s.listerArchives() {
+		if a.Nom == nom {
+			return filepath.Join(s.dossierSauvegardes(), nom), true
+		}
+	}
+	return "", false
+}
+
+func (s *Server) pageBackup(w http.ResponseWriter, r *http.Request, sess *session) {
+	langue := s.langue(r)
+	d := s.donnees(r, Tr(langue, "backup.titre"))
+	d.Connecte = true
+	d.Utilisateur = sess.Utilisateur
+	d.Domaine = sess.Domaine
+	d.Controleur = sess.Controleur
+	d.SauvegardesDossier = s.dossierSauvegardes()
+	d.SauvegardesArchives = s.listerArchives()
+	s.rendre(w, http.StatusOK, "backup.html", d)
+}
+
+// backupMessage writes an HTMX result fragment.
+func (s *Server) backupMessage(w http.ResponseWriter, message string, details []string, erreur bool) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	classe := "text-emerald-700 dark:text-emerald-300"
+	if erreur {
+		classe = "text-rose-700 dark:text-rose-300"
+	}
+	fmt.Fprintf(w, `<div class="text-sm %s"><p class="font-semibold">%s</p>`, classe, html.EscapeString(message))
+	if len(details) > 0 {
+		fmt.Fprint(w, `<ul class="mt-2 list-disc pl-5 text-xs">`)
+		for _, d := range details {
+			fmt.Fprintf(w, "<li>%s</li>", html.EscapeString(d))
+		}
+		fmt.Fprint(w, "</ul>")
+	}
+	fmt.Fprint(w, "</div>")
+}
+
+func (s *Server) journaliserSauvegarde(sess *session, action, archive, resultat, detail string) {
+	entree := nouvelleEntree(action, archive, resultat, detail)
+	entree.Utilisateur = sess.Utilisateur
+	entree.Domaine = sess.Domaine
+	_ = s.journal.Record(entree)
+}
+
+func (s *Server) backupCreate(w http.ResponseWriter, r *http.Request, sess *session) {
+	langue := s.langue(r)
+	if err := r.ParseForm(); err != nil {
+		s.erreur(w, Tr(langue, "erreur.formulaire"))
+		return
+	}
+	exclure := func(section string) bool { return r.FormValue("exclure_"+section) != "" }
+	opts := backup.OptionsBackup{
+		RepertoireConfig:   s.dossierConfig(),
+		RepertoireDonnees:  s.dossierCoffre(),
+		RepertoireSortie:   s.dossierSauvegardes(),
+		InclureConfig:      !exclure(backup.SectionConfiguration),
+		InclureJournal:     !exclure(backup.SectionJournal),
+		InclureCoffre:      !exclure(backup.SectionCoffre),
+		InclureModeles:     !exclure(backup.SectionModeles),
+		InclureCertificats: !exclure(backup.SectionCertificats),
+		InclureRGPD:        !exclure(backup.SectionRGPD),
+		Chiffrer:           r.FormValue("chiffrer") != "",
+		MotDePasse:         r.FormValue("mot_de_passe"),
+		KeyPath:            filepath.Join(s.dossierConfig(), "secret.key"),
+	}
+	if opts.InclureConfig {
+		if chemin, err := s.cheminConfig(); err == nil {
+			if cfg, err := config.Load(chemin); err == nil {
+				opts.Config = &cfg
+			}
+		}
+	}
+	res, err := backup.GenererBackupComplet(context.Background(), opts)
+	if err != nil {
+		s.journaliserSauvegarde(sess, "sauvegarde", "", "echec", err.Error())
+		s.backupMessage(w, Tr(langue, "backup.echec", err.Error()), nil, true)
+		return
+	}
+	nom := filepath.Base(res.ArchiveChemin)
+	s.journaliserSauvegarde(sess, "sauvegarde", nom, "succes", strings.Join(res.Inclus, ","))
+	w.Header().Set("HX-Trigger", "sauvegardes-modifiees")
+	s.backupMessage(w, Tr(langue, "backup.creee", nom, res.NbFichiers), res.Avertissements, false)
+}
+
+func (s *Server) backupVerify(w http.ResponseWriter, r *http.Request, _ *session) {
+	langue := s.langue(r)
+	if err := r.ParseForm(); err != nil {
+		s.erreur(w, Tr(langue, "erreur.formulaire"))
+		return
+	}
+	chemin, ok := s.cheminArchive(r.FormValue("archive"))
+	if !ok {
+		s.backupMessage(w, Tr(langue, "backup.archive_inconnue"), nil, true)
+		return
+	}
+	res := backup.VerifierIntegriteBackup(chemin, r.FormValue("mot_de_passe"), filepath.Join(s.dossierConfig(), "secret.key"))
+	if valide, _ := res["valide"].(bool); !valide {
+		details, _ := res["details"].([]string)
+		s.backupMessage(w, Tr(langue, "backup.archive_invalide"), details, true)
+		return
+	}
+	avertissements, _ := res["avertissements"].([]string)
+	s.backupMessage(w, Tr(langue, "backup.archive_valide"), append([]string{
+		Tr(langue, "backup.verification", res["verification"], res["nb_fichiers"]),
+	}, avertissements...), false)
+}
+
+func (s *Server) backupRestore(w http.ResponseWriter, r *http.Request, sess *session) {
+	langue := s.langue(r)
+	if err := r.ParseForm(); err != nil {
+		s.erreur(w, Tr(langue, "erreur.formulaire"))
+		return
+	}
+	nom := r.FormValue("archive")
+	chemin, ok := s.cheminArchive(nom)
+	if !ok {
+		s.backupMessage(w, Tr(langue, "backup.archive_inconnue"), nil, true)
+		return
+	}
+	if r.FormValue("confirmer") == "" {
+		s.backupMessage(w, Tr(langue, "backup.confirmation_requise"), nil, true)
+		return
+	}
+	res, err := backup.RestorerDansNouvelleMachine(context.Background(), backup.OptionsRestore{
+		CheminArchive:       chemin,
+		MotDePasse:          r.FormValue("mot_de_passe"),
+		CheminDestination:   s.destinationRestauration(),
+		KeyPath:             filepath.Join(s.dossierConfig(), "secret.key"),
+		AppliquerMigrations: true,
+	})
+	if err != nil || !res.Reussite {
+		details := []string{}
+		if err != nil {
+			details = append(details, err.Error())
+		} else {
+			details = res.Erreurs
+		}
+		s.journaliserSauvegarde(sess, "restauration", nom, "echec", strings.Join(details, " ; "))
+		s.backupMessage(w, Tr(langue, "backup.restauration_echec"), details, true)
+		return
+	}
+	s.journaliserSauvegarde(sess, "restauration", nom, "succes", res.Destination)
+	s.backupMessage(w, Tr(langue, "backup.restauration_ok", len(res.ElementsRestores)), res.Avertissements, false)
+}

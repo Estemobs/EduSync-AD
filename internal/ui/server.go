@@ -182,7 +182,10 @@ type PageData struct {
 
 	// Coffre-fort local des mots de passe
 	NombreCoffre int
-	CoffreSAMs   []string
+
+	SauvegardesDossier  string
+	SauvegardesArchives []ArchiveUI
+	CoffreSAMs          []string
 
 	// Multisite / multi-domaine (M25)
 	Sites           []multisite.ProfilDomaine
@@ -644,6 +647,11 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /app/m365/group-plans", s.requireAuthSession(s.m365GroupPlans))
 
 	// Coffre-fort local des mots de passe
+	mux.HandleFunc("GET /app/backup", s.requireAuthSession(s.pageBackup))
+	mux.HandleFunc("POST /app/backup/create", s.requireAuthSession(s.backupCreate))
+	mux.HandleFunc("POST /app/backup/verify", s.requireAuthSession(s.backupVerify))
+	mux.HandleFunc("POST /app/backup/restore", s.requireAuthSession(s.backupRestore))
+
 	mux.HandleFunc("GET /app/vault", s.requireAuthSession(s.pageVault))
 	mux.HandleFunc("POST /app/vault/rechercher", s.requireAuthSession(s.vaultRechercher))
 	mux.HandleFunc("POST /app/vault/supprimer", s.requireAuthSession(s.vaultSupprimer))
