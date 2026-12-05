@@ -122,7 +122,7 @@ func TestBackupRestoreIsAppliedAtNextStart(t *testing.T) {
 	if archives, _ := filepath.Glob(filepath.Join(dir, "sauvegardes", "*.aes")); len(archives) != 2 {
 		t.Errorf("sauvegarde de sécurité absente : %v", archives)
 	}
-	if cles, _ := filepath.Glob(filepath.Join(dir, "sauvegardes", "*.aes.key")); len(cles) != 1 {
+	if cles, _ := filepath.Glob(filepath.Join(dir, "*.aes.key")); len(cles) != 1 {
 		t.Errorf("clé de la sauvegarde de sécurité absente : %v", cles)
 	}
 	page := demander(t, s, "GET", "/app/backup", nil, entetes)

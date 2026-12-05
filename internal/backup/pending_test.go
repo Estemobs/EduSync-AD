@@ -109,3 +109,48 @@ func TestAppliquerRestaurationCustomJournalPath(t *testing.T) {
 		t.Errorf("journal personnalisé = %q", got)
 	}
 }
+
+func TestPreparationIncompleteIsNeverApplied(t *testing.T) {
+	racine := t.TempDir()
+	configDir, dataDir := filepath.Join(racine, "config"), filepath.Join(racine, "data")
+	partiel := filepath.Join(CheminPreparationRestauration(dataDir), "config", "config.json")
+	if err := os.MkdirAll(filepath.Dir(partiel), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(partiel, []byte("partiel"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	appliques, err := AppliquerRestaurationEnAttente(configDir, dataDir, "")
+	if err != nil || appliques != nil {
+		t.Fatalf("préparation incomplète appliquée: %v %v", appliques, err)
+	}
+	if _, err := os.Stat(filepath.Join(configDir, "config.json")); !os.IsNotExist(err) {
+		t.Error("fichier d'une préparation incomplète copié")
+	}
+	if _, err := os.Stat(CheminPreparationRestauration(dataDir)); !os.IsNotExist(err) {
+		t.Error("préparation incomplète non purgée")
+	}
+}
+
+func TestPublierRestaurationReplacesPending(t *testing.T) {
+	dataDir := t.TempDir()
+	ancien := filepath.Join(CheminRestaurationEnAttente(dataDir), "config", "a")
+	nouveau := filepath.Join(CheminPreparationRestauration(dataDir), "config", "b")
+	for _, f := range []string{ancien, nouveau} {
+		if err := os.MkdirAll(filepath.Dir(f), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(f, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := PublierRestauration(dataDir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(CheminRestaurationEnAttente(dataDir), "config", "b")); err != nil {
+		t.Error("nouvelle restauration non publiée")
+	}
+	if _, err := os.Stat(ancien); !os.IsNotExist(err) {
+		t.Error("ancienne restauration conservée")
+	}
+}

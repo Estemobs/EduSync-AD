@@ -17,6 +17,23 @@ func CheminRestaurationEnAttente(repertoireDonnees string) string {
 	return filepath.Join(repertoireDonnees, NomRestaurationEnAttente)
 }
 
+// CheminPreparationRestauration is where a restore is extracted before it is
+// complete; it only becomes the staging folder through an atomic rename, so
+// an interrupted extraction is never applied.
+func CheminPreparationRestauration(repertoireDonnees string) string {
+	return CheminRestaurationEnAttente(repertoireDonnees) + ".tmp"
+}
+
+// PublierRestauration atomically replaces any pending restore with a
+// completely extracted one.
+func PublierRestauration(repertoireDonnees string) error {
+	staging := CheminRestaurationEnAttente(repertoireDonnees)
+	if err := os.RemoveAll(staging); err != nil {
+		return err
+	}
+	return os.Rename(CheminPreparationRestauration(repertoireDonnees), staging)
+}
+
 // NomErreurRestauration is written in the staging folder when applying fails,
 // so the UI can show why the restore is still pending.
 const NomErreurRestauration = "erreur.txt"
@@ -30,6 +47,10 @@ const NomErreurRestauration = "erreur.txt"
 // staging folder is kept. With nothing staged it returns (nil, nil).
 func AppliquerRestaurationEnAttente(repertoireConfig, repertoireDonnees, cheminJournal string) ([]string, error) {
 	staging := CheminRestaurationEnAttente(repertoireDonnees)
+	// Leftovers: an extraction that never completed, an applied folder that
+	// could not be deleted last time.
+	_ = os.RemoveAll(CheminPreparationRestauration(repertoireDonnees))
+	_ = os.RemoveAll(staging + ".applique")
 	if _, err := os.Stat(staging); os.IsNotExist(err) {
 		return nil, nil
 	}
@@ -100,9 +121,13 @@ func AppliquerRestaurationEnAttente(repertoireConfig, repertoireDonnees, cheminJ
 			_ = os.Remove(r.dest + suffixe)
 		}
 	}
-	if err := os.RemoveAll(staging); err != nil {
-		return appliques, fmt.Errorf("suppression de %s: %w", staging, err)
+	// Mark as applied with an atomic rename, so it is never replayed; the
+	// deletion itself is best effort (retried at the next start).
+	applique := staging + ".applique"
+	if err := os.Rename(staging, applique); err != nil {
+		_ = os.RemoveAll(staging)
 	}
+	_ = os.RemoveAll(applique)
 	return appliques, nil
 }
 
