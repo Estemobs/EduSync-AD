@@ -235,9 +235,10 @@ func (s *Server) backupRestore(w http.ResponseWriter, r *http.Request, sess *ses
 		return
 	}
 
-	// The archive may bring its own secret.key: keep the current one next to
-	// the safety copy, otherwise that copy could no longer be decrypted.
-	cleSecurite := securite.ArchiveChemin + ".key"
+	// The archive may bring its own secret.key: keep the current one in the
+	// config folder (not next to the archive, which may be copied elsewhere),
+	// otherwise the safety copy could no longer be decrypted.
+	cleSecurite := filepath.Join(s.dossierConfig(), filepath.Base(securite.ArchiveChemin)+".key")
 	if _, err := os.Stat(cle); err == nil {
 		if err := copierCle(cle, cleSecurite); err != nil {
 			s.backupMessage(w, Tr(langue, "backup.restauration_echec"), []string{Tr(langue, "backup.securite_impossible", err.Error())}, true)
@@ -245,14 +246,16 @@ func (s *Server) backupRestore(w http.ResponseWriter, r *http.Request, sess *ses
 		}
 	}
 
-	// Restore into a staging folder; it is applied at the next start, once
-	// no SQLite file is open (see backup.AppliquerRestaurationEnAttente).
-	staging := backup.CheminRestaurationEnAttente(s.dossierCoffre())
-	_ = os.RemoveAll(staging)
+	// Extract into a preparation folder, published as the pending restore
+	// only once complete; it is applied at the next start, once no SQLite
+	// file is open (see backup.AppliquerRestaurationEnAttente). A failure
+	// leaves an earlier pending restore untouched.
+	preparation := backup.CheminPreparationRestauration(s.dossierCoffre())
+	_ = os.RemoveAll(preparation)
 	res, err := backup.RestorerDansNouvelleMachine(r.Context(), backup.OptionsRestore{
 		CheminArchive:       chemin,
 		MotDePasse:          r.FormValue("mot_de_passe"),
-		CheminDestination:   staging,
+		CheminDestination:   preparation,
 		KeyPath:             cle,
 		AppliquerMigrations: true,
 	})
@@ -263,12 +266,19 @@ func (s *Server) backupRestore(w http.ResponseWriter, r *http.Request, sess *ses
 		} else {
 			details = res.Erreurs
 		}
-		_ = os.RemoveAll(staging)
+		_ = os.RemoveAll(preparation)
 		s.journaliserSauvegarde(sess, "restauration", nom, "echec", strings.Join(details, " ; "))
 		s.backupMessage(w, Tr(langue, "backup.restauration_echec"), details, true)
 		return
 	}
+	if err := backup.PublierRestauration(s.dossierCoffre()); err != nil {
+		_ = os.RemoveAll(preparation)
+		s.journaliserSauvegarde(sess, "restauration", nom, "echec", err.Error())
+		s.backupMessage(w, Tr(langue, "backup.restauration_echec"), []string{err.Error()}, true)
+		return
+	}
 	s.journaliserSauvegarde(sess, "restauration", nom, "succes", "en attente du redémarrage")
+	w.Header().Set("HX-Trigger", "sauvegardes-modifiees")
 	s.backupMessage(w, Tr(langue, "backup.restauration_ok", len(res.ElementsRestores)),
 		append([]string{Tr(langue, "backup.securite", filepath.Base(securite.ArchiveChemin), filepath.Base(cleSecurite))}, res.Avertissements...), false)
 }

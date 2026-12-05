@@ -405,9 +405,16 @@ type Server struct {
 func New(opts Options) (*Server, error) {
 	// A restore staged from the UI is applied now, before the journal and
 	// the vault are opened (M32).
+	// The restored journal must land where audit.Open will read it.
 	cheminJournal := opts.AuditPath
+	if cheminJournal == "" && opts.ConfigPath != "" {
+		cheminJournal = filepath.Join(dossierCoffreOpts(opts), backup.NomJournal)
+	}
 	if cheminJournal == "" {
-		cheminJournal, _ = audit.DefaultPath()
+		var err error
+		if cheminJournal, err = audit.DefaultPath(); err != nil {
+			return nil, fmt.Errorf("ui: chemin du journal: %w", err)
+		}
 	}
 	restaures, errRestauration := backup.AppliquerRestaurationEnAttente(dossierConfigOpts(opts), dossierCoffreOpts(opts), cheminJournal)
 	if errRestauration != nil {
