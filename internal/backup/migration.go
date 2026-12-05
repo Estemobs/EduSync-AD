@@ -196,7 +196,7 @@ func migrerJournal(ctx ContexteMigration) (ResultatMigration, error) {
 		return res, nil
 	}
 
-	db, err := sql.Open("sqlite", "file:"+journalPath+"?_pragma=busy_timeout(5000)")
+	db, err := sql.Open("sqlite", sqliteURI(journalPath, "_pragma=busy_timeout(5000)"))
 	if err != nil {
 		return res, newMigrationError("ouverture journal: %v", err)
 	}
@@ -204,7 +204,10 @@ func migrerJournal(ctx ContexteMigration) (ResultatMigration, error) {
 
 	// Vérifier tables
 	tables := make(map[string]bool)
-	rows, _ := db.Query("SELECT name FROM sqlite_master WHERE type='table'")
+	rows, err := db.Query("SELECT name FROM sqlite_master WHERE type='table'")
+	if err != nil {
+		return res, newMigrationError("lecture du schéma: %v", err)
+	}
 	for rows.Next() {
 		var name string
 		rows.Scan(&name)
@@ -229,7 +232,10 @@ func migrerJournal(ctx ContexteMigration) (ResultatMigration, error) {
 
 		// Colonnes existantes
 		existantes := make(map[string]bool)
-		rows2, _ := db.Query(fmt.Sprintf("PRAGMA table_info(%s)", table))
+		rows2, err := db.Query(fmt.Sprintf("PRAGMA table_info(%s)", table))
+		if err != nil {
+			return res, newMigrationError("lecture de %s: %v", table, err)
+		}
 		for rows2.Next() {
 			var cid int
 			var name, ctype string
@@ -267,7 +273,7 @@ func migrerCoffre(ctx ContexteMigration) (ResultatMigration, error) {
 		return res, nil
 	}
 
-	db, err := sql.Open("sqlite", "file:"+coffrePath+"?_pragma=busy_timeout(5000)")
+	db, err := sql.Open("sqlite", sqliteURI(coffrePath, "_pragma=busy_timeout(5000)"))
 	if err != nil {
 		return res, newMigrationError("ouverture coffre: %v", err)
 	}
@@ -281,7 +287,7 @@ func migrerCoffre(ctx ContexteMigration) (ResultatMigration, error) {
 	}
 
 	// Lire toutes les entrées
-	rows, err := db.Query("SELECT rowid, sam, secret, horodatage FROM mots_de_passe ORDER BY rowid")
+	rows, err := db.Query("SELECT sam, secret, horodatage FROM mots_de_passe ORDER BY horodatage, rowid")
 	if err != nil {
 		return res, newMigrationError("lecture coffre: %v", err)
 	}
@@ -299,7 +305,12 @@ func migrerCoffre(ctx ContexteMigration) (ResultatMigration, error) {
 		lignes = append(lignes, e)
 	}
 
-	// Regrouper par SAM minuscule (dernière entrée gagne)
+	if err := rows.Err(); err != nil {
+		return res, newMigrationError("lecture coffre: %v", err)
+	}
+	rows.Close()
+
+	// Regrouper par SAM minuscule (l'entrée la plus récente gagne)
 	regroupes := make(map[string]entree)
 	casse := 0
 	for _, l := range lignes {
@@ -314,22 +325,22 @@ func migrerCoffre(ctx ContexteMigration) (ResultatMigration, error) {
 		return res, nil
 	}
 
-	// Réécrire
-	_, err = db.Exec("DELETE FROM mots_de_passe")
+	// Rewrite in one transaction: a failure must never leave the vault empty.
+	tx, err := db.Begin()
 	if err != nil {
+		return res, newMigrationError("transaction: %v", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.Exec("DELETE FROM mots_de_passe"); err != nil {
 		return res, newMigrationError("DELETE: %v", err)
 	}
-
-	stmt, err := db.Prepare("INSERT INTO mots_de_passe (sam, secret, horodatage) VALUES (?, ?, ?)")
-	if err != nil {
-		return res, newMigrationError("prepare: %v", err)
-	}
-	defer stmt.Close()
-
 	for sam, e := range regroupes {
-		if _, err := stmt.Exec(sam, e.secret, e.horodatage); err != nil {
+		if _, err := tx.Exec("INSERT INTO mots_de_passe (sam, secret, horodatage) VALUES (?, ?, ?)", sam, e.secret, e.horodatage); err != nil {
 			return res, newMigrationError("INSERT: %v", err)
 		}
+	}
+	if err := tx.Commit(); err != nil {
+		return res, newMigrationError("commit: %v", err)
 	}
 
 	res.Nouveaux = append(res.Nouveaux, NomCoffre+".sam normalisés en minuscules")
