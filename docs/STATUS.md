@@ -10,8 +10,7 @@
 > - 5/12 : M32 corrigé et doté d'une CLI (`backup create|verify|restore`) ;
 >   les archives Go ne passaient pas leur propre vérification (empreinte
 >   SHA-256 fausse, manifeste absent du ZIP).
-> - Restent : **M31** (absent en Go), **`edusync-cli migrate
->   --from-python`**, la première **release Go** (alpha 1).
+> - Restent : **M31** (absent en Go) et la première **release Go** (alpha 1).
 
 ---
 
@@ -82,7 +81,7 @@ label (M24).
 | CLI (5 cibles cross-compile) | ✅ | 9,5 MB stripped |
 | UI Wails v3 + HTMX/Alpine/Tailwind | ✅ | Login, dashboard, thème, i18n fr/en |
 | Testutil Samba AD (container) | ✅ | `task ad:start` manuel |
-| Migration données Python → Go | ⬜ | Script `edusync-cli migrate` à créer (fin P1) |
+| Migration données Python → Go | ✅ | `edusync-cli migrate --from-python` (validation, sauvegarde chiffrée, migrations, `--dry-run`) |
 | Cache AD SQLite (T2) | ✅ | `/app/ad-cache`, CLI `ad-cache` |
 
 ---
@@ -104,7 +103,7 @@ label (M24).
 ## Prochaine action immédiate
 
 1. ~~UI de M32~~ (livrée le 5/12).
-2. `edusync-cli migrate --from-python` (reprise des données de la version Python).
+2. ~~`edusync-cli migrate --from-python`~~ (livré le 5/12).
 3. Alpha 1 Go (Windows Setup.exe + Linux AppImage/tar.gz), puis campagne de tests sur AD Samba.
 4. M31 (DFS/IIS/WebDAV/FTP).
 

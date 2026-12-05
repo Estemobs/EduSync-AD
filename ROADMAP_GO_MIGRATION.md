@@ -303,7 +303,7 @@ edusync-ad/
 |---|---|
 | Configuration chiffrée (domaine, utilisateur) via platformdirs + AES | ✅ |
 | Thème dark/light, i18n fr/en | ✅ (toutes les clés des nouveaux modules en **français ET anglais**) |
-| Migration des données Python (`edusync-cli migrate --from-python`) | ⬜ script à livrer en fin de Priorité 1 (§8) |
+| Migration des données Python (`edusync-cli migrate --from-python`) | ✅ livré le 5/12/2026 |
 | Historique / mode démo VM (protocole de test) | ⬜ |
 
 ---
@@ -549,7 +549,7 @@ tests/
 | Profils / Modèles | JSON/YAML → mêmes structs Go | Import transparent |
 | Templates étiquettes | Fichiers compatibles | Migration 1:1 |
 
-- **Script fourni** : `edusync-cli migrate --from-python --config-dir ... --vault-dir ...`
+- **Script fourni** : `edusync-cli migrate --from-python [--config-dir ...] [--data-dir ...] [--dry-run]`
   → lit tout, valide, écrit au format Go, sauvegarde l'original en `.bak`.
   **Livraison** : fin de la Priorité 2 (clôture §6). **Validation aller-retour
   détaillée** (les fichiers Go relus par Python et inversement) : priorité 3.
@@ -691,7 +691,7 @@ Ajoute le support multisite (multi-domaine/forêt).
 - [ ] **Chaque module livré a sa release** (tag `v0.*` → artefacts +
       `.sha256`, §6 étape 2.2).
 - [ ] Chaque écriture AD passe par `Validate → Simulate → Execute → Audit`.
-- [ ] `edusync-cli migrate --from-python` livré (§8).
+- [x] `edusync-cli migrate --from-python` livré (§8).
 - [ ] `gofmt`/`go vet`/`go test`/`pytest` verts ; i18n fr+en.
 - [ ] Roadmap + `CLAUDE.md` reflètent le code.
 
