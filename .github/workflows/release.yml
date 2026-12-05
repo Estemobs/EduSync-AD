@@ -3,7 +3,8 @@ name: Release
 on:
   push:
     tags:
-      - "v*"
+      # Python releases only: v0.* tags belong to the Go version (release-go.yml).
+      - "v1.*"
 
 permissions:
   contents: write

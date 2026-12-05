@@ -23,7 +23,7 @@ AppUpdatesURL={#MyAppURL}
 DefaultDirName={autopf}\EduSyncAD
 DefaultGroupName=EduSync AD
 UninstallDisplayIcon={app}\{#MyAppExeName}
-OutputDir=..
+OutputDir=..\..\dist
 OutputBaseFilename=EduSyncAD-Setup
 Compression=lzma2
 SolidCompression=yes
@@ -42,7 +42,7 @@ Name: "french"; MessagesFile: "compiler:Languages\French.isl"
 Name: "desktopicon"; Description: "Créer un raccourci sur le Bureau"; GroupDescription: "Raccourcis additionnels :"; Flags: unchecked
 
 [Files]
-Source: "bin\edusync-ad.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\bin\edusync-ad.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\EduSync AD"; Filename: "{app}\{#MyAppExeName}"
