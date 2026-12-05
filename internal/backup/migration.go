@@ -311,17 +311,16 @@ func migrerCoffre(ctx ContexteMigration) (ResultatMigration, error) {
 	}
 	rows.Close()
 
-	// Regrouper par SAM minuscule (l'entrée la plus récente gagne)
+	// Regrouper par SAM minuscule (rows are read in rowid order)
 	regroupes := make(map[string]entree)
 	casse := 0
 	for _, l := range lignes {
 		if l.sam != "" && l.sam != strings.ToLower(l.sam) {
 			casse++
 		}
-		cle := strings.ToLower(l.sam)
-		if actuel, ok := regroupes[cle]; !ok || plusRecent(l.horodatage, l.rowid, actuel.horodatage, actuel.rowid) {
-			regroupes[cle] = l
-		}
+		// Same rule as the Python migration: the last row (highest rowid)
+		// wins, so both versions keep the same password.
+		regroupes[strings.ToLower(l.sam)] = l
 	}
 
 	if casse == 0 && len(regroupes) == len(lignes) {
@@ -351,27 +350,6 @@ func migrerCoffre(ctx ContexteMigration) (ResultatMigration, error) {
 	res.Migres = append(res.Migres, fmt.Sprintf("%s: %d recasé(s), %d doublon(s) fusionné(s)",
 		NomCoffre, casse, len(lignes)-len(regroupes)))
 	return res, nil
-}
-
-// plusRecent reports whether entry a is newer than entry b. Timestamps are
-// parsed (Python and Go do not write the same format); when either cannot
-// be parsed, the later row wins.
-func plusRecent(horoA string, rowA int64, horoB string, rowB int64) bool {
-	ta, errA := lireHorodatage(horoA)
-	tb, errB := lireHorodatage(horoB)
-	if errA != nil || errB != nil || ta.Equal(tb) {
-		return rowA > rowB
-	}
-	return ta.After(tb)
-}
-
-func lireHorodatage(valeur string) (time.Time, error) {
-	for _, format := range []string{time.RFC3339Nano, "2006-01-02T15:04:05.999999", "2006-01-02 15:04:05.999999", "2006-01-02"} {
-		if t, err := time.Parse(format, strings.TrimSpace(valeur)); err == nil {
-			return t, nil
-		}
-	}
-	return time.Time{}, fmt.Errorf("horodatage illisible: %q", valeur)
 }
 
 // Table des migrations (doit être contiguë à partir de VersionInitialeDonnees+1).

@@ -47,8 +47,8 @@ func donneesV1(t *testing.T) (configDir, dataDir string) {
 		t.Fatal(err)
 	}
 	if _, err := coffre.Exec(`CREATE TABLE mots_de_passe (sam TEXT PRIMARY KEY, secret TEXT NOT NULL, horodatage TEXT NOT NULL);
-		INSERT INTO mots_de_passe VALUES ('Thomas.Martin', 'ancien', '2025-01-01');
-		INSERT INTO mots_de_passe VALUES ('thomas.martin', 'recent', '2025-02-01');
+		INSERT INTO mots_de_passe VALUES ('thomas.martin', 'premier', '2025-03-01');
+		INSERT INTO mots_de_passe VALUES ('Thomas.Martin', 'dernier', '2025-01-01');
 		INSERT INTO mots_de_passe VALUES ('Lea.Durand', 'x', '2025-01-01');`); err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,8 @@ func TestMigrerDonneesV1VersCourante(t *testing.T) {
 		t.Errorf("delai_jours absent: %v", err)
 	}
 
-	// 0003: vault lower-cased, latest duplicate wins, nothing lost.
+	// 0003: vault lower-cased, last row wins (Python rule, even with an
+	// older timestamp), nothing lost.
 	coffre, _ := sql.Open("sqlite", "file:"+filepath.Join(dataDir, NomCoffre))
 	defer coffre.Close()
 	secrets := map[string]string{}
@@ -103,7 +104,7 @@ func TestMigrerDonneesV1VersCourante(t *testing.T) {
 		secrets[sam] = secret
 	}
 	rows.Close()
-	if len(secrets) != 2 || secrets["thomas.martin"] != "recent" || secrets["lea.durand"] != "x" {
+	if len(secrets) != 2 || secrets["thomas.martin"] != "dernier" || secrets["lea.durand"] != "x" {
 		t.Errorf("coffre migré: %v", secrets)
 	}
 
@@ -114,15 +115,5 @@ func TestMigrerDonneesV1VersCourante(t *testing.T) {
 	res2, err := MigrerDonneesVnVn1(configDir, dataDir)
 	if err != nil || !res2.DejaMigre {
 		t.Errorf("deuxième passage: %+v %v", res2, err)
-	}
-}
-
-func TestPlusRecentAcrossFormats(t *testing.T) {
-	// Python isoformat (space) vs Go RFC3339 ('T', 'Z'): compare instants, not text.
-	if !plusRecent("2025-02-01 10:00:00", 1, "2025-02-01T09:00:00Z", 2) {
-		t.Error("10:00 doit être plus récent que 09:00 malgré le format")
-	}
-	if plusRecent("illisible", 1, "2025-01-01", 2) {
-		t.Error("format illisible : la ligne la plus récente (rowid) doit gagner")
 	}
 }
