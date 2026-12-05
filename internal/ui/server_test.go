@@ -1585,6 +1585,15 @@ func TestRBACAjouterEtSupprimer(t *testing.T) {
 	cookie := ouvrirSession(t, s)
 	entetes := map[string]string{"Cookie": cookie.Name + "=" + cookie.Value}
 
+	// The operator adds themselves first: adding someone else first would
+	// make them read-only (refused, see TestRBACRefusePerteAdmin).
+	soi := demander(t, s, "POST", "/app/rbac/ajouter", url.Values{
+		"operateur": {"Administrator"}, "role": {"super_admin"}, "actif": {"1"},
+	}, entetes)
+	if !strings.Contains(soi.Body.String(), "Délégué ajouté") {
+		t.Fatalf("ajout de soi : %s", soi.Body.String())
+	}
+
 	w := demander(t, s, "POST", "/app/rbac/ajouter", url.Values{
 		"operateur": {"alice"},
 		"role":      {"admin_classe"},
@@ -1603,11 +1612,17 @@ func TestRBACAjouterEtSupprimer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ChargerGrants: %v", err)
 	}
-	if len(grants) != 1 || grants[0].Role != rbac.AdminClasse || !grants[0].Actif {
+	if len(grants) != 2 || grants[1].Role != rbac.AdminClasse || !grants[1].Actif {
 		t.Fatalf("grants = %+v", grants)
 	}
 
-	wSuppr := demander(t, s, "POST", "/app/rbac/supprimer", url.Values{"id": {grants[0].ID}}, entetes)
+	// Removing one's own grant while alice remains would lock the operator out.
+	wSoi := demander(t, s, "POST", "/app/rbac/supprimer", url.Values{"id": {grants[0].ID}}, entetes)
+	if !strings.Contains(wSoi.Body.String(), "vous perdriez") {
+		t.Errorf("suppression de son propre accès acceptée : %s", wSoi.Body.String())
+	}
+
+	wSuppr := demander(t, s, "POST", "/app/rbac/supprimer", url.Values{"id": {grants[1].ID}}, entetes)
 	if !strings.Contains(wSuppr.Body.String(), "Délégué supprimé") {
 		t.Errorf("confirmation de suppression absente : %s", wSuppr.Body.String())
 	}
@@ -1615,7 +1630,7 @@ func TestRBACAjouterEtSupprimer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(restants) != 0 {
+	if len(restants) != 1 {
 		t.Errorf("restants = %+v", restants)
 	}
 }

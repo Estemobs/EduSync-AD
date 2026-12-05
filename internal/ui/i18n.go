@@ -673,6 +673,8 @@ var messages = map[string]map[string]string{
 
 		// RBAC — délégation d'administration (M26)
 		"rbac.titre":           "Délégation d'administration (RBAC)",
+		"rbac.refuse":          "Action refusée par la délégation d'administration.",
+		"rbac.perte_admin":     "Refusé : après ce changement, vous perdriez vous-même le droit d'administrer la délégation. Ajoutez-vous d'abord comme super-admin.",
 		"rbac.sous_titre":      "Cinq rôles, des portées par OU/groupe et un garde-fou sur chaque écriture AD.",
 		"rbac.avertissement":   "Aucun délégué actif : tout le monde est super-admin (poste d'administration). Dès qu'un délégué existe, un opérateur non référencé passe en lecture seule.",
 		"rbac.delegues":        "Délégués",
@@ -1733,6 +1735,8 @@ var messages = map[string]map[string]string{
 
 		// RBAC — administration delegation (M26)
 		"rbac.titre":           "Administration delegation (RBAC)",
+		"rbac.refuse":          "Action refused by the administration delegation.",
+		"rbac.perte_admin":     "Refused: after this change you would lose the right to manage the delegation yourself. Add yourself as super-admin first.",
 		"rbac.sous_titre":      "Five roles, per-OU/group scopes and a guard on every AD write.",
 		"rbac.avertissement":   "No active delegate: everyone is super-admin (administration workstation). As soon as a delegate exists, an unreferenced operator becomes read-only.",
 		"rbac.delegues":        "Delegates",
