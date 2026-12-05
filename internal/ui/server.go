@@ -96,12 +96,13 @@ func noeudArbreConstruct(langue string, n *ad.ExplorerNode) noeudArbre {
 
 // PageData est le modèle transmis aux templates.
 type PageData struct {
-	Titre        string
-	Langue       string
-	Theme        string
-	Version      string
-	Connecte     bool
-	LDAPFallback bool // true si repli LDAP 389 effectué
+	CheminCourant string // request path, highlights the active menu entry
+	Titre         string
+	Langue        string
+	Theme         string
+	Version       string
+	Connecte      bool
+	LDAPFallback  bool // true si repli LDAP 389 effectué
 
 	// Session courante
 	Utilisateur string
@@ -401,7 +402,8 @@ func New(opts Options) (*Server, error) {
 	}
 
 	base, err := template.New("layout.html").
-		Funcs(template.FuncMap{"tr": Tr, "horodatage": horodatage, "noeud": noeudArbreConstruct}).
+		Funcs(template.FuncMap{"tr": Tr, "horodatage": horodatage, "noeud": noeudArbreConstruct,
+			"menu": func() []GroupeMenu { return menuModules }, "menuActif": menuActif}).
 		ParseFS(web.FS, "templates/layout.html")
 	if err != nil {
 		_ = journal.Close()
@@ -1013,10 +1015,11 @@ func (s *Server) donnees(r *http.Request, titre string) PageData {
 	theme := s.themeCourant(r)
 
 	d := PageData{
-		Titre:   titre,
-		Langue:  langue,
-		Theme:   theme,
-		Version: s.opts.Version,
+		CheminCourant: r.URL.Path,
+		Titre:         titre,
+		Langue:        langue,
+		Theme:         theme,
+		Version:       s.opts.Version,
 	}
 
 	if chemin, err := s.cheminConfig(); err == nil {
