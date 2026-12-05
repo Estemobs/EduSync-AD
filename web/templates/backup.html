@@ -5,6 +5,12 @@
     <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{tr .Langue "backup.sous_titre"}}</p>
   </div>
 
+  {{if .RestaurationEnAttente}}
+  <p class="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
+    {{tr .Langue "backup.en_attente"}}
+  </p>
+  {{end}}
+
   <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
     <h2 class="text-lg font-semibold">{{tr .Langue "backup.creer_titre"}}</h2>
     <form class="mt-4 space-y-4" hx-post="/app/backup/create" hx-target="#backup-create-result">
@@ -60,7 +66,7 @@
             <input type="checkbox" name="confirmer" class="rounded border-slate-300"> {{tr $.Langue "backup.confirmer_restauration"}}
           </label>
           <button type="submit" hx-post="/app/backup/restore" hx-target="next .backup-result"
-                  hx-confirm="{{tr $.Langue "backup.restauration_aide"}}"
+                  hx-confirm="{{tr $.Langue "backup.restauration_aide" .Nom}}"
                   class="rounded-md bg-rose-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-rose-500">
             {{tr $.Langue "backup.restaurer"}}
           </button>

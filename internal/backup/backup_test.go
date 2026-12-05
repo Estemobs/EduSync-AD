@@ -8,8 +8,13 @@ import (
 )
 
 func TestSnapshotSQLiteFileCopiesOpenDatabase(t *testing.T) {
-	chemin := filepath.Join(t.TempDir(), "journal.db")
-	db, err := sql.Open("sqlite", "file:"+chemin)
+	// '#' and '?' in the folder name must not break the SQLite URI.
+	dossier := filepath.Join(t.TempDir(), "données #1 ?")
+	if err := os.MkdirAll(dossier, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	chemin := filepath.Join(dossier, "journal.db")
+	db, err := sql.Open("sqlite", sqliteURI(chemin, ""))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,5 +44,11 @@ func TestSnapshotSQLiteFileCopiesOpenDatabase(t *testing.T) {
 	}
 	if n != 3 {
 		t.Fatalf("copie : %d lignes, attendu 3", n)
+	}
+}
+
+func TestSqliteURIWindowsPath(t *testing.T) {
+	if got := sqliteURI(`C:/Users/a b/journal.db`, "mode=ro"); got != "file:///C:/Users/a%20b/journal.db?mode=ro" {
+		t.Errorf("URI = %s", got)
 	}
 }

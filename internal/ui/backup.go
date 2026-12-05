@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"context"
 	"fmt"
 	"html"
 	"net/http"
@@ -27,17 +26,6 @@ type ArchiveUI struct {
 // dossierSauvegardes is where the UI writes and lists archives.
 func (s *Server) dossierSauvegardes() string {
 	return filepath.Join(s.dossierCoffre(), "sauvegardes")
-}
-
-// destinationRestauration returns "" (native folders) in normal use. When the
-// server runs on an explicit config path (tests, portable mode), restoring
-// into the user's native folders would touch another installation, so the
-// archive goes next to that config instead.
-func (s *Server) destinationRestauration() string {
-	if s.opts.ConfigPath != "" {
-		return filepath.Join(filepath.Dir(s.opts.ConfigPath), "restauration")
-	}
-	return ""
 }
 
 // listerArchives returns the archives of the backup folder, newest first.
@@ -107,6 +95,9 @@ func (s *Server) pageBackup(w http.ResponseWriter, r *http.Request, sess *sessio
 	d.Controleur = sess.Controleur
 	d.SauvegardesDossier = s.dossierSauvegardes()
 	d.SauvegardesArchives = s.listerArchives()
+	if _, err := os.Stat(backup.CheminRestaurationEnAttente(s.dossierCoffre())); err == nil {
+		d.RestaurationEnAttente = true
+	}
 	s.rendre(w, http.StatusOK, "backup.html", d)
 }
 
@@ -156,14 +147,24 @@ func (s *Server) backupCreate(w http.ResponseWriter, r *http.Request, sess *sess
 		MotDePasse:         r.FormValue("mot_de_passe"),
 		KeyPath:            filepath.Join(s.dossierConfig(), "secret.key"),
 	}
+	if opts.InclureCoffre && !opts.Chiffrer && opts.MotDePasse == "" {
+		s.backupMessage(w, Tr(langue, "backup.coffre_en_clair"), nil, true)
+		return
+	}
+	var avertissements []string
 	if opts.InclureConfig {
-		if chemin, err := s.cheminConfig(); err == nil {
-			if cfg, err := config.Load(chemin); err == nil {
-				opts.Config = &cfg
-			}
+		chemin, err := s.cheminConfig()
+		var cfg config.AppConfig
+		if err == nil {
+			cfg, err = config.Load(chemin)
+		}
+		if err != nil {
+			avertissements = append(avertissements, Tr(langue, "backup.config_illisible", err.Error()))
+		} else {
+			opts.Config = &cfg
 		}
 	}
-	res, err := backup.GenererBackupComplet(context.Background(), opts)
+	res, err := backup.GenererBackupComplet(r.Context(), opts)
 	if err != nil {
 		s.journaliserSauvegarde(sess, "sauvegarde", "", "echec", err.Error())
 		s.backupMessage(w, Tr(langue, "backup.echec", err.Error()), nil, true)
@@ -172,7 +173,7 @@ func (s *Server) backupCreate(w http.ResponseWriter, r *http.Request, sess *sess
 	nom := filepath.Base(res.ArchiveChemin)
 	s.journaliserSauvegarde(sess, "sauvegarde", nom, "succes", strings.Join(res.Inclus, ","))
 	w.Header().Set("HX-Trigger", "sauvegardes-modifiees")
-	s.backupMessage(w, Tr(langue, "backup.creee", nom, res.NbFichiers), res.Avertissements, false)
+	s.backupMessage(w, Tr(langue, "backup.creee", nom, res.NbFichiers), append(avertissements, res.Avertissements...), false)
 }
 
 func (s *Server) backupVerify(w http.ResponseWriter, r *http.Request, _ *session) {
@@ -214,11 +215,28 @@ func (s *Server) backupRestore(w http.ResponseWriter, r *http.Request, sess *ses
 		s.backupMessage(w, Tr(langue, "backup.confirmation_requise"), nil, true)
 		return
 	}
-	res, err := backup.RestorerDansNouvelleMachine(context.Background(), backup.OptionsRestore{
+	// Safety copy of the current state, so a wrong restore can be undone.
+	cle := filepath.Join(s.dossierConfig(), "secret.key")
+	securite, err := backup.GenererBackupComplet(r.Context(), backup.OptionsBackup{
+		RepertoireConfig: s.dossierConfig(), RepertoireDonnees: s.dossierCoffre(), RepertoireSortie: s.dossierSauvegardes(),
+		InclureConfig: true, InclureJournal: true, InclureCoffre: true, InclureModeles: true, InclureCertificats: true,
+		Chiffrer: true, KeyPath: cle,
+	})
+	if err != nil {
+		s.journaliserSauvegarde(sess, "restauration", nom, "echec", err.Error())
+		s.backupMessage(w, Tr(langue, "backup.restauration_echec"), []string{Tr(langue, "backup.securite_impossible", err.Error())}, true)
+		return
+	}
+
+	// Restore into a staging folder; it is applied at the next start, once
+	// no SQLite file is open (see backup.AppliquerRestaurationEnAttente).
+	staging := backup.CheminRestaurationEnAttente(s.dossierCoffre())
+	_ = os.RemoveAll(staging)
+	res, err := backup.RestorerDansNouvelleMachine(r.Context(), backup.OptionsRestore{
 		CheminArchive:       chemin,
 		MotDePasse:          r.FormValue("mot_de_passe"),
-		CheminDestination:   s.destinationRestauration(),
-		KeyPath:             filepath.Join(s.dossierConfig(), "secret.key"),
+		CheminDestination:   staging,
+		KeyPath:             cle,
 		AppliquerMigrations: true,
 	})
 	if err != nil || !res.Reussite {
@@ -228,10 +246,13 @@ func (s *Server) backupRestore(w http.ResponseWriter, r *http.Request, sess *ses
 		} else {
 			details = res.Erreurs
 		}
+		_ = os.RemoveAll(staging)
 		s.journaliserSauvegarde(sess, "restauration", nom, "echec", strings.Join(details, " ; "))
 		s.backupMessage(w, Tr(langue, "backup.restauration_echec"), details, true)
 		return
 	}
-	s.journaliserSauvegarde(sess, "restauration", nom, "succes", res.Destination)
-	s.backupMessage(w, Tr(langue, "backup.restauration_ok", len(res.ElementsRestores)), res.Avertissements, false)
+	s.journaliserSauvegarde(sess, "restauration", nom, "succes", "en attente du redémarrage")
+	w.Header().Set("HX-Trigger", "sauvegardes-modifiees")
+	s.backupMessage(w, Tr(langue, "backup.restauration_ok", len(res.ElementsRestores)),
+		append([]string{Tr(langue, "backup.securite", filepath.Base(securite.ArchiveChemin))}, res.Avertissements...), false)
 }

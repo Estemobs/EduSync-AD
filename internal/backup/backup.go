@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -477,6 +478,16 @@ func lireFichier(source string, snapshotSQLite bool) ([]byte, error) {
 	return os.ReadFile(source)
 }
 
+// sqliteURI builds a file: URI for path, escaping characters such as `#`,
+// `?` or `%` and handling Windows drive letters.
+func sqliteURI(path, query string) string {
+	p := filepath.ToSlash(path)
+	if !strings.HasPrefix(p, "/") {
+		p = "/" + p
+	}
+	return (&url.URL{Scheme: "file", Path: p, RawQuery: query}).String()
+}
+
 // snapshotSQLiteFile returns a consistent copy of a SQLite database, even
 // while the application holds it open, using VACUUM INTO.
 func snapshotSQLiteFile(source string) ([]byte, error) {
@@ -487,7 +498,7 @@ func snapshotSQLiteFile(source string) ([]byte, error) {
 	defer os.RemoveAll(tmpDir)
 	cible := filepath.Join(tmpDir, "snapshot.db")
 
-	srcDB, err := sql.Open("sqlite", "file:"+source+"?mode=ro&_pragma=busy_timeout(5000)")
+	srcDB, err := sql.Open("sqlite", sqliteURI(source, "mode=ro&_pragma=busy_timeout(5000)"))
 	if err != nil {
 		return nil, err
 	}

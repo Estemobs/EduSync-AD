@@ -94,9 +94,13 @@ func TestBackupRejectsPathTraversal(t *testing.T) {
 	}
 }
 
-func TestBackupRestore(t *testing.T) {
+func TestBackupRestoreIsAppliedAtNextStart(t *testing.T) {
 	s, dir, entetes := sessionBackup(t)
 	nom := creerSauvegardeUI(t, s, dir, entetes)
+	configPath := filepath.Join(dir, "config.json")
+	if err := os.WriteFile(configPath, []byte(`{"domaine": "modifie.local"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
 
 	sans := demander(t, s, "POST", "/app/backup/restore", url.Values{"archive": {nom}, "mot_de_passe": {"Sauvegarde#2026"}}, entetes)
 	if !strings.Contains(sans.Body.String(), Tr("fr", "backup.confirmation_requise")) {
@@ -106,12 +110,59 @@ func TestBackupRestore(t *testing.T) {
 	w := demander(t, s, "POST", "/app/backup/restore", url.Values{
 		"archive": {nom}, "mot_de_passe": {"Sauvegarde#2026"}, "confirmer": {"on"},
 	}, entetes)
-	if !strings.Contains(w.Body.String(), "Restauration terminée") {
+	if !strings.Contains(w.Body.String(), "Restauration prête") {
 		t.Fatalf("restauration : %s", w.Body.String())
 	}
-	contenu, err := os.ReadFile(filepath.Join(dir, "restauration", "config", "config.json"))
-	if err != nil || !strings.Contains(string(contenu), "lycee.local") {
-		t.Errorf("config.json restauré : %v %q", err, contenu)
+
+	// Live files are untouched while the server runs.
+	if got, _ := os.ReadFile(configPath); !strings.Contains(string(got), "modifie.local") {
+		t.Errorf("config en service modifiée pendant l'exécution : %s", got)
+	}
+	// A safety backup of the current state was made.
+	if archives, _ := filepath.Glob(filepath.Join(dir, "sauvegardes", "*")); len(archives) != 2 {
+		t.Errorf("sauvegarde de sécurité absente : %v", archives)
+	}
+	page := demander(t, s, "GET", "/app/backup", nil, entetes)
+	if !strings.Contains(page.Body.String(), "Une restauration est prête") {
+		t.Error("bandeau de restauration en attente absent")
+	}
+
+	// Next start applies the staged restore before opening the journal.
+	_ = s.Close()
+	s2, err := New(Options{ConfigPath: configPath, AuditPath: filepath.Join(dir, "journal.db"), Version: "0.0.0-test"})
+	if err != nil {
+		t.Fatalf("redémarrage : %v", err)
+	}
+	defer s2.Close()
+	if got, _ := os.ReadFile(configPath); !strings.Contains(string(got), "lycee.local") {
+		t.Errorf("config non restaurée au démarrage : %s", got)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "restauration_en_attente")); !os.IsNotExist(err) {
+		t.Error("dossier d'attente non supprimé")
+	}
+	entrees, err := s2.journal.List(audit.Filter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	applique := false
+	for _, e := range entrees {
+		if e.ActionType == "restauration_appliquee" && e.Resultat == "succes" {
+			applique = true
+		}
+	}
+	if !applique {
+		t.Error("application de la restauration non journalisée")
+	}
+}
+
+func TestBackupRefusesPlainVault(t *testing.T) {
+	s, dir, entetes := sessionBackup(t)
+	w := demander(t, s, "POST", "/app/backup/create", url.Values{}, entetes)
+	if !strings.Contains(w.Body.String(), "ne peut pas contenir le coffre") {
+		t.Errorf("archive en clair avec coffre acceptée : %s", w.Body.String())
+	}
+	if archives, _ := filepath.Glob(filepath.Join(dir, "sauvegardes", "*")); len(archives) != 0 {
+		t.Errorf("archive créée : %v", archives)
 	}
 }
 
