@@ -116,3 +116,13 @@ func TestMigrerDonneesV1VersCourante(t *testing.T) {
 		t.Errorf("deuxième passage: %+v %v", res2, err)
 	}
 }
+
+func TestPlusRecentAcrossFormats(t *testing.T) {
+	// Python isoformat (space) vs Go RFC3339 ('T', 'Z'): compare instants, not text.
+	if !plusRecent("2025-02-01 10:00:00", 1, "2025-02-01T09:00:00Z", 2) {
+		t.Error("10:00 doit être plus récent que 09:00 malgré le format")
+	}
+	if plusRecent("illisible", 1, "2025-01-01", 2) {
+		t.Error("format illisible : la ligne la plus récente (rowid) doit gagner")
+	}
+}

@@ -287,19 +287,20 @@ func migrerCoffre(ctx ContexteMigration) (ResultatMigration, error) {
 	}
 
 	// Lire toutes les entrées
-	rows, err := db.Query("SELECT sam, secret, horodatage FROM mots_de_passe ORDER BY horodatage, rowid")
+	rows, err := db.Query("SELECT rowid, sam, secret, horodatage FROM mots_de_passe ORDER BY rowid")
 	if err != nil {
 		return res, newMigrationError("lecture coffre: %v", err)
 	}
 	defer rows.Close()
 
 	type entree struct {
+		rowid                   int64
 		sam, secret, horodatage string
 	}
 	var lignes []entree
 	for rows.Next() {
 		var e entree
-		if err := rows.Scan(&e.sam, &e.secret, &e.horodatage); err != nil {
+		if err := rows.Scan(&e.rowid, &e.sam, &e.secret, &e.horodatage); err != nil {
 			return res, newMigrationError("scan: %v", err)
 		}
 		lignes = append(lignes, e)
@@ -317,7 +318,10 @@ func migrerCoffre(ctx ContexteMigration) (ResultatMigration, error) {
 		if l.sam != "" && l.sam != strings.ToLower(l.sam) {
 			casse++
 		}
-		regroupes[strings.ToLower(l.sam)] = l
+		cle := strings.ToLower(l.sam)
+		if actuel, ok := regroupes[cle]; !ok || plusRecent(l.horodatage, l.rowid, actuel.horodatage, actuel.rowid) {
+			regroupes[cle] = l
+		}
 	}
 
 	if casse == 0 && len(regroupes) == len(lignes) {
@@ -347,6 +351,27 @@ func migrerCoffre(ctx ContexteMigration) (ResultatMigration, error) {
 	res.Migres = append(res.Migres, fmt.Sprintf("%s: %d recasé(s), %d doublon(s) fusionné(s)",
 		NomCoffre, casse, len(lignes)-len(regroupes)))
 	return res, nil
+}
+
+// plusRecent reports whether entry a is newer than entry b. Timestamps are
+// parsed (Python and Go do not write the same format); when either cannot
+// be parsed, the later row wins.
+func plusRecent(horoA string, rowA int64, horoB string, rowB int64) bool {
+	ta, errA := lireHorodatage(horoA)
+	tb, errB := lireHorodatage(horoB)
+	if errA != nil || errB != nil || ta.Equal(tb) {
+		return rowA > rowB
+	}
+	return ta.After(tb)
+}
+
+func lireHorodatage(valeur string) (time.Time, error) {
+	for _, format := range []string{time.RFC3339Nano, "2006-01-02T15:04:05.999999", "2006-01-02 15:04:05.999999", "2006-01-02"} {
+		if t, err := time.Parse(format, strings.TrimSpace(valeur)); err == nil {
+			return t, nil
+		}
+	}
+	return time.Time{}, fmt.Errorf("horodatage illisible: %q", valeur)
 }
 
 // Table des migrations (doit être contiguë à partir de VersionInitialeDonnees+1).

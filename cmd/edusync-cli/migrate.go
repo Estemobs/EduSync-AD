@@ -8,7 +8,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -16,7 +15,7 @@ import (
 
 	"github.com/estemobs/EduSync-AD/internal/backup"
 	"github.com/estemobs/EduSync-AD/internal/config"
-	"github.com/estemobs/EduSync-AD/internal/vault"
+	"github.com/estemobs/EduSync-AD/internal/crypto"
 )
 
 // rapportMigration is the JSON report of `migrate --from-python`.
@@ -60,49 +59,64 @@ func cmdMigrate(args []string, stdout, _ io.Writer) error {
 		return &codeSortie{code: 1, err: err}
 	}
 
-	// 1. Validate everything before writing anything.
+	// 1. Validate everything, read-only, before writing anything.
 	if erreurs := validerDonneesPython(&r); len(erreurs) > 0 {
 		_ = sortieMigration(stdout, r, *jsonOut)
 		return &codeSortie{code: 1, err: fmt.Errorf("données invalides, rien n'a été modifié : %v", erreurs)}
 	}
 
-	if *simulation {
-		res, err := backup.MigrerDonneesVnVn1(r.DossierConfig, r.DossierDonnees, backup.WithModeTest(true))
-		r.Migrations = res
-		if err != nil {
-			return &codeSortie{code: 1, err: err}
+	// 2. What would change (registry check only, no write).
+	prevu, err := backup.MigrerDonneesVnVn1(r.DossierConfig, r.DossierDonnees, backup.WithModeTest(true))
+	if err == nil {
+		err = erreursMigration(prevu)
+	}
+	if err != nil {
+		r.Migrations = prevu
+		_ = sortieMigration(stdout, r, *jsonOut)
+		return &codeSortie{code: 1, err: fmt.Errorf("migration refusée, rien n'a été modifié : %w", err)}
+	}
+	cheminConfig := filepath.Join(r.DossierConfig, backup.NomConfig)
+	if *simulation || prevu.DejaMigre {
+		// identifiant_format is handled by migration 0001, not lost.
+		_, perdus := configReecritureSansPerte(cheminConfig)
+		for _, champ := range perdus {
+			if champ != "identifiant_format" {
+				r.ChampsNonReconnus = append(r.ChampsNonReconnus, champ)
+			}
 		}
-		_, r.ChampsNonReconnus = configReecritureSansPerte(filepath.Join(r.DossierConfig, backup.NomConfig))
+		r.Migrations = prevu
 		return sortieMigration(stdout, r, *jsonOut)
 	}
 
-	// 2. Encrypted safety backup (the ".bak" of the roadmap), restorable with
-	//    `backup restore`.
+	// 3. Safety backup (the ".bak" of the roadmap), restorable with
+	//    `backup restore`. Encrypted with the existing local key; without a
+	//    key there is no vault, and the archive is written without one.
 	sauvegarde, err := backup.GenererBackupComplet(context.Background(), backup.OptionsBackup{
 		RepertoireConfig: r.DossierConfig, RepertoireDonnees: r.DossierDonnees,
 		RepertoireSortie: filepath.Join(r.DossierDonnees, "sauvegardes"),
 		InclureConfig:    true, InclureJournal: true, InclureCoffre: true, InclureModeles: true, InclureCertificats: true,
-		Chiffrer: true, KeyPath: filepath.Join(r.DossierConfig, backup.NomCle),
+		Chiffrer: r.Inventaire["cle"], KeyPath: filepath.Join(r.DossierConfig, backup.NomCle),
 	})
 	if err != nil {
 		return &codeSortie{code: 1, err: fmt.Errorf("sauvegarde de sécurité impossible, rien n'a été modifié : %w", err)}
 	}
 	r.Sauvegarde = sauvegarde.ArchiveChemin
 
-	// 3. Data migrations (identifier format, journal columns, vault case).
+	// 4. Data migrations (identifier format, journal columns, vault case).
 	res, err := backup.MigrerDonneesVnVn1(r.DossierConfig, r.DossierDonnees)
 	r.Migrations = res
+	if err == nil {
+		err = erreursMigration(res)
+	}
 	if err != nil {
 		_ = sortieMigration(stdout, r, *jsonOut)
-		return &codeSortie{code: 1, err: fmt.Errorf("migration interrompue (sauvegarde : %s) : %w", r.Sauvegarde, err)}
+		return &codeSortie{code: 1, err: fmt.Errorf("migration interrompue, restaurer avec « backup restore %s » : %w", r.Sauvegarde, err)}
 	}
 
-	// 4. Rewrite the settings in the Go format, only if lossless.
-	cheminConfig := filepath.Join(r.DossierConfig, backup.NomConfig)
+	// 5. Rewrite the settings in the Go format, only if nothing is lost.
+	_, r.ChampsNonReconnus = configReecritureSansPerte(cheminConfig)
 	if r.Inventaire["config"] {
-		var possible bool
-		possible, r.ChampsNonReconnus = configReecritureSansPerte(cheminConfig)
-		if possible {
+		if len(r.ChampsNonReconnus) == 0 {
 			cfg, err := config.Load(cheminConfig)
 			if err == nil {
 				err = config.Save(cfg, cheminConfig)
@@ -117,6 +131,21 @@ func cmdMigrate(args []string, stdout, _ io.Writer) error {
 		}
 	}
 	return sortieMigration(stdout, r, *jsonOut)
+}
+
+// erreursMigration turns a refused or partly failed migration into an error:
+// MigrerDonneesVnVn1 reports those in the result with a nil error.
+func erreursMigration(res *backup.MigrationResult) error {
+	if res == nil {
+		return errors.New("aucun résultat de migration")
+	}
+	if len(res.Erreurs) > 0 {
+		return errors.New(strings.Join(res.Erreurs, " ; "))
+	}
+	if !res.Reussite && !res.DejaMigre && len(res.MigrationsEnAttente) == 0 && len(res.MigrationsAppliquees) == 0 {
+		return errors.New("migration non aboutie")
+	}
+	return nil
 }
 
 func dossierOuDefaut(explicite string, defaut func() (string, error)) (string, error) {
@@ -163,16 +192,10 @@ func validerDonneesPython(r *rapportMigration) []string {
 	if existe("coffre", cheminCoffre) {
 		if !r.Inventaire["cle"] {
 			echec("coffre", errors.New("secret.key absent : le coffre ne pourrait pas être relu"))
-		} else if v, err := vault.New(cheminCoffre, cheminCle); err != nil {
+		} else if n, err := verifierCoffre(cheminCoffre, cheminCle); err != nil {
 			echec("coffre", err)
 		} else {
-			n, err := v.Count()
-			_ = v.Close()
-			if err != nil {
-				echec("coffre", err)
-			} else {
-				r.Validation["coffre"] = fmt.Sprintf("ok (%d entrée(s))", n)
-			}
+			r.Validation["coffre"] = fmt.Sprintf("ok (%d entrée(s))", n)
 		}
 	}
 
@@ -195,17 +218,14 @@ func validerDonneesPython(r *rapportMigration) []string {
 	return erreurs
 }
 
+// ouvrirLecture opens a SQLite file read-only.
+func ouvrirLecture(chemin string) (*sql.DB, error) {
+	return sql.Open("sqlite", backup.SqliteURI(chemin, "mode=ro"))
+}
+
 // compterActions reads the journal without altering its schema.
 func compterActions(chemin string) (int, error) {
-	abs, err := filepath.Abs(chemin)
-	if err != nil {
-		return 0, err
-	}
-	p := filepath.ToSlash(abs)
-	if !strings.HasPrefix(p, "/") {
-		p = "/" + p // Windows drive letter
-	}
-	db, err := sql.Open("sqlite", (&url.URL{Scheme: "file", Path: p, RawQuery: "mode=ro"}).String())
+	db, err := ouvrirLecture(chemin)
 	if err != nil {
 		return 0, err
 	}
@@ -217,15 +237,39 @@ func compterActions(chemin string) (int, error) {
 	return n, nil
 }
 
+// verifierCoffre counts the vault entries read-only and checks that the key
+// decrypts one of them, without touching the file.
+func verifierCoffre(chemin, cheminCle string) (int, error) {
+	cle, err := os.ReadFile(cheminCle)
+	if err != nil {
+		return 0, err
+	}
+	db, err := ouvrirLecture(chemin)
+	if err != nil {
+		return 0, err
+	}
+	defer db.Close()
+	var n int
+	if err := db.QueryRow("SELECT COUNT(*) FROM mots_de_passe").Scan(&n); err != nil {
+		return 0, fmt.Errorf("table mots_de_passe illisible: %w", err)
+	}
+	if n > 0 {
+		var jeton string
+		if err := db.QueryRow("SELECT secret FROM mots_de_passe LIMIT 1").Scan(&jeton); err != nil {
+			return 0, err
+		}
+		if _, err := crypto.Decrypt(cle, jeton); err != nil {
+			return 0, fmt.Errorf("secret.key ne déchiffre pas le coffre: %w", err)
+		}
+	}
+	return n, nil
+}
+
 // configReecritureSansPerte reports whether saving the settings through the Go
 // model keeps every top-level field, and lists those it would drop.
 func configReecritureSansPerte(chemin string) (bool, []string) {
 	brut, err := os.ReadFile(chemin)
 	if err != nil {
-		return false, nil
-	}
-	var original map[string]json.RawMessage
-	if err := json.Unmarshal(brut, &original); err != nil {
 		return false, nil
 	}
 	cfg, err := config.Load(chemin)
@@ -236,18 +280,55 @@ func configReecritureSansPerte(chemin string) (bool, []string) {
 	if err != nil {
 		return false, nil
 	}
-	var champsGo map[string]json.RawMessage
-	if err := json.Unmarshal(reecrit, &champsGo); err != nil {
+	var go_ map[string]any
+	if err := json.Unmarshal(reecrit, &go_); err != nil {
 		return false, nil
 	}
-	var perdus []string
-	for cle := range original {
-		if _, ok := champsGo[cle]; !ok {
-			perdus = append(perdus, cle)
-		}
+	var orig map[string]any
+	if err := json.Unmarshal(brut, &orig); err != nil {
+		return false, nil
 	}
+	perdus := champsPerdus("", orig, go_)
 	sort.Strings(perdus)
 	return len(perdus) == 0, perdus
+}
+
+// champsPerdus lists the fields (dotted paths, at any depth) present with a
+// non-empty value in the original settings but missing from the Go output.
+func champsPerdus(prefixe string, original, reecrit map[string]any) []string {
+	var perdus []string
+	for cle, valeur := range original {
+		chemin := cle
+		if prefixe != "" {
+			chemin = prefixe + "." + cle
+		}
+		autre, ok := reecrit[cle]
+		if !ok {
+			if !valeurVide(valeur) {
+				perdus = append(perdus, chemin)
+			}
+			continue
+		}
+		if sousOrig, ok := valeur.(map[string]any); ok {
+			sousGo, _ := autre.(map[string]any)
+			perdus = append(perdus, champsPerdus(chemin, sousOrig, sousGo)...)
+		}
+	}
+	return perdus
+}
+
+func valeurVide(v any) bool {
+	switch x := v.(type) {
+	case nil:
+		return true
+	case string:
+		return x == ""
+	case []any:
+		return len(x) == 0
+	case map[string]any:
+		return len(x) == 0
+	}
+	return false
 }
 
 func sortieMigration(stdout io.Writer, r rapportMigration, jsonOut bool) error {

@@ -159,6 +159,9 @@ func TestMigrateFromPython(t *testing.T) {
 	if !r.Migrations.DejaMigre {
 		t.Errorf("deuxième passage: %+v", r.Migrations)
 	}
+	if archives, _ := filepath.Glob(filepath.Join(dataDir, "sauvegardes", "*")); len(archives) != 1 {
+		t.Errorf("le deuxième passage ne doit pas refaire de sauvegarde : %v", archives)
+	}
 }
 
 func TestMigrateRefusesInvalidDataWithoutWriting(t *testing.T) {
@@ -178,5 +181,53 @@ func TestMigrateRefusesInvalidDataWithoutWriting(t *testing.T) {
 func TestMigrateNeedsSource(t *testing.T) {
 	if _, err := execution(t, "migrate"); err == nil {
 		t.Fatal("--from-python obligatoire")
+	}
+}
+
+func TestMigrateRefusesNewerDataVersion(t *testing.T) {
+	configDir, dataDir := donneesPython(t)
+	reg := `{"format": "edusync-migrations", "version": 99, "historique": []}`
+	if err := os.WriteFile(backup.RegistrePath(dataDir), []byte(reg), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"--dry-run"}, {}} {
+		base := []string{"migrate", "--from-python", "--config-dir", configDir, "--data-dir", dataDir}
+		if _, err := execution(t, append(base, args...)...); err == nil {
+			t.Errorf("version 99 acceptée (%v)", args)
+		}
+	}
+	if archives, _ := filepath.Glob(filepath.Join(dataDir, "sauvegardes", "*")); len(archives) != 0 {
+		t.Errorf("sauvegarde créée malgré le refus : %v", archives)
+	}
+}
+
+func TestMigrateKeepsUnknownNestedFields(t *testing.T) {
+	configDir, dataDir := donneesPython(t)
+	chemin := filepath.Join(configDir, backup.NomConfig)
+	var cfg map[string]any
+	data, _ := os.ReadFile(chemin)
+	_ = json.Unmarshal(data, &cfg)
+	politique := cfg["politique_mdp_eleve"].(map[string]any)
+	politique["option_python_seulement"] = 3
+	data, _ = json.Marshal(cfg)
+	if err := os.WriteFile(chemin, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	out, err := execution(t, "migrate", "--from-python", "--config-dir", configDir, "--data-dir", dataDir, "--json")
+	if err != nil {
+		t.Fatalf("migrate: %v\n%s", err, out)
+	}
+	var r rapportMigration
+	_ = json.Unmarshal([]byte(out), &r)
+	if r.ConfigReecrite {
+		t.Error("configuration réécrite alors qu'un champ imbriqué serait perdu")
+	}
+	if len(r.ChampsNonReconnus) != 1 || r.ChampsNonReconnus[0] != "politique_mdp_eleve.option_python_seulement" {
+		t.Errorf("champs non reconnus : %v", r.ChampsNonReconnus)
+	}
+	data, _ = os.ReadFile(chemin)
+	if !strings.Contains(string(data), "option_python_seulement") {
+		t.Error("champ Python perdu")
 	}
 }
