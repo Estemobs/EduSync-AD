@@ -1,16 +1,17 @@
 # État d'avancement — EduSync AD (Migration Go)
 
-> **Mise à jour : 1er décembre 2026** — revérifié dans le code.
+> **Mise à jour : 5 décembre 2026** — revérifié dans le code (routes de
+> `internal/ui/server.go`, gabarits `web/templates/`, commandes `cmd/edusync-cli/`).
 >
-> - Les modules avancés M12→M30 ont **déjà un backend Go (`internal/…`) et une
->   commande CLI (`cmd/edusync-cli/…`)** testés ; ce qui manque est le câblage
->   de l'UI Wails. M31 (DFS/IIS/WebDAV/FTP) reste absent en Go.
-> - Correctif du 1er décembre 2026 : `main` ne compilait plus depuis la PR #1
->   (signatures `UserGet`/`UserCreateSimulate`, bind SASL/GSSAPI vers des API
->   inexistantes). Corrigé, ainsi que `Pool.Close()` (blocage) et la lecture du
->   CA personnalisé (stub).
->
-> Données précédentes (15 octobre 2026) issues de `ROADMAP_GO_MIGRATION.md` §0.
+> - **Toutes les pages M1→M30 ont désormais leurs routes et leur gabarit** dans
+>   l'UI Wails/HTMX ; les tableaux précédents (1er décembre) sous-estimaient
+>   fortement le câblage. « Câblé » ne veut pas dire « validé sur un AD réel » :
+>   la campagne de tests sur AD reste à faire (priorité 3).
+> - 5/12 : M32 corrigé et doté d'une CLI (`backup create|verify|restore`) ;
+>   les archives Go ne passaient pas leur propre vérification (empreinte
+>   SHA-256 fausse, manifeste absent du ZIP).
+> - Restent : **M31** (absent en Go), **UI de M32**, **`edusync-cli migrate
+>   --from-python`**, la première **release Go** (alpha 1).
 
 ---
 
@@ -18,50 +19,40 @@
 
 | Composant | Version Python (production) | Version Go (migration) |
 |-----------|----------------------------|------------------------|
-| **Core v1.x (M1-M11)** | ✅ Déployé (1.17.1) | 🔨 Câblage en cours |
-| **Modules avancés (M12-M24)** | ✅ Déployé | 🔨 Backend + CLI, UI à câbler |
-| **Modules v4.0 (M25-M32)** | 🚧 M32 en cours | 🔨 Backend + CLI (sauf M31), UI à câbler |
-| **Fondations (T0-T2)** | ✅ Livré | ✅ Config, Crypto, Modèles, Audit, Pool AD, CLI, UI Wails |
+| **Core v1.x (M1-M11)** | ✅ Déployé (1.17.1) | ✅ Câblé (UI + backend), à valider sur AD réel |
+| **Modules avancés (M12-M24)** | ✅ Déployé | ✅ Backend + CLI + pages UI |
+| **Modules v4.0 (M25-M32)** | 🚧 M32 en cours | ✅ M25-M30 · ⬜ M31 · 🔨 M32 (backend + CLI, UI à faire) |
+| **Fondations (T0-T2)** | ✅ Livré | ✅ Config, Crypto, Modèles, Audit, Pool AD, CLI, UI Wails, cache AD |
 
 ---
 
-## Détail par module — Core v1.x (Priorité 1, Lot A)
+## Détail par module — Core v1.x (Lot A)
 
-| Module | Fonctionnalité | État Go | Manque principal |
-|--------|---------------|---------|------------------|
-| **M1** | Création de comptes / Arrivées | ✅ **Fini** (commit `f705d80`) | — (simulation, exécution, doublons, groupes auto, export étiquettes) |
-| **M2** | Migration / Restructuration | 🔨 Page + routes | `migrationPlan` / `migrationSimulate` / `migrationExecute` + 3 gabarits |
-| **M3** | Gestion des départs | 🔨 Backend + CLI | Routes UI, gabarit, i18n (backend `internal/ad/depart.go` et CLI `departs.go` présents) |
-| **M4** | Réinitialisation MDP | ✅ **Fini** (commit `7eacd2b`) | — (3 modes OU/groupe/CSV, politiques élèves/perso, forçage MDP, export CSV) |
-| **M5** | Explorateur AD | 🔨 Routes + i18n | Handlers `Search`/`BuildTree` + 3 gabarits |
-| **M6** | Export CSV/PDF | 🔨 Routes + i18n | Handlers réels (stubs actuels) + gabarit |
-| **M7** | Journal d'actions | 🔨 Liste 50 entrées | Filtres `auditFilter` + 2 gabarits |
-| **M8** | Paramètres globaux | ⬜ **Absent** | 4 onglets, routes, gabarit, i18n |
-| **M9** | Connexion LDAPS/LDAP | ✅ **Fini** (commit `86414c0`) | — (BindPassword, repli LDAP, avertissement, erreurs UI) |
-| **M10** | Mise à jour intégrée | ⬜ Absent | Livré avec alpha (P2) |
-| **M11** | Mode simulation | 🔨 Pattern prêt | Câblage généralisé sur tous modules |
+| Module | Fonctionnalité | État Go (routes UI) |
+|--------|---------------|---------------------|
+| **M1** | Création de comptes / Arrivées | ✅ `/app/users` import · simulate · execute |
+| **M2** | Migration / Restructuration | ✅ `/app/migration` plan · simulate · execute |
+| **M3** | Gestion des départs | ✅ `/app/departs` simulate · execute |
+| **M4** | Réinitialisation MDP | ✅ `/app/password` simulate · execute |
+| **M5** | Explorateur AD | ✅ `/app/explorer` search · tree |
+| **M6** | Export CSV/PDF | ✅ `/app/export` csv · pdf · trombinoscope |
+| **M7** | Journal d'actions | ✅ `/app/audit` + filtres |
+| **M8** | Paramètres globaux | ✅ `/app/parametres` comptes · mots de passe · apparence |
+| **M9** | Connexion LDAPS/LDAP | ✅ BindPassword, repli LDAP, erreurs UI |
+| **M10** | Mise à jour intégrée | ✅ `/app/updater` check · install |
+| **M11** | Mode simulation | ✅ simulate avant execute sur les modules d'écriture |
 
-**Légende** : ✅ Fini · 🔨 Partiellement câblé · ⬜ Absent
+**Légende** : ✅ Câblé · 🔨 Partiel · ⬜ Absent
 
 ---
 
 ## Modules avancés (M12-M24) — Lot B
 
-| Module | État Python | État Go |
-|--------|-------------|---------|
-| M12 Photos d'identité | ✅ | 🔨 Backend + CLI, UI à câbler |
-| M13 Profils utilisateurs | ✅ | 🔨 Backend + CLI, UI à câbler |
-| M14 Quotas FSRM | ✅ | 🔨 Backend + CLI, UI à câbler |
-| M15 Scripts logon/logoff | ✅ | 🔨 Backend + CLI, UI à câbler |
-| M16 Heures de connexion | ✅ | 🔨 Backend + CLI, UI à câbler |
-| M17 Dossiers personnels | ✅ | 🔨 Backend + CLI, UI à câbler |
-| M18 Espaces partagés classe | ✅ | 🔨 Backend + CLI, UI à câbler |
-| M19 Microsoft 365 / Entra ID | ✅ | 🔨 Backend + CLI, UI à câbler |
-| M20 Exchange | ✅ | 🔨 Backend + CLI, UI à câbler |
-| M21 RDS / Bureau à distance | ✅ | 🔨 Backend + CLI, UI à câbler |
-| M22 Import/Export avancés | ✅ | 🔨 Backend + CLI, UI à câbler |
-| M23 Modèles de groupes | ✅ | 🔨 Backend + CLI, UI à câbler |
-| M24 Étiquettes avancées | ✅ | 🔨 Backend + CLI, UI à câbler |
+Tous ont un backend `internal/…`, une commande CLI testée et une page UI :
+photos (M12), profils (M13), quotas (M14), logon-scripts (M15),
+logon-hours (M16), homedirs (M17), class-spaces (M18), m365 (M19),
+exchange (M20), rds (M21), advanced-io (M22), group-templates (M23),
+label (M24).
 
 ---
 
@@ -69,14 +60,14 @@
 
 | Module | État Python | État Go |
 |--------|-------------|---------|
-| M25 Multisite | ✅ | 🔨 Backend + CLI, UI à câbler |
-| M26 RBAC (Délégation) | ✅ | 🔨 Backend + CLI, UI à câbler |
-| M27 Portail auto-service | ✅ | 🔨 Backend + CLI, UI à câbler |
-| M28 API REST + Webhooks | ✅ | 🔨 Backend + CLI, UI à câbler |
-| M29 IA / Assistant | ✅ | 🔨 Backend + CLI, UI à câbler |
-| M30 Conformité & Sécurité | ✅ | 🔨 Backend + CLI, UI à câbler |
-| M31 DFS/IIS/WebDAV/FTP | ✅ | ⬜ |
-| M32 Sauvegarde/Restauration | 🚧 En cours | 🔨 Backend + CLI (`backup create|verify|restore`), UI à faire |
+| M25 Multisite | ✅ | ✅ Backend + CLI + UI |
+| M26 RBAC (Délégation) | ✅ | ✅ Backend + CLI + UI |
+| M27 Portail auto-service | ✅ | ✅ Backend + CLI + UI |
+| M28 API REST + Webhooks | ✅ | ✅ Backend + CLI + UI |
+| M29 IA / Assistant | ✅ | ✅ Backend + CLI + UI |
+| M30 Conformité & Sécurité | ✅ | ✅ Backend + CLI + UI |
+| M31 DFS/IIS/WebDAV/FTP | ✅ | ⬜ Absent |
+| M32 Sauvegarde/Restauration | 🚧 En cours | 🔨 Backend + CLI (`backup create\|verify\|restore`), UI à faire |
 
 ---
 
@@ -92,7 +83,7 @@
 | UI Wails v3 + HTMX/Alpine/Tailwind | ✅ | Login, dashboard, thème, i18n fr/en |
 | Testutil Samba AD (container) | ✅ | `task ad:start` manuel |
 | Migration données Python → Go | ⬜ | Script `edusync-cli migrate` à créer (fin P1) |
-| Cache AD SQLite (T2) | ⬜ | Lot B |
+| Cache AD SQLite (T2) | ✅ | `/app/ad-cache`, CLI `ad-cache` |
 
 ---
 
@@ -112,7 +103,10 @@
 
 ## Prochaine action immédiate
 
-**Lot A, A1** — Câbler `BindPassword` depuis la config chiffrée (`server.go:438`) et afficher les erreurs de connexion proprement dans l'UI. Cela débloque les modules suivants (M1, M2, M4, M5, M6, M7).
+1. UI de M32 (sauvegarde / vérification / restauration) en réutilisant `internal/backup`.
+2. `edusync-cli migrate --from-python` (reprise des données de la version Python).
+3. Alpha 1 Go (Windows Setup.exe + Linux AppImage/tar.gz), puis campagne de tests sur AD Samba.
+4. M31 (DFS/IIS/WebDAV/FTP).
 
 ---
 
