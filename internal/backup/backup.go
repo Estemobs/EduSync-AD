@@ -477,38 +477,26 @@ func lireFichier(source string, snapshotSQLite bool) ([]byte, error) {
 	return os.ReadFile(source)
 }
 
-// snapshotSQLiteFile copie une base SQLite via l'API backup (cohérence).
+// snapshotSQLiteFile returns a consistent copy of a SQLite database, even
+// while the application holds it open, using VACUUM INTO.
 func snapshotSQLiteFile(source string) ([]byte, error) {
-	// Créer un fichier temporaire pour le snapshot
-	tmpFile, err := os.CreateTemp("", "sqlite-snapshot-*.db")
+	tmpDir, err := os.MkdirTemp("", "sqlite-snapshot-*")
 	if err != nil {
 		return nil, err
 	}
-	tmpPath := tmpFile.Name()
-	tmpFile.Close()
-	defer os.Remove(tmpPath)
+	defer os.RemoveAll(tmpDir)
+	cible := filepath.Join(tmpDir, "snapshot.db")
 
-	srcDB, err := sql.Open("sqlite", "file:"+source+"?_pragma=busy_timeout(5000)")
+	srcDB, err := sql.Open("sqlite", "file:"+source+"?mode=ro&_pragma=busy_timeout(5000)")
 	if err != nil {
 		return nil, err
 	}
 	defer srcDB.Close()
 
-	dstDB, err := sql.Open("sqlite", "file:"+tmpPath+"?_pragma=busy_timeout(5000)")
-	if err != nil {
-		return nil, err
+	if _, err := srcDB.Exec("VACUUM INTO ?", cible); err != nil {
+		return nil, fmt.Errorf("copie SQLite: %w", err)
 	}
-	defer dstDB.Close()
-
-	// Utiliser l'API backup de SQLite
-	_, err = srcDB.Exec("SELECT sqlite3_backup_init(?, 'main', ?, 'main')", dstDB, srcDB)
-	if err != nil {
-		return nil, fmt.Errorf("sqlite3_backup_init: %w", err)
-	}
-	// Note: modernc.org/sqlite supporte l'API backup via exec
-	// Pour simplifier, on fait une copie directe qui est atomique pour SQLite en WAL
-	// Mais pour être propre, utilisons la méthode standard
-	return os.ReadFile(tmpPath)
+	return os.ReadFile(cible)
 }
 
 // versionDonnees lit la version depuis le registre de migrations.
