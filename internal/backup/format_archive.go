@@ -21,6 +21,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/estemobs/EduSync-AD/internal/config"
@@ -66,7 +67,8 @@ func newArchiveError(format string, args ...any) *ArchiveError {
 
 // Empreinte calcule le SHA-256 hexadécimal de data.
 func Empreinte(data []byte) string {
-	return hex.EncodeToString(sha256.New().Sum(data))
+	somme := sha256.Sum256(data)
+	return hex.EncodeToString(somme[:])
 }
 
 // EmpreinteFichier calcule le SHA-256 hexadécimal d'un fichier par blocs.
@@ -95,19 +97,18 @@ func EmpreinteFichier(path string) (string, error) {
 
 // CalculerEmpreinteGlobale calcule l'empreinte globale du manifeste.
 func CalculerEmpreinteGlobale(entrees []map[string]any) string {
+	// Sorted by path like Python's calculer_empreinte_globale; the callers
+	// build the list from a map, so its order is random.
+	triees := make([]map[string]any, len(entrees))
+	copy(triees, entrees)
+	sort.SliceStable(triees, func(i, j int) bool {
+		return fmt.Sprintf("%v", triees[i]["chemin"]) < fmt.Sprintf("%v", triees[j]["chemin"])
+	})
 	h := sha256.New()
-	// Trier par chemin pour la reproductibilité
-	chemins := make([]string, len(entrees))
-	for i, e := range entrees {
-		chemins[i] = fmt.Sprintf("%v", e["chemin"])
-	}
-	// Tri simple (pas de sort pour éviter l'allocation, on suppose déjà trié en entrée)
-	for _, e := range entrees {
-		chemin := fmt.Sprintf("%v", e["chemin"])
-		emp := fmt.Sprintf("%v", e["sha256"])
-		h.Write([]byte(chemin))
+	for _, e := range triees {
+		h.Write([]byte(fmt.Sprintf("%v", e["chemin"])))
 		h.Write([]byte{0})
-		h.Write([]byte(emp))
+		h.Write([]byte(fmt.Sprintf("%v", e["sha256"])))
 	}
 	return hex.EncodeToString(h.Sum(nil))
 }

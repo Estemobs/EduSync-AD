@@ -564,38 +564,44 @@ func creerZIP(zipPath, staging string) error {
 	defer zipFile.Close()
 
 	zw := zip.NewWriter(zipFile)
-	defer zw.Close()
-
-	return filepath.Walk(staging, func(path string, info os.FileInfo, err error) error {
+	ajouter := func(nom, source string) error {
+		data, err := os.ReadFile(source)
 		if err != nil {
 			return err
 		}
-		if info.IsDir() {
-			return nil
-		}
-		// Ignorer le ZIP lui-même et le manifeste (ajouté séparément)
-		if path == zipPath || strings.HasSuffix(path, ManifesteNom) {
-			return nil
-		}
-
-		rel, err := filepath.Rel(staging, path)
-		if err != nil {
-			return err
-		}
-		// Convertir en chemin POSIX pour le ZIP
-		rel = filepath.ToSlash(rel)
-
-		f, err := zw.Create(rel)
-		if err != nil {
-			return err
-		}
-		data, err := os.ReadFile(path)
+		f, err := zw.Create(nom)
 		if err != nil {
 			return err
 		}
 		_, err = f.Write(data)
 		return err
+	}
+
+	// Manifest first, as the Python implementation writes it.
+	manifeste := filepath.Join(staging, ManifesteNom)
+	if err := ajouter(ManifesteNom, manifeste); err != nil {
+		return err
+	}
+	err = filepath.Walk(staging, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		if info.IsDir() || path == zipPath || path == manifeste {
+			return nil
+		}
+		rel, err := filepath.Rel(staging, path)
+		if err != nil {
+			return err
+		}
+		return ajouter(filepath.ToSlash(rel), path)
 	})
+	if err != nil {
+		return err
+	}
+	if err := zw.Close(); err != nil {
+		return err
+	}
+	return zipFile.Close()
 }
 
 // cheminArchiveUnique génère un nom d'archive unique.

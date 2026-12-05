@@ -117,6 +117,9 @@ Commandes :
   vault list               Liste les comptes présents dans le coffre
   vault count              Nombre d'entrées du coffre
   vault clear              Purge le coffre (— force : --yes)
+  backup create            Sauvegarde configuration, journal, coffre… (M32)
+  backup verify            Vérifie l'intégrité d'une archive de sauvegarde
+  backup restore           Restaure une archive (--dest ou --yes)
   multisite list           Liste les domaines/sites enregistrés
   multisite add            Ajoute un profil de domaine (chiffré)
   multisite remove         Supprime un profil de domaine
@@ -240,6 +243,8 @@ func run(args []string, stdout, stderr io.Writer) error {
 		return cmdM365(args[1:], stdout, stderr)
 	case "vault":
 		return cmdVault(args[1:], stdout, stderr)
+	case "backup":
+		return cmdBackup(args[1:], stdout, stderr)
 	case "multisite":
 		return cmdMultisite(args[1:], stdout, stderr)
 	case "rbac":

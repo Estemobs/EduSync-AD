@@ -76,7 +76,7 @@
 | M29 IA / Assistant | ✅ | 🔨 Backend + CLI, UI à câbler |
 | M30 Conformité & Sécurité | ✅ | 🔨 Backend + CLI, UI à câbler |
 | M31 DFS/IIS/WebDAV/FTP | ✅ | ⬜ |
-| M32 Sauvegarde/Restauration | 🚧 En cours | 🔨 Backend (`internal/backup`), CLI + UI à faire |
+| M32 Sauvegarde/Restauration | 🚧 En cours | 🔨 Backend + CLI (`backup create|verify|restore`), UI à faire |
 
 ---
 
