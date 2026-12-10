@@ -100,7 +100,7 @@
     // sinon il faut un correctif par formulaire.
     document.addEventListener('htmx:beforeSwap', function (event) {
       var statut = event.detail.xhr.status;
-      if (statut === 400 || statut === 422 || statut === 401) {
+      if (statut === 400 || statut === 422 || statut === 401 || statut === 403) {
         event.detail.shouldSwap = true;
         event.detail.isError = false;
       }
