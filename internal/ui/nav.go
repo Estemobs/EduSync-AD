@@ -55,6 +55,7 @@ var menuModules = []GroupeMenu{
 		{"/app/compliance", "compliance.titre"},
 		{"/app/rbac", "rbac.titre"},
 		{"/app/multisite", "multisite.titre"},
+		{"/app/backup", "backup.titre"},
 		{"/app/parametres", "parametres.titre"},
 		{"/app/updater/check", "updater.titre"},
 	}},

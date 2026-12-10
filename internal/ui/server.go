@@ -34,6 +34,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/ad"
 	"github.com/estemobs/EduSync-AD/internal/api"
 	"github.com/estemobs/EduSync-AD/internal/audit"
+	"github.com/estemobs/EduSync-AD/internal/backup"
 	"github.com/estemobs/EduSync-AD/internal/classspaces"
 	"github.com/estemobs/EduSync-AD/internal/compliance"
 	"github.com/estemobs/EduSync-AD/internal/config"
@@ -183,6 +184,12 @@ type PageData struct {
 	// Coffre-fort local des mots de passe
 	NombreCoffre int
 	CoffreSAMs   []string
+
+	// Sauvegarde / restauration (M32)
+	SauvegardesDossier    string
+	SauvegardesArchives   []ArchiveUI
+	RestaurationEnAttente bool
+	RestaurationErreur    string
 
 	// Multisite / multi-domaine (M25)
 	Sites           []multisite.ProfilDomaine
@@ -399,9 +406,33 @@ type Server struct {
 
 // New prépare le serveur d'interface (templates, assets, journal).
 func New(opts Options) (*Server, error) {
+	// A restore staged from the UI is applied now, before the journal and
+	// the vault are opened (M32).
+	// The restored journal must land where audit.Open will read it.
+	cheminJournal := opts.AuditPath
+	if cheminJournal == "" && opts.ConfigPath != "" {
+		cheminJournal = filepath.Join(dossierCoffreOpts(opts), backup.NomJournal)
+	}
+	if cheminJournal == "" {
+		var err error
+		if cheminJournal, err = audit.DefaultPath(); err != nil {
+			return nil, fmt.Errorf("ui: chemin du journal: %w", err)
+		}
+	}
+	restaures, errRestauration := backup.AppliquerRestaurationEnAttente(dossierConfigOpts(opts), dossierCoffreOpts(opts), cheminJournal)
+	if errRestauration != nil {
+		fmt.Fprintf(os.Stderr, "ui: restauration en attente non appliquée: %v\n", errRestauration)
+	}
+
 	journal, err := audit.Open(opts.AuditPath)
 	if err != nil {
 		return nil, fmt.Errorf("ui: ouverture du journal: %w", err)
+	}
+	switch {
+	case errRestauration != nil:
+		_ = journal.Record(nouvelleEntree("restauration_appliquee", "", "echec", errRestauration.Error()))
+	case len(restaures) > 0:
+		_ = journal.Record(nouvelleEntree("restauration_appliquee", "", "succes", fmt.Sprintf("%d fichier(s)", len(restaures))))
 	}
 
 	base, err := template.New("layout.html").
@@ -645,6 +676,12 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /app/m365/config", s.requireAuthSession(s.m365ConfigForm))
 	mux.HandleFunc("POST /app/m365/user-plans", s.requireAuthSession(s.m365UserPlans))
 	mux.HandleFunc("POST /app/m365/group-plans", s.requireAuthSession(s.m365GroupPlans))
+
+	// Sauvegarde / restauration (M32)
+	mux.HandleFunc("GET /app/backup", s.requireAuthSession(s.exiger("admin", s.pageBackup)))
+	mux.HandleFunc("POST /app/backup/create", s.requireAuthSession(s.exiger("admin", s.backupCreate)))
+	mux.HandleFunc("POST /app/backup/verify", s.requireAuthSession(s.exiger("admin", s.backupVerify)))
+	mux.HandleFunc("POST /app/backup/restore", s.requireAuthSession(s.exiger("admin", s.backupRestore)))
 
 	// Coffre-fort local des mots de passe
 	mux.HandleFunc("GET /app/vault", s.requireAuthSession(s.exiger("reset_password", s.pageVault)))
@@ -4234,9 +4271,11 @@ type RoleRBACUI struct {
 // dossierConfig retourne le dossier des fichiers partagés (config.json,
 // delegations.json, label_templates.json…) : à côté de config.json en test,
 // sinon dossier de configuration utilisateur (partagé avec Python).
-func (s *Server) dossierConfig() string {
-	if s.opts.ConfigPath != "" {
-		return filepath.Dir(s.opts.ConfigPath)
+func (s *Server) dossierConfig() string { return dossierConfigOpts(s.opts) }
+
+func dossierConfigOpts(opts Options) string {
+	if opts.ConfigPath != "" {
+		return filepath.Dir(opts.ConfigPath)
 	}
 	if dir, err := config.ConfigDir(); err == nil && dir != "" {
 		return dir
@@ -4711,9 +4750,11 @@ func valeurCaseACocher(valeur string) bool {
 
 // dossierCoffre retourne le dossier du coffre : à côté de config.json en test,
 // sinon dossier de données utilisateur (partagé avec Python).
-func (s *Server) dossierCoffre() string {
-	if s.opts.ConfigPath != "" {
-		return filepath.Dir(s.opts.ConfigPath)
+func (s *Server) dossierCoffre() string { return dossierCoffreOpts(s.opts) }
+
+func dossierCoffreOpts(opts Options) string {
+	if opts.ConfigPath != "" {
+		return filepath.Dir(opts.ConfigPath)
 	}
 	if dir, err := config.DataDir(); err == nil && dir != "" {
 		return dir
