@@ -112,6 +112,8 @@ Commandes :
   m365 group-plans         Prépare les groupes Entra depuis des groupes AD
   m365 photo-mapping       Associe les photos d'identité aux comptes cloud
   m365 hybrid              Check-list d'identité hybride (PHS/ADFS/PTA)
+  migrate --from-python    Reprend les données de la version Python (validation,
+                           sauvegarde chiffrée, migrations ; --dry-run pour simuler)
   vault set                Enregistre un mot de passe positionné (coffre local)
   vault get                Réaffiche le mot de passe enregistré d'un compte
   vault list               Liste les comptes présents dans le coffre
@@ -241,6 +243,8 @@ func run(args []string, stdout, stderr io.Writer) error {
 		return cmdExchange(args[1:], stdout, stderr)
 	case "m365":
 		return cmdM365(args[1:], stdout, stderr)
+	case "migrate":
+		return cmdMigrate(args[1:], stdout, stderr)
 	case "vault":
 		return cmdVault(args[1:], stdout, stderr)
 	case "backup":

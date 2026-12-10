@@ -478,6 +478,9 @@ func lireFichier(source string, snapshotSQLite bool) ([]byte, error) {
 	return os.ReadFile(source)
 }
 
+// SqliteURI builds a file: URI for path (exported for the CLI).
+func SqliteURI(path, query string) string { return sqliteURI(path, query) }
+
 // sqliteURI builds a file: URI for path, escaping characters such as `#`,
 // `?` or `%` and handling Windows drive letters.
 func sqliteURI(path, query string) string {

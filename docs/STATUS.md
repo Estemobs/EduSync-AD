@@ -1,129 +1,129 @@
-# État d'avancement — EduSync AD (Migration Go)
+# Status — EduSync AD (Go migration)
 
-> **Mise à jour : 5 décembre 2026** — revérifié dans le code (routes de
-> `internal/ui/server.go`, gabarits `web/templates/`, commandes `cmd/edusync-cli/`).
+> **Updated: 5 December 2026**, checked against the code (routes in
+> `internal/ui/server.go`, templates in `web/templates/`, commands in
+> `cmd/edusync-cli/`).
 >
-> - **Toutes les pages M1→M30 ont désormais leurs routes et leur gabarit** dans
->   l'UI Wails/HTMX ; les tableaux précédents (1er décembre) sous-estimaient
->   fortement le câblage. « Câblé » ne veut pas dire « validé sur un AD réel » :
->   la campagne de tests sur AD reste à faire (priorité 3).
-> - 5/12 : M32 corrigé et doté d'une CLI (`backup create|verify|restore`) ;
->   les archives Go ne passaient pas leur propre vérification (empreinte
->   SHA-256 fausse, manifeste absent du ZIP).
-> - Restent : **M31** (absent en Go), **`edusync-cli migrate
->   --from-python`**, la première **release Go** (alpha 1).
+> - **Every M1→M30 page has its routes and template** in the Wails/HTMX UI,
+>   and is reachable from the module menu. "Wired" does not mean "validated
+>   on a real AD": the AD test campaign is still to do (priority 3).
+> - 5/12: M32 backup/restore delivered (backend fixes, CLI, UI with restores
+>   applied at the next start) and `edusync-cli migrate --from-python`.
+> - Left: **M31** (see below) and the first **Go release** (alpha 1).
 
 ---
 
-## Vue d'ensemble
+## Overview
 
-| Composant | Version Python (production) | Version Go (migration) |
-|-----------|----------------------------|------------------------|
-| **Core v1.x (M1-M11)** | ✅ Déployé (1.17.1) | ✅ Câblé (UI + backend), à valider sur AD réel |
-| **Modules avancés (M12-M24)** | ✅ Déployé | ✅ Backend + CLI + pages UI |
-| **Modules v4.0 (M25-M32)** | 🚧 M32 en cours | ✅ M25-M30, M32 · ⬜ M31 |
-| **Fondations (T0-T2)** | ✅ Livré | ✅ Config, Crypto, Modèles, Audit, Pool AD, CLI, UI Wails, cache AD |
-
----
-
-## Détail par module — Core v1.x (Lot A)
-
-| Module | Fonctionnalité | État Go (routes UI) |
-|--------|---------------|---------------------|
-| **M1** | Création de comptes / Arrivées | ✅ `/app/users` import · simulate · execute |
-| **M2** | Migration / Restructuration | ✅ `/app/migration` plan · simulate · execute |
-| **M3** | Gestion des départs | ✅ `/app/departs` simulate · execute |
-| **M4** | Réinitialisation MDP | ✅ `/app/password` simulate · execute |
-| **M5** | Explorateur AD | ✅ `/app/explorer` search · tree |
-| **M6** | Export CSV/PDF | ✅ `/app/export` csv · pdf · trombinoscope |
-| **M7** | Journal d'actions | ✅ `/app/audit` + filtres |
-| **M8** | Paramètres globaux | ✅ `/app/parametres` comptes · mots de passe · apparence |
-| **M9** | Connexion LDAPS/LDAP | ✅ BindPassword, repli LDAP, erreurs UI |
-| **M10** | Mise à jour intégrée | ✅ `/app/updater` check · install |
-| **M11** | Mode simulation | ✅ simulate avant execute sur les modules d'écriture |
-
-**Légende** : ✅ Câblé · 🔨 Partiel · ⬜ Absent
+| Component | Python version (production) | Go version (migration) |
+|-----------|-----------------------------|------------------------|
+| **Core v1.x (M1-M11)** | ✅ Deployed (1.17.1) | ✅ Wired (UI + backend), to validate on a real AD |
+| **Advanced modules (M12-M24)** | ✅ Deployed | ✅ Backend + CLI + UI pages |
+| **v4.0 modules (M25-M32)** | 🚧 M32 in progress | ✅ M25-M30, M32 · ⬜ M31 |
+| **Foundations (T0-T2)** | ✅ Delivered | ✅ Config, crypto, models, audit, AD pool, CLI, Wails UI, AD cache |
 
 ---
 
-## Modules avancés (M12-M24) — Lot B
+## Core v1.x (batch A)
 
-Tous ont un backend `internal/…`, une commande CLI testée et une page UI :
-photos (M12), profils (M13), quotas (M14), logon-scripts (M15),
-logon-hours (M16), homedirs (M17), class-spaces (M18), m365 (M19),
-exchange (M20), rds (M21), advanced-io (M22), group-templates (M23),
-label (M24).
+| Module | Feature | Go status (UI routes) |
+|--------|---------|-----------------------|
+| **M1** | Account creation / arrivals | ✅ `/app/users` import · simulate · execute |
+| **M2** | Migration / restructuring | ✅ `/app/migration` plan · simulate · execute |
+| **M3** | Departures | ✅ `/app/departs` simulate · execute |
+| **M4** | Password reset | ✅ `/app/password` simulate · execute |
+| **M5** | AD explorer | ✅ `/app/explorer` search · tree |
+| **M6** | CSV/PDF export | ✅ `/app/export` csv · pdf · photo board |
+| **M7** | Action log | ✅ `/app/audit` + filters |
+| **M8** | Global settings | ✅ `/app/parametres` accounts · passwords · appearance |
+| **M9** | LDAPS/LDAP connection | ✅ BindPassword, LDAP fallback, UI errors |
+| **M10** | Built-in updates | ✅ `/app/updater` check · install |
+| **M11** | Simulation mode | ✅ simulate before execute on write modules |
+
+**Legend**: ✅ Wired · 🔨 Partial · ⬜ Missing
 
 ---
 
-## Modules v4.0 (M25-M32) — Lot C
+## Advanced modules (M12-M24), batch B
 
-| Module | État Python | État Go |
-|--------|-------------|---------|
+All have an `internal/…` backend, a tested CLI command and a UI page:
+photos (M12), profiles (M13), quotas (M14), logon scripts (M15),
+logon hours (M16), home folders (M17), class spaces (M18), m365 (M19),
+exchange (M20), rds (M21), advanced I/O (M22), group templates (M23),
+labels (M24).
+
+---
+
+## v4.0 modules (M25-M32), batch C
+
+| Module | Python status | Go status |
+|--------|---------------|-----------|
 | M25 Multisite | ✅ | ✅ Backend + CLI + UI |
-| M26 RBAC (Délégation) | ✅ | ✅ Backend + CLI + UI |
-| M27 Portail auto-service | ✅ | ✅ Backend + CLI + UI |
-| M28 API REST + Webhooks | ✅ | ✅ Backend + CLI + UI |
-| M29 IA / Assistant | ✅ | ✅ Backend + CLI + UI |
-| M30 Conformité & Sécurité | ✅ | ✅ Backend + CLI + UI |
-| M31 DFS/IIS/WebDAV/FTP | ✅ | ⬜ Absent |
-| M32 Sauvegarde/Restauration | 🚧 En cours | ✅ Backend + CLI + UI (`/app/backup`) |
+| M26 RBAC (delegation) | ✅ | ✅ Backend + CLI + UI |
+| M27 Self-service portal | ✅ | ✅ Backend + CLI + UI |
+| M28 REST API + webhooks | ✅ | ✅ Backend + CLI + UI |
+| M29 AI assistant | ✅ | ✅ Backend + CLI + UI |
+| M30 Compliance & security | ✅ | ✅ Backend + CLI + UI |
+| M31 DFS/IIS/WebDAV/FTP | ⚠️ Skeleton only (`core/dfs/topology.py` returns fixed values, `TODO`s) | ⬜ Missing |
+| M32 Backup/restore | 🚧 In progress | ✅ Backend + CLI + UI (`/app/backup`) |
+
+M31 is marked ✅ in the Python roadmap, but the Python code is a stub: there
+is no behaviour to port for parity. Building it is a product decision.
 
 ---
 
-## Transverses
+## Cross-cutting
 
-| Élément | État Go | Note |
-|---------|---------|------|
-| Config chiffrée multi-profil | ✅ | Testé aller-retour Python ↔ Go |
-| Crypto AES-256-GCM compatible | ✅ | Vecteur d'interopérabilité OK |
-| Modèles domaine + Audit SQLite | ✅ | Schéma identique Python |
-| Pool AD (TLS, SASL/GSSAPI) | ✅ | `internal/ad/pool.go` |
-| CLI (5 cibles cross-compile) | ✅ | 9,5 MB stripped |
-| UI Wails v3 + HTMX/Alpine/Tailwind | ✅ | Login, dashboard, thème, i18n fr/en |
-| Testutil Samba AD (container) | ✅ | `task ad:start` manuel |
-| Migration données Python → Go | ⬜ | Script `edusync-cli migrate` à créer (fin P1) |
-| Cache AD SQLite (T2) | ✅ | `/app/ad-cache`, CLI `ad-cache` |
-
----
-
-## Métriques de build (Linux amd64, Go 1.27.2)
-
-| Critère | Cible | Réel (14/10) |
-|---------|-------|--------------|
-| `gofmt -l cmd internal web` | Rien | ✅ Rien (2 fichiers WIP non formatés) |
-| `go vet ./...` | Vert | ✅ Vert |
-| `go test ./...` | Vert | 7/10 paquets verts (`internal/ad` WIP) |
-| CLI cross-build | 5 cibles | ✅ 5 cibles en 1 commande |
-| Taille CLI | 8-12 MB | ✅ 9,5 MB |
-| Taille Desktop | < 15 MB | ⚠️ 17,2 MB (optimisation P2) |
-| CI (Go + Python) | Vertes | ✅ |
+| Item | Go status | Note |
+|------|-----------|------|
+| Encrypted multi-profile config | ✅ | Python ↔ Go round trip tested |
+| AES-256-GCM compatible crypto | ✅ | Interoperability vector OK |
+| Domain models + SQLite audit | ✅ | Same schema as Python |
+| AD pool (TLS, SASL/GSSAPI) | ✅ | `internal/ad/pool.go` |
+| CLI (5 cross-compiled targets) | ✅ | 9.5 MB stripped |
+| Wails v3 UI + HTMX/Alpine/Tailwind | ✅ | Login, dashboard, module menu, theme, fr/en i18n |
+| Samba AD testutil (container) | ✅ | `task ad:start`, manual |
+| Python → Go data migration | ✅ | `edusync-cli migrate --from-python` (read-only validation, encrypted safety backup, migrations, `--dry-run`) |
+| SQLite AD cache (T2) | ✅ | `/app/ad-cache`, CLI `ad-cache` |
+| Role checks (RBAC) on UI routes | ✅ | Every admin route is wrapped in `exiger` (#34) |
 
 ---
 
-## Prochaine action immédiate
+## Build metrics (Linux amd64, Go 1.27.2)
 
-1. ~~UI de M32~~ (livrée le 5/12).
-2. `edusync-cli migrate --from-python` (reprise des données de la version Python).
-3. Alpha 1 Go (Windows Setup.exe + Linux AppImage/tar.gz), puis campagne de tests sur AD Samba.
-4. M31 (DFS/IIS/WebDAV/FTP).
-
----
-
-## Ordre de travail (rappel)
-
-1. **Lot A** : Finir le câblage Core M1-M11 (A1 → A13)
-2. **Lot B** : Modules avancés M12-M24 + cache T2
-3. **Lot C** : Modules v4.0 M25-M32 + Coffre MDP
-4. **Clôture P1** : `edusync-cli migrate --from-python` + checklist §4 complète → **Porte 1**
-5. **Priorité 2** : Alpha Windows (Setup.exe) + Linux (AppImage + tar.gz) → **Porte 2**
-6. **Priorité 3** : Campagne de tests (intégration, e2e, benchmarks) → **Porte 3**
+| Criterion | Target | Actual (14/10) |
+|-----------|--------|----------------|
+| `gofmt -l cmd internal web` | Empty | ✅ Empty |
+| `go vet ./...` | Green | ✅ Green |
+| `go test ./...` | Green | ✅ Green (5/12) |
+| CLI cross-build | 5 targets | ✅ 5 targets in one command |
+| CLI size | 8-12 MB | ✅ 9.5 MB |
+| Desktop size | < 15 MB | ⚠️ 17.2 MB (P2 optimisation) |
+| CI (Go + Python) | Green | ✅ |
 
 ---
 
-## Liens utiles
+## Next steps
 
-- [Feuille de route détaillée](ROADMAP_GO_MIGRATION.md)
-- [Architecture Go](ARCHITECTURE.md)
-- [Environnement de test AD](AD_TEST_ENV.md)
-- [Inventaire complet des modules](ROADMAP_GO_MIGRATION.md#4-inventaire--la-r%C3%A9f%C3%A9rence-logiciel-fini)
+1. Go alpha 1 (Windows Setup.exe + Linux tar.gz), then the Samba AD test campaign.
+2. M31 (DFS/IIS/WebDAV/FTP), if confirmed in scope.
+
+---
+
+## Work order (reminder)
+
+1. **Batch A**: finish wiring core M1-M11 (A1 → A13)
+2. **Batch B**: advanced modules M12-M24 + T2 cache
+3. **Batch C**: v4.0 modules M25-M32 + password vault
+4. **P1 close**: `edusync-cli migrate --from-python` + full §4 checklist → **Gate 1**
+5. **Priority 2**: Windows (Setup.exe) + Linux (tar.gz) alpha → **Gate 2**
+6. **Priority 3**: test campaign (integration, e2e, benchmarks) → **Gate 3**
+
+---
+
+## Links
+
+- [Detailed roadmap](../ROADMAP_GO_MIGRATION.md)
+- [Go architecture](ARCHITECTURE.md)
+- [AD test environment](AD_TEST_ENV.md)
+- [Full module inventory](../ROADMAP_GO_MIGRATION.md#4-inventaire--la-r%C3%A9f%C3%A9rence-logiciel-fini)
