@@ -678,10 +678,10 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /app/m365/group-plans", s.requireAuthSession(s.m365GroupPlans))
 
 	// Sauvegarde / restauration (M32)
-	mux.HandleFunc("GET /app/backup", s.requireAuthSession(s.pageBackup))
-	mux.HandleFunc("POST /app/backup/create", s.requireAuthSession(s.backupCreate))
-	mux.HandleFunc("POST /app/backup/verify", s.requireAuthSession(s.backupVerify))
-	mux.HandleFunc("POST /app/backup/restore", s.requireAuthSession(s.backupRestore))
+	mux.HandleFunc("GET /app/backup", s.requireAuthSession(s.exiger("admin", s.pageBackup)))
+	mux.HandleFunc("POST /app/backup/create", s.requireAuthSession(s.exiger("admin", s.backupCreate)))
+	mux.HandleFunc("POST /app/backup/verify", s.requireAuthSession(s.exiger("admin", s.backupVerify)))
+	mux.HandleFunc("POST /app/backup/restore", s.requireAuthSession(s.exiger("admin", s.backupRestore)))
 
 	// Coffre-fort local des mots de passe
 	mux.HandleFunc("GET /app/vault", s.requireAuthSession(s.exiger("reset_password", s.pageVault)))
