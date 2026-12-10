@@ -85,7 +85,7 @@ is no behaviour to port for parity. Building it is a product decision.
 | Samba AD testutil (container) | ✅ | `task ad:start`, manual |
 | Python → Go data migration | ✅ | `edusync-cli migrate --from-python` (read-only validation, encrypted safety backup, migrations, `--dry-run`) |
 | SQLite AD cache (T2) | ✅ | `/app/ad-cache`, CLI `ad-cache` |
-| Role checks (RBAC) on UI routes | ⬜ | No UI handler checks the operator's role yet |
+| Role checks (RBAC) on UI routes | ✅ | Every admin route is wrapped in `exiger` (#34) |
 
 ---
 
@@ -106,8 +106,7 @@ is no behaviour to port for parity. Building it is a product decision.
 ## Next steps
 
 1. Go alpha 1 (Windows Setup.exe + Linux tar.gz), then the Samba AD test campaign.
-2. Role checks on UI routes (RBAC).
-3. M31 (DFS/IIS/WebDAV/FTP), if confirmed in scope.
+2. M31 (DFS/IIS/WebDAV/FTP), if confirmed in scope.
 
 ---
 
