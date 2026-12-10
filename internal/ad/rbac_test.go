@@ -112,3 +112,22 @@ func TestRBACMoveVerifieToutesLesCibles(t *testing.T) {
 		t.Errorf("destination hors portée devrait être refusée: %v", err)
 	}
 }
+
+// A policy provider is consulted on every check, so a delegation change
+// applies to an already open pool.
+func TestPoolPolicyProviderIsLive(t *testing.T) {
+	pool := &Pool{}
+	var courante Policy = &rbac.Policy{Operator: "alice", Role: rbac.SuperAdmin}
+	pool.SetPolicyProvider(func() Policy { return courante })
+	if err := pool.verifier("admin"); err != nil {
+		t.Fatalf("super admin refusé : %v", err)
+	}
+	courante = &rbac.Policy{Operator: "alice", Role: rbac.LectureSeule}
+	if err := pool.verifier("admin"); !errors.Is(err, ErrInsufficientRights) {
+		t.Fatalf("lecture seule acceptée : %v", err)
+	}
+	pool.SetPolicy(nil)
+	if err := pool.verifier("admin"); err != nil {
+		t.Fatalf("sans politique : %v", err)
+	}
+}

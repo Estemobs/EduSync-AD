@@ -399,6 +399,9 @@ type Server struct {
 	// Serveur de l'API REST et dispatcher des webhooks (M28).
 	apiMu sync.Mutex
 	api   *apiEnCours
+
+	// Serialises delegation reads and read-modify-write edits (M26).
+	delegationsMu sync.Mutex
 }
 
 // New prépare le serveur d'interface (templates, assets, journal).
@@ -574,10 +577,10 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /app/departs/execute", s.requireAuth(s.departsExecute))
 
 	// Paramètres globaux (M8)
-	mux.HandleFunc("GET /app/parametres", s.requireAuth(s.pageParametres))
-	mux.HandleFunc("POST /app/parametres/comptes", s.requireAuth(s.parametresComptes))
-	mux.HandleFunc("POST /app/parametres/mots_de_passe", s.requireAuth(s.parametresMotsDePasse))
-	mux.HandleFunc("POST /app/parametres/apparence", s.requireAuth(s.parametresApparence))
+	mux.HandleFunc("GET /app/parametres", s.requireAuth(s.exigerAD("admin", s.pageParametres)))
+	mux.HandleFunc("POST /app/parametres/comptes", s.requireAuth(s.exigerAD("admin", s.parametresComptes)))
+	mux.HandleFunc("POST /app/parametres/mots_de_passe", s.requireAuth(s.exigerAD("admin", s.parametresMotsDePasse)))
+	mux.HandleFunc("POST /app/parametres/apparence", s.requireAuth(s.exigerAD("admin", s.parametresApparence)))
 
 	mux.HandleFunc("GET /app/explorer", s.requireAuth(s.pageExplorer))
 	mux.HandleFunc("POST /app/explorer/search", s.requireAuth(s.explorerSearch))
@@ -594,7 +597,7 @@ func (s *Server) routes() *http.ServeMux {
 
 	// Mise à jour intégrée (M10)
 	mux.HandleFunc("GET /app/updater/check", s.requireAuth(s.pageUpdaterCheck))
-	mux.HandleFunc("POST /app/updater/install", s.requireAuth(s.pageUpdaterInstall))
+	mux.HandleFunc("POST /app/updater/install", s.requireAuth(s.exigerAD("admin", s.pageUpdaterInstall)))
 
 	// Progression / annulation des opérations de masse (A12)
 	mux.HandleFunc("GET /app/progress", s.requireAuthSession(s.pageProgress))
@@ -681,20 +684,20 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /app/backup/restore", s.requireAuthSession(s.backupRestore))
 
 	// Coffre-fort local des mots de passe
-	mux.HandleFunc("GET /app/vault", s.requireAuthSession(s.pageVault))
-	mux.HandleFunc("POST /app/vault/rechercher", s.requireAuthSession(s.vaultRechercher))
-	mux.HandleFunc("POST /app/vault/supprimer", s.requireAuthSession(s.vaultSupprimer))
-	mux.HandleFunc("POST /app/vault/purger", s.requireAuthSession(s.vaultPurger))
+	mux.HandleFunc("GET /app/vault", s.requireAuthSession(s.exiger("reset_password", s.pageVault)))
+	mux.HandleFunc("POST /app/vault/rechercher", s.requireAuthSession(s.exiger("reset_password", s.vaultRechercher)))
+	mux.HandleFunc("POST /app/vault/supprimer", s.requireAuthSession(s.exiger("admin", s.vaultSupprimer)))
+	mux.HandleFunc("POST /app/vault/purger", s.requireAuthSession(s.exiger("admin", s.vaultPurger)))
 
 	// Multisite / multi-domaine (M25)
-	mux.HandleFunc("GET /app/multisite", s.requireAuthSession(s.pageMultisite))
-	mux.HandleFunc("POST /app/multisite/ajouter", s.requireAuthSession(s.multisiteAjouter))
-	mux.HandleFunc("POST /app/multisite/supprimer", s.requireAuthSession(s.multisiteSupprimer))
+	mux.HandleFunc("GET /app/multisite", s.requireAuthSession(s.exiger("admin", s.pageMultisite)))
+	mux.HandleFunc("POST /app/multisite/ajouter", s.requireAuthSession(s.exiger("admin", s.multisiteAjouter)))
+	mux.HandleFunc("POST /app/multisite/supprimer", s.requireAuthSession(s.exiger("admin", s.multisiteSupprimer)))
 
 	// RBAC — délégation d'administration (M26)
-	mux.HandleFunc("GET /app/rbac", s.requireAuthSession(s.pageRBAC))
-	mux.HandleFunc("POST /app/rbac/ajouter", s.requireAuthSession(s.rbacAjouter))
-	mux.HandleFunc("POST /app/rbac/supprimer", s.requireAuthSession(s.rbacSupprimer))
+	mux.HandleFunc("GET /app/rbac", s.requireAuthSession(s.exiger("admin", s.pageRBAC)))
+	mux.HandleFunc("POST /app/rbac/ajouter", s.requireAuthSession(s.exiger("admin", s.rbacAjouter)))
+	mux.HandleFunc("POST /app/rbac/supprimer", s.requireAuthSession(s.exiger("admin", s.rbacSupprimer)))
 
 	// Étiquettes avancées (M24)
 	mux.HandleFunc("GET /app/label", s.requireAuthSession(s.pageLabel))
@@ -720,17 +723,17 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /app/portal/refuser", s.requireAuthSession(s.portailRefuser))
 	mux.HandleFunc("GET /app/portal/etat", s.requireAuthSession(s.portailEtat))
 
-	mux.HandleFunc("GET /app/api", s.requireAuthSession(s.pageAPI))
-	mux.HandleFunc("POST /app/api/config", s.requireAuthSession(s.apiConfigForm))
-	mux.HandleFunc("POST /app/api/demarrer", s.requireAuthSession(s.apiDemarrer))
-	mux.HandleFunc("POST /app/api/arreter", s.requireAuthSession(s.apiArreter))
-	mux.HandleFunc("GET /app/api/etat", s.requireAuthSession(s.apiEtat))
-	mux.HandleFunc("POST /app/api/cles/creer", s.requireAuthSession(s.apiCreerCle))
-	mux.HandleFunc("POST /app/api/cles/revoquer", s.requireAuthSession(s.apiRevoquerCle))
-	mux.HandleFunc("POST /app/api/cles/supprimer", s.requireAuthSession(s.apiSupprimerCle))
-	mux.HandleFunc("POST /app/api/webhooks/ajouter", s.requireAuthSession(s.apiAjouterWebhook))
-	mux.HandleFunc("POST /app/api/webhooks/supprimer", s.requireAuthSession(s.apiSupprimerWebhook))
-	mux.HandleFunc("POST /app/api/webhooks/tester", s.requireAuthSession(s.apiTesterWebhook))
+	mux.HandleFunc("GET /app/api", s.requireAuthSession(s.exiger("admin", s.pageAPI)))
+	mux.HandleFunc("POST /app/api/config", s.requireAuthSession(s.exiger("admin", s.apiConfigForm)))
+	mux.HandleFunc("POST /app/api/demarrer", s.requireAuthSession(s.exiger("admin", s.apiDemarrer)))
+	mux.HandleFunc("POST /app/api/arreter", s.requireAuthSession(s.exiger("admin", s.apiArreter)))
+	mux.HandleFunc("GET /app/api/etat", s.requireAuthSession(s.exiger("admin", s.apiEtat)))
+	mux.HandleFunc("POST /app/api/cles/creer", s.requireAuthSession(s.exiger("admin", s.apiCreerCle)))
+	mux.HandleFunc("POST /app/api/cles/revoquer", s.requireAuthSession(s.exiger("admin", s.apiRevoquerCle)))
+	mux.HandleFunc("POST /app/api/cles/supprimer", s.requireAuthSession(s.exiger("admin", s.apiSupprimerCle)))
+	mux.HandleFunc("POST /app/api/webhooks/ajouter", s.requireAuthSession(s.exiger("admin", s.apiAjouterWebhook)))
+	mux.HandleFunc("POST /app/api/webhooks/supprimer", s.requireAuthSession(s.exiger("admin", s.apiSupprimerWebhook)))
+	mux.HandleFunc("POST /app/api/webhooks/tester", s.requireAuthSession(s.exiger("admin", s.apiTesterWebhook)))
 
 	// Assistant IA (M29)
 	mux.HandleFunc("GET /app/assistant", s.requireAuthSession(s.pageAssistant))
@@ -741,12 +744,12 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /app/assistant/journal", s.requireAuthSession(s.assistantJournal))
 
 	// Conformité & sécurité (M30)
-	mux.HandleFunc("GET /app/compliance", s.requireAuthSession(s.pageCompliance))
-	mux.HandleFunc("POST /app/compliance/config", s.requireAuthSession(s.complianceConfigForm))
-	mux.HandleFunc("POST /app/compliance/mfa/status", s.requireAuthSession(s.complianceMFAStatus))
-	mux.HandleFunc("POST /app/compliance/mfa/init", s.requireAuthSession(s.complianceMFAInit))
-	mux.HandleFunc("POST /app/compliance/rgpd", s.requireAuthSession(s.complianceRGPD))
-	mux.HandleFunc("POST /app/compliance/pso", s.requireAuthSession(s.compliancePSO))
+	mux.HandleFunc("GET /app/compliance", s.requireAuthSession(s.exiger("admin", s.pageCompliance)))
+	mux.HandleFunc("POST /app/compliance/config", s.requireAuthSession(s.exiger("admin", s.complianceConfigForm)))
+	mux.HandleFunc("POST /app/compliance/mfa/status", s.requireAuthSession(s.exiger("admin", s.complianceMFAStatus)))
+	mux.HandleFunc("POST /app/compliance/mfa/init", s.requireAuthSession(s.exiger("admin", s.complianceMFAInit)))
+	mux.HandleFunc("POST /app/compliance/rgpd", s.requireAuthSession(s.exiger("admin", s.complianceRGPD)))
+	mux.HandleFunc("POST /app/compliance/pso", s.requireAuthSession(s.exiger("admin", s.compliancePSO)))
 
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.FS(mustSub("static")))))
 	return mux
@@ -1117,6 +1120,8 @@ func (s *Server) getPool(sess *session) (*ad.Pool, error) {
 	if err != nil {
 		return nil, err
 	}
+	utilisateur, domaine := sess.Utilisateur, sess.Domaine
+	pool.SetPolicyProvider(func() ad.Policy { return s.politiquePour(utilisateur, domaine) })
 	s.adPools[poolKey] = pool
 	return pool, nil
 }
@@ -1304,7 +1309,6 @@ func (s *Server) requireAuth(handler func(w http.ResponseWriter, r *http.Request
 			s.erreur(w, Tr(s.langue(r), "erreur.connexion_ad")+": "+err.Error())
 			return
 		}
-
 		handler(w, r, sess, pool)
 	}
 }
@@ -4313,12 +4317,14 @@ func (s *Server) pageRBAC(w http.ResponseWriter, r *http.Request, sess *session)
 }
 
 // rbacAjouter enregistre un nouveau délégué.
-func (s *Server) rbacAjouter(w http.ResponseWriter, r *http.Request, _ *session) {
+func (s *Server) rbacAjouter(w http.ResponseWriter, r *http.Request, sess *session) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
 		return
 	}
 	langue := s.langue(r)
+	s.delegationsMu.Lock()
+	defer s.delegationsMu.Unlock()
 	grants, err := rbac.ChargerGrants(s.cheminDelegations())
 	if err != nil {
 		s.rbacMessage(w, langue, err.Error(), true)
@@ -4338,6 +4344,10 @@ func (s *Server) rbacAjouter(w http.ResponseWriter, r *http.Request, _ *session)
 		return
 	}
 	grants = append(grants, grant)
+	if !s.garderAccesAdmin(sess, grants) {
+		s.rbacMessage(w, langue, Tr(langue, "rbac.perte_admin"), true)
+		return
+	}
 	if err := rbac.SauvegarderGrants(grants, s.cheminDelegations()); err != nil {
 		s.rbacMessage(w, langue, err.Error(), true)
 		return
@@ -4351,7 +4361,7 @@ func (s *Server) rbacAjouter(w http.ResponseWriter, r *http.Request, _ *session)
 }
 
 // rbacSupprimer retire un délégué.
-func (s *Server) rbacSupprimer(w http.ResponseWriter, r *http.Request, _ *session) {
+func (s *Server) rbacSupprimer(w http.ResponseWriter, r *http.Request, sess *session) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
 		return
@@ -4362,6 +4372,8 @@ func (s *Server) rbacSupprimer(w http.ResponseWriter, r *http.Request, _ *sessio
 		s.rbacMessage(w, langue, Tr(langue, "rbac.id_obligatoire"), true)
 		return
 	}
+	s.delegationsMu.Lock()
+	defer s.delegationsMu.Unlock()
 	grants, err := rbac.ChargerGrants(s.cheminDelegations())
 	if err != nil {
 		s.rbacMessage(w, langue, err.Error(), true)
@@ -4378,6 +4390,10 @@ func (s *Server) rbacSupprimer(w http.ResponseWriter, r *http.Request, _ *sessio
 	}
 	if !supprime {
 		s.rbacMessage(w, langue, Tr(langue, "rbac.introuvable"), true)
+		return
+	}
+	if !s.garderAccesAdmin(sess, restants) {
+		s.rbacMessage(w, langue, Tr(langue, "rbac.perte_admin"), true)
 		return
 	}
 	if err := rbac.SauvegarderGrants(restants, s.cheminDelegations()); err != nil {
