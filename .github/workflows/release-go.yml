@@ -21,11 +21,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - goos: linux   goarch: amd64
-          - goos: linux   goarch: arm64
-          - goos: windows goarch: amd64
-          - goos: darwin  goarch: amd64
-          - goos: darwin  goarch: arm64
+          - { goos: linux, goarch: amd64 }
+          - { goos: linux, goarch: arm64 }
+          - { goos: windows, goarch: amd64 }
+          - { goos: darwin, goarch: amd64 }
+          - { goos: darwin, goarch: arm64 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -100,8 +100,10 @@ jobs:
         shell: pwsh
         run: |
           # WebView2 est présent sur Windows 10/11 (runner) ; mingw-w64 est disponible pour cgo.
-          go build -trimpath -ldflags="-s -w -X main.version=${{ steps.version.outputs.version }}" `
-            -o "dist\${env:APP_NAME}.exe" `
+          # -H windowsgui: no console window behind the app. The installer
+          # script reads bin\edusync-ad.exe and writes dist\EduSyncAD-Setup.exe.
+          go build -trimpath -ldflags="-s -w -H windowsgui -X main.version=${{ steps.version.outputs.version }}" `
+            -o "bin\${env:APP_NAME}.exe" `
             ./cmd/edusync-ad
 
       - name: Construire l'installeur Inno Setup
@@ -113,16 +115,16 @@ jobs:
       - name: Calculer le hash SHA-256 (Setup.exe)
         shell: pwsh
         run: |
-          (Get-FileHash EduSyncAD-Setup.exe -Algorithm SHA256).Hash.ToLower() | Set-Content -NoNewline EduSyncAD-Setup.exe.sha256
+          (Get-FileHash dist\EduSyncAD-Setup.exe -Algorithm SHA256).Hash.ToLower() | Set-Content -NoNewline dist\EduSyncAD-Setup.exe.sha256
 
       - uses: actions/upload-artifact@v4
         with:
           name: windows-desktop
           path: |
-            EduSyncAD-Setup.exe
-            EduSyncAD-Setup.exe.sha256
+            dist/EduSyncAD-Setup.exe
+            dist/EduSyncAD-Setup.exe.sha256
 
-  # ─── Build Desktop Linux (AppImage + tar.gz) ──────────────────────────
+  # ─── Build Desktop Linux (tar.gz) ─────────────────────────────────────
   build-linux-desktop:
     name: Desktop Linux
     runs-on: ubuntu-latest
@@ -142,10 +144,11 @@ jobs:
         run: |
           echo "version=${GITHUB_REF_NAME#v}" >> $GITHUB_OUTPUT
 
-      - name: Installer les dépendances système (WebKitGTK pour Wails)
+      - name: Installer les dépendances système (GTK 4 / WebKitGTK 6.0 pour Wails)
         run: |
           sudo apt-get update -y
-          sudo apt-get install -y libwebkit2gtk-4.1-dev
+          # Wails v3 builds against GTK 4 + WebKitGTK 6.0 unless -tags gtk3 is set.
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev libx11-dev
 
       - name: Compiler l'application desktop (Wails v3 / go build)
         run: |
@@ -171,42 +174,12 @@ jobs:
         run: |
           sha256sum dist/${APP_NAME}-linux-amd64.tar.gz | cut -d ' ' -f1 > dist/${APP_NAME}-linux-amd64.tar.gz.sha256
 
-      - name: Construire l'AppImage Linux
-        run: |
-          # AppImage nécessite AppImageTool et le runtime WebKitGTK bundlé.
-          # Pour simplifier l'alpha, on produit un AppImage minimal regroupant le binaire.
-          sudo apt-get install -y appimagetool || true
-          if command -v appimagetool >/dev/null 2>&1; then
-            mkdir -p dist/AppDir/usr/bin
-            cp dist/${APP_NAME} dist/AppDir/usr/bin/
-            cat > dist/AppDir/usr/share/applications/${APP_NAME}.desktop <<EOF
-            [Desktop Entry]
-            Name=EduSync AD
-            Exec=${APP_NAME}
-            Icon=edusync-ad
-            Type=Application
-            Categories=Office;System;
-            EOF
-            cd dist/AppDir
-            appimagetool . ../${APP_NAME}-linux.AppImage
-            cd ../..
-          else
-            echo "appimagetool indisponible : AppImage ignoré (tar.gz produit quand même)"
-          fi
-
-      - name: Calculer le hash SHA-256 (AppImage)
-        if: success()
-        run: |
-          sha256sum dist/${APP_NAME}-linux.AppImage | cut -d ' ' -f1 > dist/${APP_NAME}-linux.AppImage.sha256
-
       - uses: actions/upload-artifact@v4
         with:
           name: linux-desktop
           path: |
             dist/${APP_NAME}-linux-amd64.tar.gz
             dist/${APP_NAME}-linux-amd64.tar.gz.sha256
-            dist/${APP_NAME}-linux.AppImage
-            dist/${APP_NAME}-linux.AppImage.sha256
 
   # ─── Publier la Release GitHub (pré-release) ──────────────────────────
   release:
@@ -229,61 +202,46 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Extraire le changelog alpha
+      - name: Write the release notes
         run: |
           {
-            echo "## EduSync AD ${{ github.ref_name }} — Alpha 1"
-            echo ""
-            echo "Première version alpha de la réécriture Go/Wails d'EduSync-AD."
-            echo ""
-            echo "### Périmètre couvert (Core M1 → M11)"
-            echo ""
-            echo "- M1 : Création de comptes / Arrivées (import CSV, simulation, exécution)"
-            echo "- M2 : Migration / Restructuration (déplacement OU, groupes auto)"
-            echo "- M3 : Gestion des départs (désactivation, archivage, purge planifiée)"
-            echo "- M4 : Réinitialisation MDP (par OU, groupe, CSV, politiques élèves/personnels)"
-            echo "- M5 : Explorateur AD (arborescence, recherche unifiée)"
-            echo "- M6 : Export CSV et PDF étiquettes (Avery L7160/L7163)"
-            echo "- M7 : Journal d'actions (filtres, append-only SQLite)"
-            echo "- M8 : Paramètres globaux (comptes, mots de passe, apparence)"
-            echo "- M9 : Connexion LDAPS/LDAP (repli 389 + avertissement de sécurité)"
-            echo "- M11 : Mode simulation (Validate → Simulate → Execute → Audit)"
-            echo ""
-            echo "### Limites connues"
-            echo ""
-            echo "- M10 (mise à jour intégrée) sera livrée avec la prochaine itération alpha."
-            echo "- L'onglet Délégation (RBAC, M26) arrive avec les modules avancés."
-            echo "- Logiciel en cours de migration : la version Python 1.17.1 reste la version de production."
-            echo ""
-            echo "### Installation"
-            echo "- Windows : \`EduSyncAD-Setup.exe\` (Inno Setup, désinstallation propre)"
-            echo "- Linux : \`EduSyncAD-linux.AppImage\` (\`chmod +x && ./EduSyncAD-linux.AppImage\`) ou \`.tar.gz\`"
-            echo ""
-            echo "### Vérification d'intégrité"
-            echo "Les fichiers \`.sha256\` permettent de vérifier chaque artefact."
-            echo ""
-            echo "### Téléchargements"
-            echo ""
-            echo "| Plateforme | Fichier |"
-            echo "|---|---|"
-            echo "| Windows 10/11 | \`EduSyncAD-Setup.exe\` |"
-            echo "| Linux | \`EduSyncAD-linux.AppImage\` |"
-            echo "| Linux | \`edusync-ad-linux-amd64.tar.gz\` |"
-            echo "| CLI (multiplateforme) | 5 binaires \`edusync-cli-<os>-<arch>\` |"
+            echo '## EduSync AD ${{ github.ref_name }} (alpha)'
+            echo ''
+            echo 'Alpha of the Go/Wails rewrite of EduSync-AD. The Python 1.x version remains the production version.'
+            echo ''
+            echo '### Scope'
+            echo '- Core M1 → M11: arrivals, migration, departures, passwords, AD explorer, exports, action log, settings, LDAPS connection, updates, simulation.'
+            echo '- Advanced modules M12 → M30 and backup/restore (M32), all reachable from the app menu.'
+            echo '- Taking over the Python version'"'"'s data: `edusync-cli migrate --from-python --dry-run`, then without `--dry-run`.'
+            echo ''
+            echo '### Known limitations'
+            echo '- M31 (DFS / IIS / WebDAV / FTP) is not available.'
+            echo '- Testing against a real Active Directory is in progress: start in simulation mode.'
+            echo '- No role checks (RBAC) on the UI pages yet.'
+            echo '- No Linux AppImage yet: `.tar.gz` archive (requires GTK 4 and WebKitGTK 6.0).'
+            echo ''
+            echo '### Downloads'
+            echo '| Platform | File |'
+            echo '|---|---|'
+            echo '| Windows 10/11 | `EduSyncAD-Setup.exe` |'
+            echo '| Linux x86_64 | `edusync-ad-linux-amd64.tar.gz` |'
+            echo '| CLI | `edusync-cli-<os>-<arch>` (Linux, Windows, macOS) |'
+            echo ''
+            echo 'Each file has a `.sha256` checksum.'
+            echo ''
           } > release_notes.md
 
       - name: Créer la Release GitHub (pré-release)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          name: "EduSync AD ${{ github.ref_name }} (Alpha 1)"
+          name: "EduSync AD ${{ github.ref_name }} (alpha)"
           body_path: release_notes.md
           draft: false
           prerelease: true
           files: |
             dist/EduSyncAD-Setup.exe
             dist/EduSyncAD-Setup.exe.sha256
-            dist/EduSyncAD-linux.AppImage
-            dist/EduSyncAD-linux.AppImage.sha256
             dist/edusync-ad-linux-amd64.tar.gz
             dist/edusync-ad-linux-amd64.tar.gz.sha256
+            dist/edusync-cli-*
