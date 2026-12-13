@@ -70,6 +70,10 @@ func (c *Config) Validate() error {
 	if c.AuthMethod == "" {
 		c.AuthMethod = AuthSimple
 	}
+	if c.AuthMethod == AuthSimple && c.BindDN != "" {
+		// An AD refuses a bare account name in a simple bind.
+		c.BindDN = FormatBindUser(c.Domain, c.BindDN)
+	}
 	if c.Timeout == 0 {
 		c.Timeout = 10 * time.Second
 	}
@@ -530,4 +534,16 @@ var readFile = os.ReadFile
 // SetReadFile permet d'injecter une fonction de lecture pour les tests.
 func SetReadFile(f func(string) ([]byte, error)) {
 	readFile = f
+}
+
+// FormatBindUser turns the account typed at sign-in into a name an AD accepts
+// for a simple bind: a bare account name becomes a UPN (user@domain), while
+// a UPN, a DOMAIN\user form or a full DN is kept as is. Same rule as
+// format_bind_user in the Python version (src/edusync_ad/core/ad/connection.py),
+// which did not know about DNs.
+func FormatBindUser(domain, username string) string {
+	if strings.ContainsAny(username, `@\=`) {
+		return username
+	}
+	return username + "@" + domain
 }

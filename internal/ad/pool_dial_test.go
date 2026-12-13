@@ -117,3 +117,30 @@ func TestNewPoolBindsOverLDAPS(t *testing.T) {
 		}
 	}
 }
+
+// Same rule as format_bind_user in src/edusync_ad/core/ad/connection.py: a
+// bare account name is not accepted by an AD simple bind.
+func TestFormatBindUser(t *testing.T) {
+	cas := map[string]string{
+		"Administrator":                         "Administrator@EDUSYNC.LOCAL",
+		"admin@edusync.local":                   "admin@edusync.local",
+		`EDUSYNC\admin`:                         `EDUSYNC\admin`,
+		"CN=svc,OU=Comptes,DC=EDUSYNC,DC=LOCAL": "CN=svc,OU=Comptes,DC=EDUSYNC,DC=LOCAL",
+	}
+	for saisi, attendu := range cas {
+		if got := FormatBindUser("EDUSYNC.LOCAL", saisi); got != attendu {
+			t.Errorf("FormatBindUser(%q) = %q, want %q", saisi, got, attendu)
+		}
+	}
+}
+
+func TestValidateFormatsSimpleBindUser(t *testing.T) {
+	cfg := testConfigSimple()
+	cfg.BindDN = "Administrator"
+	if err := cfg.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.BindDN != "Administrator@EDUSYNC.LOCAL" {
+		t.Errorf("BindDN = %q, want Administrator@EDUSYNC.LOCAL", cfg.BindDN)
+	}
+}
