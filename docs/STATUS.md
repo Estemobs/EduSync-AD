@@ -1,6 +1,6 @@
 # Status — EduSync AD (Go migration)
 
-> **Updated: 5 December 2026**, checked against the code (routes in
+> **Updated: 13 December 2026**, checked against the code (routes in
 > `internal/ui/server.go`, templates in `web/templates/`, commands in
 > `cmd/edusync-cli/`).
 >
@@ -9,7 +9,9 @@
 >   on a real AD": the AD test campaign is still to do (priority 3).
 > - 5/12: M32 backup/restore delivered (backend fixes, CLI, UI with restores
 >   applied at the next start) and `edusync-cli migrate --from-python`.
-> - Left: **M31** (see below) and the first **Go release** (alpha 1).
+> - 13/12: **M31 is out of scope** (product decision: the Python version only
+>   had a stub, so there is nothing to port).
+> - Left: the first **Go release** (alpha 1).
 
 ---
 
@@ -19,7 +21,7 @@
 |-----------|-----------------------------|------------------------|
 | **Core v1.x (M1-M11)** | ✅ Deployed (1.17.1) | ✅ Wired (UI + backend), to validate on a real AD |
 | **Advanced modules (M12-M24)** | ✅ Deployed | ✅ Backend + CLI + UI pages |
-| **v4.0 modules (M25-M32)** | 🚧 M32 in progress | ✅ M25-M30, M32 · ⬜ M31 |
+| **v4.0 modules (M25-M32)** | 🚧 M32 in progress | ✅ M25-M30, M32 · ➖ M31 out of scope |
 | **Foundations (T0-T2)** | ✅ Delivered | ✅ Config, crypto, models, audit, AD pool, CLI, Wails UI, AD cache |
 
 ---
@@ -64,7 +66,7 @@ labels (M24).
 | M28 REST API + webhooks | ✅ | ✅ Backend + CLI + UI |
 | M29 AI assistant | ✅ | ✅ Backend + CLI + UI |
 | M30 Compliance & security | ✅ | ✅ Backend + CLI + UI |
-| M31 DFS/IIS/WebDAV/FTP | ⚠️ Skeleton only (`core/dfs/topology.py` returns fixed values, `TODO`s) | ⬜ Missing |
+| M31 DFS/IIS/WebDAV/FTP | ⚠️ Skeleton only (`core/dfs/topology.py` returns fixed values, `TODO`s) | ➖ Out of scope |
 | M32 Backup/restore | 🚧 In progress | ✅ Backend + CLI + UI (`/app/backup`) |
 
 M31 is marked ✅ in the Python roadmap, but the Python code is a stub: there
@@ -95,7 +97,7 @@ is no behaviour to port for parity. Building it is a product decision.
 |-----------|--------|----------------|
 | `gofmt -l cmd internal web` | Empty | ✅ Empty |
 | `go vet ./...` | Green | ✅ Green |
-| `go test ./...` | Green | ✅ Green (5/12) |
+| `go test ./...` | Green | ✅ Green (13/12) |
 | CLI cross-build | 5 targets | ✅ 5 targets in one command |
 | CLI size | 8-12 MB | ✅ 9.5 MB |
 | Desktop size | < 15 MB | ⚠️ 17.2 MB (P2 optimisation) |
@@ -106,7 +108,7 @@ is no behaviour to port for parity. Building it is a product decision.
 ## Next steps
 
 1. Go alpha 1 (Windows Setup.exe + Linux tar.gz), then the Samba AD test campaign.
-2. M31 (DFS/IIS/WebDAV/FTP), if confirmed in scope.
+2. ~~M31 (DFS/IIS/WebDAV/FTP)~~: dropped from scope on 13/12.
 
 ---
 
