@@ -144,3 +144,14 @@ func TestValidateFormatsSimpleBindUser(t *testing.T) {
 		t.Errorf("BindDN = %q, want Administrator@EDUSYNC.LOCAL", cfg.BindDN)
 	}
 }
+
+func TestValidateFormatsNTLMBindUser(t *testing.T) {
+	cfg := testConfigSimple()
+	cfg.AuthMethod, cfg.BindDN = AuthNTLM, "Administrator"
+	if err := cfg.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.BindDN != "Administrator@EDUSYNC.LOCAL" {
+		t.Errorf("BindDN = %q, want Administrator@EDUSYNC.LOCAL", cfg.BindDN)
+	}
+}

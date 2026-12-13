@@ -432,6 +432,13 @@ func (p *Pool) UserSetPassword(ctx context.Context, dn, oldPwd, newPwd string) e
 	}
 	defer p.Put(conn)
 
+	// Without the old password this is an administrator reset.
+	if oldPwd == "" {
+		if err := setUnicodePwd(conn, dn, newPwd); err != nil {
+			return fmt.Errorf("ad: changement mot de passe %s: %w", dn, err)
+		}
+		return nil
+	}
 	// A user changing their own password: delete the old value and add the
 	// new one in the same request, as AD requires.
 	req := ldap.NewModifyRequest(dn, nil)

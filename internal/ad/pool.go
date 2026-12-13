@@ -70,8 +70,9 @@ func (c *Config) Validate() error {
 	if c.AuthMethod == "" {
 		c.AuthMethod = AuthSimple
 	}
-	if c.AuthMethod == AuthSimple && c.BindDN != "" {
-		// An AD refuses a bare account name in a simple bind.
+	if (c.AuthMethod == AuthSimple || c.AuthMethod == AuthNTLM) && c.BindDN != "" {
+		// An AD refuses a bare account name in a simple bind (the NTLM
+		// method also binds with a simple bind, see dial).
 		c.BindDN = FormatBindUser(c.Domain, c.BindDN)
 	}
 	if c.Timeout == 0 {
