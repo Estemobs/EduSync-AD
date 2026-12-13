@@ -1653,6 +1653,21 @@ func (s *Server) usersExecute(w http.ResponseWriter, r *http.Request, sess *sess
 	forcerMdp := r.FormValue("forcer_mdp") == "1"
 	_ = r.FormValue("skip_ad") // lu pour compatibilité future
 
+	// Only the rows left ticked in the simulation table are executed.
+	sel, err := lignesSelectionnees(r, len(sessionData.DerniereSimulation))
+	if err != nil {
+		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
+		return
+	}
+	erreursLignes := make([]string, len(sessionData.DerniereSimulation))
+	for i, gu := range sessionData.DerniereSimulation {
+		erreursLignes[i] = gu.Erreur
+	}
+	if aucuneLigneValide(erreursLignes, sel) {
+		s.erreur(w, Tr(s.langue(r), "simulation.aucune_ligne"))
+		return
+	}
+
 	// Créer une opération de suivi avec contexte annulable (A12).
 	opID, opCtx := s.nouvelOperation("users")
 	total := len(sessionData.DerniereSimulation)
@@ -1677,6 +1692,9 @@ func (s *Server) usersExecute(w http.ResponseWriter, r *http.Request, sess *sess
 				Statut: "echec", Detail: gu.Erreur,
 			})
 			echecs++
+			continue
+		}
+		if !sel[i] {
 			continue
 		}
 
@@ -1979,15 +1997,50 @@ func (s *Server) passwordExecute(w http.ResponseWriter, r *http.Request, sess *s
 		return
 	}
 
-	// Rejouer avec DryRun = false
+	// Only the rows left ticked in the simulation table are executed.
+	sim := sessionData.DerniereSimPassword
+	sel, err := lignesSelectionnees(r, len(sim))
+	if err != nil {
+		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
+		return
+	}
+	erreursLignes := make([]string, len(sim))
+	for i, res := range sim {
+		erreursLignes[i] = res.Error
+	}
+	if aucuneLigneValide(erreursLignes, sel) {
+		s.erreur(w, Tr(s.langue(r), "simulation.aucune_ligne"))
+		return
+	}
+
+	// Reset exactly the accounts shown in the simulation, one by one, instead
+	// of resolving the OU, group or CSV target again (it may have changed, and
+	// a CSV run has no OU or group to replay).
 	params := sessionData.DerniereSimPasswordParams
 	params.DryRun = false
 	params.ForceChange = forceChange
+	params.OU, params.GroupDN = "", ""
 
-	results, err := pool.PasswordResetBulk(r.Context(), params)
-	if err != nil {
-		s.erreur(w, Tr(s.langue(r), "erreur.connexion_ad")+": "+err.Error())
-		return
+	var results []ad.PasswordResetResult
+	for i, simRes := range sim {
+		if simRes.Error != "" {
+			results = append(results, simRes)
+			continue
+		}
+		if !sel[i] {
+			continue
+		}
+		single := params
+		single.TargetDN = simRes.UserDN
+		res, err := pool.PasswordResetBulk(r.Context(), single)
+		if err != nil {
+			results = append(results, ad.PasswordResetResult{
+				UserDN: simRes.UserDN, SAMAccountName: simRes.SAMAccountName,
+				DisplayName: simRes.DisplayName, Error: err.Error(),
+			})
+			continue
+		}
+		results = append(results, res...)
 	}
 
 	var resultLines []MigrationExecLine
@@ -2191,8 +2244,23 @@ func (s *Server) migrationSimulate(w http.ResponseWriter, r *http.Request, sess 
 		return
 	}
 
-	plan := sessionData.DernierPlanMigration
-	_, err := pool.MigrationSimulate(r.Context(), plan)
+	// Only the rows left ticked in the plan go on to the simulation; the
+	// filtered plan replaces the stored one so execute works on the same rows.
+	sel, err := lignesSelectionnees(r, len(sessionData.DernierPlanMigration.Rows))
+	if err != nil {
+		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
+		return
+	}
+	plan := filtrerPlanMigration(sessionData.DernierPlanMigration, sel)
+	if plan.WillMove+plan.WillSkip == 0 {
+		s.erreur(w, Tr(s.langue(r), "simulation.aucune_ligne"))
+		return
+	}
+	s.mu.Lock()
+	sessionData.DernierPlanMigration = plan
+	s.mu.Unlock()
+
+	_, err = pool.MigrationSimulate(r.Context(), plan)
 	if err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.connexion_ad")+": "+err.Error())
 		return
@@ -2247,8 +2315,18 @@ func (s *Server) migrationExecute(w http.ResponseWriter, r *http.Request, sess *
 		return
 	}
 
-	plan := sessionData.DernierPlanMigration
-	err := pool.MigrationExecute(r.Context(), plan)
+	// Only the rows left ticked in the simulation table are executed.
+	sel, err := lignesSelectionnees(r, len(sessionData.DernierPlanMigration.Rows))
+	if err != nil {
+		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
+		return
+	}
+	plan := filtrerPlanMigration(sessionData.DernierPlanMigration, sel)
+	if plan.WillMove+plan.WillSkip == 0 {
+		s.erreur(w, Tr(s.langue(r), "simulation.aucune_ligne"))
+		return
+	}
+	err = pool.MigrationExecute(r.Context(), plan)
 	if err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.connexion_ad")+": "+err.Error())
 		return
