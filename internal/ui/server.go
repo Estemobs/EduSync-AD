@@ -376,7 +376,11 @@ type session struct {
 	DerniereSimPassword       []ad.PasswordResetResult
 	DerniereSimPasswordParams ad.PasswordResetParams
 	DernierPlanMigration      *ad.MigrationPlan
-	CreeLe                    time.Time
+	// PlanMigrationSimule is the plan restricted to the rows ticked on the
+	// plan page; execute works on it. DernierPlanMigration stays whole so the
+	// plan page indices keep matching if the user simulates again.
+	PlanMigrationSimule *ad.MigrationPlan
+	CreeLe              time.Time
 }
 
 // Server implémente http.Handler.
@@ -2030,6 +2034,16 @@ func (s *Server) passwordExecute(w http.ResponseWriter, r *http.Request, sess *s
 		if !sel[i] {
 			continue
 		}
+		if r.Context().Err() != nil {
+			break // client gone: stop instead of resetting the remaining rows
+		}
+		if simRes.UserDN == "" {
+			// Never call PasswordResetBulk without a target: with no DN, OU
+			// or group it would reset every account under the base DN.
+			simRes.Error = "no account DN in the simulation"
+			results = append(results, simRes)
+			continue
+		}
 		single := params
 		single.TargetDN = simRes.UserDN
 		res, err := pool.PasswordResetBulk(r.Context(), single)
@@ -2257,7 +2271,7 @@ func (s *Server) migrationSimulate(w http.ResponseWriter, r *http.Request, sess 
 		return
 	}
 	s.mu.Lock()
-	sessionData.DernierPlanMigration = plan
+	sessionData.PlanMigrationSimule = plan
 	s.mu.Unlock()
 
 	_, err = pool.MigrationSimulate(r.Context(), plan)
@@ -2310,18 +2324,18 @@ func (s *Server) migrationExecute(w http.ResponseWriter, r *http.Request, sess *
 	sessionData, ok := s.sessions[sid]
 	s.mu.Unlock()
 
-	if !ok || sessionData.DernierPlanMigration == nil {
+	if !ok || sessionData.PlanMigrationSimule == nil {
 		s.erreur(w, Tr(s.langue(r), "migration.aucune_plan"))
 		return
 	}
 
 	// Only the rows left ticked in the simulation table are executed.
-	sel, err := lignesSelectionnees(r, len(sessionData.DernierPlanMigration.Rows))
+	sel, err := lignesSelectionnees(r, len(sessionData.PlanMigrationSimule.Rows))
 	if err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
 		return
 	}
-	plan := filtrerPlanMigration(sessionData.DernierPlanMigration, sel)
+	plan := filtrerPlanMigration(sessionData.PlanMigrationSimule, sel)
 	if plan.WillMove+plan.WillSkip == 0 {
 		s.erreur(w, Tr(s.langue(r), "simulation.aucune_ligne"))
 		return
@@ -2395,6 +2409,7 @@ func (s *Server) migrationExecute(w http.ResponseWriter, r *http.Request, sess *
 	s.mu.Lock()
 	if sessionData, ok := s.sessions[sid]; ok {
 		sessionData.DernierPlanMigration = nil
+		sessionData.PlanMigrationSimule = nil
 		s.sessions[sid] = sessionData
 	}
 	s.mu.Unlock()

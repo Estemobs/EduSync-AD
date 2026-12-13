@@ -42,7 +42,8 @@
               {{if not $u.Erreur}}
               <input type="checkbox" name="lignes" value="{{$idx}}" checked
                      class="rounded border-slate-300"
-                     form="execute-form">
+                     form="execute-form"
+                     onchange="document.getElementById('select-all').checked = [...document.querySelectorAll('input[name=lignes][form=execute-form]')].every(c => c.checked)">
               {{else}}
               <span class="text-slate-400">—</span>
               {{end}}

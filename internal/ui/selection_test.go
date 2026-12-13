@@ -29,7 +29,7 @@ func TestLignesSelectionnees(t *testing.T) {
 		attendu []bool
 		erreur  bool
 	}{
-		{"no marker keeps every row (legacy client)", url.Values{}, []bool{true, true, true}, false},
+		{"no marker is refused", url.Values{champLignes: {"0"}}, nil, true},
 		{"marker with ticked rows", url.Values{champSelection: {"1"}, champLignes: {"0", "2"}}, []bool{true, false, true}, false},
 		{"marker with nothing ticked", url.Values{champSelection: {"1"}}, []bool{false, false, false}, false},
 		{"index out of range", url.Values{champSelection: {"1"}, champLignes: {"3"}}, nil, true},

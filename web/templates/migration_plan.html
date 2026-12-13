@@ -40,7 +40,8 @@
               {{if not $row.Erreur}}
               <input type="checkbox" name="lignes" value="{{$idx}}" checked
                      class="rounded border-slate-300"
-                     form="migration-simulate-form">
+                     form="migration-simulate-form"
+                     onchange="document.getElementById('select-all').checked = [...document.querySelectorAll('input[name=lignes][form=migration-simulate-form]')].every(c => c.checked)">
               {{else}}
               <span class="text-slate-400">—</span>
               {{end}}

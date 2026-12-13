@@ -10,7 +10,8 @@ import (
 
 const (
 	// champSelection marks a form that carries the row selection of a
-	// simulation table. Without it every row is kept (legacy clients).
+	// simulation table. It is required: a request without it (a page cached
+	// before the fix, a script) is refused rather than running every row.
 	champSelection = "selection"
 	// champLignes holds the index of each ticked row.
 	champLignes = "lignes"
@@ -25,10 +26,7 @@ func lignesSelectionnees(r *http.Request, n int) ([]bool, error) {
 	}
 	sel := make([]bool, n)
 	if r.Form.Get(champSelection) == "" {
-		for i := range sel {
-			sel[i] = true
-		}
-		return sel, nil
+		return nil, fmt.Errorf("missing %q field: the form carries no row selection", champSelection)
 	}
 	for _, v := range r.Form[champLignes] {
 		i, err := strconv.Atoi(v)
