@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/estemobs/EduSync-AD/internal/config"
+	"github.com/estemobs/EduSync-AD/internal/models"
 	"github.com/go-ldap/ldap/v3"
 )
 
@@ -24,6 +26,13 @@ func TestUsersExecuteSkipsUntickedRowsOnRealAD(t *testing.T) {
 		t.Skip("AD_TEST not set: start the test AD with `task ad:start` (docs/AD_TEST_ENV.md)")
 	}
 	s := newTestServer(t)
+	// The test AD enforces password complexity; the default pupil policy
+	// (8 lowercase letters and digits, as in the Python version) does not meet it.
+	cfg, _ := config.Load(s.opts.ConfigPath)
+	cfg.PolitiqueMDPEleve = models.PasswordPolicy{Longueur: 14, Majuscules: true, Chiffres: true, CaracteresSpeciaux: true}
+	if err := config.Save(cfg, s.opts.ConfigPath); err != nil {
+		t.Fatal(err)
+	}
 
 	w := demander(t, s, "POST", "/login", url.Values{
 		"domaine":     {"EDUSYNC.LOCAL"},
