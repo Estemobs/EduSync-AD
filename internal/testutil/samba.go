@@ -239,11 +239,16 @@ func WithSambaADSimple(t TB, f func(ctx context.Context, pool *ad.Pool)) {
 	_, cfg := NewSambaADContainer(ctx, t)
 	t.Log("Container started, creating pool without pre-validation...")
 
-	// Créer le pool sans pré-validation
+	// Créer le pool sans pré-validation, sur le port qui correspond au mode
+	// (StartTLS sur le port LDAP, TLS direct sur le port LDAPS).
+	port := cfg.PortLDAP
+	if cfg.UseLDAPS {
+		port = cfg.PortLDAPS
+	}
 	adCfg := ad.Config{
 		Domain:        cfg.Domain,
 		Controller:    cfg.Controller,
-		Port:          cfg.PortLDAPS,
+		Port:          port,
 		UseLDAPS:      cfg.UseLDAPS,
 		BindDN:        cfg.BindDN,
 		BindPassword:  cfg.BindPassword,
