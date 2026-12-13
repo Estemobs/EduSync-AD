@@ -241,10 +241,13 @@ func NewPool(cfg Config) (*Pool, error) {
 		p.krb5Cli = krb5Cli
 	}
 
-	// Pré-remplir avec une connexion pour valider dès maintenant
-	if _, err := p.Get(context.Background()); err != nil {
+	// Pré-remplir avec une connexion pour valider dès maintenant, puis la
+	// rendre au pool (sinon elle occupe une place jusqu'à la fermeture).
+	conn, err := p.Get(context.Background())
+	if err != nil {
 		return nil, err
 	}
+	p.Put(conn)
 	return p, nil
 }
 
@@ -429,7 +432,10 @@ func (p *Pool) dial(ctx context.Context) (*ldap.Conn, error) {
 		}
 	}
 
-	ldapConn := ldap.NewConn(rawConn, false)
+	// Start() runs the reader loop and hands out message IDs: without it the
+	// first request (StartTLS or Bind) waits forever.
+	ldapConn := ldap.NewConn(rawConn, p.cfg.UseLDAPS)
+	ldapConn.Start()
 	ldapConn.SetTimeout(p.cfg.Timeout)
 
 	if !p.cfg.UseLDAPS {
