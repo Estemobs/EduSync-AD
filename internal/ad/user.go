@@ -5,10 +5,12 @@ package ad
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"regexp"
 	"strings"
+	"unicode/utf16"
 
 	"github.com/go-ldap/ldap/v3"
 )
@@ -206,14 +208,16 @@ func (p *Pool) UserCreate(ctx context.Context, params UserCreateParams) (*User, 
 
 	// Attributs de l'utilisateur
 	attrs := map[string][]string{
-		"objectClass":        {"top", "person", "organizationalPerson", "user"},
-		"cn":                 {params.DisplayName},
-		"sAMAccountName":     {params.SAMAccountName},
-		"userPrincipalName":  {params.UserPrincipalName},
-		"displayName":        {params.DisplayName},
-		"givenName":          {params.GivenName},
-		"sn":                 {params.SN},
-		"userAccountControl": {fmt.Sprint(userAccountControl(params.Enabled))},
+		"objectClass":       {"top", "person", "organizationalPerson", "user"},
+		"cn":                {params.DisplayName},
+		"sAMAccountName":    {params.SAMAccountName},
+		"userPrincipalName": {params.UserPrincipalName},
+		"displayName":       {params.DisplayName},
+		"givenName":         {params.GivenName},
+		"sn":                {params.SN},
+		// Created disabled: AD refuses to enable an account that has no
+		// password yet. It is enabled once the password is set.
+		"userAccountControl": {fmt.Sprint(userAccountControl(false))},
 	}
 	if params.Email != "" {
 		attrs["mail"] = []string{params.Email}
@@ -231,12 +235,20 @@ func (p *Pool) UserCreate(ctx context.Context, params UserCreateParams) (*User, 
 		return nil, fmt.Errorf("ad: création utilisateur %s: %w", dn, err)
 	}
 
-	// Mot de passe initial (nécessite connexion SSL/TLS)
-	pwdModReq := ldap.NewPasswordModifyRequest(dn, "", params.InitialPassword)
-	if _, err := conn.PasswordModify(pwdModReq); err != nil {
-		// Rollback: supprimer l'utilisateur créé
+	// Mot de passe initial (nécessite connexion SSL/TLS), puis activation.
+	// Same order as the Python version: add disabled → set password → enable;
+	// on failure the half-created account is removed.
+	if err := setUnicodePwd(conn, dn, params.InitialPassword); err != nil {
 		_ = conn.Del(ldap.NewDelRequest(dn, nil))
 		return nil, fmt.Errorf("ad: définition mot de passe %s: %w", dn, err)
+	}
+	if params.Enabled {
+		enable := ldap.NewModifyRequest(dn, nil)
+		enable.Replace("userAccountControl", []string{fmt.Sprint(userAccountControl(true))})
+		if err := conn.Modify(enable); err != nil {
+			_ = conn.Del(ldap.NewDelRequest(dn, nil))
+			return nil, fmt.Errorf("ad: activation %s: %w", dn, err)
+		}
 	}
 
 	// Ajouter aux groupes
@@ -420,8 +432,19 @@ func (p *Pool) UserSetPassword(ctx context.Context, dn, oldPwd, newPwd string) e
 	}
 	defer p.Put(conn)
 
-	pwdReq := ldap.NewPasswordModifyRequest(dn, oldPwd, newPwd)
-	if _, err := conn.PasswordModify(pwdReq); err != nil {
+	// Without the old password this is an administrator reset.
+	if oldPwd == "" {
+		if err := setUnicodePwd(conn, dn, newPwd); err != nil {
+			return fmt.Errorf("ad: changement mot de passe %s: %w", dn, err)
+		}
+		return nil
+	}
+	// A user changing their own password: delete the old value and add the
+	// new one in the same request, as AD requires.
+	req := ldap.NewModifyRequest(dn, nil)
+	req.Delete("unicodePwd", []string{encodeUnicodePwd(oldPwd)})
+	req.Add("unicodePwd", []string{encodeUnicodePwd(newPwd)})
+	if err := conn.Modify(req); err != nil {
 		return fmt.Errorf("ad: changement mot de passe %s: %w", dn, err)
 	}
 	return nil
@@ -438,10 +461,8 @@ func (p *Pool) UserResetPassword(ctx context.Context, dn, newPwd string) error {
 	}
 	defer p.Put(conn)
 
-	// En tant qu'admin, on peut utiliser PasswordModify sans ancien mot de passe
-	// ou directement remplacer unicodePwd (nécessite SSL)
-	pwdReq := ldap.NewPasswordModifyRequest(dn, "", newPwd)
-	if _, err := conn.PasswordModify(pwdReq); err != nil {
+	// An administrator replaces unicodePwd (needs an encrypted connection).
+	if err := setUnicodePwd(conn, dn, newPwd); err != nil {
 		return fmt.Errorf("ad: réinitialisation mot de passe %s: %w", dn, err)
 	}
 	return nil
@@ -566,4 +587,23 @@ func max(a, b int) int {
 		return a
 	}
 	return b
+}
+
+// encodeUnicodePwd encodes a password the way AD expects it in unicodePwd:
+// surrounded by double quotes, as UTF-16LE. AD does not implement the LDAP
+// Password Modify extended operation (RFC 3062).
+func encodeUnicodePwd(pwd string) string {
+	units := utf16.Encode([]rune(`"` + pwd + `"`))
+	b := make([]byte, 2*len(units))
+	for i, u := range units {
+		binary.LittleEndian.PutUint16(b[2*i:], u)
+	}
+	return string(b)
+}
+
+// setUnicodePwd sets a password as an administrator (replace, no old value).
+func setUnicodePwd(conn *ldap.Conn, dn, pwd string) error {
+	req := ldap.NewModifyRequest(dn, nil)
+	req.Replace("unicodePwd", []string{encodeUnicodePwd(pwd)})
+	return conn.Modify(req)
 }

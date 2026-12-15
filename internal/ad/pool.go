@@ -70,6 +70,11 @@ func (c *Config) Validate() error {
 	if c.AuthMethod == "" {
 		c.AuthMethod = AuthSimple
 	}
+	if (c.AuthMethod == AuthSimple || c.AuthMethod == AuthNTLM) && c.BindDN != "" {
+		// An AD refuses a bare account name in a simple bind (the NTLM
+		// method also binds with a simple bind, see dial).
+		c.BindDN = FormatBindUser(c.Domain, c.BindDN)
+	}
 	if c.Timeout == 0 {
 		c.Timeout = 10 * time.Second
 	}
@@ -241,10 +246,13 @@ func NewPool(cfg Config) (*Pool, error) {
 		p.krb5Cli = krb5Cli
 	}
 
-	// Pré-remplir avec une connexion pour valider dès maintenant
-	if _, err := p.Get(context.Background()); err != nil {
+	// Pré-remplir avec une connexion pour valider dès maintenant, puis la
+	// rendre au pool (sinon elle occupe une place jusqu'à la fermeture).
+	conn, err := p.Get(context.Background())
+	if err != nil {
 		return nil, err
 	}
+	p.Put(conn)
 	return p, nil
 }
 
@@ -429,7 +437,10 @@ func (p *Pool) dial(ctx context.Context) (*ldap.Conn, error) {
 		}
 	}
 
-	ldapConn := ldap.NewConn(rawConn, false)
+	// Start() runs the reader loop and hands out message IDs: without it the
+	// first request (StartTLS or Bind) waits forever.
+	ldapConn := ldap.NewConn(rawConn, p.cfg.UseLDAPS)
+	ldapConn.Start()
 	ldapConn.SetTimeout(p.cfg.Timeout)
 
 	if !p.cfg.UseLDAPS {
@@ -524,4 +535,16 @@ var readFile = os.ReadFile
 // SetReadFile permet d'injecter une fonction de lecture pour les tests.
 func SetReadFile(f func(string) ([]byte, error)) {
 	readFile = f
+}
+
+// FormatBindUser turns the account typed at sign-in into a name an AD accepts
+// for a simple bind: a bare account name becomes a UPN (user@domain), while
+// a UPN, a DOMAIN\user form or a full DN is kept as is. Same rule as
+// format_bind_user in the Python version (src/edusync_ad/core/ad/connection.py),
+// which did not know about DNs.
+func FormatBindUser(domain, username string) string {
+	if strings.ContainsAny(username, `@\=`) {
+		return username
+	}
+	return username + "@" + domain
 }

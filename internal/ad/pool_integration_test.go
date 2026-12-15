@@ -400,24 +400,28 @@ func TestPoolContexteAnnulation(t *testing.T) {
 	}
 	defer p.Close()
 
-	ctx, cancel := context.WithCancel(context.Background())
-	conn, err := p.Get(ctx)
+	// The only slot is taken.
+	conn, err := p.Get(context.Background())
 	if err != nil {
 		t.Fatalf("Get #1: %v", err)
 	}
 
-	// Annuler avant le second Get — le slot doit être libéré
+	// A Get whose context is cancelled while it waits for a slot must give
+	// up without taking one.
+	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
+	if _, err := p.Get(ctx); err == nil {
+		t.Fatal("Get with a cancelled context succeeded while the pool was full")
+	}
 
+	// Once #1 is returned, the slot is available again: the cancelled Get
+	// did not leak it.
+	p.Put(conn)
 	ctx2, cancel2 := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel2()
-
 	conn2, err := p.Get(ctx2)
 	if err != nil {
-		t.Fatalf("Get #2 après annulation: %v", err)
-	}
-	if conn2 != conn {
-		t.Log("connexion différente (le slot a été libéré par l'annulation)")
+		t.Fatalf("Get #2 after the cancelled Get: %v", err)
 	}
 	p.Put(conn2)
 }
