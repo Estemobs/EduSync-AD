@@ -23,8 +23,7 @@
         <thead class="bg-slate-50 dark:bg-slate-800">
           <tr>
             <th class="px-4 py-2 text-left w-8">
-              <input type="checkbox" id="select-all" class="rounded border-slate-300"
-                     hx-post="/app/migration/plan/toggle-all" hx-target="#migration-plan-table-body">
+              <input type="checkbox" id="select-all" checked class="rounded border-slate-300" onclick="document.querySelectorAll('input[name=lignes][form=migration-simulate-form]').forEach(c => { c.checked = this.checked })">
             </th>
             <th class="px-4 py-2 text-left">{{tr .Langue "migration.col_identifiant"}}</th>
             <th class="px-4 py-2 text-left">{{tr .Langue "migration.col_nom"}}</th>
@@ -41,8 +40,8 @@
               {{if not $row.Erreur}}
               <input type="checkbox" name="lignes" value="{{$idx}}" checked
                      class="rounded border-slate-300"
-                     hx-post="/app/migration/plan/toggle" hx-vals='{"idx": "{{$idx}}"}'
-                     hx-target="#migration-simulate-form">
+                     form="migration-simulate-form"
+                     onchange="document.getElementById('select-all').checked = [...document.querySelectorAll('input[name=lignes][form=migration-simulate-form]')].every(c => c.checked)">
               {{else}}
               <span class="text-slate-400">—</span>
               {{end}}
@@ -76,6 +75,7 @@
 
       <form id="migration-simulate-form" method="post" action="/app/migration/simulate"
             hx-post="/app/migration/simulate" hx-target="#migration-simulate-result" hx-swap="innerHTML">
+        <input type="hidden" name="selection" value="1">
         <button type="submit"
                 class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500">
           {{tr .Langue "migration.simuler"}}

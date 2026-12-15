@@ -23,7 +23,7 @@
         <thead class="bg-slate-50 dark:bg-slate-800">
           <tr>
             <th class="px-4 py-2 text-left w-8">
-              <input type="checkbox" id="select-all" class="rounded border-slate-300" hx-post="/app/users/simulate/toggle-all" hx-target="#simulation-table-body">
+              <input type="checkbox" id="select-all" checked class="rounded border-slate-300" onclick="document.querySelectorAll('input[name=lignes][form=execute-form]').forEach(c => { c.checked = this.checked })">
             </th>
             <th class="px-4 py-2 text-left">{{tr .Langue "users.col_prenom"}}</th>
             <th class="px-4 py-2 text-left">{{tr .Langue "users.col_nom"}}</th>
@@ -42,8 +42,8 @@
               {{if not $u.Erreur}}
               <input type="checkbox" name="lignes" value="{{$idx}}" checked
                      class="rounded border-slate-300"
-                     hx-post="/app/users/simulate/toggle" hx-vals='{"idx": "{{$idx}}"}'
-                     hx-target="#execute-form">
+                     form="execute-form"
+                     onchange="document.getElementById('select-all').checked = [...document.querySelectorAll('input[name=lignes][form=execute-form]')].every(c => c.checked)">
               {{else}}
               <span class="text-slate-400">—</span>
               {{end}}
@@ -101,6 +101,7 @@
 
       <form id="execute-form" method="post" action="/app/users/execute"
             hx-post="/app/users/execute" hx-target="#execute-result" hx-swap="innerHTML">
+        <input type="hidden" name="selection" value="1">
         <input type="hidden" name="forcer_mdp" value="{{if eq .ForcerMdp "on"}}1{{else}}0{{end}}">
         <input type="hidden" name="skip_ad" value="{{if eq .SkipAd "on"}}1{{else}}0{{end}}">
         <button type="submit"
