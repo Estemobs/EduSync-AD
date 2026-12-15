@@ -110,6 +110,13 @@ type PageData struct {
 	Domaine     string
 	Controleur  string
 
+	// Fragment est vrai pour une requête HTMX : rendre() n'émet alors que la
+	// racine du gabarit, sans layout (sinon une page entière est imbriquée
+	// dans la cible HTMX).
+	Fragment bool
+	// ModePwd sélectionne le formulaire affiché sur la page mot de passe.
+	ModePwd string
+
 	// Erreurs de formulaire (affichées sans rechargement via HTMX)
 	Erreurs []string
 
@@ -1064,6 +1071,7 @@ func (s *Server) donnees(r *http.Request, titre string) PageData {
 		Langue:        langue,
 		Theme:         theme,
 		Version:       s.opts.Version,
+		Fragment:      r.Header.Get("HX-Request") == "true",
 	}
 
 	if chemin, err := s.cheminConfig(); err == nil {
@@ -1184,7 +1192,11 @@ func (s *Server) rendre(w http.ResponseWriter, status int, page string, d PageDa
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
-	if err := t.ExecuteTemplate(w, "layout", d); err != nil {
+	nom := "layout"
+	if d.Fragment {
+		nom = s.racines[page]
+	}
+	if err := t.ExecuteTemplate(w, nom, d); err != nil {
 		// Le flux est déjà parti : on trace plutôt que de planter.
 		fmt.Fprintf(os.Stderr, "ui: rendu de %s: %v\n", page, err)
 	}
@@ -1426,8 +1438,8 @@ func (s *Server) usersImport(w http.ResponseWriter, r *http.Request, sess *sessi
 		s.mu.Unlock()
 	}
 
-	// Rendre le template de simulation
-	s.rendreSimulationUsers(w, s.langue(r), simulated)
+	// Rendre le template de simulation (fragment HTMX ou page complète).
+	s.rendreSimulationUsers(w, r, sess, simulated)
 }
 
 // detectCSVSeparator détecte automatiquement le séparateur (; ou ,)
@@ -1590,45 +1602,7 @@ func (s *Server) usersSimulate(w http.ResponseWriter, r *http.Request, sess *ses
 		return
 	}
 
-	// Convertir pour le template
-	lines := make([]SimulatedUserLine, len(sessionData.DerniereSimulation))
-	valides, erreurs := 0, 0
-	for i, u := range sessionData.DerniereSimulation {
-		lines[i] = SimulatedUserLine{
-			Prenom:        u.Source.Prenom,
-			Nom:           u.Source.Nom,
-			Identifiant:   u.Identifiant,
-			Mail:          u.AdresseMail,
-			MotDePasse:    u.MotDePasse,
-			OUCible:       u.OUCible,
-			Groupe:        u.Groupe,
-			DoublonResolu: u.DoublonResolu,
-			DoublonAD:     u.DoublonAD,
-			Erreur:        u.Erreur,
-		}
-		if u.Erreur != "" {
-			erreurs++
-		} else {
-			valides++
-		}
-	}
-
-	d := s.donnees(r, Tr(s.langue(r), "users.simulate_titre"))
-	d.Simulation = &SimulationResult{
-		Lignes:  lines,
-		Valides: valides,
-		Erreurs: erreurs,
-		Total:   len(lines),
-	}
-	d.LDAPFallback = sess.LDAPFallback
-
-	// Parser les options du formulaire
-	if err := r.ParseForm(); err == nil {
-		d.ForcerMdp = r.FormValue("forcer_mdp")
-		d.SkipAd = r.FormValue("skip_ad")
-	}
-
-	s.rendre(w, http.StatusOK, "users_simulate.html", d)
+	s.rendreSimulationUsers(w, r, sess, sessionData.DerniereSimulation)
 }
 
 func (s *Server) usersExecute(w http.ResponseWriter, r *http.Request, sess *session, pool *ad.Pool) {
@@ -1794,6 +1768,10 @@ func (s *Server) pagePassword(w http.ResponseWriter, r *http.Request, sess *sess
 	d.Utilisateur = sess.Utilisateur
 	d.Domaine = sess.Domaine
 	d.Controleur = sess.Controleur
+	d.ModePwd = r.URL.Query().Get("mode")
+	if d.ModePwd != "group" && d.ModePwd != "csv" {
+		d.ModePwd = "ou"
+	}
 	s.rendre(w, http.StatusOK, "password.html", d)
 }
 
@@ -5788,14 +5766,40 @@ func (s *Server) terminerOperation(id string, succes bool, message, erreur strin
 
 // ─── Rendu simulation utilisateurs ────────────────────────────────────
 
-func (s *Server) rendreSimulationUsers(w http.ResponseWriter, langue string, users []models.GeneratedUser) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	var b strings.Builder
-	b.WriteString(`<table class="w-full text-sm"><thead><tr class="bg-slate-50 dark:bg-slate-800"><th class="px-4 py-2 text-left">Prénom</th><th class="px-4 py-2 text-left">Nom</th><th class="px-4 py-2 text-left">Identifiant</th><th class="px-4 py-2 text-left">OU cible</th><th class="px-4 py-2 text-left">Mot de passe</th><th class="px-4 py-2 text-left">Erreur</th></tr></thead><tbody>`)
-	for _, u := range users {
-		b.WriteString(fmt.Sprintf(`<tr><td class="px-4 py-2">%s</td><td class="px-4 py-2">%s</td><td class="px-4 py-2 font-mono">%s</td><td class="px-4 py-2">%s</td><td class="px-4 py-2 font-mono">%s</td><td class="px-4 py-2 text-red-600">%s</td></tr>`,
-			u.Source.Prenom, u.Source.Nom, u.Identifiant, u.OUCible, u.MotDePasse, u.Erreur))
+func (s *Server) rendreSimulationUsers(w http.ResponseWriter, r *http.Request, sess *session, users []models.GeneratedUser) {
+	lines := make([]SimulatedUserLine, len(users))
+	valides, erreurs := 0, 0
+	for i, u := range users {
+		lines[i] = SimulatedUserLine{
+			Prenom:        u.Source.Prenom,
+			Nom:           u.Source.Nom,
+			Identifiant:   u.Identifiant,
+			Mail:          u.AdresseMail,
+			MotDePasse:    u.MotDePasse,
+			OUCible:       u.OUCible,
+			Groupe:        u.Groupe,
+			DoublonResolu: u.DoublonResolu,
+			DoublonAD:     u.DoublonAD,
+			Erreur:        u.Erreur,
+		}
+		if u.Erreur != "" {
+			erreurs++
+		} else {
+			valides++
+		}
 	}
-	b.WriteString(`</tbody></table>`)
-	w.Write([]byte(b.String()))
+
+	d := s.donnees(r, Tr(s.langue(r), "users.simulate_titre"))
+	d.Simulation = &SimulationResult{
+		Lignes:  lines,
+		Valides: valides,
+		Erreurs: erreurs,
+		Total:   len(lines),
+	}
+	d.LDAPFallback = sess.LDAPFallback
+	if err := r.ParseForm(); err == nil {
+		d.ForcerMdp = r.FormValue("forcer_mdp")
+		d.SkipAd = r.FormValue("skip_ad")
+	}
+	s.rendre(w, http.StatusOK, "users_simulate.html", d)
 }

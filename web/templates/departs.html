@@ -19,8 +19,8 @@
                  class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800">
           <p class="mt-1 text-xs text-slate-500">{{tr .Langue "departs.user_dn_aide"}}</p>
         </div>
-        <div class="flex items-end">
-          <label for="dep_mode" class="block text-sm font-medium mb-2">{{tr .Langue "departs.mode"}}</label>
+        <div>
+          <label for="dep_mode" class="block text-sm font-medium">{{tr .Langue "departs.mode"}}</label>
           <select id="dep_mode" name="mode"
                   class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800">
             <option value="immediat">{{tr .Langue "departs.mode_immediat"}}</option>
@@ -28,8 +28,8 @@
             <option value="restaurer">{{tr .Langue "departs.mode_restaurer"}}</option>
           </select>
         </div>
-        <div class="flex items-end">
-          <label for="dep_delai" class="block text-sm font-medium mb-2">{{tr .Langue "departs.delai"}}</label>
+        <div>
+          <label for="dep_delai" class="block text-sm font-medium">{{tr .Langue "departs.delai"}}</label>
           <input id="dep_delai" name="delai_jours" type="number" value="30" min="1"
                  class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800">
         </div>
@@ -56,8 +56,8 @@
                class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800">
       </div>
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div class="flex items-end">
-          <label for="exec_mode" class="block text-sm font-medium mb-2">{{tr .Langue "departs.mode"}}</label>
+        <div>
+          <label for="exec_mode" class="block text-sm font-medium">{{tr .Langue "departs.mode"}}</label>
           <select id="exec_mode" name="mode"
                   class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800">
             <option value="immediat">{{tr .Langue "departs.mode_immediat"}}</option>
@@ -65,8 +65,8 @@
             <option value="restaurer">{{tr .Langue "departs.mode_restaurer"}}</option>
           </select>
         </div>
-        <div class="flex items-end">
-          <label for="exec_delai" class="block text-sm font-medium mb-2">{{tr .Langue "departs.delai"}}</label>
+        <div>
+          <label for="exec_delai" class="block text-sm font-medium">{{tr .Langue "departs.delai"}}</label>
           <input id="exec_delai" name="delai_jours" type="number" value="30" min="1"
                  class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800">
         </div>

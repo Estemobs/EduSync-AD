@@ -88,13 +88,13 @@
     <div class="p-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
       <div class="flex items-center gap-4 text-sm">
         <label class="flex items-center gap-2">
-          <input type="checkbox" id="force-mdp" name="forcer_mdp" value="1"
-                 class="rounded border-slate-300">
+          <input type="checkbox" id="force-mdp" name="forcer_mdp" value="1" form="execute-form"
+                 class="rounded border-slate-300" {{if eq .ForcerMdp "on"}}checked{{end}}>
           {{tr .Langue "users.opt_forcer_mdp"}}
         </label>
         <label class="flex items-center gap-2">
-          <input type="checkbox" id="skip-ad" name="skip_ad" value="1"
-                 class="rounded border-slate-300">
+          <input type="checkbox" id="skip-ad" name="skip_ad" value="1" form="execute-form"
+                 class="rounded border-slate-300" {{if eq .SkipAd "on"}}checked{{end}}>
           {{tr .Langue "users.opt_skip_ad"}}
         </label>
       </div>
@@ -102,8 +102,6 @@
       <form id="execute-form" method="post" action="/app/users/execute"
             hx-post="/app/users/execute" hx-target="#execute-result" hx-swap="innerHTML">
         <input type="hidden" name="selection" value="1">
-        <input type="hidden" name="forcer_mdp" value="{{if eq .ForcerMdp "on"}}1{{else}}0{{end}}">
-        <input type="hidden" name="skip_ad" value="{{if eq .SkipAd "on"}}1{{else}}0{{end}}">
         <button type="submit"
                 class="rounded-md bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500">
           {{tr .Langue "users.executer"}}
@@ -117,5 +115,6 @@
     <a href="/app/users" class="mt-4 inline-block text-indigo-600 hover:text-indigo-500">{{tr .Langue "users.import_retour"}}</a>
   </div>
   {{end}}
+  <div id="execute-result"></div>
 </div>
 {{end}}
