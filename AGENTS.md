@@ -50,16 +50,19 @@ Un chantier est terminé uniquement si **tous** ces points sont vrais :
 
 ## Conventions de code
 
-**Go** : commentaires en français, doc sur tout symbole exporté, erreurs
+**Langue** : commentaires, docstrings et nouveaux identifiants en anglais ; les
+identifiants français existants restent tels quels (pas de renommage de masse).
+
+**Go** : doc sur tout symbole exporté, erreurs
 wrappées (`fmt.Errorf("paquet: contexte: %w", err)`, sentinelles `Err…`),
 pas de `panic` hors initialisation, chemins de test dans `t.TempDir()`,
 `context.Context` en premier paramètre dès qu'une annulation est possible.
 
-**Python** : `from __future__ import annotations`, typage complet, docstrings
-françaises, stdlib d'abord, conventions identiques aux modules voisins.
+**Python** : `from __future__ import annotations`, typage complet, docstrings,
+stdlib d'abord, conventions identiques aux modules voisins.
 
-**Commits** : impératif en anglais ou français cohérent avec l'historique,
-format `type: message` (`feat:`, `fix:`, `test:`, `docs:`, `chore:`),
+**Commits** : en anglais, à l'impératif, même si l'historique contient du
+français ; format `type: message` (`feat:`, `fix:`, `test:`, `docs:`, `chore:`),
 un chantier = un commit. **Ne jamais commité** sans avoir lancé la
 vérification du « Définition de terminé ».
 
