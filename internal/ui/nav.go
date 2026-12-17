@@ -6,6 +6,7 @@ import "strings"
 type EntreeMenu struct {
 	Chemin string // route, e.g. /app/users
 	Cle    string // i18n key of the label (the page title)
+	Menu   string // optional shorter i18n key for the menu, when the title is long
 }
 
 // GroupeMenu groups related modules under one heading.
@@ -18,50 +19,69 @@ type GroupeMenu struct {
 // desktop app (the Wails webview has no address bar).
 var menuModules = []GroupeMenu{
 	{Cle: "nav.groupe.comptes", Entrees: []EntreeMenu{
-		{"/app/users", "users.titre"},
-		{"/app/departs", "departs.titre"},
-		{"/app/password", "pwd.titre"},
-		{"/app/migration", "migration.titre"},
-		{"/app/explorer", "explorer.titre"},
-		{"/app/group-templates", "gt.titre"},
-		{"/app/vault", "vault.titre"},
+		{Chemin: "/app/users", Cle: "users.titre"},
+		{Chemin: "/app/departs", Cle: "departs.titre"},
+		{Chemin: "/app/password", Cle: "pwd.titre"},
+		{Chemin: "/app/migration", Cle: "migration.titre"},
+		{Chemin: "/app/explorer", Cle: "explorer.titre"},
+		{Chemin: "/app/group-templates", Cle: "gt.titre"},
+		{Chemin: "/app/vault", Cle: "vault.titre", Menu: "nav.court.vault"},
 	}},
 	{Cle: "nav.groupe.postes", Entrees: []EntreeMenu{
-		{"/app/profils", "profils.titre"},
-		{"/app/homedirs", "homedirs.titre"},
-		{"/app/quotas", "quotas.titre"},
-		{"/app/class-spaces", "classspaces.titre"},
-		{"/app/logon-scripts", "logonscripts.titre"},
-		{"/app/logon-hours", "logonhours.titre"},
-		{"/app/rds", "rds.titre"},
+		{Chemin: "/app/profils", Cle: "profils.titre"},
+		{Chemin: "/app/homedirs", Cle: "homedirs.titre"},
+		{Chemin: "/app/quotas", Cle: "quotas.titre"},
+		{Chemin: "/app/class-spaces", Cle: "classspaces.titre"},
+		{Chemin: "/app/logon-scripts", Cle: "logonscripts.titre"},
+		{Chemin: "/app/logon-hours", Cle: "logonhours.titre"},
+		{Chemin: "/app/rds", Cle: "rds.titre"},
 	}},
 	{Cle: "nav.groupe.donnees", Entrees: []EntreeMenu{
-		{"/app/export", "export.titre"},
-		{"/app/label", "label.titre"},
-		{"/app/photos", "photos.titre"},
-		{"/app/advanced-io", "advio.titre"},
-		{"/app/ad-cache", "adcache.titre"},
+		{Chemin: "/app/export", Cle: "export.titre"},
+		{Chemin: "/app/label", Cle: "label.titre", Menu: "nav.court.label"},
+		{Chemin: "/app/photos", Cle: "photos.titre"},
+		{Chemin: "/app/advanced-io", Cle: "advio.titre"},
+		{Chemin: "/app/ad-cache", Cle: "adcache.titre"},
 	}},
 	{Cle: "nav.groupe.cloud", Entrees: []EntreeMenu{
-		{"/app/m365", "m365.titre"},
-		{"/app/exchange", "exchange.titre"},
-		{"/app/portal", "portal.titre"},
-		{"/app/api", "api.titre"},
-		{"/app/assistant", "assistant.titre"},
+		{Chemin: "/app/m365", Cle: "m365.titre"},
+		{Chemin: "/app/exchange", Cle: "exchange.titre"},
+		{Chemin: "/app/portal", Cle: "portal.titre"},
+		{Chemin: "/app/api", Cle: "api.titre"},
+		{Chemin: "/app/assistant", Cle: "assistant.titre"},
 	}},
 	{Cle: "nav.groupe.administration", Entrees: []EntreeMenu{
-		{"/app/audit", "audit.titre"},
-		{"/app/progress", "progress.titre"},
-		{"/app/compliance", "compliance.titre"},
-		{"/app/rbac", "rbac.titre"},
-		{"/app/multisite", "multisite.titre"},
-		{"/app/backup", "backup.titre"},
-		{"/app/parametres", "parametres.titre"},
-		{"/app/updater/check", "updater.titre"},
+		{Chemin: "/app/audit", Cle: "audit.titre"},
+		{Chemin: "/app/progress", Cle: "progress.titre"},
+		{Chemin: "/app/compliance", Cle: "compliance.titre"},
+		{Chemin: "/app/rbac", Cle: "rbac.titre"},
+		{Chemin: "/app/multisite", Cle: "multisite.titre"},
+		{Chemin: "/app/backup", Cle: "backup.titre"},
+		{Chemin: "/app/parametres", Cle: "parametres.titre"},
+		{Chemin: "/app/updater/check", Cle: "updater.titre"},
 	}},
 }
 
 // menuActif reports whether the current path belongs to a menu entry.
 func menuActif(courant, chemin string) bool {
 	return courant == chemin || strings.HasPrefix(courant, chemin+"/")
+}
+
+// groupeActif reports whether the current page is one of the group's entries,
+// so that group starts unfolded in the menu.
+func groupeActif(courant string, g GroupeMenu) bool {
+	for _, e := range g.Entrees {
+		if menuActif(courant, e.Chemin) {
+			return true
+		}
+	}
+	return false
+}
+
+// libelleMenu returns the i18n key shown in the menu for an entry.
+func libelleMenu(e EntreeMenu) string {
+	if e.Menu != "" {
+		return e.Menu
+	}
+	return e.Cle
 }

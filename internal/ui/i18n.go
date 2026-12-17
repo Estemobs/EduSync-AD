@@ -634,6 +634,7 @@ var messages = map[string]map[string]string{
 
 		// Coffre-fort local des mots de passe
 		"vault.titre":            "Coffre-fort des mots de passe",
+		"nav.court.vault":        "Coffre-fort",
 		"vault.sous_titre":       "Mots de passe de comptes élèves/personnels positionnés par EduSync AD (chiffrés AES-256-GCM, jamais sur l'AD).",
 		"vault.avertissement":    "Seuls les mots de passe qu'EduSync AD a lui-même positionnés figurent ici. Un mot de passe changé par un autre outil reste introuvable — c'est normal.",
 		"vault.rechercher_titre": "Rechercher / supprimer une entrée",
@@ -702,6 +703,7 @@ var messages = map[string]map[string]string{
 
 		// Étiquettes avancées (M24)
 		"label.titre":                "Étiquettes & trombinoscopes avancés",
+		"nav.court.label":            "Trombinoscopes",
 		"label.sous_titre":           "Modèles positionnés librement, badges/cartes, trombinoscope photo et envoi par mail.",
 		"label.modeles":              "Modèles d'étiquettes",
 		"label.col_id":               "Identifiant",
@@ -1735,6 +1737,7 @@ var messages = map[string]map[string]string{
 
 		// Local password vault
 		"vault.titre":            "Password vault",
+		"nav.court.vault":        "Password vault",
 		"vault.sous_titre":       "Passwords of student/staff accounts set by EduSync AD (AES-256-GCM encrypted, never on AD).",
 		"vault.avertissement":    "Only passwords that EduSync AD itself has set appear here. A password changed by another tool cannot be found — this is expected.",
 		"vault.rechercher_titre": "Search / delete an entry",
@@ -1803,6 +1806,7 @@ var messages = map[string]map[string]string{
 
 		// Advanced labels (M24)
 		"label.titre":                "Advanced labels & photo sheets",
+		"nav.court.label":            "Photo sheets",
 		"label.sous_titre":           "Freely positioned templates, badges/cards, photo sheet and email sending.",
 		"label.modeles":              "Label templates",
 		"label.col_id":               "Identifier",
