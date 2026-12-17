@@ -233,7 +233,7 @@ func (p *Pool) OUMove(ctx context.Context, dn, newParentDN string) error {
 	}
 	defer p.Put(conn)
 
-	modDNReq := ldap.NewModifyDNRequest(dn, fmt.Sprintf("OU=%s", rdnFromDN(dn)), true, newParentDN)
+	modDNReq := ldap.NewModifyDNRequest(dn, rdnFromDN(dn), true, newParentDN)
 	if err := conn.ModifyDN(modDNReq); err != nil {
 		return fmt.Errorf("ad: déplacement OU %s vers %s: %w", dn, newParentDN, err)
 	}

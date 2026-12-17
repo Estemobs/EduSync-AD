@@ -104,7 +104,10 @@ func (p *PasswordPolicy) Generate() (string, error) {
 	var charset string
 	var required []string
 
+	// Lowercase is always required too: a password of only uppercase and
+	// digits has two character classes and fails the AD complexity rule.
 	charset += lower
+	required = append(required, lower)
 	if p.RequireUppercase {
 		charset += upper
 		required = append(required, upper)

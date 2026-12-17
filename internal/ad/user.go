@@ -226,12 +226,23 @@ func (p *Pool) UserCreate(ctx context.Context, params UserCreateParams) (*User, 
 		attrs["description"] = []string{params.Description}
 	}
 
-	addReq := ldap.NewAddRequest(dn, nil)
-	for k, v := range attrs {
-		addReq.Attribute(k, v)
+	add := func(dn string) error {
+		addReq := ldap.NewAddRequest(dn, nil)
+		for k, v := range attrs {
+			addReq.Attribute(k, v)
+		}
+		return conn.Add(addReq)
 	}
-
-	if err := conn.Add(addReq); err != nil {
+	err = add(dn)
+	if ldap.IsErrorWithCode(err, ldap.LDAPResultEntryAlreadyExists) {
+		// A namesake already holds this CN in the OU (two "Léa Martin"):
+		// tell them apart with the account name, which is unique.
+		cn := fmt.Sprintf("%s (%s)", params.DisplayName, params.SAMAccountName)
+		attrs["cn"] = []string{cn}
+		dn = fmt.Sprintf("CN=%s,%s", EchapperRDN(cn), params.OU)
+		err = add(dn)
+	}
+	if err != nil {
 		return nil, fmt.Errorf("ad: création utilisateur %s: %w", dn, err)
 	}
 
@@ -406,7 +417,7 @@ func (p *Pool) UserMove(ctx context.Context, dn, newOU string) error {
 	defer p.Put(conn)
 
 	// MODDN pour déplacer
-	modDNReq := ldap.NewModifyDNRequest(dn, fmt.Sprintf("CN=%s", rdnFromDN(dn)), true, newOU)
+	modDNReq := ldap.NewModifyDNRequest(dn, rdnFromDN(dn), true, newOU)
 	if err := conn.ModifyDN(modDNReq); err != nil {
 		return fmt.Errorf("ad: déplacement utilisateur %s vers %s: %w", dn, newOU, err)
 	}
@@ -415,8 +426,14 @@ func (p *Pool) UserMove(ctx context.Context, dn, newOU string) error {
 
 // rdnFromDN extrait le RDN (CN=...) d'un DN complet.
 func rdnFromDN(dn string) string {
-	if idx := strings.Index(dn, ","); idx > 0 {
-		return dn[:idx]
+	// First comma that is not escaped (CN=Martin\, Léa,OU=...).
+	for i := 0; i < len(dn); i++ {
+		switch dn[i] {
+		case '\\':
+			i++
+		case ',':
+			return dn[:i]
+		}
 	}
 	return dn
 }

@@ -77,8 +77,10 @@ func DefaultAppConfig() AppConfig {
 		IdentifiantFormatEleve:     "prenom.nom",
 		IdentifiantFormatPersonnel: "p.nom",
 		RegleDoublons:              models.DoublonSuffixeNumerique,
+		// Student passwords must pass the default AD complexity rule (three
+		// character classes), otherwise every account creation is refused.
 		PolitiqueMDPEleve: models.PasswordPolicy{
-			Longueur: 8, Majuscules: false, Chiffres: true, CaracteresSpeciaux: false,
+			Longueur: 8, Majuscules: true, Chiffres: true, CaracteresSpeciaux: false,
 		},
 		PolitiqueMDPPersonnel: models.PasswordPolicy{
 			Longueur: 12, Majuscules: true, Chiffres: true, CaracteresSpeciaux: true,

@@ -1451,7 +1451,9 @@ func (s *Server) detectCSVSeparator(file interface {
 	buf := make([]byte, 1024)
 	n, _ := file.Read(buf)
 	file.Seek(0, 0)
-	line := string(buf[:n])
+	// Look at the header line only: the data rows hold DNs (OU=...,DC=...)
+	// whose commas would outvote the ";" separator.
+	line, _, _ := strings.Cut(string(buf[:n]), "\n")
 	if strings.Count(line, ";") > strings.Count(line, ",") {
 		return ';'
 	}
@@ -1531,7 +1533,7 @@ func (s *Server) simulerCreationUsers(sess *session, pool *ad.Pool, rows []impor
 		usedEmails = append(usedEmails, gu.AdresseMail)
 
 		// OU cible
-		gu.OUCible = row.OU
+		gu.OUCible = normaliserOU(row.OU, config.DomaineToBaseDN(sess.Domaine))
 		if gu.OUCible == "" && row.Classe != "" {
 			gu.OUCible = config.BuildUserDN(config.SanitizeDNPart(row.Classe), "OU=Eleves,"+config.DomaineToBaseDN(sess.Domaine))
 		} else if gu.OUCible == "" {
@@ -5812,4 +5814,18 @@ func (s *Server) rendreSimulationUsers(w http.ResponseWriter, r *http.Request, s
 		d.SkipAd = r.FormValue("skip_ad")
 	}
 	s.rendre(w, http.StatusOK, "users_simulate.html", d)
+}
+
+// normaliserOU turns the OU column of an import CSV into a full DN under the
+// domain: "Eleves" and "OU=Eleves" become "OU=Eleves,DC=...". A value that
+// already names a domain component is kept as is. Empty stays empty.
+func normaliserOU(ou, baseDN string) string {
+	ou = strings.TrimSpace(ou)
+	if ou == "" || strings.Contains(strings.ToUpper(ou), "DC=") {
+		return ou
+	}
+	if !strings.Contains(ou, "=") {
+		ou = "OU=" + config.SanitizeDNPart(ou)
+	}
+	return ou + "," + baseDN
 }

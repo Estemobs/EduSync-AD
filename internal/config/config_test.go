@@ -44,7 +44,7 @@ func TestDefaultAppConfigMatchPython(t *testing.T) {
 	}
 
 	if cfg.PolitiqueMDPEleve != (models.PasswordPolicy{
-		Longueur: 8, Majuscules: false, Chiffres: true, CaracteresSpeciaux: false,
+		Longueur: 8, Majuscules: true, Chiffres: true, CaracteresSpeciaux: false,
 	}) {
 		t.Errorf("politique_mdp_eleve = %+v, attendu longueur 8 / sans majuscules", cfg.PolitiqueMDPEleve)
 	}
