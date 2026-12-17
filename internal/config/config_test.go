@@ -277,3 +277,20 @@ func TestJSONProduitParGoEstCompatiblePython(t *testing.T) {
 		t.Errorf("%d clés produites, %d attendues", len(data), len(attendues))
 	}
 }
+
+func TestLoadEmptyIdentifierSettingsFallBackToDefaults(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{"identifiant_format_eleve":"","identifiant_format_personnel":"","regle_doublons":""}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	def := DefaultAppConfig()
+	if cfg.IdentifiantFormatEleve != def.IdentifiantFormatEleve ||
+		cfg.IdentifiantFormatPersonnel != def.IdentifiantFormatPersonnel ||
+		cfg.RegleDoublons != def.RegleDoublons {
+		t.Errorf("empty values not replaced by defaults: %+v", cfg)
+	}
+}

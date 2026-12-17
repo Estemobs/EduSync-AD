@@ -182,6 +182,18 @@ func Load(path string) (AppConfig, error) {
 		// doivent être complets.
 		return DefaultAppConfig(), fmt.Errorf("config: %s illisible (JSON invalide): %w", path, err)
 	}
+	// An empty value in the file (e.g. saved by an older form) must not
+	// disable identifier generation: fall back to the default.
+	def := DefaultAppConfig()
+	if cfg.IdentifiantFormatEleve == "" {
+		cfg.IdentifiantFormatEleve = def.IdentifiantFormatEleve
+	}
+	if cfg.IdentifiantFormatPersonnel == "" {
+		cfg.IdentifiantFormatPersonnel = def.IdentifiantFormatPersonnel
+	}
+	if cfg.RegleDoublons == "" {
+		cfg.RegleDoublons = def.RegleDoublons
+	}
 	return cfg, nil
 }
 

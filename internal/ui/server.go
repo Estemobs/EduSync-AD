@@ -2528,6 +2528,16 @@ func (s *Server) parametresComptes(w http.ResponseWriter, r *http.Request, sess 
 		return
 	}
 
+	// An empty identifier format or duplicate rule would break every account
+	// generation: refuse the form instead of saving it (a stale page or a
+	// script posting nothing used to wipe these settings).
+	for _, champ := range []string{"format_eleve", "format_personnel", "regle_doublons"} {
+		if strings.TrimSpace(r.FormValue(champ)) == "" {
+			s.erreur(w, Tr(s.langue(r), "parametres.champ_requis")+": "+champ)
+			return
+		}
+	}
+
 	maj := func(cfg *config.AppConfig) {
 		cfg.IdentifiantFormatEleve = strings.TrimSpace(r.FormValue("format_eleve"))
 		cfg.IdentifiantFormatPersonnel = strings.TrimSpace(r.FormValue("format_personnel"))
