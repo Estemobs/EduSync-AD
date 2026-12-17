@@ -248,7 +248,11 @@ func NewPool(cfg Config) (*Pool, error) {
 
 	// Pré-remplir avec une connexion pour valider dès maintenant, puis la
 	// rendre au pool (sinon elle occupe une place jusqu'à la fermeture).
-	conn, err := p.Get(context.Background())
+	// Bounded by the configured timeout: a controller that accepts TCP but
+	// never answers must not block sign-in until the OS gives up (#41).
+	ctx, cancel := context.WithTimeout(context.Background(), cfg.Timeout)
+	defer cancel()
+	conn, err := p.Get(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -426,7 +430,9 @@ func (p *Pool) dial(ctx context.Context) (*ldap.Conn, error) {
 	var rawConn net.Conn
 	var err error
 	if p.cfg.UseLDAPS {
-		rawConn, err = tls.DialWithDialer(&net.Dialer{Timeout: p.cfg.Timeout}, "tcp", addr, p.tlsCfg)
+		// DialContext honours both the timeout and the caller's context.
+		d := &tls.Dialer{NetDialer: &net.Dialer{Timeout: p.cfg.Timeout}, Config: p.tlsCfg}
+		rawConn, err = d.DialContext(ctx, "tcp", addr)
 		if err != nil {
 			return nil, fmt.Errorf("ad: LDAPS dial %s: %w", addr, err)
 		}

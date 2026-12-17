@@ -267,8 +267,10 @@ func (p *Pool) UserCreate(ctx context.Context, params UserCreateParams) (*User, 
 		modReq := ldap.NewModifyRequest(groupDN, nil)
 		modReq.Add("member", []string{dn})
 		if err := conn.Modify(modReq); err != nil {
-			// Log mais ne pas échouer complètement
-			fmt.Printf("ad: avertissement: ajout au groupe %s échoué: %v\n", groupDN, err)
+			// Remove the half-configured account, as for a password failure,
+			// so a retry does not hit entryAlreadyExists (#41).
+			_ = conn.Del(ldap.NewDelRequest(dn, nil))
+			return nil, fmt.Errorf("ad: ajout de %s au groupe %s: %w", dn, groupDN, err)
 		}
 	}
 
