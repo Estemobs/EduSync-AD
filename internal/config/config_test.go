@@ -294,3 +294,17 @@ func TestLoadEmptyIdentifierSettingsFallBackToDefaults(t *testing.T) {
 		t.Errorf("empty values not replaced by defaults: %+v", cfg)
 	}
 }
+
+func TestGeneratePasswordAlwaysHasLowercase(t *testing.T) {
+	cfg := DefaultAppConfig()
+	pol := cfg.PolitiqueMDPEleve
+	for i := 0; i < 500; i++ {
+		pwd, err := cfg.GeneratePassword(pol)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.ContainsAny(pwd, "abcdefghijklmnopqrstuvwxyz") {
+			t.Fatalf("no lowercase in %q", pwd)
+		}
+	}
+}

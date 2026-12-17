@@ -18,6 +18,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"github.com/go-ldap/ldap/v3"
 	"html"
 	"html/template"
 	"io/fs"
@@ -1653,6 +1654,7 @@ func (s *Server) usersExecute(w http.ResponseWriter, r *http.Request, sess *sess
 	total := len(sessionData.DerniereSimulation)
 
 	var resultLines []MigrationExecLine
+	groupesVus := make(map[string]bool)
 	crees, echecs := 0, 0
 
 	for i, gu := range sessionData.DerniereSimulation {
@@ -1693,6 +1695,16 @@ func (s *Server) usersExecute(w http.ResponseWriter, r *http.Request, sess *sess
 			Groups:            []string{},
 		}
 		if gu.Groupe != "" {
+			// Class groups are created on first use (groupes_classe_auto):
+			// a missing one would otherwise make the account creation fail.
+			if err := assurerGroupe(opCtx, pool, gu.Groupe, groupesVus); err != nil {
+				resultLines = append(resultLines, MigrationExecLine{
+					Prenom: gu.Source.Prenom, Nom: gu.Source.Nom, Identifiant: gu.Identifiant,
+					Statut: "echec", Detail: err.Error(),
+				})
+				echecs++
+				continue
+			}
 			params.Groups = []string{gu.Groupe}
 		}
 
@@ -5828,4 +5840,30 @@ func normaliserOU(ou, baseDN string) string {
 		ou = "OU=" + config.SanitizeDNPart(ou)
 	}
 	return ou + "," + baseDN
+}
+
+// assurerGroupe creates the security group groupDN (CN=x,OU=...) when it does
+// not exist yet. vus caches the groups already checked during one execution.
+func assurerGroupe(ctx context.Context, pool *ad.Pool, groupDN string, vus map[string]bool) error {
+	if vus[strings.ToLower(groupDN)] {
+		return nil
+	}
+	if _, err := pool.GroupGet(ctx, groupDN); err == nil {
+		vus[strings.ToLower(groupDN)] = true
+		return nil
+	} else if !ldap.IsErrorWithCode(err, ldap.LDAPResultNoSuchObject) && !strings.Contains(err.Error(), "introuvable") {
+		return err
+	}
+	cn, ou, ok := strings.Cut(groupDN, ",")
+	cn = strings.TrimPrefix(cn, "CN=")
+	if !ok || cn == "" {
+		return fmt.Errorf("groupe invalide: %s", groupDN)
+	}
+	if _, err := pool.GroupCreate(ctx, ad.GroupCreateParams{
+		CN: cn, SAMAccountName: cn, OU: ou, GroupType: "security",
+	}); err != nil {
+		return fmt.Errorf("création du groupe %s: %w", groupDN, err)
+	}
+	vus[strings.ToLower(groupDN)] = true
+	return nil
 }

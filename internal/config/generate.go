@@ -104,7 +104,10 @@ func (c *AppConfig) GeneratePassword(policy models.PasswordPolicy) (string, erro
 	var charset strings.Builder
 	var required []string
 
+	// Lowercase is always required: uppercase + digits alone is only two
+	// character classes, which the AD complexity rule refuses.
 	charset.WriteString(lower)
+	required = append(required, lower)
 	if policy.Majuscules {
 		charset.WriteString(upper)
 		required = append(required, upper)
