@@ -84,6 +84,8 @@ jobs:
 
       - name: Récupérer la version depuis le tag
         id: version
+        # Windows runners default to pwsh, which would leave the version empty.
+        shell: bash
         run: |
           echo "version=${GITHUB_REF_NAME#v}" >> $GITHUB_OUTPUT
 
