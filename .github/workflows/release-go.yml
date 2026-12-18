@@ -64,8 +64,8 @@ jobs:
         with:
           name: cli-${{ matrix.goos }}-${{ matrix.goarch }}
           path: |
-            dist/${CLI_NAME}-${{ matrix.goos }}-${{ matrix.goarch }}${{ steps.suffix.outputs.exe }}
-            dist/${CLI_NAME}-${{ matrix.goos }}-${{ matrix.goarch }}${{ steps.suffix.outputs.exe }}.sha256
+            dist/${{ env.CLI_NAME }}-${{ matrix.goos }}-${{ matrix.goarch }}${{ steps.suffix.outputs.exe }}
+            dist/${{ env.CLI_NAME }}-${{ matrix.goos }}-${{ matrix.goarch }}${{ steps.suffix.outputs.exe }}.sha256
 
   # ─── Build Desktop Windows (Inno Setup) ───────────────────────────────
   build-windows-desktop:
@@ -180,8 +180,8 @@ jobs:
         with:
           name: linux-desktop
           path: |
-            dist/${APP_NAME}-linux-amd64.tar.gz
-            dist/${APP_NAME}-linux-amd64.tar.gz.sha256
+            dist/${{ env.APP_NAME }}-linux-amd64.tar.gz
+            dist/${{ env.APP_NAME }}-linux-amd64.tar.gz.sha256
 
   # ─── Publier la Release GitHub (pré-release) ──────────────────────────
   release:
@@ -241,6 +241,7 @@ jobs:
           body_path: release_notes.md
           draft: false
           prerelease: true
+          fail_on_unmatched_files: true
           files: |
             dist/EduSyncAD-Setup.exe
             dist/EduSyncAD-Setup.exe.sha256
