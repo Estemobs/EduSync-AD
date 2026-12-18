@@ -48,6 +48,10 @@ jobs:
           if [ "${{ matrix.goos }}" = "windows" ]; then echo "exe=.exe" >> $GITHUB_OUTPUT; else echo "exe=" >> $GITHUB_OUTPUT; fi
 
       - name: Compiler la CLI
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: "0"
         run: |
           SUFFIX="${{ steps.suffix.outputs.exe }}"
           go build -trimpath -ldflags="-s -w -X main.version=${{ steps.version.outputs.version }}" \
