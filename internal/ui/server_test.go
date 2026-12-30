@@ -576,7 +576,7 @@ func TestLogonHoursSansSession(t *testing.T) {
 	}
 }
 
-// ─── Scripts logon/logoff (M15) ───────────────────────────────────────────────
+// ─── Scripts de connexion (M15) ───────────────────────────────────────────────
 
 func TestLogonScriptsPage(t *testing.T) {
 	s, _ := nouveauServeur(t)
@@ -586,7 +586,7 @@ func TestLogonScriptsPage(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("code = %d", w.Code)
 	}
-	if !strings.Contains(w.Body.String(), "Scripts logon/logoff") {
+	if !strings.Contains(w.Body.String(), "Scripts de connexion") {
 		t.Errorf("titre absent, body: %s", w.Body.String())
 	}
 }
@@ -597,8 +597,7 @@ func TestLogonScriptsSimule(t *testing.T) {
 
 	w := demander(t, s, "POST", "/app/logon-scripts/simulate", url.Values{
 		"user_dn": {"CN=Jean Dupont,OU=Users,DC=X"},
-		"type":    {"bat"},
-		"contenu": {"echo hello"},
+		"script":  {"logon.bat"},
 	}, map[string]string{"Cookie": cookie.Name + "=" + cookie.Value})
 	if w.Code != http.StatusOK {
 		t.Fatalf("code = %d, body: %s", w.Code, w.Body.String())
@@ -614,8 +613,7 @@ func TestLogonScriptsExecute(t *testing.T) {
 
 	w := demander(t, s, "POST", "/app/logon-scripts/execute", url.Values{
 		"user_dn": {"CN=Jean Dupont,OU=Users,DC=X"},
-		"type":    {"powershell"},
-		"contenu": {"Write-Host hello"},
+		"script":  {"logon.bat"},
 	}, map[string]string{"Cookie": cookie.Name + "=" + cookie.Value})
 	if w.Code != http.StatusOK {
 		t.Fatalf("code = %d, body: %s", w.Code, w.Body.String())
@@ -631,6 +629,22 @@ func TestLogonScriptsSansSession(t *testing.T) {
 	w := demander(t, s, "GET", "/app/logon-scripts", nil, nil)
 	if w.Code != http.StatusSeeOther {
 		t.Errorf("code = %d, attendu 303 (redirection login)", w.Code)
+	}
+}
+
+// A script body pasted in the field must never reach scriptPath.
+func TestLogonScriptsRejectsContent(t *testing.T) {
+	s, _ := nouveauServeur(t)
+	cookie := ouvrirSession(t, s)
+
+	for _, action := range []string{"simulate", "execute"} {
+		w := demander(t, s, "POST", "/app/logon-scripts/"+action, url.Values{
+			"user_dn": {"CN=Jean Dupont,OU=Users,DC=X"},
+			"script":  {"@echo off\nnet use H: logon.bat"},
+		}, map[string]string{"Cookie": cookie.Name + "=" + cookie.Value})
+		if body := w.Body.String(); !strings.Contains(body, "NETLOGON") || strings.Contains(body, "attente_ad") {
+			t.Errorf("%s: content accepted: %s", action, body)
+		}
 	}
 }
 
