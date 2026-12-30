@@ -6,6 +6,8 @@ on:
     paths:
       - 'internal/ad/**'
       - 'internal/testutil/**'
+      - 'internal/ui/**_ad_test.go'
+      - 'tests/integration/**'
       - 'Dockerfile.samba-ad'
       - 'provision-ad.sh'
       - '.github/workflows/integration.yml'
@@ -13,6 +15,8 @@ on:
     paths:
       - 'internal/ad/**'
       - 'internal/testutil/**'
+      - 'internal/ui/**_ad_test.go'
+      - 'tests/integration/**'
       - 'Dockerfile.samba-ad'
       - 'provision-ad.sh'
       - '.github/workflows/integration.yml'
@@ -67,73 +71,26 @@ jobs:
           docker images edusync-ad-samba
           docker inspect edusync-ad-samba --format='{{.Id}}'
 
-      - name: Run integration tests (pool, connexion)
+      - name: Start the test AD
+        run: |
+          docker run -d --name edusync-ad-test --hostname edusync-dc --cap-add SYS_ADMIN \
+            -p 127.0.0.1:389:389 -p 127.0.0.1:636:636 edusync-ad-samba
+          for _ in $(seq 60); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' edusync-ad-test)" = healthy ] && exit 0
+            sleep 5
+          done
+          docker logs --tail 50 edusync-ad-test
+          exit 1
+
+      - name: Connection pool and core modules on the shared AD
         env:
           AD_TEST: "1"
         run: |
-          go test -tags=integration -v ./internal/ad/... -run "TestPool" -timeout 15m
-        timeout-minutes: 20
+          go test -count=1 -v ./internal/ad/ -run '^TestPool' -timeout 10m
+          go test -count=1 -v ./internal/ui/ -run 'OnRealAD$' -timeout 10m
 
-      - name: Run integration tests (explorer, migration, password)
+      # These tests start one container each.
+      - name: Account creation, one AD per test
         env:
           AD_TEST: "1"
-        run: |
-          go test -tags=integration -v ./internal/ad/... -run "TestExplorer|TestMigration|TestPassword" -timeout 15m
-        timeout-minutes: 20
-
-      - name: Run integration tests (user, group, OU CRUD)
-        env:
-          AD_TEST: "1"
-        run: |
-          go test -tags=integration -v ./internal/ad/... -run "TestUser|TestGroup|TestOU" -timeout 20m
-        timeout-minutes: 25
-
-      - name: Test with LDAP+StartTLS (port 389)
-        env:
-          AD_TEST: "1"
-        run: |
-          go test -tags=integration -v ./internal/ad/... -run "TestPoolStartTLS" -timeout 10m
-        timeout-minutes: 15
-
-  integration-multisite:
-    name: Go — Tests multisite (2 domaines AD)
-    runs-on: ubuntu-latest
-    timeout-minutes: 50
-    needs: integration
-
-    defaults:
-      run:
-        shell: bash
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
-        with:
-          go-version: "1.27.x"
-          cache: true
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Cache Docker layers
-        uses: actions/cache@v4
-        with:
-          path: /tmp/.buildx-cache
-          key: ${{ runner.os }}-buildx-multisite-${{ github.sha }}
-          restore-keys: |
-            ${{ runner.os }}-buildx-multisite-
-
-      - name: Build Samba AD test image
-        run: |
-          docker build -f Dockerfile.samba-ad -t edusync-ad-samba .
-        timeout-minutes: 20
-
-      - name: Run multisite integration tests
-        env:
-          AD_TEST: "1"
-        run: |
-          go test -tags=integration -v ./internal/ad/... -run "TestMultiSite" -timeout 20m
-        timeout-minutes: 30
+        run: go test -count=1 -v ./tests/integration/ -timeout 25m
