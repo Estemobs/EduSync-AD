@@ -3,6 +3,8 @@ package label
 import (
 	"bytes"
 	"compress/zlib"
+	"image"
+	"image/png"
 	"io"
 	"regexp"
 	"strconv"
@@ -78,6 +80,23 @@ func TestModelePourChampsIsAlwaysValid(t *testing.T) {
 					t.Errorf("large=%v qr=%v %v: %s", large, qr, fields, strings.Join(errs, "; "))
 				}
 			}
+		}
+	}
+}
+
+// gofpdf refuses 16-bit PNG files and then fails the whole document: one such
+// photo in the directory must not prevent the export of the others.
+func TestPhotoSheetAcceptsAnyPNG(t *testing.T) {
+	var deep bytes.Buffer
+	if err := png.Encode(&deep, image.NewNRGBA64(image.Rect(0, 0, 30, 40))); err != nil {
+		t.Fatal(err)
+	}
+	truncated := deep.Bytes()[:deep.Len()-20]
+	for name, photo := range map[string][]byte{"16-bit": deep.Bytes(), "truncated": truncated} {
+		_, _, err := GenererTrombinoscopePDF([]map[string]any{accentedRow()},
+			OptionsTrombinoscope{Photos: map[string][]byte{"zoe.lefevre": photo}})
+		if err != nil {
+			t.Errorf("%s PNG: %v", name, err)
 		}
 	}
 }

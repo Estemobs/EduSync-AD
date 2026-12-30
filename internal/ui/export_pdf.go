@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"strings"
+
 	"github.com/estemobs/EduSync-AD/internal/ad"
 	"github.com/estemobs/EduSync-AD/internal/label"
 )
@@ -34,14 +36,17 @@ func lignesExport(users []*ad.User) []map[string]any {
 	ad.SortUsers(users, ad.FieldDisplayName, true)
 	rows := make([]map[string]any, 0, len(users))
 	for _, u := range users {
-		row := label.BuildLigneExport(map[string]any{
-			"dn": u.DN, "sam": u.SAMAccountName, "cn": u.DisplayName,
-			"givenName": u.GivenName, "sn": u.SN, "mail": u.Email,
-		})
-		if u.DisplayName == "" {
-			row["nom_complet"] = u.SAMAccountName
+		name := u.DisplayName
+		if name == "" {
+			name = strings.TrimSpace(u.GivenName + " " + u.SN)
 		}
-		rows = append(rows, row)
+		if name == "" {
+			name = u.SAMAccountName
+		}
+		rows = append(rows, label.BuildLigneExport(map[string]any{
+			"dn": u.DN, "sam": u.SAMAccountName, "cn": name,
+			"givenName": u.GivenName, "sn": u.SN, "mail": u.Email,
+		}))
 	}
 	return rows
 }

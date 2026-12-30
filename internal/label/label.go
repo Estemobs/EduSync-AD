@@ -25,6 +25,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"image/draw"
 	_ "image/jpeg" // enregistre le décodeur JPEG pour image.DecodeConfig
 	"image/png"
 	"math"
@@ -1112,7 +1113,9 @@ func dessinerPhoto(pdf *gofpdf.Fpdf, donnees []byte, x, y, w, h float64, placeho
 			case "jpeg":
 				it = "JPG"
 			case "png":
-				it = "PNG"
+				if donnees = pngSimple(donnees); donnees != nil {
+					it = "PNG"
+				}
 			}
 			if it != "" {
 				ech := math.Min(w/float64(cfg.Width), h/float64(cfg.Height))
@@ -1132,6 +1135,22 @@ func dessinerPhoto(pdf *gofpdf.Fpdf, donnees []byte, x, y, w, h float64, placeho
 	}
 	pdf.RoundedRect(x, y, w, h, 3, "1234", "F")
 	return false
+}
+
+// pngSimple re-encodes a PNG as 8-bit, non-interlaced: gofpdf refuses the
+// others and then fails the whole document. It returns nil if unreadable.
+func pngSimple(donnees []byte) []byte {
+	src, err := png.Decode(bytes.NewReader(donnees))
+	if err != nil {
+		return nil
+	}
+	dst := image.NewNRGBA(src.Bounds())
+	draw.Draw(dst, dst.Bounds(), src, src.Bounds().Min, draw.Src)
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, dst); err != nil {
+		return nil
+	}
+	return buf.Bytes()
 }
 
 // photoPour cherche la photo d'un utilisateur : d'abord la table indexée par
