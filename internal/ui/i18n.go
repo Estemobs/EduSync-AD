@@ -178,8 +178,8 @@ var messages = map[string]map[string]string{
 		"export.champ.telephone":          "Téléphone",
 		"export.champ.upn":                "UPN",
 		"export.modele":                   "Modèle étiquettes",
-		"export.modele.l7160":             "Avery L7160 (70 × 37,1 mm)",
-		"export.modele.l7163":             "Avery L7163 (70 × 32,3 mm)",
+		"export.modele.l7160":             "Avery L7160 (63,5 × 38,1 mm)",
+		"export.modele.l7163":             "Avery L7163 (99,1 × 38,1 mm)",
 		"export.generer":                  "Générer",
 		"export.ou":                       "OU source",
 		"export.ou_aide":                  "DN de l'OU à exporter — les sous-OU sont incluses automatiquement.",
@@ -191,7 +191,7 @@ var messages = map[string]map[string]string{
 		"export.separateur.virgule":       "Virgule (,)",
 		"export.separateur.tabulation":    "Tabulation",
 		"export.qrcode":                   "QR code d'identifiant",
-		"export.pdf_titre":                "Étiquettes EduSync AD",
+		"export.aucun_compte":             "Aucun compte dans cette OU",
 		"export.titre_trombinoscope":      "Titre du trombinoscope",
 
 		// Audit
@@ -1247,8 +1247,8 @@ var messages = map[string]map[string]string{
 		"export.champ.telephone":          "Phone",
 		"export.champ.upn":                "UPN",
 		"export.modele":                   "Label template",
-		"export.modele.l7160":             "Avery L7160 (70 × 37.1 mm)",
-		"export.modele.l7163":             "Avery L7163 (70 × 32.3 mm)",
+		"export.modele.l7160":             "Avery L7160 (63.5 × 38.1 mm)",
+		"export.modele.l7163":             "Avery L7163 (99.1 × 38.1 mm)",
 		"export.generer":                  "Generate",
 		"export.ou":                       "Source OU",
 		"export.ou_aide":                  "DN of the OU to export — sub-OUs are included automatically.",
@@ -1260,7 +1260,7 @@ var messages = map[string]map[string]string{
 		"export.separateur.virgule":       "Comma (,)",
 		"export.separateur.tabulation":    "Tab",
 		"export.qrcode":                   "Username QR code",
-		"export.pdf_titre":                "EduSync AD Labels",
+		"export.aucun_compte":             "No account in this OU",
 		"export.titre_trombinoscope":      "Photo directory title",
 
 		// Audit
