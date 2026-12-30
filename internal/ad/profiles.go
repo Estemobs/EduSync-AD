@@ -161,7 +161,12 @@ func (p *Pool) ProfileExecute(ctx context.Context, params ProfileParams) (*Profi
 	defer p.Put(conn)
 
 	modReq := ldap.NewModifyRequest(params.UserDN, nil)
-	modReq.Replace("profilePath", []string{profilePath})
+	// AD refuses an empty value: a replace without any value clears the attribute.
+	var values []string
+	if profilePath != "" {
+		values = []string{profilePath}
+	}
+	modReq.Replace("profilePath", values)
 	if err := conn.Modify(modReq); err != nil {
 		return &ProfileResult{
 			UserDN:         params.UserDN,
