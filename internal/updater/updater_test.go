@@ -15,10 +15,10 @@ import (
 	"testing"
 )
 
-// nouveauServeurAPI simule l'API GitHub releases/latest.
-func nouveauServeurAPI(t *testing.T, release releaseAPI) *httptest.Server {
+// nouveauServeurAPI simule l'API GitHub releases (liste).
+func nouveauServeurAPI(t *testing.T, releases ...releaseAPI) *httptest.Server {
 	t.Helper()
-	body, err := json.Marshal(release)
+	body, err := json.Marshal(releases)
 	if err != nil {
 		t.Fatalf("json.Marshal: %v", err)
 	}
@@ -80,10 +80,74 @@ func TestCheckUpdateVersionDisponible(t *testing.T) {
 	}
 }
 
+// goAssets mimics what release-go.yml publishes.
+func goAssets(tag string) []assetAPI {
+	var assets []assetAPI
+	for _, name := range []string{
+		"EduSyncAD-Setup.exe", "EduSyncAD-Setup.exe.sha256",
+		"edusync-ad-linux-amd64.tar.gz", "edusync-ad-linux-amd64.tar.gz.sha256",
+	} {
+		assets = append(assets, assetAPI{Name: name, BrowserDownloadURL: "https://gh.example.com/" + tag + "/" + name})
+	}
+	return assets
+}
+
+// pythonAssets mimics what the retired Python workflow published.
+func pythonAssets() []assetAPI {
+	return []assetAPI{
+		{Name: "EduSyncAD-linux.flatpak"}, {Name: "EduSyncAD-linux.flatpak.sha256"},
+		{Name: "EduSyncAD-Setup.exe"}, {Name: "EduSyncAD-Setup.exe.sha256"},
+	}
+}
+
+func TestCheckUpdateChoisitLaBonneRelease(t *testing.T) {
+	goRelease := func(tag string, pre bool) releaseAPI {
+		return releaseAPI{TagName: tag, Prerelease: pre, Assets: goAssets(tag)}
+	}
+	// Both were built by the Python workflow and look newer than 0.1.0.
+	python := []releaseAPI{
+		{TagName: "v1.18.0", Assets: pythonAssets()},
+		{TagName: "v0.22.0", Assets: pythonAssets()},
+	}
+	cases := []struct {
+		nom, courante, attendu string
+		releases               []releaseAPI
+	}{
+		{"python releases are ignored", "0.1.0-alpha.5", "", nil},
+		{"newer alpha", "0.1.0-alpha.5", "v0.1.0-alpha.6", []releaseAPI{goRelease("v0.1.0-alpha.6", true)}},
+		{"same alpha", "0.1.0-alpha.6", "", []releaseAPI{goRelease("v0.1.0-alpha.6", true)}},
+		{"highest wins whatever the order", "0.1.0-alpha.5", "v0.1.0-alpha.10",
+			[]releaseAPI{goRelease("v0.1.0-alpha.9", true), goRelease("v0.1.0-alpha.10", true), goRelease("v0.1.0-alpha.6", true)}},
+		{"alpha moves to stable", "0.1.0-alpha.6", "v2.0.0", []releaseAPI{goRelease("v2.0.0", false)}},
+		{"stable ignores prereleases", "2.0.0", "", []releaseAPI{goRelease("v2.1.0-beta.1", true)}},
+		{"stable moves to stable", "2.0.0", "v2.0.1",
+			[]releaseAPI{goRelease("v2.1.0-beta.1", true), goRelease("v2.0.1", false)}},
+	}
+	for _, c := range cases {
+		t.Run(c.nom, func(t *testing.T) {
+			srv := nouveauServeurAPI(t, append(c.releases, python...)...)
+			info, err := CheckForUpdate(context.Background(), srv.URL, c.courante)
+			if err != nil {
+				t.Fatalf("CheckForUpdate: %v", err)
+			}
+			obtenu := ""
+			if info != nil {
+				obtenu = info.Version
+				if !strings.Contains(info.DownloadURL, "/"+c.attendu+"/") {
+					t.Errorf("download_url = %q, want an asset of %s", info.DownloadURL, c.attendu)
+				}
+			}
+			if obtenu != c.attendu {
+				t.Errorf("offered %q, want %q", obtenu, c.attendu)
+			}
+		})
+	}
+}
+
 func TestCheckUpdateDejaAJour(t *testing.T) {
 	srv := nouveauServeurAPI(t, releaseAPI{
 		TagName: "v0.0.0-dev",
-		Assets:  []assetAPI{},
+		Assets:  goAssets("dev"),
 	})
 
 	info, err := CheckForUpdate(context.Background(), srv.URL, "0.0.0-dev")
@@ -296,6 +360,12 @@ func TestVersionSuperieure(t *testing.T) {
 		{"v1.17.1", "v1.17.0", true},
 		{"v0.1.0-alpha.1", "v0.0.0", true},
 		{"v0.0.0-dev", "v0.0.0", false},
+		{"v0.1.0-alpha.6", "0.1.0-alpha.5", true},
+		{"v0.1.0-alpha.10", "v0.1.0-alpha.9", true},
+		{"v0.1.0-alpha.5", "v0.1.0-alpha.5", false},
+		{"v2.0.0", "v2.0.0-beta.3", true},
+		{"v2.0.0-beta.3", "v2.0.0", false},
+		{"v2.0.0-beta.1", "v2.0.0-alpha.9", true},
 	}
 	for _, c := range cases {
 		got := versionSuperieure(c.a, c.b)

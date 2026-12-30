@@ -26,7 +26,7 @@
 | **2. Modules avancés (M12-M24)** | `02-modules-avances.md` | Photos, profils, quotas, scripts, heures, dossiers, partages, M365, Exchange, RDS, imports avancés, modèles groupes, Label Studio |
 | **3. Modules v4.0 (M25-M32)** | `03-modules-v4.md` | Multisite, RBAC, portail auto-service, API REST, IA, conformité, DFS, sauvegarde, coffre MDP |
 | **4. Alpha & Packaging** | `04-alpha.md` | `release-go.yml`, InnoSetup Windows, AppImage Linux, M10 auto-update, checklist pré-alpha |
-| **5. Tests post-alpha** | `05-tests.md` | Couverture unitaire, intégration Samba, e2e, benchmarks, charge, sécurité, beta → stable 1.0 |
+| **5. Tests post-alpha** | `05-tests.md` | Couverture unitaire, intégration Samba, e2e, benchmarks, charge, sécurité, beta → stable 2.0 |
 
 > **Détails par module** : voir `docs/modules/MXX-*.md` (une fiche par module).
 
@@ -98,7 +98,7 @@
 - [ ] `release.yml` (Python, tags `v1.*`) **intact**
 - [ ] M10 auto-update validé contre l'alpha
 
-### Porte 3 — « Stable 1.0 » (fin Priorité 3)
+### Porte 3 — « Stable 2.0 » (fin Priorité 3)
 
 - [ ] Zéro perte fonctionnelle : feature parity vérifiée par les tests
 - [ ] Tests verts en CI : unit + intégration (Samba) + e2e (Playwright) ; couverture > 90%

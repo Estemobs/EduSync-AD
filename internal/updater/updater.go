@@ -19,6 +19,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 )
 
@@ -28,11 +29,12 @@ type assetAPI struct {
 	BrowserDownloadURL string `json:"browser_download_url"`
 }
 
-// releaseAPI décrit la réponse de l'API GitHub releases/latest.
+// releaseAPI décrit une release dans la réponse de l'API GitHub releases.
 type releaseAPI struct {
-	TagName string     `json:"tag_name"`
-	Body    string     `json:"body"`
-	Assets  []assetAPI `json:"assets"`
+	TagName    string     `json:"tag_name"`
+	Prerelease bool       `json:"prerelease"`
+	Body       string     `json:"body"`
+	Assets     []assetAPI `json:"assets"`
 }
 
 // UpdateInfo décrit une mise à jour disponible.
@@ -58,8 +60,8 @@ var cacheDirFunc = func() (string, error) {
 	return filepath.Join(dir, "EduSyncAD", "updates"), nil
 }
 
-// CheckForUpdate interroge l'API GitHub releases/latest et retourne les
-// infos de mise à jour si une version plus récente existe.
+// CheckForUpdate interroge l'API GitHub releases (liste) et retourne les
+// infos de mise à jour si une version Go plus récente existe.
 //
 // Retourne (nil, nil) si l'application est à jour ou en cas d'erreur réseau
 // (dégradation douce : l'absence de mise à jour n'est pas bloquante).
@@ -82,12 +84,13 @@ func CheckForUpdate(ctx context.Context, apiURL, currentVersion string) (*Update
 		return nil, nil
 	}
 
-	var release releaseAPI
-	if err := json.NewDecoder(resp.Body).Decode(&release); err != nil {
+	var releases []releaseAPI
+	if err := json.NewDecoder(resp.Body).Decode(&releases); err != nil {
 		return nil, nil
 	}
 
-	if !versionSuperieure(release.TagName, currentVersion) {
+	release := newestRelease(releases, currentVersion)
+	if release == nil {
 		return nil, nil
 	}
 
@@ -100,6 +103,36 @@ func CheckForUpdate(ctx context.Context, apiURL, currentVersion string) (*Update
 		ChecksumURL:  cs,
 		ReleaseNotes: release.Body,
 	}, nil
+}
+
+// newestRelease returns the highest Go release above current, or nil.
+// Prereleases are only offered to users who already run one.
+func newestRelease(releases []releaseAPI, current string) *releaseAPI {
+	var best *releaseAPI
+	floor := current
+	for i := range releases {
+		rel := &releases[i]
+		if !isGoRelease(rel.Assets) || (rel.Prerelease && prerelease(current) == "") {
+			continue
+		}
+		if versionSuperieure(rel.TagName, floor) {
+			best, floor = rel, rel.TagName
+		}
+	}
+	return best
+}
+
+// isGoRelease tells Go releases from those of the retired Python version,
+// which share the repository and the Windows installer name. Tags are not
+// enough: v0.2.0 to v0.22.0 were Python builds too. Only the Go workflow
+// publishes a Linux tarball.
+func isGoRelease(assets []assetAPI) bool {
+	for _, a := range assets {
+		if strings.HasPrefix(a.Name, "edusync-ad-linux-") {
+			return true
+		}
+	}
+	return false
 }
 
 // selectionnerArtefact choisit l'artefact de téléchargement et son checksum
@@ -318,5 +351,35 @@ func versionSuperieure(a, b string) bool {
 	if mi != mi2 {
 		return mi > mi2
 	}
-	return pa > pb
+	if pa != pb {
+		return pa > pb
+	}
+	return prereleaseAbove(prerelease(a), prerelease(b))
+}
+
+// prerelease returns the part after the first dash ("alpha.6"), or "".
+func prerelease(v string) string {
+	_, suffix, _ := strings.Cut(v, "-")
+	return suffix
+}
+
+// prereleaseAbove compares two suffixes: a stable version (no suffix) is above
+// any prerelease, and numbers compare as numbers (alpha.10 > alpha.9).
+func prereleaseAbove(a, b string) bool {
+	if a == "" || b == "" {
+		return a == "" && b != ""
+	}
+	as, bs := strings.Split(a, "."), strings.Split(b, ".")
+	for i := 0; i < len(as) && i < len(bs); i++ {
+		if as[i] == bs[i] {
+			continue
+		}
+		na, errA := strconv.Atoi(as[i])
+		nb, errB := strconv.Atoi(bs[i])
+		if errA == nil && errB == nil {
+			return na > nb
+		}
+		return as[i] > bs[i]
+	}
+	return len(as) > len(bs)
 }

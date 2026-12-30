@@ -7,7 +7,7 @@
 
 ## Objectif
 
-Atteindre **Porte 3 — Stable 1.0** :
+Atteindre **Porte 3 — Stable 2.0** :
 - Zéro perte fonctionnelle (feature parity Python ↔ Go vérifiée par les tests)
 - Tests verts en CI : unit + intégration (container Samba) + e2e (Playwright) à chaque commit
 - Couverture > 90%
@@ -219,13 +219,13 @@ jobs:
 
 ---
 
-### P3.6 — Correctifs → Beta → Stable 1.0
+### P3.6 — Correctifs → Beta → Stable 2.0
 
 | Version | Critères |
 |---------|----------|
 | `v0.2.0-beta.1` | Corrections issues alpha, tests P3.1-P3.5 verts, docs à jour |
 | `v0.2.0-beta.x` | Itérations correctifs (max 3 betas) |
-| **Porte 3 — Stable 1.0** (`v1.0.0`) | Tous critères §12 `ROADMAP_GO_MIGRATION.md` validés |
+| **Porte 3 — Stable 2.0** (`v2.0.0`) | Tous critères §12 `ROADMAP_GO_MIGRATION.md` validés |
 
 ---
 
@@ -298,7 +298,7 @@ jobs:
 
 ---
 
-## Critères Porte 3 — Stable 1.0 (Rappel §12)
+## Critères Porte 3 — Stable 2.0 (Rappel §12)
 
 - [ ] **Zéro perte fonctionnelle** : feature parity vérifiée par les tests (P3.1-P3.3)
 - [ ] **Tests verts en CI** : unit + intégration (Samba) + e2e (Playwright) à chaque commit ; couverture > 90%

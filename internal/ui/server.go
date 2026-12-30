@@ -3027,8 +3027,9 @@ func (s *Server) auditFilter(w http.ResponseWriter, r *http.Request, sess *sessi
 	s.rendreFragment(w, http.StatusOK, "audit_results.html", d)
 }
 
-// updaterAPIURLDefault est l'URL par défaut de l'API GitHub releases.
-const updaterAPIURLDefault = "https://api.github.com/repos/estemobs/EduSync-AD/releases/latest"
+// updaterAPIURLDefault est l'URL par défaut de l'API GitHub releases. The list
+// is needed: releases/latest skips prereleases and returns the last Python one.
+const updaterAPIURLDefault = "https://api.github.com/repos/estemobs/EduSync-AD/releases?per_page=100"
 
 // updaterInfoJSON est la structure de réponse JSON pour /app/updater/check.
 type updaterInfoJSON struct {

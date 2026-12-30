@@ -493,7 +493,7 @@ contrôle.
 | P3.3 | E2E Playwright | Contre l'app Wails : login → chaque module → simulation → exécution → audit |
 | P3.4 | Benchmarks vs Python | Import 1500 comptes, démarrage, RAM, navigation 10k objets — avant/après publiés |
 | P3.5 | Charge + sécurité | 5k utilisateurs, gros CSV, fuzz des formulaires, vérif « aucun secret en clair » |
-| P3.6 | Consolidation → stable | Correctifs issus des tests/retours → `v1.0.0-beta.x` → **Porte 3** = version stable 1.0 (§12) |
+| P3.6 | Consolidation → stable | Correctifs issus des tests/retours → `v2.0.0-beta.x` → **Porte 3** = version stable 2.0 (§12) |
 
 ---
 
@@ -699,7 +699,7 @@ Ajoute le support multisite (multi-domaine/forêt).
 - [ ] `gofmt`/`go vet`/`go test` verts ; i18n fr+en.
 - [ ] Roadmap + `CLAUDE.md` reflètent le code.
 
-### Porte 3 — « Stable 1.0 » (fin de la Priorité 3)
+### Porte 3 — « Stable 2.0 » (fin de la Priorité 3)
 
 - [ ] **Zéro perte fonctionnelle** : feature parity vérifiée par les tests.
 - [ ] **Tests verts en CI** : unit + intégration (container Samba) + e2e
@@ -776,7 +776,7 @@ Ajoute le support multisite (multi-domaine/forêt).
 
 8. Intégration Samba (`AD_TEST=1`), e2e Playwright, couverture par module,
    benchmarks vs Python, charge.
-9. Consolidation → `v1.0.0-beta.x` → **Porte 3** = stable 1.0.
+9. Consolidation → `v2.0.0-beta.x` → **Porte 3** = stable 2.0.
 
 ---
 
