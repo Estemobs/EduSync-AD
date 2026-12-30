@@ -1768,12 +1768,11 @@ func TestGroupTemplatesApercuPlan(t *testing.T) {
 	if !strings.Contains(corps, "mapping-lecteur-h.bat") {
 		t.Errorf("artefact absent : %s", corps)
 	}
-	entrees, err := os.ReadDir(artefacts)
-	if err != nil {
-		t.Fatalf("artefacts: %v", err)
+	if n := strings.Count(corps, artefacts); n != 4 {
+		t.Errorf("want 4 files listed in the requested directory, got %d: %s", n, corps)
 	}
-	if len(entrees) != 4 {
-		t.Errorf("4 artefacts attendus, obtenu %d", len(entrees))
+	if _, err := os.Stat(artefacts); !os.IsNotExist(err) {
+		t.Error("the preview wrote files")
 	}
 	// L'aperçu n'écrit aucune config scopée.
 	if _, err := os.Stat(filepath.Join(dir, grouptemplates.FichierConfigsProfils)); !os.IsNotExist(err) {
