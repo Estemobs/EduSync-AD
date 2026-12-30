@@ -17,6 +17,7 @@ import (
 	"encoding/csv"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/go-ldap/ldap/v3"
 	"html"
@@ -1790,7 +1791,9 @@ func (s *Server) pagePassword(w http.ResponseWriter, r *http.Request, sess *sess
 }
 
 func (s *Server) passwordSimulate(w http.ResponseWriter, r *http.Request, sess *session, pool *ad.Pool) {
-	if err := r.ParseForm(); err != nil {
+	// The CSV form is multipart, the OU and group forms are not. ParseForm alone
+	// would leave the multipart fields, "mode" included, out of r.Form.
+	if err := r.ParseMultipartForm(10 << 20); err != nil && !errors.Is(err, http.ErrNotMultipart) {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
 		return
 	}
@@ -1837,10 +1840,6 @@ func (s *Server) passwordSimulate(w http.ResponseWriter, r *http.Request, sess *
 		params.GroupDN = groupDN
 		results, err = pool.PasswordResetBulk(r.Context(), params)
 	case "csv":
-		if err := r.ParseMultipartForm(10 << 20); err != nil {
-			s.erreur(w, Tr(s.langue(r), "erreur.fichier_trop_gros"))
-			return
-		}
 		file, _, err := r.FormFile("csv_file")
 		if err != nil {
 			s.erreur(w, Tr(s.langue(r), "erreur.csv_manquant"))
