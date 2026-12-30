@@ -368,10 +368,20 @@ func Instancier(
 			"Licences O365 : à assigner via le module Microsoft 365 (M19) — "+
 				"usage_location requis avant assignation.")
 	}
-	if (modele.Profil != nil || modele.Dossier != nil) && resultat.OUDN != "" && opts.SansScope {
-		resultat.Notes = append(resultat.Notes,
-			"Profil et dossier personnel : non enregistrés. Cocher « Appliquer le profil et le "+
-				"dossier personnel » pour les donner aux comptes créés dans cette OU.")
+	if resultat.OUDN != "" && opts.SansScope {
+		var ignored []string
+		if modele.Profil != nil {
+			ignored = append(ignored, "profil")
+		}
+		if modele.Dossier != nil && !opts.DossierPersoGlobal {
+			ignored = append(ignored, "dossier personnel")
+		}
+		if len(ignored) > 0 {
+			resultat.Notes = append(resultat.Notes, fmt.Sprintf(
+				"Réglages du modèle non enregistrés (%s) : cocher « Appliquer le profil et le "+
+					"dossier personnel » pour les donner aux comptes créés dans cette OU.",
+				strings.Join(ignored, ", ")))
+		}
 	}
 	if modele.Dossier != nil && (!opts.SansScope || opts.DossierPersoGlobal) {
 		resultat.Notes = append(resultat.Notes,
