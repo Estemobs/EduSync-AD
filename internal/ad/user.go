@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf16"
 
 	"github.com/go-ldap/ldap/v3"
@@ -29,6 +30,7 @@ type User struct {
 	Enabled           bool
 	MemberOf          []string
 	OU                string
+	Created           time.Time // zero if unknown
 }
 
 // UserCreateParams décrit les paramètres de création d'un utilisateur.
@@ -326,8 +328,10 @@ func entryToUser(e *ldap.Entry) (*User, error) {
 	if v := e.GetAttributeValue("userAccountControl"); v != "" {
 		fmt.Sscanf(v, "%d", &uac)
 	}
+	created, _ := time.Parse("20060102150405.0Z", e.GetAttributeValue("whenCreated"))
 	return &User{
 		DN:                e.DN,
+		Created:           created,
 		SAMAccountName:    e.GetAttributeValue("sAMAccountName"),
 		UserPrincipalName: e.GetAttributeValue("userPrincipalName"),
 		CN:                e.GetAttributeValue("cn"),
@@ -555,7 +559,7 @@ func (p *Pool) UserSearch(ctx context.Context, ou, filter string, attrs []string
 		filter = "(&(objectClass=user)(objectCategory=person))"
 	}
 	if len(attrs) == 0 {
-		attrs = []string{"dn", "sAMAccountName", "userPrincipalName", "displayName", "givenName", "sn", "mail", "userAccountControl"}
+		attrs = []string{"dn", "cn", "sAMAccountName", "userPrincipalName", "displayName", "givenName", "sn", "mail", "userAccountControl", "whenCreated"}
 	}
 
 	var allUsers []*User
