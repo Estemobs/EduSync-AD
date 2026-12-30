@@ -358,11 +358,8 @@ func entryToUser(e *ldap.Entry) (*User, error) {
 
 // parentDN retourne le DN parent (OU=...,DC=...).
 func parentDN(dn string) string {
-	parts := strings.SplitN(dn, ",", 2)
-	if len(parts) == 2 {
-		return parts[1]
-	}
-	return ""
+	_, parent, _ := strings.Cut(dn[len(rdnFromDN(dn)):], ",")
+	return parent
 }
 
 // UserEnable active ou désactive un utilisateur.
