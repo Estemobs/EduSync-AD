@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/estemobs/EduSync-AD/internal/config"
 	"github.com/go-ldap/ldap/v3"
 )
 
@@ -85,18 +86,6 @@ func resoudreVariables(chemin, samAccountName, ouNom string) string {
 	return chemin
 }
 
-// extraireNomOU extrait le nom de l'OU depuis un DN (ex: "CN=X,OU=Eleves,DC=..." → "Eleves").
-func extraireNomOU(dn string) string {
-	parts := strings.Split(dn, ",")
-	for _, part := range parts {
-		part = strings.TrimSpace(part)
-		if strings.HasPrefix(strings.ToUpper(part), "OU=") {
-			return strings.TrimPrefix(part, "OU=")
-		}
-	}
-	return ""
-}
-
 // ProfileSimulate simule l'application d'un profil (vérifie l'existence, résout les variables).
 func (p *Pool) ProfileSimulate(ctx context.Context, params ProfileParams) (*ProfileResult, error) {
 	if err := params.Validate(); err != nil {
@@ -113,7 +102,7 @@ func (p *Pool) ProfileSimulate(ctx context.Context, params ProfileParams) (*Prof
 		}, nil
 	}
 
-	cheminResolve := resoudreVariables(params.Chemin, u.SAMAccountName, extraireNomOU(u.DN))
+	cheminResolve := resoudreVariables(params.Chemin, u.SAMAccountName, config.DNOUName(u.DN))
 
 	return &ProfileResult{
 		UserDN:         u.DN,
