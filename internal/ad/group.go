@@ -205,6 +205,9 @@ func (p *Pool) GroupGet(ctx context.Context, dn string) (*Group, error) {
 	if len(res.Entries) == 0 {
 		return nil, fmt.Errorf("ad: groupe introuvable: %s", dn)
 	}
+	if err := completeMembers(conn, res.Entries); err != nil {
+		return nil, err
+	}
 	return entryToGroup(res.Entries[0])
 }
 
@@ -296,6 +299,9 @@ func (p *Pool) GroupSearch(ctx context.Context, ou, filter string, attrs []strin
 	res, err := conn.SearchWithPaging(req, uint32(max(pageSize, 100)))
 	if err != nil {
 		return nil, fmt.Errorf("ad: recherche groupes dans %s: %w", ou, err)
+	}
+	if err := completeMembers(conn, res.Entries); err != nil {
+		return nil, err
 	}
 
 	var allGroups []*Group
