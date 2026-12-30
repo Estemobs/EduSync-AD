@@ -5,48 +5,41 @@ import (
 	"testing"
 )
 
-// TestScriptTypeValide vérifie les types de script supportés.
-func TestScriptTypeValide(t *testing.T) {
-	cas := []struct {
-		typ    ScriptType
-		valide bool
+// TestScriptParamsValidate checks which script names are accepted.
+func TestScriptParamsValidate(t *testing.T) {
+	const dn = "CN=Test,OU=Users,DC=X"
+	cases := []struct {
+		dn, script string
+		want       error
 	}{
-		{ScriptTypeBat, true},
-		{ScriptTypePowerShell, true},
-		{ScriptTypeVBS, true},
-		{ScriptType("inconnu"), false},
+		{"", "logon.bat", ErrUserDNManquant},
+		{dn, "logon.bat", nil},
+		{dn, "Logon.CMD", nil},
+		{dn, `classes\6eA.vbs`, nil},
+		{dn, "%USERNAME%.bat", nil},
+		{dn, "", ErrScriptVide},
+		{dn, ".bat", ErrScriptVide},
+		{dn, "echo hello", ErrScriptExtension},
+		{dn, "logon.ps1", ErrScriptExtension},
+		{dn, "@echo off\nnet use H: x.bat", ErrScriptChemin},
+		{dn, `\\srv\netlogon\logon.bat`, ErrScriptChemin},
+		{dn, `C:\logon.bat`, ErrScriptChemin},
+		{dn, `..\logon.bat`, ErrScriptChemin},
 	}
-	for _, c := range cas {
-		if c.typ.Valide() != c.valide {
-			t.Errorf("ScriptType %q.Valide() = %v, attendu %v", c.typ, !c.valide, c.valide)
+	for _, c := range cases {
+		p := &ScriptParams{UserDN: c.dn, Script: c.script}
+		if err := p.Validate(); !errors.Is(err, c.want) {
+			t.Errorf("Validate(%q, %q) = %v, want %v", c.dn, c.script, err, c.want)
 		}
 	}
 }
 
-// TestScriptParamsValidate vérifie la validation des paramètres.
-func TestScriptParamsValidate(t *testing.T) {
-	// DN manquant.
-	p := &ScriptParams{Type: ScriptTypeBat, Contenu: "echo hello"}
-	if err := p.Validate(); err == nil || !errors.Is(err, ErrUserDNManquant) {
-		t.Errorf("Validate sans DN: err=%v, attendu ErrUserDNManquant", err)
-	}
-
-	// Type invalide.
-	p = &ScriptParams{UserDN: "CN=Test,OU=Users,DC=X", Type: "invalide", Contenu: "echo hello"}
-	if err := p.Validate(); err == nil || !errors.Is(err, ErrScriptTypeInvalide) {
-		t.Errorf("Validate type invalide: err=%v, attendu ErrScriptTypeInvalide", err)
-	}
-
-	// Contenu vide.
-	p = &ScriptParams{UserDN: "CN=Test,OU=Users,DC=X", Type: ScriptTypeBat, Contenu: ""}
-	if err := p.Validate(); err == nil || !errors.Is(err, ErrScriptContenuVide) {
-		t.Errorf("Validate contenu vide: err=%v, attendu ErrScriptContenuVide", err)
-	}
-
-	// Valide complet.
-	p = &ScriptParams{UserDN: "CN=Test,OU=Users,DC=X", Type: ScriptTypeBat, Contenu: "echo hello"}
-	if err := p.Validate(); err != nil {
-		t.Errorf("Validate complet: err=%v, attendu nil", err)
+// TestValidateScriptPathResolved checks the name left once variables are resolved.
+func TestValidateScriptPathResolved(t *testing.T) {
+	for _, script := range []string{"%UNKNOWN%.bat", `\\srv\homes\j.durand.bat`} {
+		if err := validateScriptPath(script); !errors.Is(err, ErrScriptChemin) {
+			t.Errorf("validateScriptPath(%q) = %v, want ErrScriptChemin", script, err)
+		}
 	}
 }
 
@@ -83,11 +76,6 @@ func TestResoudreVariablesScript(t *testing.T) {
 			"echo jean.durand@edusync.local",
 		},
 		{
-			"echo %HOMEDIR%",
-			&User{SAMAccountName: "j.durand", DisplayName: "Jean Durand", OU: "OU=Eleves,DC=X"},
-			"echo \\\\srv\\homes\\j.durand",
-		},
-		{
 			"pas de variable",
 			&User{SAMAccountName: "j.durand"},
 			"pas de variable",
@@ -97,44 +85,6 @@ func TestResoudreVariablesScript(t *testing.T) {
 		got := resoudreVariablesScript(c.contenu, c.user)
 		if got != c.attendu {
 			t.Errorf("resoudreVariablesScript(%q) = %q, attendu %q", c.contenu, got, c.attendu)
-		}
-	}
-}
-
-// TestScriptBulkParamsValidate vérifie la validation en masse.
-func TestScriptBulkParamsValidate(t *testing.T) {
-	// Aucun DN ni OU.
-	p := &ScriptBulkParams{Type: ScriptTypeBat, Contenu: "echo hello"}
-	if err := p.Validate(); err == nil {
-		t.Error("Validate sans DN ni OU devrait échouer")
-	}
-
-	// Avec OU seulement.
-	p = &ScriptBulkParams{OU: "OU=Users,DC=X", Type: ScriptTypeBat, Contenu: "echo hello"}
-	if err := p.Validate(); err != nil {
-		t.Errorf("Validate avec OU: err=%v, attendu nil", err)
-	}
-
-	// Avec UserDNs seulement.
-	p = &ScriptBulkParams{UserDNs: []string{"CN=Test,OU=Users,DC=X"}, Type: ScriptTypeBat, Contenu: "echo hello"}
-	if err := p.Validate(); err != nil {
-		t.Errorf("Validate avec UserDNs: err=%v, attendu nil", err)
-	}
-}
-
-// TestExtensionScriptType vérifie l'extension de fichier par type.
-func TestExtensionScriptType(t *testing.T) {
-	cas := []struct {
-		typ     ScriptType
-		attendu string
-	}{
-		{ScriptTypeBat, ".bat"},
-		{ScriptTypePowerShell, ".ps1"},
-		{ScriptTypeVBS, ".vbs"},
-	}
-	for _, c := range cas {
-		if got := extensionScript(c.typ); got != c.attendu {
-			t.Errorf("extensionScript(%q) = %q, attendu %q", c.typ, got, c.attendu)
 		}
 	}
 }

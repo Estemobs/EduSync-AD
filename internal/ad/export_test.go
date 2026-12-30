@@ -1,7 +1,6 @@
 package ad
 
 import (
-	"bytes"
 	"context"
 	"strings"
 	"testing"
@@ -28,7 +27,6 @@ func usersExportFixtures() []*User {
 func TestExportCSVBasique(t *testing.T) {
 	p := &Pool{}
 	out, err := p.ExportCSV(context.Background(), ExportParams{
-		Format:        FormatCSV,
 		IncludeHeader: true,
 		Separator:     ';',
 		Fields:        []ExportField{FieldSAMAccountName, FieldDisplayName, FieldEmail},
@@ -53,7 +51,6 @@ func TestExportCSVBasique(t *testing.T) {
 func TestExportCSVSeparateurPersonnalise(t *testing.T) {
 	p := &Pool{}
 	out, err := p.ExportCSV(context.Background(), ExportParams{
-		Format:    FormatCSV,
 		Separator: ',',
 		Fields:    []ExportField{FieldSAMAccountName},
 		Users:     usersExportFixtures(),
@@ -75,87 +72,32 @@ func TestExportCSVSeparateurPersonnalise(t *testing.T) {
 func TestExportCSVSansUtilisateurErreur(t *testing.T) {
 	p := &Pool{}
 	if _, err := p.ExportCSV(context.Background(), ExportParams{
-		Format: FormatCSV,
 		Fields: []ExportField{FieldSAMAccountName},
 	}); err == nil {
 		t.Error("devrait refuser un export sans utilisateur")
 	}
 }
 
-func TestExportLabelsPDFValide(t *testing.T) {
-	p := &Pool{}
-	out, err := p.ExportLabelsPDF(context.Background(), ExportParams{
-		Format: FormatPDF,
-		Fields: []ExportField{FieldSAMAccountName, FieldDisplayName, FieldOU},
-		Users:  usersExportFixtures(),
-	})
-	if err != nil {
-		t.Fatalf("ExportLabelsPDF: %v", err)
-	}
-	if !bytes.HasPrefix(out, []byte("%PDF")) {
-		t.Errorf("le produit ne commence pas par %%PDF : %.40q", out)
-	}
-	if len(out) < 500 {
-		t.Errorf("PDF anormalement petit : %d octets", len(out))
-	}
-}
-
-func TestExportLabelsPDFDeuxModeles(t *testing.T) {
-	p := &Pool{}
-	for _, modele := range []LabelTemplate{LabelL7160, LabelL7163} {
-		out, err := p.ExportLabelsPDF(context.Background(), ExportParams{
-			Format:   FormatPDF,
-			Template: modele,
-			Fields:   []ExportField{FieldSAMAccountName, FieldDisplayName},
-			Users:    usersExportFixtures(),
-		})
-		if err != nil {
-			t.Errorf("modèle %s: %v", modele, err)
-			continue
-		}
-		if !bytes.HasPrefix(out, []byte("%PDF")) {
-			t.Errorf("modèle %s : pas de %%PDF", modele)
-		}
-	}
-}
-
-func TestExportLabelsPDFModeleInconnu(t *testing.T) {
-	p := &Pool{}
-	if _, err := p.ExportLabelsPDF(context.Background(), ExportParams{
-		Format:   FormatPDF,
-		Template: "L0000",
-		Fields:   []ExportField{FieldSAMAccountName},
-		Users:    usersExportFixtures(),
-	}); err == nil {
-		t.Error("devrait refuser un modèle d'étiquette inconnu")
-	}
-}
-
-func TestExportTrombinoscopeValide(t *testing.T) {
-	p := &Pool{}
-	out, err := p.ExportTrombinoscope(context.Background(), ExportParams{
-		Format: FormatPDF,
-		Title:  "Trombinoscope 6e",
-		Fields: []ExportField{FieldSAMAccountName, FieldDisplayName},
-		Users:  usersExportFixtures(),
-	})
-	if err != nil {
-		t.Fatalf("ExportTrombinoscope: %v", err)
-	}
-	if !bytes.HasPrefix(out, []byte("%PDF")) {
-		t.Errorf("le produit ne commence pas par %%PDF : %.40q", out)
-	}
-}
-
 func TestExportValidateDefauts(t *testing.T) {
-	p := ExportParams{Format: FormatPDF, Users: usersExportFixtures()}
+	p := ExportParams{Users: usersExportFixtures()}
 	if err := p.Validate(); err != nil {
 		t.Fatalf("Validate: %v", err)
 	}
-	if p.Template != LabelL7160 {
-		t.Errorf("modèle par défaut: %q, attendu L7160", p.Template)
-	}
 	if p.Separator != ';' {
 		t.Errorf("séparateur par défaut: %q, attendu ';'", p.Separator)
+	}
+}
+
+// Every column offered by the Export page must carry its value.
+func TestExportCSVExtendedFields(t *testing.T) {
+	out, err := (&Pool{}).ExportCSV(context.Background(), ExportParams{
+		Fields: []ExportField{FieldTitle, FieldDepartment, FieldEmployeeID, FieldTelephone, FieldMobile, FieldPassword},
+		Users:  []*User{{Title: "Élève", Department: "6eA", EmployeeID: "1234", Telephone: "0102030405", Mobile: "0601020304"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := strings.TrimSpace(string(out)), "Élève;6eA;1234;0102030405;0601020304;"; got != want {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }

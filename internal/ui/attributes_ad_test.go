@@ -14,7 +14,7 @@ import (
 )
 
 // TestAccountAttributesOnRealAD checks what the profile, home folder, logon
-// hours and photo modules really write, and that their simulation writes nothing.
+// hours, logon script and photo modules really write, and that their simulation writes nothing.
 func TestAccountAttributesOnRealAD(t *testing.T) {
 	// Fixed zone: the expected UTC hours must not depend on the machine.
 	previous := time.Local
@@ -87,6 +87,10 @@ func TestAccountAttributesOnRealAD(t *testing.T) {
 		if got := hours[i/8]&(1<<(i%8)) != 0; got != want {
 			t.Errorf("day %d, %d:00 UTC: allowed=%v, want %v", day, hour, got, want)
 		}
+	}
+
+	if got := apply("logon-scripts", "scriptPath", url.Values{"script": {`classes\%USERNAME%.bat`}}); string(got) != `classes\`+sam+".bat" {
+		t.Errorf("logon script: %q", got)
 	}
 
 	photo := filepath.Join(t.TempDir(), "photo.jpg")
