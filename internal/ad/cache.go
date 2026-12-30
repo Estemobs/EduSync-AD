@@ -827,6 +827,9 @@ func (p *Pool) listerEntrees(ctx context.Context, base, filter string, attrs []s
 			break
 		}
 	}
+	if err := completeMembers(conn, entrees); err != nil {
+		return nil, err
+	}
 	return entrees, nil
 }
 
