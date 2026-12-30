@@ -12,8 +12,6 @@ import (
 const (
 	// FichierConfigsProfils correspond à `PROFILE_CONFIG_FILE` (M13).
 	FichierConfigsProfils = "profile_configs.json"
-	// FichierConfigsQuotas correspond à `QUOTA_CONFIG_FILE` (M14).
-	FichierConfigsQuotas = "quota_configs.json"
 	// FichierConfigDossierPerso correspond à `HOME_CONFIG_FILE` (M17).
 	FichierConfigDossierPerso = "home_dir_config.json"
 )
@@ -23,13 +21,6 @@ type ConfigsProfils struct {
 	OU     map[string]ConfigProfil
 	Groupe map[string]ConfigProfil
 	Defaut ConfigProfil
-}
-
-// ConfigsQuotas regroupe les configurations de quota (OU, groupes, défaut).
-type ConfigsQuotas struct {
-	OU     map[string]ParametresQuota
-	Groupe map[string]ParametresQuota
-	Defaut ParametresQuota
 }
 
 // ChargerConfigsProfils charge `profile_configs.json` (fichier absent ou
@@ -66,64 +57,48 @@ func SauvegarderConfigsProfils(dossier string, configs ConfigsProfils) (string, 
 	return ecrireJSON(dossier, FichierConfigsProfils, donnees)
 }
 
-// ChargerConfigsQuotas charge `quota_configs.json`.
-func ChargerConfigsQuotas(dossier string) ConfigsQuotas {
-	configs := ConfigsQuotas{
-		OU:     map[string]ParametresQuota{},
-		Groupe: map[string]ParametresQuota{},
-		Defaut: QuotaParDefaut(),
-	}
-	racine, ok := lireObjetJSON(filepath.Join(dossier, FichierConfigsQuotas))
+// ConfigsDossierPerso holds the home folder settings: one per OU, and a general
+// one, nil until it is saved.
+type ConfigsDossierPerso struct {
+	OU      map[string]ConfigDossierPerso
+	General *ConfigDossierPerso
+}
+
+// ChargerConfigsDossierPerso reads `home_dir_config.json`. The general settings
+// are at the root of the file, as in the Python version.
+func ChargerConfigsDossierPerso(dossier string) ConfigsDossierPerso {
+	configs := ConfigsDossierPerso{OU: map[string]ConfigDossierPerso{}}
+	racine, ok := lireObjetJSON(filepath.Join(dossier, FichierConfigDossierPerso))
 	if !ok {
 		return configs
 	}
 	for cle, valeur := range objetDepuisAny(racine["ou_configs"]) {
-		configs.OU[cle] = QuotaDepuisDict(valeur)
+		configs.OU[cle] = DossierPersoDepuisDict(valeur)
 	}
-	for cle, valeur := range objetDepuisAny(racine["group_configs"]) {
-		configs.Groupe[cle] = QuotaDepuisDict(valeur)
-	}
-	if defaut, ok := carteAny(racine["default_config"]); ok {
-		configs.Defaut = QuotaDepuisDict(defaut)
+	if _, ok := racine["share_root"]; ok {
+		general := DossierPersoDepuisDict(racine)
+		configs.General = &general
 	}
 	return configs
 }
 
-// SauvegarderConfigsQuotas écrit `quota_configs.json` et retourne le chemin.
-func SauvegarderConfigsQuotas(dossier string, configs ConfigsQuotas) (string, error) {
-	donnees := map[string]any{
-		"ou_configs":     quotasVersDicts(configs.OU),
-		"group_configs":  quotasVersDicts(configs.Groupe),
-		"default_config": configs.Defaut.ToDict(),
+// SauvegarderConfigsDossierPerso writes `home_dir_config.json`.
+func SauvegarderConfigsDossierPerso(dossier string, configs ConfigsDossierPerso) (string, error) {
+	donnees := map[string]any{}
+	if configs.General != nil {
+		donnees = configs.General.ToDict()
 	}
-	return ecrireJSON(dossier, FichierConfigsQuotas, donnees)
-}
-
-// ChargerConfigDossierPerso charge `home_dir_config.json`.
-func ChargerConfigDossierPerso(dossier string) ConfigDossierPerso {
-	racine, ok := lireObjetJSON(filepath.Join(dossier, FichierConfigDossierPerso))
-	if !ok {
-		return DossierPersoParDefaut()
+	ous := make(map[string]any, len(configs.OU))
+	for cle, valeur := range configs.OU {
+		ous[cle] = valeur.ToDict()
 	}
-	return DossierPersoDepuisDict(racine)
-}
-
-// SauvegarderConfigDossierPerso écrit `home_dir_config.json`.
-func SauvegarderConfigDossierPerso(dossier string, config ConfigDossierPerso) (string, error) {
-	return ecrireJSON(dossier, FichierConfigDossierPerso, config.ToDict())
+	donnees["ou_configs"] = ous
+	return ecrireJSON(dossier, FichierConfigDossierPerso, donnees)
 }
 
 // -- Utilitaires ------------------------------------------------------------
 
 func profilsVersDicts(source map[string]ConfigProfil) map[string]any {
-	donnees := make(map[string]any, len(source))
-	for cle, valeur := range source {
-		donnees[cle] = valeur.ToDict()
-	}
-	return donnees
-}
-
-func quotasVersDicts(source map[string]ParametresQuota) map[string]any {
 	donnees := make(map[string]any, len(source))
 	for cle, valeur := range source {
 		donnees[cle] = valeur.ToDict()

@@ -66,7 +66,7 @@ func (s *Server) servicePortail(sess *session, store *portal.Store, annuaire boo
 		if err != nil {
 			return nil, err
 		}
-		annuaireAD = &portal.PoolAnnuaire{Pool: pool}
+		annuaireAD = &portal.PoolAnnuaire{Pool: pool, ConfigDir: s.dossierConfig()}
 		domaine = sess.Domaine
 	}
 

@@ -108,17 +108,15 @@ func TestInstancierFluxComplet(t *testing.T) {
 		t.Fatalf("OU non créée dans l'annuaire : %v", annuaire.ous)
 	}
 
-	if !contientFragment(resultat.Enregistres, "profil") || !contientFragment(resultat.Enregistres, "quota") {
+	if !contientFragment(resultat.Enregistres, "profil") || !contientFragment(resultat.Enregistres, "dossier personnel") {
 		t.Fatalf("configs scopées non enregistrées : %v", resultat.Enregistres)
 	}
 	profils := ChargerConfigsProfils(dossier)
 	if _, ok := profils.OU[attenduOU]; !ok {
 		t.Fatalf("profil non enregistré pour %s : %v", attenduOU, profils.OU)
 	}
-	quotas := ChargerConfigsQuotas(dossier)
-	quota, ok := quotas.OU[attenduOU]
-	if !ok || quota.TailleGo != 5.0 {
-		t.Fatalf("quota 5 Go attendu pour %s : %+v", attenduOU, quotas.OU)
+	if _, ok := ChargerConfigsDossierPerso(dossier).OU[attenduOU]; !ok {
+		t.Fatalf("home folder not saved for %s", attenduOU)
 	}
 }
 
@@ -196,7 +194,7 @@ func TestInstancierDossierPersoGlobal(t *testing.T) {
 	if _, err := Instancier(context.Background(), annuaire, modele, map[string]string{}, optionsTest(dossier)); err != nil {
 		t.Fatalf("instanciation : %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(dossier, FichierConfigDossierPerso)); !os.IsNotExist(err) {
+	if ChargerConfigsDossierPerso(dossier).General != nil {
 		t.Fatal("la config globale ne doit pas être écrite par défaut")
 	}
 
@@ -209,7 +207,7 @@ func TestInstancierDossierPersoGlobal(t *testing.T) {
 	if !contientFragment(resultat.Enregistres, "globale") {
 		t.Fatalf("enregistrement global manquant : %v", resultat.Enregistres)
 	}
-	if ChargerConfigDossierPerso(dossier).RacinePartage != RacinePartagePersoDefaut {
+	if general := ChargerConfigsDossierPerso(dossier).General; general == nil || general.RacinePartage != RacinePartagePersoDefaut {
 		t.Fatal("la configuration globale des dossiers personnels n'a pas été écrite")
 	}
 }
@@ -236,7 +234,7 @@ func TestInstancierArtefacts(t *testing.T) {
 		noms = append(noms, entree.Name())
 	}
 	sort.Strings(noms)
-	attendus := []string{"espaces_classes.ps1", "instantiation-3emeA.json", "mapping-lecteur-h.bat", "quotas_fsr.ps1"}
+	attendus := []string{"espaces_classes.ps1", "instantiation-3emeA.json", "mapping-lecteur-h.bat"}
 	if strings.Join(noms, ",") != strings.Join(attendus, ",") {
 		t.Fatalf("artefacts inattendus : %v", noms)
 	}
@@ -258,11 +256,6 @@ func TestInstancierArtefacts(t *testing.T) {
 	}
 	if !strings.Contains(partage, `\\srv\classes\3emeA`) {
 		t.Fatalf("chemin de l'espace absent :\n%s", partage)
-	}
-
-	quota := lireSansBOM(t, filepath.Join(artefacts, "quotas_fsr.ps1"))
-	if !strings.Contains(quota, "New-FsrmQuotaTemplate") || !strings.Contains(quota, "5368709120") {
-		t.Fatalf("script FSRM incomplet :\n%s", quota)
 	}
 
 	if resultat.CheminRapport == "" {

@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
 
 	"github.com/estemobs/EduSync-AD/internal/ad"
+	"github.com/estemobs/EduSync-AD/internal/grouptemplates"
 	"github.com/go-ldap/ldap/v3"
 )
 
@@ -30,6 +32,8 @@ type PoolAnnuaire struct {
 	Pool *ad.Pool
 	// BaseDN restreint les recherches ; vide = racine configurée du pool.
 	BaseDN string
+	// ConfigDir holds the settings saved by the group templates; empty = none.
+	ConfigDir string
 	// Contexte est le contexte des appels LDAP ; nil = context.Background().
 	Contexte context.Context
 }
@@ -159,6 +163,12 @@ func (a *PoolAnnuaire) CreerCompte(compte CompteCreation, motDePasse string) err
 		// n'autorise pas la suppression : le journal le signalera).
 		_ = a.Pool.UserDelete(a.contexte(), utilisateur.DN)
 		return err
+	}
+	if a.ConfigDir != "" {
+		// The account is usable without them: log instead of failing.
+		if _, err := grouptemplates.ApplyToAccount(a.contexte(), a.Pool, a.ConfigDir, utilisateur.DN, compte.Identifiant); err != nil {
+			log.Printf("portal: %s: %v", compte.Identifiant, err)
+		}
 	}
 	return nil
 }

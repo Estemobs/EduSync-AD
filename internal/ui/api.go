@@ -210,7 +210,9 @@ func (s *Server) dependancesAPI(sess *session, langue string, magasinWebhooks *w
 	if pool, err := s.getPool(sess); err != nil {
 		avertissement = Tr(langue, "api.avertissement_ad")
 	} else {
-		deps.Annuaire = api.NewAnnuaireAD(pool)
+		annuaire := api.NewAnnuaireAD(pool)
+		annuaire.ConfigDir = s.dossierConfig()
+		deps.Annuaire = annuaire
 	}
 
 	if storePortail != nil {

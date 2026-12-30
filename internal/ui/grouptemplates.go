@@ -109,8 +109,8 @@ func (s *Server) groupTemplatesApercu(w http.ResponseWriter, r *http.Request, _ 
 	}
 	// A preview saves no settings. The files are generated in a temporary
 	// directory, only to list them.
-	opts.SansScope = true
-	opts.DossierPersoGlobal = false
+	opts.Apercu = true
+	opts.DossierConfig = s.dossierConfig()
 	requested := opts.DossierArtefacts
 	if requested != "" {
 		tmp, err := os.MkdirTemp("", "edusync-preview-")

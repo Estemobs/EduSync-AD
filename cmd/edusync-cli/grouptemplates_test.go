@@ -184,7 +184,7 @@ func TestGroupTemplatesPlan(t *testing.T) {
 		noms = append(noms, entree.Name())
 	}
 	sort.Strings(noms)
-	attendus := []string{"espaces_classes.ps1", "instantiation-3emeA.json", "mapping-lecteur-h.bat", "quotas_fsr.ps1"}
+	attendus := []string{"espaces_classes.ps1", "instantiation-3emeA.json", "mapping-lecteur-h.bat"}
 	if strings.Join(noms, ",") != strings.Join(attendus, ",") {
 		t.Fatalf("artefacts = %v", noms)
 	}
