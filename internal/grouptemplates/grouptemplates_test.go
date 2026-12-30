@@ -94,9 +94,6 @@ func TestModelesIntegres(t *testing.T) {
 	if classe.MotifOU != "Eleves-{classe}" {
 		t.Fatalf("motif d'OU inattendu : %s", classe.MotifOU)
 	}
-	if classe.Quota == nil || classe.Quota.TailleGo != 5.0 {
-		t.Fatal("quota 5 Go attendu pour classe_eleve")
-	}
 	if classe.Dossier == nil || classe.Espace == nil || classe.Profil == nil {
 		t.Fatal("dossier, espace et profil attendus pour classe_eleve")
 	}
@@ -192,14 +189,6 @@ func TestValidationModele(t *testing.T) {
 	scriptInvalide.ScriptLogon = &script
 	if !contientFragment(scriptInvalide.Validate(), "contenu du script") {
 		t.Fatal("script vide non détecté")
-	}
-
-	quotaNul := base.Clone()
-	quota := *quotaNul.Quota
-	quota.TailleGo = 0
-	quotaNul.Quota = &quota
-	if !contientFragment(quotaNul.Validate(), "strictement positive") {
-		t.Fatal("quota nul non détecté")
 	}
 
 	if base.OUParenteDN != "" {
@@ -370,10 +359,6 @@ func TestJSONXML(t *testing.T) {
 	if politique["pattern_fixe"] != nil {
 		t.Fatal("pattern_fixe doit rester nul après l'aller-retour XML")
 	}
-	quota, _ := carteAny(donnees["quota"])
-	if quota["hard_limit"] != false {
-		t.Fatal("hard_limit doit rester faux après l'aller-retour XML")
-	}
 	if licences, _ := donnees["licenses"].([]any); len(licences) != 0 {
 		t.Fatalf("les licences doivent rester une liste vide : %v", licences)
 	}
@@ -461,25 +446,6 @@ func TestResumeGrille(t *testing.T) {
 	}
 	if got := resumeGrille(pleine); got != "Toutes heures (sans restriction)" {
 		t.Fatalf("résumé d'une grille pleine inattendu : %s", got)
-	}
-}
-
-func TestScriptFSRM(t *testing.T) {
-	quota := ParametresQuota{TailleGo: 5, SeuilAlerte: 80, LimiteDure: false}
-	script := ScriptFSRM(quota, []string{`\\srv\classes\3emeA`})
-	for _, fragment := range []string{
-		"New-FsrmQuotaTemplate", "5368709120", "EduSync-5Go-80pct-souple",
-		`$path = '\\srv\classes\3emeA'`, "-SoftLimit:$true",
-	} {
-		if !strings.Contains(script, fragment) {
-			t.Fatalf("fragment %q absent du script FSRM :\n%s", fragment, script)
-		}
-	}
-	if quota.NomModele() != "EduSync-5Go-80pct-souple" {
-		t.Fatalf("nom de modèle FSRM inattendu : %s", quota.NomModele())
-	}
-	if quota.TailleOctets() != 5368709120 {
-		t.Fatalf("taille en octets inattendue : %d", quota.TailleOctets())
 	}
 }
 

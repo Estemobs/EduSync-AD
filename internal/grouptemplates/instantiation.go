@@ -155,10 +155,12 @@ type OptionsInstantiation struct {
 	OUParente *string
 	// DossierArtefacts est le répertoire de génération ("" = aucun artefact).
 	DossierArtefacts string
-	// SansScope désactive l'enregistrement des configs scopées profil/quota.
+	// SansScope désactive l'enregistrement du profil et du dossier personnel de l'OU.
 	SansScope bool
 	// DossierPersoGlobal remplace la configuration générale des dossiers perso.
 	DossierPersoGlobal bool
+	// Apercu lists the settings that would be saved, without saving them.
+	Apercu bool
 	// Domaine préfixe les identifiants des ACE du script d'espaces.
 	Domaine string
 	// DossierConfig est le répertoire des configs partagées ("" = config).
@@ -166,7 +168,7 @@ type OptionsInstantiation struct {
 }
 
 // Instancier crée l'OU et les groupes du modèle puis génère les artefacts
-// (script de connexion, script d'espaces, script FSRM, rapport JSON).
+// (script de connexion, script d'espaces, rapport JSON).
 //
 // L'opération est idempotente : une OU ou un groupe déjà présent n'est pas
 // recréé. La validation et le calcul des cibles interviennent avant toute
@@ -279,7 +281,7 @@ func Instancier(
 		})
 	}
 
-	// 3. Configs scopées OU (M13 profil, M14 quota — résolution groupe > OU > défaut).
+	// 3. Configs scopées OU (M13 profil, M17 dossier personnel).
 	dossierConfig := opts.DossierConfig
 	if dossierConfig == "" {
 		resolu, err := config.ConfigDir()
@@ -288,33 +290,8 @@ func Instancier(
 		}
 		dossierConfig = resolu
 	}
-	if !opts.SansScope && resultat.OUDN != "" {
-		if modele.Profil != nil {
-			configs := ChargerConfigsProfils(dossierConfig)
-			configs.OU[resultat.OUDN] = *modele.Profil
-			if _, err := SauvegarderConfigsProfils(dossierConfig, configs); err != nil {
-				return nil, err
-			}
-			resultat.Enregistres = append(resultat.Enregistres,
-				"profil (profilPath) → "+resultat.OUDN)
-		}
-		if modele.Quota != nil {
-			configs := ChargerConfigsQuotas(dossierConfig)
-			configs.OU[resultat.OUDN] = *modele.Quota
-			if _, err := SauvegarderConfigsQuotas(dossierConfig, configs); err != nil {
-				return nil, err
-			}
-			resultat.Enregistres = append(resultat.Enregistres, fmt.Sprintf(
-				"quota dossier personnel (%s Go) → %s",
-				formatageCompact(modele.Quota.TailleGo), resultat.OUDN))
-		}
-	}
-	if modele.Dossier != nil && opts.DossierPersoGlobal {
-		if _, err := SauvegarderConfigDossierPerso(dossierConfig, *modele.Dossier); err != nil {
-			return nil, err
-		}
-		resultat.Enregistres = append(resultat.Enregistres,
-			"configuration globale des dossiers personnels (remplacée)")
+	if err := saveSettings(dossierConfig, modele, opts, resultat); err != nil {
+		return nil, err
 	}
 
 	// 4. Artefacts.
@@ -330,8 +307,8 @@ func Instancier(
 			resultat.Artefacts = append(resultat.Artefacts, chemin)
 		}
 
-		var plansEspaces []classspaces.Plan
 		if modele.Espace != nil {
+			var plansEspaces []classspaces.Plan
 			for _, action := range resultat.Groupes {
 				plansEspaces = append(plansEspaces, classspaces.Plan{
 					GroupDN:   action.DN,
@@ -341,19 +318,6 @@ func Instancier(
 			}
 			contenu := classspaces.ScriptCreation(plansEspaces, opts.Domaine)
 			chemin := filepath.Join(opts.DossierArtefacts, "espaces_classes.ps1")
-			if err := ecrireScriptPS(chemin, contenu); err != nil {
-				return nil, err
-			}
-			resultat.Artefacts = append(resultat.Artefacts, chemin)
-		}
-
-		if modele.Quota != nil && len(plansEspaces) > 0 {
-			var chemins []string
-			for _, plan := range plansEspaces {
-				chemins = append(chemins, plan.Path)
-			}
-			contenu := ScriptFSRM(*modele.Quota, chemins)
-			chemin := filepath.Join(opts.DossierArtefacts, "quotas_fsr.ps1")
 			if err := ecrireScriptPS(chemin, contenu); err != nil {
 				return nil, err
 			}
@@ -404,10 +368,15 @@ func Instancier(
 			"Licences O365 : à assigner via le module Microsoft 365 (M19) — "+
 				"usage_location requis avant assignation.")
 	}
-	if modele.Dossier != nil && !opts.DossierPersoGlobal {
+	if (modele.Profil != nil || modele.Dossier != nil) && resultat.OUDN != "" && opts.SansScope {
 		resultat.Notes = append(resultat.Notes,
-			"Dossier personnel : appliqué à la création des comptes (M17) — "+
-				"cocher « config globale » pour remplacer la configuration générale.")
+			"Profil et dossier personnel : non enregistrés. Cocher « Appliquer le profil et le "+
+				"dossier personnel » pour les donner aux comptes créés dans cette OU.")
+	}
+	if modele.Dossier != nil && (!opts.SansScope || opts.DossierPersoGlobal) {
+		resultat.Notes = append(resultat.Notes,
+			"Dossier personnel : le chemin est écrit sur le compte, le dossier lui-même "+
+				"doit être créé sur le serveur de fichiers.")
 	}
 	return resultat, nil
 }
@@ -441,53 +410,6 @@ func ecrireScriptPS(chemin, contenu string) error {
 		return fmt.Errorf("grouptemplates: écriture du script: %w", err)
 	}
 	return nil
-}
-
-// ScriptFSRM génère le script PowerShell appliquant un quota FSRM à une liste
-// de dossiers (miroir de `QuotaManager.powershell_script`).
-func ScriptFSRM(quota ParametresQuota, chemins []string) string {
-	seuil := "Quota souple — dépassement toléré (journalisé)"
-	if quota.LimiteDure {
-		seuil = "Hard limit — le dépassement bloque l'écriture"
-	}
-	lignes := []string{
-		"#Requires -RunAsAdministrator",
-		"<#",
-		" Script généré par EduSync-AD — Quotas de disque (M14)",
-		fmt.Sprintf(" Quotas : %d dossier(s) — rôle FSRM requis sur ce serveur", len(chemins)),
-		"#>",
-		"$ErrorActionPreference = 'Stop'",
-		"Import-Module FSRM",
-		"",
-		fmt.Sprintf("$template = '%s'", quota.NomModele()),
-		fmt.Sprintf("# %s Go, alerte à %d %% — %s", formatageCompact(quota.TailleGo), quota.SeuilAlerte, seuil),
-		"if (-not (Get-FsrmQuotaTemplate -Name $template -ErrorAction SilentlyContinue)) {",
-		fmt.Sprintf("    New-FsrmQuotaTemplate -Name $template -Size %d -Threshold @{ Usage = %d; Action = 'EventOnUse' }",
-			quota.TailleOctets(), quota.SeuilAlerte),
-		"}",
-		"",
-	}
-	limiteSouple := "$true"
-	if quota.LimiteDure {
-		limiteSouple = "$false"
-	}
-	for _, chemin := range chemins {
-		lignes = append(lignes,
-			fmt.Sprintf("$path = '%s'", chemin),
-			"if (Test-Path -LiteralPath $path) {",
-			"    if (Get-FsrmQuota -Path $path -ErrorAction SilentlyContinue) {",
-			fmt.Sprintf("        Set-FsrmQuota -Path $path -Size %d -Template '%s'", quota.TailleOctets(), quota.NomModele()),
-			"    } else {",
-			fmt.Sprintf("        New-FsrmQuota -Path $path -Size %d -Template '%s' -SoftLimit:%s", quota.TailleOctets(), quota.NomModele(), limiteSouple),
-			"    }",
-			"} else {",
-			`    Write-Warning "Dossier absent, quota non appliqué : $path"`,
-			"}",
-			"",
-		)
-	}
-	lignes = append(lignes, "Write-Host 'Quotas FSRM appliqués.'")
-	return strings.Join(lignes, "\n") + "\n"
 }
 
 // -- Heures de connexion (résumé du rapport) --------------------------------

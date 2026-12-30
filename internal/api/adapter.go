@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
 
 	"github.com/go-ldap/ldap/v3"
 
 	"github.com/estemobs/EduSync-AD/internal/ad"
+	"github.com/estemobs/EduSync-AD/internal/grouptemplates"
 )
 
 // AnnuaireAD adapte un pool Active Directory à l'interface `Annuaire` de
@@ -16,6 +18,8 @@ import (
 // (404 pour une ressource absente, 503 pour un annuaire indisponible).
 type AnnuaireAD struct {
 	Pool *ad.Pool
+	// ConfigDir holds the settings saved by the group templates; empty = none.
+	ConfigDir string
 }
 
 // NewAnnuaireAD construit l'adaptateur d'un pool existant.
@@ -96,6 +100,12 @@ func (a *AnnuaireAD) CreerUtilisateur(ctx context.Context,
 	})
 	if err != nil {
 		return nil, traduireErreur(err)
+	}
+	if a.ConfigDir != "" {
+		// The account is usable without them: log instead of failing.
+		if _, err := grouptemplates.ApplyToAccount(ctx, a.Pool, a.ConfigDir, cree.DN, params.SAM); err != nil {
+			log.Printf("api: %s: %v", params.SAM, err)
+		}
 	}
 	utilisateur := versUtilisateur(cree)
 	return &utilisateur, nil

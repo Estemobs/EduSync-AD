@@ -1757,6 +1757,7 @@ func TestGroupTemplatesApercuPlan(t *testing.T) {
 		"parent_dn": {"ou=Eleves,dc=lycee,dc=local"},
 		"valeurs":   {"classe=3emeA"},
 		"artifacts": {artefacts},
+		"scope":     {"1"},
 	}, map[string]string{"Cookie": cookie.Name + "=" + cookie.Value})
 	if w.Code != http.StatusOK {
 		t.Fatalf("code = %d (corps: %s)", w.Code, w.Body.String())
@@ -1768,11 +1769,14 @@ func TestGroupTemplatesApercuPlan(t *testing.T) {
 	if !strings.Contains(corps, "mapping-lecteur-h.bat") {
 		t.Errorf("artefact absent : %s", corps)
 	}
-	if n := strings.Count(corps, artefacts); n != 4 {
-		t.Errorf("want 4 files listed in the requested directory, got %d: %s", n, corps)
+	if n := strings.Count(corps, artefacts); n != 3 {
+		t.Errorf("want 3 files listed in the requested directory, got %d: %s", n, corps)
 	}
 	if _, err := os.Stat(artefacts); !os.IsNotExist(err) {
 		t.Error("the preview wrote files")
+	}
+	if !strings.Contains(corps, "dossier personnel") {
+		t.Errorf("the settings to be saved are not listed: %s", corps)
 	}
 	// L'aperçu n'écrit aucune config scopée.
 	if _, err := os.Stat(filepath.Join(dir, grouptemplates.FichierConfigsProfils)); !os.IsNotExist(err) {

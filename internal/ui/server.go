@@ -1736,10 +1736,20 @@ func (s *Server) usersExecute(w http.ResponseWriter, r *http.Request, sess *sess
 			_ = pool.UserResetPassword(opCtx, createdUser.DN, gu.MotDePasse)
 		}
 
+		// Profile and home folder of the OU: a failure does not undo the account.
+		detail := "Créé dans " + gu.OUCible
+		applied, err := grouptemplates.ApplyToAccount(opCtx, pool, s.dossierConfig(), createdUser.DN, gu.Identifiant)
+		for _, item := range applied {
+			detail += " ; " + item
+		}
+		if err != nil {
+			detail += " ; " + strings.ReplaceAll(err.Error(), "\n", " ; ")
+		}
+
 		// Journaliser
 		if s.journal != nil {
 			entree := nouvelleEntree("creation_utilisateur", gu.Identifiant, "succes",
-				fmt.Sprintf("Prénom: %s, Nom: %s, OU: %s", gu.Source.Prenom, gu.Source.Nom, gu.OUCible))
+				fmt.Sprintf("Prénom: %s, Nom: %s. %s", gu.Source.Prenom, gu.Source.Nom, detail))
 			entree.Utilisateur = sess.Utilisateur
 			entree.Domaine = sess.Domaine
 			_ = s.journal.Record(entree)
@@ -1747,7 +1757,7 @@ func (s *Server) usersExecute(w http.ResponseWriter, r *http.Request, sess *sess
 
 		resultLines = append(resultLines, MigrationExecLine{
 			Prenom: gu.Source.Prenom, Nom: gu.Source.Nom, Identifiant: gu.Identifiant,
-			Statut: "succes", Detail: "Créé dans " + gu.OUCible,
+			Statut: "succes", Detail: detail,
 		})
 		crees++
 	}

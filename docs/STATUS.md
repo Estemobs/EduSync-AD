@@ -59,6 +59,11 @@ labels (M24).
 Disk quotas (M14) were removed: they live on the file server (FSRM), and
 Active Directory refuses a quota attribute on a user account.
 
+A group template can save a roaming profile and a home folder for its OU (or a
+general home folder). They are written on every account created there, from the
+UI, the REST API or the portal. The home folder itself is not created: that is
+up to the file server.
+
 ---
 
 ## v4.0 modules (M25-M32), batch C

@@ -397,7 +397,11 @@ func cmdPortalApprove(args []string, stdout io.Writer) error {
 	}
 	defer pool.Close()
 
-	annuaire := &portal.PoolAnnuaire{Pool: pool}
+	dir, err := config.ConfigDir()
+	if err != nil {
+		return err
+	}
+	annuaire := &portal.PoolAnnuaire{Pool: pool, ConfigDir: dir}
 	service, err := nouveauServicePortail(portal.ChargerConfig(*fichier), annuaire,
 		store, profil.Domain)
 	if err != nil {

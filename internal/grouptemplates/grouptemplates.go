@@ -2,7 +2,7 @@
 //
 // Un modèle décrit « à quoi ressemble un groupe scolaire » : OU parente +
 // motif de sous-OU, groupes auto-créés (motifs {classe}…), script de
-// connexion, quota FSRM, dossier personnel, espace partagé, profil, heures de
+// connexion, dossier personnel, espace partagé, profil, heures de
 // connexion, politique de mot de passe et licences Office 365.
 //
 // Le paquet reproduit fidèlement `core/templates.py` : mêmes noms de clés
@@ -22,7 +22,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
-	"strconv"
 	"strings"
 
 	"github.com/estemobs/EduSync-AD/internal/config"
@@ -315,76 +314,6 @@ func (s ScriptLogon) Validate() []string {
 	return erreurs
 }
 
-// ParametresQuota décrit un quota de dossier personnel (M14).
-type ParametresQuota struct {
-	TailleGo    float64 `json:"size_gb"`
-	SeuilAlerte int     `json:"warning_percent"`
-	LimiteDure  bool    `json:"hard_limit"`
-}
-
-// TailleQuotaGoParDefaut et SeuilAlerteParDefaut reprennent les valeurs Python.
-const (
-	TailleQuotaGoParDefaut = 10.0
-	SeuilAlerteParDefaut   = 80
-	GoEnOctets             = int64(1024 * 1024 * 1024)
-)
-
-// QuotaParDefaut retourne les paramètres de quota par défaut.
-func QuotaParDefaut() ParametresQuota {
-	return ParametresQuota{TailleGo: TailleQuotaGoParDefaut, SeuilAlerte: SeuilAlerteParDefaut, LimiteDure: true}
-}
-
-// TailleOctets retourne la taille du quota en octets.
-func (q ParametresQuota) TailleOctets() int64 {
-	return int64(q.TailleGo * float64(GoEnOctets))
-}
-
-// OctetsAlerte retourne le seuil d'alerte en octets.
-func (q ParametresQuota) OctetsAlerte() int64 {
-	return int64(float64(q.TailleOctets()) * float64(q.SeuilAlerte) / 100.0)
-}
-
-// NomModele retourne le nom du template FSRM déduit des paramètres.
-func (q ParametresQuota) NomModele() string {
-	taille := formatageCompact(q.TailleGo)
-	taille = strings.ReplaceAll(taille, ".", "p")
-	mode := "dur"
-	if !q.LimiteDure {
-		mode = "souple"
-	}
-	return fmt.Sprintf("EduSync-%sGo-%dpct-%s", taille, q.SeuilAlerte, mode)
-}
-
-// ToDict sérialise le quota.
-func (q ParametresQuota) ToDict() map[string]any {
-	return map[string]any{
-		"size_gb":         q.TailleGo,
-		"warning_percent": q.SeuilAlerte,
-		"hard_limit":      q.LimiteDure,
-	}
-}
-
-// QuotaDepuisDict construit un quota depuis un dictionnaire Python.
-func QuotaDepuisDict(data map[string]any) ParametresQuota {
-	return ParametresQuota{
-		TailleGo:    nombreDefaut(data["size_gb"], TailleQuotaGoParDefaut),
-		SeuilAlerte: entierDefaut(data["warning_percent"], SeuilAlerteParDefaut),
-		LimiteDure:  booleenDefaut(data["hard_limit"], true),
-	}
-}
-
-// Validate vérifie la cohérence du quota.
-func (q ParametresQuota) Validate() []string {
-	var erreurs []string
-	if q.TailleGo <= 0 {
-		erreurs = append(erreurs, "La taille du quota doit être strictement positive.")
-	}
-	if q.SeuilAlerte <= 0 || q.SeuilAlerte >= 100 {
-		erreurs = append(erreurs, "Le seuil d'alerte doit être compris entre 1 et 99 %.")
-	}
-	return erreurs
-}
-
 // ConfigDossierPerso décrit les dossiers personnels (M17).
 type ConfigDossierPerso struct {
 	RacinePartage     string `json:"share_root"`
@@ -581,7 +510,6 @@ type ModeleGroupe struct {
 	MotifOU         string
 	Groupes         []SpecGroupe
 	ScriptLogon     *ScriptLogon
-	Quota           *ParametresQuota
 	Dossier         *ConfigDossierPerso
 	Espace          *ConfigEspaceClasse
 	Profil          *ConfigProfil
@@ -620,10 +548,6 @@ func (m ModeleGroupe) ToDict() map[string]any {
 	if m.ScriptLogon != nil {
 		script = m.ScriptLogon.ToDict()
 	}
-	var quota any
-	if m.Quota != nil {
-		quota = m.Quota.ToDict()
-	}
 	var dossier any
 	if m.Dossier != nil {
 		dossier = m.Dossier.ToDict()
@@ -650,7 +574,6 @@ func (m ModeleGroupe) ToDict() map[string]any {
 		"ou_rdn_pattern":  m.MotifOU,
 		"groups":          groupes,
 		"logon_script":    script,
-		"quota":           quota,
 		"home":            dossier,
 		"space":           espace,
 		"profile":         profil,
@@ -679,10 +602,6 @@ func ModeleDepuisDict(data map[string]any) ModeleGroupe {
 	if carte, ok := carteAny(data["logon_script"]); ok {
 		script := ScriptDepuisDict(carte)
 		modele.ScriptLogon = &script
-	}
-	if carte, ok := carteAny(data["quota"]); ok {
-		quota := QuotaDepuisDict(carte)
-		modele.Quota = &quota
 	}
 	if carte, ok := carteAny(data["home"]); ok {
 		dossier := DossierPersoDepuisDict(carte)
@@ -743,9 +662,6 @@ func (m ModeleGroupe) Validate() []string {
 	}
 	if m.ScriptLogon != nil {
 		erreurs = append(erreurs, m.ScriptLogon.Validate()...)
-	}
-	if m.Quota != nil {
-		erreurs = append(erreurs, m.Quota.Validate()...)
 	}
 	if m.Dossier != nil {
 		erreurs = append(erreurs, m.Dossier.Validate()...)
@@ -844,7 +760,6 @@ func ModelesIntegres() []ModeleGroupe {
 		}
 		return &p
 	}
-	quotaClasse := ParametresQuota{TailleGo: 5, SeuilAlerte: 80, LimiteDure: false}
 	dossier := DossierPersoParDefaut()
 	espace := EspaceClasseParDefaut()
 	espaceService := EspaceClasseParDefaut()
@@ -880,13 +795,12 @@ func ModelesIntegres() []ModeleGroupe {
 			Nom:  "Classe élève",
 			Type: "classe_eleve",
 			Description: "OU de classe, groupe des élèves, espace partagé en écriture, " +
-				"quota 5 Go, profil itinérant, lecteur H:, heures de cours.",
+				"profil itinérant, lecteur H:, heures de cours.",
 			MotifOU: "Eleves-{classe}",
 			Groupes: []SpecGroupe{
 				{MotifNom: "{classe}", Portee: "global", Description: "Groupe de classe (élèves + espace)"},
 			},
 			ScriptLogon:     &scriptMapping,
-			Quota:           &quotaClasse,
 			Dossier:         &dossier,
 			Espace:          &espace,
 			Profil:          &profilItinerant,
@@ -1114,11 +1028,6 @@ func clesTrieesPortees() string {
 	return strings.Join(cles, ", ")
 }
 
-// formatageCompact reproduit `f"{value:g}"` de Python.
-func formatageCompact(valeur float64) string {
-	return strconv.FormatFloat(valeur, 'g', -1, 64)
-}
-
 func valeurChaine(valeur any) string {
 	switch v := valeur.(type) {
 	case nil:
@@ -1154,20 +1063,6 @@ func entierDefaut(valeur any, defaut int) int {
 func booleenDefaut(valeur any, defaut bool) bool {
 	if b, ok := valeur.(bool); ok {
 		return b
-	}
-	return defaut
-}
-
-func nombreDefaut(valeur any, defaut float64) float64 {
-	switch v := valeur.(type) {
-	case float64:
-		return v
-	case int:
-		return float64(v)
-	case json.Number:
-		if n, err := v.Float64(); err == nil {
-			return n
-		}
 	}
 	return defaut
 }
