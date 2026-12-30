@@ -76,11 +76,6 @@ func TestResoudreVariablesScript(t *testing.T) {
 			"echo jean.durand@edusync.local",
 		},
 		{
-			"echo %HOMEDIR%",
-			&User{SAMAccountName: "j.durand", DisplayName: "Jean Durand", OU: "OU=Eleves,DC=X"},
-			"echo \\\\srv\\homes\\j.durand",
-		},
-		{
 			"pas de variable",
 			&User{SAMAccountName: "j.durand"},
 			"pas de variable",

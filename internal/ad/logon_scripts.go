@@ -6,7 +6,7 @@
 //
 // L'attribut scriptPath contient le nom d'un fichier du partage NETLOGON, pas
 // le contenu du script. Le nom supporte les variables %USERNAME%, %FULLNAME%,
-// %OU%, %GROUP%, %EMAIL%, %HOMEDIR%.
+// %OU%, %GROUP%, %EMAIL%.
 package ad
 
 import (
@@ -86,15 +86,14 @@ type ScriptResult struct {
 }
 
 // resoudreVariablesScript remplace les variables %USERNAME%, %FULLNAME%, %OU%,
-// %GROUP%, %EMAIL%, %HOMEDIR% par leurs valeurs.
+// %GROUP%, %EMAIL% par leurs valeurs.
 func resoudreVariablesScript(contenu string, u *User) string {
 	contenu = strings.ReplaceAll(contenu, "%USERNAME%", u.SAMAccountName)
 	contenu = strings.ReplaceAll(contenu, "%FULLNAME%", u.DisplayName)
 	contenu = strings.ReplaceAll(contenu, "%OU%", extraireNomOU(u.OU))
 	contenu = strings.ReplaceAll(contenu, "%EMAIL%", u.Email)
-	contenu = strings.ReplaceAll(contenu, "%HOMEDIR%", repertoirePerso(u))
 
-	// %GROUP% : premier groupe de classe si disponible.
+	// %GROUP% : le groupe du compte (ScriptSimulate refuse s'il y en a plusieurs).
 	groupe := ""
 	if len(u.MemberOf) > 0 {
 		groupe = extraireNomCN(u.MemberOf[0])
@@ -116,12 +115,6 @@ func extraireNomCN(dn string) string {
 	return ""
 }
 
-// repertoirePerso retourne le dossier personnel par défaut.
-// Format : \\srv\homes\%USERNAME%
-func repertoirePerso(u *User) string {
-	return "\\\\srv\\homes\\" + u.SAMAccountName
-}
-
 // ScriptSimulate simule l'application d'un script (vérifie l'existence,
 // résout les variables, ne modifie pas l'AD).
 func (p *Pool) ScriptSimulate(ctx context.Context, params ScriptParams) (*ScriptResult, error) {
@@ -139,7 +132,12 @@ func (p *Pool) ScriptSimulate(ctx context.Context, params ScriptParams) (*Script
 	}
 
 	script := resoudreVariablesScript(params.Script, u)
-	if err := validateScriptPath(script); err != nil {
+	err = validateScriptPath(script)
+	if strings.Contains(params.Script, "%GROUP%") && len(u.MemberOf) != 1 {
+		// With several groups, the first one is arbitrary: refuse to guess.
+		err = fmt.Errorf("ad: %%GROUP%% demande un compte membre d'un seul groupe (ici : %d)", len(u.MemberOf))
+	}
+	if err != nil {
 		return &ScriptResult{
 			UserDN:   u.DN,
 			Script:   script,
