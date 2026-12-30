@@ -106,7 +106,10 @@ func (s *Server) groupTemplatesApercu(w http.ResponseWriter, r *http.Request, _ 
 		s.gtMessage(w, err.Error(), true)
 		return
 	}
+	// A preview writes nothing: no saved settings, no generated files.
 	opts.SansScope = true
+	opts.DossierPersoGlobal = false
+	opts.DossierArtefacts = ""
 	resultat, err := grouptemplates.Instancier(context.Background(), annuaireSimule{}, modele, valeurs, opts)
 	if err != nil {
 		s.gtMessage(w, err.Error(), true)
