@@ -391,18 +391,6 @@ func ecrireJSON(dest string, valeur any) error {
 	return nil
 }
 
-// NomGroupeDepuisDN extrait le nom (CN) d'un DN de groupe.
-func NomGroupeDepuisDN(dn string) string {
-	if i := strings.Index(dn, ","); i >= 0 {
-		part := dn[:i]
-		if j := strings.Index(part, "="); j >= 0 {
-			return part[j+1:]
-		}
-		return part
-	}
-	return dn
-}
-
 // NotifierCreationGroupe enregistre un espace comme en attente à la création
 // d'un groupe de classe et crée le dossier si le chemin est accessible (Windows).
 // Elle retourne le chemin prévu et true si l'option est active, ("", false) sinon.
@@ -413,7 +401,7 @@ func NotifierCreationGroupe(dir, groupDN, groupName string) (string, bool) {
 	}
 	nom := groupName
 	if nom == "" {
-		nom = NomGroupeDepuisDN(groupDN)
+		nom = config.DNName(groupDN)
 	}
 	path := cfg.ResolvePath(nom)
 

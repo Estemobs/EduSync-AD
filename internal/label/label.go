@@ -935,20 +935,9 @@ func Initiales(libelle string) string {
 // utilisateur bruts (dn, sam, cn, givenName, sn, mail, disabled…).
 func BuildLigneExport(attrs map[string]any) map[string]any {
 	dn := valeurChaine(attrs["dn"])
-	parent := ""
-	if idx := strings.Index(dn, ","); idx >= 0 {
-		parent = dn[idx+1:]
-	}
-	feuille := ""
-	if parent != "" {
-		feuille = parent
-		if idx := strings.Index(feuille, ","); idx >= 0 {
-			feuille = feuille[:idx]
-		}
-	}
-	classe := feuille
-	if idx := strings.Index(feuille, "="); idx >= 0 {
-		classe = feuille[idx+1:]
+	classe := ""
+	if _, parent := config.CutDN(dn); parent != "" {
+		classe = config.DNName(parent)
 	}
 	identifiant := valeurChaine(attrs["sam"])
 	if identifiant == "" {
