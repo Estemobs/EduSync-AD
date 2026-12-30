@@ -174,3 +174,26 @@ func TestLogonHoursBulkParamsValidate(t *testing.T) {
 		t.Errorf("Validate avec UserDNs: err=%v, attendu nil", err)
 	}
 }
+
+func TestLogonHoursToUTC(t *testing.T) {
+	var local LogonHours
+	local.Definir(0, 0, true)  // Sunday 0:00
+	local.Definir(1, 8, true)  // Monday 8:00
+	local.Definir(6, 23, true) // Saturday 23:00
+
+	east, west := local.toUTC(2), local.toUTC(-5)
+	for _, c := range []struct {
+		grid      LogonHours
+		day, hour int
+	}{
+		{east, 6, 22}, {east, 1, 6}, {east, 6, 21},
+		{west, 0, 5}, {west, 1, 13}, {west, 0, 4},
+	} {
+		if !c.grid.EstAutorise(c.day, c.hour) {
+			t.Errorf("day %d hour %d not set", c.day, c.hour)
+		}
+	}
+	if local.toUTC(0) != local {
+		t.Error("a zero offset must not change the grid")
+	}
+}

@@ -13,6 +13,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/go-ldap/ldap/v3"
 )
@@ -67,6 +68,18 @@ func (h LogonHours) ToBytes() []byte {
 				out[idx/8] |= 1 << (idx % 8)
 			}
 		}
+	}
+	return out
+}
+
+// toUTC shifts a local grid by the given UTC offset in hours, wrapping around
+// the week (Sunday 0:00 in Paris is still Saturday in UTC).
+func (h LogonHours) toUTC(offset int) LogonHours {
+	const week = 7 * 24
+	var out LogonHours
+	for i := range week {
+		utc := (i - offset + week) % week
+		out.Jours[utc/24][utc%24] = h.Jours[i/24][i%24]
 	}
 	return out
 }
@@ -185,7 +198,10 @@ func (p *Pool) LogonHoursExecute(ctx context.Context, params LogonHoursParams) (
 	}
 	defer p.Put(conn)
 
-	donnees := params.Heures.ToBytes()
+	// The grid is in local time, AD stores logonHours in UTC. Like the Windows
+	// console, use today's offset: the hours shift when daylight saving changes.
+	_, offset := time.Now().Zone()
+	donnees := params.Heures.toUTC(offset / 3600).ToBytes()
 	modReq := ldap.NewModifyRequest(params.UserDN, nil)
 	modReq.Replace("logonHours", []string{string(donnees)})
 	if err := conn.Modify(modReq); err != nil {
