@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/estemobs/EduSync-AD/internal/ad"
+	"github.com/estemobs/EduSync-AD/internal/config"
 )
 
 // Collecteur rassemble l'inventaire de l'annuaire analysé par l'assistant.
@@ -83,7 +84,7 @@ func (c *CollecteurAD) Collecter(ctx context.Context, baseDN string) (Inventaire
 	for _, unite := range unites {
 		nom := unite.Name
 		if nom == "" {
-			nom = valeurRDN(unite.DN)
+			nom = config.DNName(unite.DN)
 		}
 		inventaire.Unites = append(inventaire.Unites, Unite{
 			DN:       unite.DN,
@@ -118,16 +119,4 @@ func (c *CollecteurAD) collecterOUs(ctx context.Context, baseDN string) ([]*ad.O
 		}
 	}
 	return collectees, nil
-}
-
-// valeurRDN retourne la valeur du premier RDN d'un DN (`OU=6e_A,DC=…` → `6e_A`).
-func valeurRDN(dn string) string {
-	premier := dn
-	if index := strings.IndexByte(dn, ','); index >= 0 {
-		premier = dn[:index]
-	}
-	if index := strings.IndexByte(premier, '='); index >= 0 {
-		return strings.TrimSpace(premier[index+1:])
-	}
-	return strings.TrimSpace(premier)
 }

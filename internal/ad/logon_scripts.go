@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/estemobs/EduSync-AD/internal/config"
 	"github.com/go-ldap/ldap/v3"
 )
 
@@ -83,30 +84,18 @@ type ScriptResult struct {
 func resoudreVariablesScript(contenu string, u *User) string {
 	contenu = strings.ReplaceAll(contenu, "%USERNAME%", u.SAMAccountName)
 	contenu = strings.ReplaceAll(contenu, "%FULLNAME%", u.DisplayName)
-	contenu = strings.ReplaceAll(contenu, "%OU%", extraireNomOU(u.OU))
+	contenu = strings.ReplaceAll(contenu, "%OU%", config.DNOUName(u.OU))
 	contenu = strings.ReplaceAll(contenu, "%EMAIL%", u.Email)
 	contenu = strings.ReplaceAll(contenu, "%HOMEDIR%", repertoirePerso(u))
 
 	// %GROUP% : premier groupe de classe si disponible.
 	groupe := ""
 	if len(u.MemberOf) > 0 {
-		groupe = extraireNomCN(u.MemberOf[0])
+		groupe = config.DNName(u.MemberOf[0])
 	}
 	contenu = strings.ReplaceAll(contenu, "%GROUP%", groupe)
 
 	return contenu
-}
-
-// extraireNomCN extrait le CN depuis un DN de groupe.
-func extraireNomCN(dn string) string {
-	parts := strings.Split(dn, ",")
-	if len(parts) > 0 {
-		premiere := strings.TrimSpace(parts[0])
-		if strings.HasPrefix(strings.ToUpper(premiere), "CN=") {
-			return strings.TrimPrefix(premiere, "CN=")
-		}
-	}
-	return ""
 }
 
 // repertoirePerso retourne le dossier personnel par défaut.

@@ -295,12 +295,3 @@ func TestNotifierNomDepuisDN(t *testing.T) {
 		t.Errorf("chemin = %q, attendu %q", path, `\\srv\classes\5emeB`)
 	}
 }
-
-func TestNomGroupeDepuisDN(t *testing.T) {
-	if got := NomGroupeDepuisDN("CN=6emeA,OU=Classes,DC=lycee,DC=local"); got != "6emeA" {
-		t.Errorf("NomGroupeDepuisDN = %q", got)
-	}
-	if got := NomGroupeDepuisDN("6emeA"); got != "6emeA" {
-		t.Errorf("NomGroupeDepuisDN sans DN = %q", got)
-	}
-}

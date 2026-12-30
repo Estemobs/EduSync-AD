@@ -25,6 +25,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/estemobs/EduSync-AD/internal/config"
 	"github.com/estemobs/EduSync-AD/internal/models"
 )
 
@@ -454,7 +455,7 @@ func (c ConfigDossierPerso) CheminPour(nomUtilisateur, sam, ouDN, domaine string
 	for variable, valeur := range map[string]string{
 		"%USERNAME%": nomUtilisateur,
 		"%SAM%":      sam,
-		"%OU%":       nomOU(ouDN),
+		"%OU%":       config.DNOUName(ouDN),
 		"%DOMAIN%":   domaine,
 	} {
 		dossier = strings.ReplaceAll(dossier, variable, valeur)
@@ -1111,16 +1112,6 @@ func clesTrieesPortees() string {
 	}
 	sort.Strings(cles)
 	return strings.Join(cles, ", ")
-}
-
-func nomOU(dn string) string {
-	for _, partie := range strings.Split(dn, ",") {
-		partie = strings.TrimSpace(partie)
-		if len(partie) >= 3 && strings.EqualFold(partie[:3], "OU=") {
-			return partie[3:]
-		}
-	}
-	return ""
 }
 
 // formatageCompact reproduit `f"{value:g}"` de Python.

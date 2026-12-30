@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/estemobs/EduSync-AD/internal/config"
 	"github.com/go-ldap/ldap/v3"
 )
 
@@ -164,7 +165,7 @@ func (p *Pool) MigrationGroupsByOU(ctx context.Context, ou string, groupPrefix s
 	}
 
 	// Construire le nom du groupe attendu
-	ouName := strings.TrimPrefix(strings.Split(ou, ",")[0], "OU=")
+	ouName := config.DNName(ou)
 	groupCN := groupPrefix + "_" + ouName
 
 	// Trouver le groupe

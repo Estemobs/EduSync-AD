@@ -195,15 +195,6 @@ func TestParentDN(t *testing.T) {
 	}
 }
 
-func TestValeurRDN(t *testing.T) {
-	if got := valeurRDN("OU=6e_A,DC=lycee,DC=local"); got != "6e_A" {
-		t.Errorf("valeurRDN = %q", got)
-	}
-	if got := valeurRDN("6e_A"); got != "6e_A" {
-		t.Errorf("valeurRDN = %q", got)
-	}
-}
-
 func TestOUsDuCompteEtDuGroupe(t *testing.T) {
 	compte := Compte{DN: "CN=X,OU=A,DC=lycee,DC=local"}
 	if got := ouDuCompte(compte); got != "OU=A,DC=lycee,DC=local" {

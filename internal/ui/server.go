@@ -5702,9 +5702,9 @@ func assurerGroupe(ctx context.Context, pool *ad.Pool, groupDN string, vus map[s
 	} else if !ldap.IsErrorWithCode(err, ldap.LDAPResultNoSuchObject) && !strings.Contains(err.Error(), "introuvable") {
 		return err
 	}
-	cn, ou, ok := strings.Cut(groupDN, ",")
-	cn = strings.TrimPrefix(cn, "CN=")
-	if !ok || cn == "" {
+	_, ou := config.CutDN(groupDN)
+	cn := config.DNName(groupDN)
+	if ou == "" || cn == "" {
 		return fmt.Errorf("groupe invalide: %s", groupDN)
 	}
 	if _, err := pool.GroupCreate(ctx, ad.GroupCreateParams{
