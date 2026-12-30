@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"html"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -106,11 +107,27 @@ func (s *Server) groupTemplatesApercu(w http.ResponseWriter, r *http.Request, _ 
 		s.gtMessage(w, err.Error(), true)
 		return
 	}
+	// A preview saves no settings. The files are generated in a temporary
+	// directory, only to list them.
 	opts.SansScope = true
+	opts.DossierPersoGlobal = false
+	requested := opts.DossierArtefacts
+	if requested != "" {
+		tmp, err := os.MkdirTemp("", "edusync-preview-")
+		if err != nil {
+			s.gtMessage(w, err.Error(), true)
+			return
+		}
+		defer func() { _ = os.RemoveAll(tmp) }()
+		opts.DossierArtefacts = tmp
+	}
 	resultat, err := grouptemplates.Instancier(context.Background(), annuaireSimule{}, modele, valeurs, opts)
 	if err != nil {
 		s.gtMessage(w, err.Error(), true)
 		return
+	}
+	for i, path := range resultat.Artefacts {
+		resultat.Artefacts[i] = filepath.Join(requested, filepath.Base(path))
 	}
 	s.gtResultatFragment(w, langue, resultat, Tr(langue, "gt.apercu_statut"))
 }
