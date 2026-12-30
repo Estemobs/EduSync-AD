@@ -9,7 +9,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/ad"
 )
 
-// cmdLogonScripts gère les commandes liées aux scripts logon/logoff (M15).
+// cmdLogonScripts gère les commandes liées aux scripts de connexion (M15).
 func cmdLogonScripts(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « simulate » ou « execute »")}
@@ -28,8 +28,7 @@ func cmdLogonScripts(args []string, stdout, _ io.Writer) error {
 func cmdLogonScriptsSimulate(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("logon-scripts simulate", flag.ContinueOnError)
 	userDN := fs.String("user-dn", "", "DN de l'utilisateur (obligatoire)")
-	typ := fs.String("type", "bat", "type de script : bat, powershell ou vbs")
-	contenu := fs.String("contenu", "", "contenu du script (obligatoire)")
+	script := fs.String("script", "", "fichier du partage NETLOGON, par exemple connexion.bat (obligatoire)")
 	jsonOut := fs.Bool("json", false, "sortie JSON")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
@@ -37,20 +36,18 @@ func cmdLogonScriptsSimulate(args []string, stdout io.Writer) error {
 	if *userDN == "" {
 		return &codeSortie{code: 2, err: errors.New("l'option --user-dn est obligatoire")}
 	}
-	if *contenu == "" {
-		return &codeSortie{code: 2, err: errors.New("l'option --contenu est obligatoire")}
-	}
 
 	params := ad.ScriptParams{
-		UserDN:  *userDN,
-		Type:    ad.ScriptType(*typ),
-		Contenu: *contenu,
+		UserDN: *userDN,
+		Script: *script,
+	}
+	if err := params.Validate(); err != nil {
+		return &codeSortie{code: 2, err: err}
 	}
 
 	result := ad.ScriptResult{
 		UserDN:   params.UserDN,
-		Type:     params.Type,
-		Contenu:  params.Contenu,
+		Script:   params.Script,
 		Statut:   "attente_ad",
 		Detaille: "connexion AD requise pour vérifier l'existence du compte",
 	}
@@ -59,7 +56,7 @@ func cmdLogonScriptsSimulate(args []string, stdout io.Writer) error {
 		return ecrireJSON(stdout, result)
 	}
 	fmt.Fprintf(stdout, "Utilisateur : %s\n", result.UserDN)
-	fmt.Fprintf(stdout, "Type        : %s\n", result.Type)
+	fmt.Fprintf(stdout, "Script      : %s\n", result.Script)
 	fmt.Fprintf(stdout, "Statut      : %s\n", result.Statut)
 	fmt.Fprintf(stdout, "Détail      : %s\n", result.Detaille)
 	return nil
@@ -69,8 +66,7 @@ func cmdLogonScriptsSimulate(args []string, stdout io.Writer) error {
 func cmdLogonScriptsExecute(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("logon-scripts execute", flag.ContinueOnError)
 	userDN := fs.String("user-dn", "", "DN de l'utilisateur (obligatoire)")
-	typ := fs.String("type", "bat", "type de script : bat, powershell ou vbs")
-	contenu := fs.String("contenu", "", "contenu du script (obligatoire)")
+	script := fs.String("script", "", "fichier du partage NETLOGON, par exemple connexion.bat (obligatoire)")
 	jsonOut := fs.Bool("json", false, "sortie JSON")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
@@ -78,20 +74,18 @@ func cmdLogonScriptsExecute(args []string, stdout io.Writer) error {
 	if *userDN == "" {
 		return &codeSortie{code: 2, err: errors.New("l'option --user-dn est obligatoire")}
 	}
-	if *contenu == "" {
-		return &codeSortie{code: 2, err: errors.New("l'option --contenu est obligatoire")}
-	}
 
 	params := ad.ScriptParams{
-		UserDN:  *userDN,
-		Type:    ad.ScriptType(*typ),
-		Contenu: *contenu,
+		UserDN: *userDN,
+		Script: *script,
+	}
+	if err := params.Validate(); err != nil {
+		return &codeSortie{code: 2, err: err}
 	}
 
 	result := ad.ScriptResult{
 		UserDN:   params.UserDN,
-		Type:     params.Type,
-		Contenu:  params.Contenu,
+		Script:   params.Script,
 		Statut:   "attente_ad",
 		Detaille: "connexion AD requise pour appliquer le script",
 	}
@@ -100,7 +94,7 @@ func cmdLogonScriptsExecute(args []string, stdout io.Writer) error {
 		return ecrireJSON(stdout, result)
 	}
 	fmt.Fprintf(stdout, "Utilisateur : %s\n", result.UserDN)
-	fmt.Fprintf(stdout, "Type        : %s\n", result.Type)
+	fmt.Fprintf(stdout, "Script      : %s\n", result.Script)
 	fmt.Fprintf(stdout, "Statut      : %s\n", result.Statut)
 	fmt.Fprintf(stdout, "Détail      : %s\n", result.Detaille)
 	return nil

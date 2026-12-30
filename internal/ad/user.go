@@ -31,6 +31,11 @@ type User struct {
 	MemberOf          []string
 	OU                string
 	Created           time.Time // zero if unknown
+	EmployeeID        string
+	Department        string
+	Title             string
+	Telephone         string
+	Mobile            string
 }
 
 // UserCreateParams décrit les paramètres de création d'un utilisateur.
@@ -343,6 +348,11 @@ func entryToUser(e *ldap.Entry) (*User, error) {
 		Enabled:           (uac & 2) == 0,
 		MemberOf:          e.GetAttributeValues("memberOf"),
 		OU:                parentDN(e.DN),
+		EmployeeID:        e.GetAttributeValue("employeeID"),
+		Department:        e.GetAttributeValue("department"),
+		Title:             e.GetAttributeValue("title"),
+		Telephone:         e.GetAttributeValue("telephoneNumber"),
+		Mobile:            e.GetAttributeValue("mobile"),
 	}, nil
 }
 

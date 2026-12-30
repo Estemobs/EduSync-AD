@@ -632,7 +632,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /app/logon-hours/simulate", s.requireAuthSession(s.logonHoursSimulate))
 	mux.HandleFunc("POST /app/logon-hours/execute", s.requireAuthSession(s.logonHoursExecute))
 
-	// Scripts logon/logoff (M15)
+	// Scripts de connexion (M15)
 	mux.HandleFunc("GET /app/logon-scripts", s.requireAuthSession(s.pageLogonScripts))
 	mux.HandleFunc("POST /app/logon-scripts/simulate", s.requireAuthSession(s.logonScriptsSimulate))
 	mux.HandleFunc("POST /app/logon-scripts/execute", s.requireAuthSession(s.logonScriptsExecute))
@@ -1249,7 +1249,7 @@ func (s *Server) erreurs(w http.ResponseWriter, messages []string) {
 	w.WriteHeader(http.StatusUnprocessableEntity)
 	var b strings.Builder
 	for _, m := range messages {
-		fmt.Fprintf(&b, `<p class="mt-1 text-sm font-medium text-red-600 dark:text-red-400">%s</p>`, m)
+		fmt.Fprintf(&b, `<p class="mt-1 text-sm font-medium text-red-600 dark:text-red-400">%s</p>`, html.EscapeString(m))
 	}
 	_, _ = w.Write([]byte(b.String()))
 }
@@ -2509,14 +2509,14 @@ func (s *Server) rendreDepartResultat(w http.ResponseWriter, langue string, resu
 	b.WriteString(`<div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">`)
 	b.WriteString(`<h2 class="text-lg font-semibold">Désactivation / Réactivation</h2>`)
 	b.WriteString(`<div class="mt-2 space-y-2">`)
-	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>Identifiant:</strong> %s</p>`, result.SAMAccountName))
-	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>Nom:</strong> %s</p>`, result.DisplayName))
-	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>Mode:</strong> %s</p>`, result.Mode))
+	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>Identifiant:</strong> %s</p>`, html.EscapeString(result.SAMAccountName)))
+	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>Nom:</strong> %s</p>`, html.EscapeString(result.DisplayName)))
+	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>Mode:</strong> %s</p>`, html.EscapeString(string(result.Mode))))
 	if result.DelaiJours > 0 {
 		b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>Délai avant purge:</strong> %d jours</p>`, result.DelaiJours))
 	}
-	b.WriteString(fmt.Sprintf(`<p class="text-sm font-medium"><strong>Statut:</strong> %s</p>`, result.Statut))
-	b.WriteString(fmt.Sprintf(`<p class="text-sm text-slate-500"><strong>Détail:</strong> %s</p>`, result.Detail))
+	b.WriteString(fmt.Sprintf(`<p class="text-sm font-medium"><strong>Statut:</strong> %s</p>`, html.EscapeString(result.Statut)))
+	b.WriteString(fmt.Sprintf(`<p class="text-sm text-slate-500"><strong>Détail:</strong> %s</p>`, html.EscapeString(result.Detail)))
 	b.WriteString(`</div></div>`)
 	w.Write([]byte(b.String()))
 }
@@ -2795,7 +2795,7 @@ func champsExport(valeurs, defauts []string) []ad.ExportField {
 	var out []ad.ExportField
 	for _, v := range valeurs {
 		f := ad.ExportField(v)
-		if permis[f] && f != ad.FieldPassword && f != ad.FieldQRCode {
+		if permis[f] && f != ad.FieldPassword {
 			out = append(out, f)
 		}
 	}
@@ -2858,12 +2858,10 @@ func (s *Server) exportCSV(w http.ResponseWriter, r *http.Request, sess *session
 	}
 
 	params := ad.ExportParams{
-		Format:        ad.FormatCSV,
 		Fields:        fields,
 		IncludeHeader: r.FormValue("en_tete") != "",
 		Separator:     sep,
 		Users:         users,
-		Title:         "Export EduSync AD",
 	}
 
 	data, err := pool.ExportCSV(r.Context(), params)
@@ -2893,11 +2891,8 @@ func (s *Server) exportPDF(w http.ResponseWriter, r *http.Request, sess *session
 		s.erreur(w, Tr(langue, "export.ou_requise"))
 		return
 	}
-	template := ad.LabelTemplate(r.FormValue("template"))
-	if template == "" {
-		template = ad.LabelL7160
-	}
 	fields := champsExport(r.Form["champs"], []string{"displayName", "sAMAccountName", "mail", "ou"})
+	modele := label.ModelePourChamps(r.FormValue("template") == "L7163", champsEtiquette(fields), r.FormValue("qrcode") != "")
 
 	users, err := chercheUsersExport(r, pool, ou)
 	if err != nil {
@@ -2905,26 +2900,12 @@ func (s *Server) exportPDF(w http.ResponseWriter, r *http.Request, sess *session
 		return
 	}
 
-	params := ad.ExportParams{
-		Format:   ad.FormatPDF,
-		Template: template,
-		Fields:   fields,
-		Users:    users,
-		Title:    Tr(langue, "export.pdf_titre"),
-	}
-	// QR code d'identifiant (optionnelle) : contenu = UPN, sinon SAM.
-	if r.FormValue("qrcode") != "" {
-		fields = append(fields, ad.FieldQRCode)
-		params.Fields = fields
-		params.QRCodeData = func(u *ad.User) string {
-			if u.UserPrincipalName != "" {
-				return u.UserPrincipalName
-			}
-			return u.SAMAccountName
-		}
+	if len(users) == 0 {
+		s.erreur(w, Tr(langue, "export.aucun_compte"))
+		return
 	}
 
-	data, err := pool.ExportLabelsPDF(r.Context(), params)
+	data, _, err := label.RendreEtiquettesPDF(lignesExport(users), modele, nil)
 	if err != nil {
 		s.erreur(w, Tr(langue, "erreur.export")+": "+err.Error())
 		return
@@ -2961,20 +2942,22 @@ func (s *Server) exportTrombinoscope(w http.ResponseWriter, r *http.Request, ses
 		return
 	}
 
-	params := ad.ExportParams{
-		Format:         ad.FormatPDF,
-		Fields:         []ad.ExportField{ad.FieldDisplayName, ad.FieldSAMAccountName},
-		Users:          users,
-		Title:          titre,
-		PhotoAttribute: "thumbnailPhoto",
+	if len(users) == 0 {
+		s.erreur(w, Tr(langue, "export.aucun_compte"))
+		return
+	}
+	photos, err := pool.UserPhotos(r.Context(), ou)
+	if err != nil {
+		s.erreur(w, Tr(langue, "erreur.connexion_ad")+": "+err.Error())
+		return
 	}
 
-	data, err := pool.ExportTrombinoscope(r.Context(), params)
+	data, _, err := label.GenererTrombinoscopePDF(lignesExport(users), label.OptionsTrombinoscope{Titre: titre, Photos: photos})
 	if err != nil {
 		s.erreur(w, Tr(langue, "erreur.export")+": "+err.Error())
 		return
 	}
-	s.journaliseExport(sess, "export_trombinoscope", ou, len(users), len(params.Fields))
+	s.journaliseExport(sess, "export_trombinoscope", ou, len(users), 2)
 
 	nom := "trombinoscope_" + time.Now().Format("20060102-1504") + ".pdf"
 	w.Header().Set("Content-Type", "application/pdf")
@@ -3074,7 +3057,7 @@ func (s *Server) pageUpdaterInstall(w http.ResponseWriter, r *http.Request, sess
 		err = finalize()
 	}
 	if err != nil {
-		s.erreur(w, Tr(langue, "updater.echec_preparation")+": "+html.EscapeString(err.Error()))
+		s.erreur(w, Tr(langue, "updater.echec_preparation")+": "+err.Error())
 		return
 	}
 
@@ -3236,13 +3219,13 @@ func (s *Server) profilsResultatFragment(w http.ResponseWriter, langue string, r
 	var b strings.Builder
 	b.WriteString(`<div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">`)
 	b.WriteString(`<h2 class="text-lg font-semibold">` + Tr(langue, "profils.resultat") + `</h2>`)
-	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "profils.utilisateur"), result.SAMAccountName))
-	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "profils.type"), result.Type))
+	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "profils.utilisateur"), html.EscapeString(result.SAMAccountName)))
+	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "profils.type"), html.EscapeString(string(result.Type))))
 	if result.CheminResolve != "" {
-		b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "profils.chemin"), result.CheminResolve))
+		b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "profils.chemin"), html.EscapeString(result.CheminResolve)))
 	}
-	b.WriteString(fmt.Sprintf(`<p class="text-sm font-medium"><strong>%s:</strong> %s</p>`, Tr(langue, "profils.statut"), result.Statut))
-	b.WriteString(fmt.Sprintf(`<p class="text-sm text-slate-500"><strong>%s:</strong> %s</p>`, Tr(langue, "profils.detail"), result.Detaille))
+	b.WriteString(fmt.Sprintf(`<p class="text-sm font-medium"><strong>%s:</strong> %s</p>`, Tr(langue, "profils.statut"), html.EscapeString(result.Statut)))
+	b.WriteString(fmt.Sprintf(`<p class="text-sm text-slate-500"><strong>%s:</strong> %s</p>`, Tr(langue, "profils.detail"), html.EscapeString(result.Detaille)))
 	b.WriteString(`</div>`)
 	w.Write([]byte(b.String()))
 }
@@ -3389,7 +3372,7 @@ func (s *Server) logonHoursResultatFragment(w http.ResponseWriter, langue string
 	var b strings.Builder
 	b.WriteString(`<div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">`)
 	b.WriteString(`<h2 class="text-lg font-semibold">` + Tr(langue, "logonhours.resultat") + `</h2>`)
-	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "logonhours.utilisateur"), result.UserDN))
+	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "logonhours.utilisateur"), html.EscapeString(result.UserDN)))
 	if result.Heures != nil {
 		nbAutorises := 0
 		for j := 0; j < 7; j++ {
@@ -3401,13 +3384,13 @@ func (s *Server) logonHoursResultatFragment(w http.ResponseWriter, langue string
 		}
 		b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %d heures autorisées</p>`, Tr(langue, "logonhours.heures_autorisees"), nbAutorises))
 	}
-	b.WriteString(fmt.Sprintf(`<p class="text-sm font-medium"><strong>%s:</strong> %s</p>`, Tr(langue, "logonhours.statut"), result.Statut))
-	b.WriteString(fmt.Sprintf(`<p class="text-sm text-slate-500"><strong>%s:</strong> %s</p>`, Tr(langue, "logonhours.detail"), result.Detaille))
+	b.WriteString(fmt.Sprintf(`<p class="text-sm font-medium"><strong>%s:</strong> %s</p>`, Tr(langue, "logonhours.statut"), html.EscapeString(result.Statut)))
+	b.WriteString(fmt.Sprintf(`<p class="text-sm text-slate-500"><strong>%s:</strong> %s</p>`, Tr(langue, "logonhours.detail"), html.EscapeString(result.Detaille)))
 	b.WriteString(`</div>`)
 	w.Write([]byte(b.String()))
 }
 
-// ─── Scripts logon/logoff (M15) ──────────────────────────────────────
+// ─── Scripts de connexion (M15) ──────────────────────────────────────
 
 func (s *Server) pageLogonScripts(w http.ResponseWriter, r *http.Request, sess *session) {
 	d := s.donnees(r, Tr(s.langue(r), "logonscripts.titre"))
@@ -3426,21 +3409,21 @@ func (s *Server) logonScriptsSimulate(w http.ResponseWriter, r *http.Request, se
 
 	langue := s.langue(r)
 	userDN := strings.TrimSpace(r.FormValue("user_dn"))
-	typ := ad.ScriptType(strings.TrimSpace(r.FormValue("type")))
-	contenu := strings.TrimSpace(r.FormValue("contenu"))
 
 	params := ad.ScriptParams{
-		UserDN:  userDN,
-		Type:    typ,
-		Contenu: contenu,
+		UserDN: userDN,
+		Script: strings.TrimSpace(r.FormValue("script")),
+	}
+	if err := params.Validate(); err != nil {
+		s.erreur(w, err.Error())
+		return
 	}
 
 	pool, err := s.getPool(sess)
 	if err != nil {
 		s.logonScriptsResultatFragment(w, langue, &ad.ScriptResult{
 			UserDN:   params.UserDN,
-			Type:     params.Type,
-			Contenu:  params.Contenu,
+			Script:   params.Script,
 			Statut:   "attente_ad",
 			Detaille: "connexion AD requise pour vérifier l'existence du compte",
 		})
@@ -3464,21 +3447,21 @@ func (s *Server) logonScriptsExecute(w http.ResponseWriter, r *http.Request, ses
 
 	langue := s.langue(r)
 	userDN := strings.TrimSpace(r.FormValue("user_dn"))
-	typ := ad.ScriptType(strings.TrimSpace(r.FormValue("type")))
-	contenu := strings.TrimSpace(r.FormValue("contenu"))
 
 	params := ad.ScriptParams{
-		UserDN:  userDN,
-		Type:    typ,
-		Contenu: contenu,
+		UserDN: userDN,
+		Script: strings.TrimSpace(r.FormValue("script")),
+	}
+	if err := params.Validate(); err != nil {
+		s.erreur(w, err.Error())
+		return
 	}
 
 	pool, err := s.getPool(sess)
 	if err != nil {
 		s.logonScriptsResultatFragment(w, langue, &ad.ScriptResult{
 			UserDN:   params.UserDN,
-			Type:     params.Type,
-			Contenu:  params.Contenu,
+			Script:   params.Script,
 			Statut:   "attente_ad",
 			Detaille: "connexion AD requise pour appliquer le script",
 		})
@@ -3493,7 +3476,7 @@ func (s *Server) logonScriptsExecute(w http.ResponseWriter, r *http.Request, ses
 
 	if s.journal != nil {
 		entree := nouvelleEntree("script_logon", result.UserDN, result.Statut,
-			fmt.Sprintf("Type: %s", params.Type))
+			fmt.Sprintf("Script: %s", result.Script))
 		entree.Utilisateur = sess.Utilisateur
 		entree.Domaine = sess.Domaine
 		_ = s.journal.Record(entree)
@@ -3508,13 +3491,10 @@ func (s *Server) logonScriptsResultatFragment(w http.ResponseWriter, langue stri
 	var b strings.Builder
 	b.WriteString(`<div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">`)
 	b.WriteString(`<h2 class="text-lg font-semibold">` + Tr(langue, "logonscripts.resultat") + `</h2>`)
-	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "logonscripts.utilisateur"), result.UserDN))
-	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "logonscripts.type"), result.Type))
-	if result.Contenu != "" {
-		b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "logonscripts.contenu"), result.Contenu))
-	}
+	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "logonscripts.utilisateur"), html.EscapeString(result.UserDN)))
+	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "logonscripts.script"), html.EscapeString(result.Script)))
 	b.WriteString(fmt.Sprintf(`<p class="text-sm font-medium"><strong>%s:</strong> %s</p>`, Tr(langue, "logonscripts.statut"), result.Statut))
-	b.WriteString(fmt.Sprintf(`<p class="text-sm text-slate-500"><strong>%s:</strong> %s</p>`, Tr(langue, "logonscripts.detail"), result.Detaille))
+	b.WriteString(fmt.Sprintf(`<p class="text-sm text-slate-500"><strong>%s:</strong> %s</p>`, Tr(langue, "logonscripts.detail"), html.EscapeString(result.Detaille)))
 	b.WriteString(`</div>`)
 	w.Write([]byte(b.String()))
 }
@@ -3626,17 +3606,17 @@ func (s *Server) homeDirsResultatFragment(w http.ResponseWriter, langue string, 
 	var b strings.Builder
 	b.WriteString(`<div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">`)
 	b.WriteString(`<h2 class="text-lg font-semibold">` + Tr(langue, "homedirs.resultat") + `</h2>`)
-	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "homedirs.utilisateur"), result.UserDN))
+	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "homedirs.utilisateur"), html.EscapeString(result.UserDN)))
 	if result.SAMAccountName != "" {
-		b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "homedirs.identifiant"), result.SAMAccountName))
+		b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "homedirs.identifiant"), html.EscapeString(result.SAMAccountName)))
 	}
-	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "homedirs.type"), result.Type))
-	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "homedirs.chemin"), result.Chemin))
+	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "homedirs.type"), html.EscapeString(string(result.Type))))
+	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "homedirs.chemin"), html.EscapeString(result.Chemin)))
 	if result.LettreLecteur != "" {
-		b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "homedirs.lettre_lecteur"), result.LettreLecteur))
+		b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "homedirs.lettre_lecteur"), html.EscapeString(result.LettreLecteur)))
 	}
-	b.WriteString(fmt.Sprintf(`<p class="text-sm font-medium"><strong>%s:</strong> %s</p>`, Tr(langue, "homedirs.statut"), result.Statut))
-	b.WriteString(fmt.Sprintf(`<p class="text-sm text-slate-500"><strong>%s:</strong> %s</p>`, Tr(langue, "homedirs.detail"), result.Detaille))
+	b.WriteString(fmt.Sprintf(`<p class="text-sm font-medium"><strong>%s:</strong> %s</p>`, Tr(langue, "homedirs.statut"), html.EscapeString(result.Statut)))
+	b.WriteString(fmt.Sprintf(`<p class="text-sm text-slate-500"><strong>%s:</strong> %s</p>`, Tr(langue, "homedirs.detail"), html.EscapeString(result.Detaille)))
 	b.WriteString(`</div>`)
 	w.Write([]byte(b.String()))
 }
@@ -3740,12 +3720,12 @@ func (s *Server) photosResultatFragment(w http.ResponseWriter, langue string, re
 	var b strings.Builder
 	b.WriteString(`<div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">`)
 	b.WriteString(`<h2 class="text-lg font-semibold">` + Tr(langue, "photos.resultat") + `</h2>`)
-	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "photos.utilisateur"), result.UserDN))
-	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "photos.type_q"), result.Type))
-	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "photos.chemin_q"), result.Chemin))
+	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "photos.utilisateur"), html.EscapeString(result.UserDN)))
+	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "photos.type_q"), html.EscapeString(string(result.Type))))
+	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "photos.chemin_q"), html.EscapeString(result.Chemin)))
 	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "photos.taille_q"), ad.FormateTaille(result.Taille)))
-	b.WriteString(fmt.Sprintf(`<p class="text-sm font-medium"><strong>%s:</strong> %s</p>`, Tr(langue, "photos.statut"), result.Statut))
-	b.WriteString(fmt.Sprintf(`<p class="text-sm text-slate-500"><strong>%s:</strong> %s</p>`, Tr(langue, "photos.detail"), result.Detaille))
+	b.WriteString(fmt.Sprintf(`<p class="text-sm font-medium"><strong>%s:</strong> %s</p>`, Tr(langue, "photos.statut"), html.EscapeString(result.Statut)))
+	b.WriteString(fmt.Sprintf(`<p class="text-sm text-slate-500"><strong>%s:</strong> %s</p>`, Tr(langue, "photos.detail"), html.EscapeString(result.Detaille)))
 	b.WriteString(`</div>`)
 	w.Write([]byte(b.String()))
 }
