@@ -124,7 +124,7 @@ func (p *Pool) GroupCreateSimulate(ctx context.Context, params GroupCreateParams
 
 	return &SimulateResult{
 		Action:       "create_group",
-		TargetDN:     fmt.Sprintf("CN=%s,%s", params.CN, params.OU),
+		TargetDN:     fmt.Sprintf("CN=%s,%s", EchapperRDN(params.CN), params.OU),
 		Changes:      changes,
 		WouldSucceed: true,
 	}, nil
@@ -135,7 +135,7 @@ func (p *Pool) GroupCreate(ctx context.Context, params GroupCreateParams) (*Grou
 	if err := params.Validate(); err != nil {
 		return nil, err
 	}
-	if err := p.verifier("create_group", fmt.Sprintf("CN=%s,%s", params.CN, params.OU), params.OU); err != nil {
+	if err := p.verifier("create_group", fmt.Sprintf("CN=%s,%s", EchapperRDN(params.CN), params.OU), params.OU); err != nil {
 		return nil, err
 	}
 
@@ -153,7 +153,7 @@ func (p *Pool) GroupCreate(ctx context.Context, params GroupCreateParams) (*Grou
 	}
 	defer p.Put(conn)
 
-	dn := fmt.Sprintf("CN=%s,%s", params.CN, params.OU)
+	dn := fmt.Sprintf("CN=%s,%s", EchapperRDN(params.CN), params.OU)
 
 	attrs := map[string][]string{
 		"objectClass":    {"top", "group"},

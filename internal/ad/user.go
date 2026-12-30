@@ -172,7 +172,7 @@ func (p *Pool) userCreateSimulateConn(ctx context.Context, params UserCreatePara
 
 	return &SimulateResult{
 		Action:       "create_user",
-		TargetDN:     fmt.Sprintf("CN=%s,%s", params.DisplayName, params.OU),
+		TargetDN:     fmt.Sprintf("CN=%s,%s", EchapperRDN(params.DisplayName), params.OU),
 		Changes:      changes,
 		WouldSucceed: true,
 	}, nil

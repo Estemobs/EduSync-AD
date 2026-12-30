@@ -82,7 +82,7 @@ func (p *Pool) OUCreateSimulate(ctx context.Context, params OUCreateParams) (*Si
 
 	return &SimulateResult{
 		Action:       "create_ou",
-		TargetDN:     fmt.Sprintf("OU=%s,%s", params.Name, params.ParentDN),
+		TargetDN:     fmt.Sprintf("OU=%s,%s", EchapperRDN(params.Name), params.ParentDN),
 		Changes:      changes,
 		WouldSucceed: true,
 	}, nil
@@ -93,7 +93,7 @@ func (p *Pool) OUCreate(ctx context.Context, params OUCreateParams) (*OU, error)
 	if err := params.Validate(); err != nil {
 		return nil, err
 	}
-	if err := p.verifier("create_ou", fmt.Sprintf("OU=%s,%s", params.Name, params.ParentDN), params.ParentDN); err != nil {
+	if err := p.verifier("create_ou", fmt.Sprintf("OU=%s,%s", EchapperRDN(params.Name), params.ParentDN), params.ParentDN); err != nil {
 		return nil, err
 	}
 
@@ -111,7 +111,7 @@ func (p *Pool) OUCreate(ctx context.Context, params OUCreateParams) (*OU, error)
 	}
 	defer p.Put(conn)
 
-	dn := fmt.Sprintf("OU=%s,%s", params.Name, params.ParentDN)
+	dn := fmt.Sprintf("OU=%s,%s", EchapperRDN(params.Name), params.ParentDN)
 
 	attrs := map[string][]string{
 		"objectClass": {"top", "organizationalUnit"},
