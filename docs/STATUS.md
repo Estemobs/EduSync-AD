@@ -51,10 +51,13 @@
 ## Advanced modules (M12-M24), batch B
 
 All have an `internal/…` backend, a tested CLI command and a UI page:
-photos (M12), profiles (M13), quotas (M14), logon scripts (M15),
+photos (M12), profiles (M13), logon scripts (M15),
 logon hours (M16), home folders (M17), class spaces (M18), m365 (M19),
 exchange (M20), rds (M21), advanced I/O (M22), group templates (M23),
 labels (M24).
+
+Disk quotas (M14) were removed: they live on the file server (FSRM), and
+Active Directory refuses a quota attribute on a user account.
 
 ---
 

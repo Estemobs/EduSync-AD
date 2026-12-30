@@ -12,7 +12,7 @@
 | # | Modules | Points clés | Dépendances |
 |---|---------|-------------|-------------|
 | B1 | M13 Profils, M16 Heures, M15 Scripts | Attributs AD classiques (profilePath, logonHours, scriptPath), appliqués en masse à la création/migration | Pool AD, simulation, modèles User |
-| B2 | M17 Homedirs, M14 Quotas, M18 Espaces classe | Partages SMB/NTFS/FSRM — prérequis serveur Windows côté client, **documenter** | Pool AD, modèles Group/OU, simulation |
+| B2 | M17 Homedirs, M18 Espaces classe | Partages SMB/NTFS/FSRM — prérequis serveur Windows côté client, **documenter** | Pool AD, modèles Group/OU, simulation |
 | B3 | **T2 Cache AD** | Cache SQLite OU/groupes/users, invalidation TTL + `uSNChanged` — **conditionne fluidité explorateur** | SQLite, pool AD, modèles |
 | B4 | M12 Photos | Import masse + cadrage 3:4 ≤ 200 Ko, vignettes explorateur + étiquettes (intègre B8) | Cache AD, label package, simulation |
 | B5 | M22 Imports/Exports avancés | Import LDAP (OU/filtre), export LDIF/vCard, publipostage HTML, import GEP | CSV/label packages, pool AD |
@@ -56,7 +56,7 @@
 
 ---
 
-## B2 — M17 Homedirs, M14 Quotas, M18 Espaces partagés
+## B2 — M17 Homedirs, M18 Espaces partagés
 
 ### M17 — Dossiers personnels (Home Directory)
 - **Objectif** : Création auto `\\srv\homes\%USERNAME%`, droits NTFS (Utilisateur:Modification, Admins:Total, SYSTEM), lettre lecteur configurable
@@ -66,15 +66,6 @@
   - `internal/models/homedirectory.go` : `HomeConfig{Server, Share, Letter, QuotaRef}`
   - **Note** : Exécution côté serveur Windows requise — documenter prérequis (WinRM/PowerShell Remoting)
   - CLI : `edusync-cli homedir create --user ... --server SRV --share homes`
-
-### M14 — Quotas de disque (FSRM)
-- **Objectif** : Quota par OU/groupe (taille, seuils alerte, blocage dur), application auto à la création dossier, rapport CSV
-- **Python ref** : `src/edusync_ad/core/quotas.py`
-- **Go à créer** :
-  - `internal/ad/quota.go` : `ApplyQuota(path, QuotaConfig)` — FSRM via PowerShell/WinRM
-  - `internal/models/quota.go` : `QuotaConfig{SizeLimit, Thresholds[], HardLimit, Template}`
-  - UI : configuration quotas par OU/groupe, rapport export CSV
-  - **Note** : FSRM = File Server Resource Manager (Windows Server) — documenter
 
 ### M18 — Espaces partagés par classe/groupe
 - **Objectif** : Création auto partage SMB + NTFS à la création groupe classe, modèle `\\srv\classes\%GROUP%` — profs (R/W), élèves (R), admins (Total), sync membres ↔ droits
