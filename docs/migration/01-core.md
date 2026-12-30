@@ -158,7 +158,6 @@
 - [ ] `gofmt -l cmd internal web` → vide
 - [ ] `go vet ./...` → vert
 - [ ] `go test ./...` → vert (y compris `internal/ad` qui était WIP)
-- [ ] `.venv/bin/pytest -q` → vert
 - [ ] Mettre à jour `ROADMAP_GO_MIGRATION.md` (statuts modules) + `CLAUDE.md` (état migration)
 
 ---
@@ -167,13 +166,12 @@
 
 ```bash
 # Après chaque module (A1-A12) :
-task lint && task test && task test:python
+task lint && task test
 
 # Validation complète Lot A :
 gofmt -l cmd internal web
 go vet ./...
 go test ./... -v
-.venv/bin/pytest -q
 
 # Test manuel contre AD de test :
 task ad:start

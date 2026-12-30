@@ -1,9 +1,6 @@
 # Taskfile — commandes de développement unifiées d'EduSync-AD.
 #
 # `task` sans argument liste toutes les tâches.
-# Deux stacks cohabitent pendant la migration :
-#   - Python (version publiée 1.17.1) : `task test:python`, `task package`
-#   - Go     (cible, voir ROADMAP_GO_MIGRATION.md) : `task dev`, `task test`
 version: '3'
 
 vars:
@@ -60,15 +57,6 @@ tasks:
     desc: Tests Go avec détecteur de données partagées
     cmds:
       - go test -race ./internal/...
-
-  test:python:
-    desc: Suite de tests Python (version publiée)
-    cmds:
-      - .venv/bin/pytest -q
-
-  test:all:
-    desc: Les deux suites (Go + Python)
-    deps: [test, test:python]
 
   lint:
     desc: gofmt (lecture seule) + go vet

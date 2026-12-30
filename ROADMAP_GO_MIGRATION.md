@@ -19,8 +19,12 @@
 >    release** — elle ne bloque plus la première alpha.
 >
 > Ce qui **ne change pas** : la boucle d'hygiène reste obligatoire à chaque
-> livraison (`task lint && task test && task test:python`, `AGENTS.md`).
+> livraison (`task lint && task test`, `AGENTS.md`).
 > Aucun test existant n'est supprimé ni désactivé.
+
+> **30 décembre 2026** : la version Python est retirée du dépôt, la version Go la
+> remplace. Les références à `src/edusync_ad/` et `tests/core/` renvoient au
+> tag `v1.18.0`.
 
 ---
 
@@ -67,13 +71,13 @@
 | Connexion AD (M9) | ✅ **Livré et testé** (commit `86414c0`) | — (`BindPassword` câblé, repli LDAPS→LDAP + avertissement, erreurs fr/en, pool nettoyé à la déconnexion) |
 | Création de comptes (M1) | ✅ **Livré et testé** (commit `f705d80`) | — (`usersSimulate`/`usersExecute` + gabarits, doublons, AD check, groupes auto, export étiquettes) |
 | Réinitialisation MDP (M4) | ✅ **Livré et testé** (commit `7eacd2b`) | — (`passwordSimulate`/`passwordExecute` + gabarits, 3 modes OU/groupe/CSV, politiques élèves/perso, forçage MDP, export CSV) |
-| Migration / restructuration (M2) | 🔨 Gabarit `migration.html` + routes | `migrationPlan` / `migrationSimulate` / `migrationExecute` = TODO ; 3 gabarits absents |
-| Explorateur AD (M5) | 🔨 Routes + i18n | Handlers `pool.Search` / `pool.BuildTree` = TODO ; 3 gabarits absents (`explorer.html`, `explorer_results.html`, `explorer_tree.html`) |
+| Migration / restructuration (M2) | ✅ **Livré et testé** (A4, voir §4.1) | — |
+| Explorateur AD (M5) | ✅ **Livré et testé** (A5, voir §4.1) | — |
 | Export CSV/PDF (M6) | ✅ **Livré et testé** | Vrais handlers `ExportCSV` / `ExportLabelsPDF` + gabarit `export.html` |
 | Journal d'actions (M7) | ✅ **Livré et testé** | `auditFilter` réel + gabarits `audit.html` + `audit_results.html` |
 | Gestion des départs (M3) | ✅ **Livré et testé** | `internal/ad/depart.go`, routes, gabarit `departs.html`, CLI `departs`, i18n fr/en |
 | Paramètres globaux (M8) | ✅ **Livré et testé** | 3 onglets (comptes, mots de passe, apparence), routes, gabarit `parametres.html`, i18n fr/en |
-| Mode simulation (M11) | 🔨 Pattern `simulation.go` prêt | Câler `Validate → Simulate → Execute → Audit` sur tous les modules ci-dessus |
+| Mode simulation (M11) | ✅ **Livré et testé** (A11, A12, voir §4.1) | — |
 | Mise à jour intégrée (M10) | ✅ **Livrée et testée** | `internal/updater` (vérification GitHub releases, téléchargement, SHA-256, préparation installation) + routes UI `/app/updater/check` et `/app/updater/install`, i18n fr/en |
 
 ### Mesures constatées (Linux amd64 — Go 1.27.2, Wails v3.0.0-beta.29) — vérifiées le 15/10/2026
@@ -87,7 +91,7 @@
 | CLI cross-compilée | toutes cibles | **5 cibles** produites en une commande (`./build/cross-build.sh cli`) |
 | Taille CLI (`-s -w`) | 8-12 MB | **9,5 MB** ✅ |
 | Taille app desktop (`-s -w`) | < 15 MB | **17,2 MB** ⚠️ (glue cgo/WebKit — optimisation au chantier alpha) |
-| CI | vertes | `ci.yml` : job Go (fmt/vet/test/build/smoke) + job Python (pytest) |
+| CI | vertes | `ci.yml` : job Go (fmt/vet/test/build/smoke) |
 | Release | alpha Win + Linux | ⬜ `release.yml` construit **encore la version Python** (PyInstaller + Flatpak) — à réécrire en `release-go.yml` (§6 P1) |
 
 ### Décisions d'implémentation (à conserver)
@@ -365,7 +369,7 @@ Les tests d'intégration (priorité 3) couvrent explicitement les points où Sam
 > que le Core (M1 → M11) est câblé**, puis **chaque module avancé livré
 > (M12 → M32) donne lieu à sa propre release**.
 >
-> - Chaque livraison passe `task lint && task test && task test:python`
+> - Chaque livraison passe `task lint && task test`
 >   (boucle d'hygiène, non négociable — `AGENTS.md`).
 > - La **campagne de tests** (intégration Samba, e2e, benchmarks) accompagne
 >   les releases ; elle ne bloque plus la première alpha.
@@ -417,7 +421,7 @@ publiée** — la chaîne de release est décrite ci-dessous.
 | P2.2 | Job **Windows** | Runner `windows-latest` (Go + WebView2 + Inno Setup 6 déjà présents) → `wails build` → portage de `packaging/installer.iss` vers `build/inno/` (cible le binaire Go, icônes `assets/`) → `EduSyncAD-Setup.exe` + `.sha256` |
 | P2.3 | Job **Linux** | Runner `ubuntu-latest` + `libwebkit2gtk-4.1-dev` → `build/appimage/` (WebKitGTK bundlé) → `EduSyncAD-linux.AppImage` + `edusync-ad-linux-amd64.tar.gz` + `.sha256` |
 | P2.4 | **M10 — mise à jour intégrée** | L'updater Go vérifie le `.sha256` de la release, télécharge, installe, redémarre (modèle = `core/updater.py`) — validé contre la première alpha |
-| P2.5 | **Checklist pré-alpha** (vérifications **manuelles**, pas une campagne) | ① `task lint && task test && task test:python` verts ② app démarre sous Xvfb (smoke `ci.yml`) ③ app **démarre sur Windows 10/11** réel ④ installation + désinstallation propres ⑤ relecture d'une config Python existante sans reconfiguration ⑥ connexion LDAPS réelle contre `task ad:start` ⑦ thème + i18n fr/en sur les modules livrés |
+| P2.5 | **Checklist pré-alpha** (vérifications **manuelles**, pas une campagne) | ① `task lint && task test` verts ② app démarre sous Xvfb (smoke `ci.yml`) ③ app **démarre sur Windows 10/11** réel ④ installation + désinstallation propres ⑤ relecture d'une config Python existante sans reconfiguration ⑥ connexion LDAPS réelle contre `task ad:start` ⑦ thème + i18n fr/en sur les modules livrés |
 | P2.6 | **Notes de version alpha** | Périmètre couvert (§4), limites connues, installation (Setup.exe / `chmod +x` AppImage), appel à testeurs, avertissement « logiciel en cours de migration, la 1.17.1 reste la version de production » |
 | P2.7 | **Publication Alpha 1** | Tag **`v0.1.0-alpha.1`** → `release-go.yml` → 3 artefacts + 3 `.sha256` en release **pré-release** GitHub |
 
@@ -472,7 +476,7 @@ contrôle.
    Python, valide, écrit au format Go, sauvegarde l'original en `.bak` (§8).
 2. Checklist **§4 complète = ✅** vérifiée dans le code (M1 → M32, T2,
    transverses) — pas dans les intentions.
-3. `gofmt -l`, `go vet`, `go test ./...`, `.venv/bin/pytest -q` tous verts.
+3. `gofmt -l`, `go vet`, `go test ./...` tous verts.
 4. Roadmap + `CLAUDE.md` reflètent le code.
 
 ### Priorité 3 — Campagne de tests (intégrée à partir de l'alpha)
@@ -497,7 +501,7 @@ contrôle.
 
 > **Démarre avec l'alpha 1 et s'intensifie à chaque release** (stratégie du
 > 15 oct. 2026). À chaque livraison, la boucle d'hygiène reste obligatoire
-> (`task lint && task test && task test:python`) ; les chantiers ci-dessous
+> (`task lint && task test`) ; les chantiers ci-dessous
 > montent en puissance au fil des releases, sans bloquer la première alpha.
 
 ```
@@ -681,7 +685,7 @@ Ajoute le support multisite (multi-domaine/forêt).
 - [ ] `release.yml` (Python, tags `v1.*`) **intact et vérifié**.
 - [ ] M10 (mise à jour intégrée) valide contre la release alpha.
 - [ ] `gofmt -l cmd internal web` vide ; `go vet ./...` vert ;
-      `go test ./...` vert ; `.venv/bin/pytest -q` vert ;
+      `go test ./...` vert ;
       toutes les clés i18n ajoutées en français **et** en anglais.
 
 ### Porte 2 — « Parité fonctionnelle » (fin de la Priorité 2 : M12 → M32)
@@ -692,7 +696,7 @@ Ajoute le support multisite (multi-domaine/forêt).
       `.sha256`, §6 étape 2.2).
 - [ ] Chaque écriture AD passe par `Validate → Simulate → Execute → Audit`.
 - [x] `edusync-cli migrate --from-python` livré (§8).
-- [ ] `gofmt`/`go vet`/`go test`/`pytest` verts ; i18n fr+en.
+- [ ] `gofmt`/`go vet`/`go test` verts ; i18n fr+en.
 - [ ] Roadmap + `CLAUDE.md` reflètent le code.
 
 ### Porte 3 — « Stable 1.0 » (fin de la Priorité 3)

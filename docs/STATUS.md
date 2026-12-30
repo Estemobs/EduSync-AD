@@ -11,13 +11,15 @@
 >   applied at the next start) and `edusync-cli migrate --from-python`.
 > - 13/12: **M31 is out of scope** (product decision: the Python version only
 >   had a stub, so there is nothing to port).
-> - Left: the first **Go release** (alpha 1).
+> - 30/12: **the Python version is removed** from the repository; the Go version
+>   replaces it. Last Python release: tag `v1.18.0`.
+> - Left: the test campaign on a real AD, then a stable Go release.
 
 ---
 
 ## Overview
 
-| Component | Python version (production) | Go version (migration) |
+| Component | Python version (removed, tag `v1.18.0`) | Go version |
 |-----------|-----------------------------|------------------------|
 | **Core v1.x (M1-M11)** | ✅ Deployed (1.17.1) | ✅ Wired (UI + backend), to validate on a real AD |
 | **Advanced modules (M12-M24)** | ✅ Deployed | ✅ Backend + CLI + UI pages |
@@ -101,13 +103,13 @@ is no behaviour to port for parity. Building it is a product decision.
 | CLI cross-build | 5 targets | ✅ 5 targets in one command |
 | CLI size | 8-12 MB | ✅ 9.5 MB |
 | Desktop size | < 15 MB | ⚠️ 17.2 MB (P2 optimisation) |
-| CI (Go + Python) | Green | ✅ |
+| CI (Go) | Green | ✅ |
 
 ---
 
 ## Next steps
 
-1. Go alpha 1 (Windows Setup.exe + Linux tar.gz), then the Samba AD test campaign.
+1. Samba AD test campaign, then a stable Go release (latest: `v0.1.0-alpha.5`).
 2. ~~M31 (DFS/IIS/WebDAV/FTP)~~: dropped from scope on 13/12.
 
 ---

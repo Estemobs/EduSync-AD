@@ -63,7 +63,7 @@ Chaque artefact accompagné de son `.sha256`.
 
 | # | Vérification | Critère de réussite |
 |---|--------------|---------------------|
-| ① | `task lint && task test && task test:python` | Tous verts |
+| ① | `task lint && task test` | Tous verts |
 | ② | App démarre sous Xvfb (smoke `ci.yml`) | Pas de crash, UI accessible |
 | ③ | **App démarre sur Windows 10/11 réel** | WebView2 OK, LDAPS connecté, UI complète |
 | ④ | Installation + désinstallation propres | Setup.exe : entrées Menu Démarrer/Bureau, uninstall via Paramètres |

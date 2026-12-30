@@ -91,7 +91,7 @@ build/appimage/
 11. **i18n** : Clés `updater.check`, `updater.available`, `updater.downloading`, `updater.installing`, `updater.restart`, `updater.sha256_failed` (fr+en)
 12. **CLI** : `edusync-cli updater check --json`, `updater download`, `updater install`
 13. **Validation alpha** : Publier `v0.1.0-alpha.2` → vérifier détection + installation + redémarrage
-14. **Validation** : `task lint && task test && task test:python`
+14. **Validation** : `task lint && task test`
 
 ---
 

@@ -1,5 +1,7 @@
 # Python v1.x — Tests manquants (Gaps à combler en Go)
 
+> **Historique** : la version Python a été retirée du dépôt le 30/12/2026. Son code est au tag `v1.18.0`.
+
 > **Objectif** : Identifier les zones non testées en Python pour s'assurer qu'elles **le soient en Go** (Priorité 3)
 > **Règle** : Zéro perte fonctionnelle = tests Go sur 100% du périmètre, y compris ce que Python n'a pas testé
 

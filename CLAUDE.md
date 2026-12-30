@@ -2,21 +2,17 @@
 
 > Fichier de contexte : à lire **avant** toute modification. Conventions,
 > commandes, règles et prompts réutilisables.
-> Roadmap : `ROADMAP_GO_MIGRATION.md` (migration Python → Go) et
-> `docs/ROADMAP_python_v1.md` (périmètre fonctionnel).
+> Roadmap : `ROADMAP_GO_MIGRATION.md` et `docs/ROADMAP_python_v1.md`
+> (périmètre fonctionnel d'origine).
 
 ## Vue d'ensemble
 
-Le dépôt contient **deux implémentations** de la même application :
+Application **Go / Wails v3** : `cmd/`, `internal/`, `web/`.
 
-| Stack | État | Où |
-|---|---|---|
-| **Python / PyQt6** | publiée (1.17.1), version de production | `src/edusync_ad/`, `tests/core/` |
-| **Go / Wails v3** | migration en cours — Phase 0 livrée, câblage du Core en cours | `cmd/`, `internal/`, `web/` |
-
-La cible est une réécriture **sans perte fonctionnelle** en Go, testable et
-pilotable par l'IA. Tant que la migration n'est pas terminée, les deux stacks
-doivent rester utilisables et leurs tests verts.
+La version Python / PyQt6 (1.x) a été retirée le 30/12/2026, remplacée par la
+version Go. Dernière release : tag `v1.18.0`, où son code reste consultable
+(`git show v1.18.0:src/edusync_ad/...`). Les commentaires et fiches qui citent
+`src/edusync_ad/` ou `core/*.py` renvoient à ce tag.
 
 ## Commandes
 
@@ -24,7 +20,6 @@ doivent rester utilisables et leurs tests verts.
 task --list            # toutes les commandes
 task dev               # lance l'application desktop (Wails v3)
 task test              # tests Go
-task test:python       # tests Python (.venv/bin/pytest)
 task lint              # gofmt (lecture seule) + go vet
 task fmt               # gofmt -w
 task build             # binaires locaux dans bin/
@@ -38,17 +33,17 @@ Sans `task` : `go test ./...`, `go vet ./...`, `gofmt -l cmd internal web`.
 
 ## Règles d'or (ne jamais enfreindre)
 
-1. **Zéro perte fonctionnalité** — chaque module Python a un équivalent Go
-   avant de déclarer la migration terminée.
+1. **Zéro perte de données pour les utilisateurs de la 1.x** — ne jamais casser
+   `edusync-cli migrate --from-python`.
 2. **`Validate() → Simulate() → Execute() → Audit()`** pour toute écriture AD.
    Le mode simulation n'est pas une option : c'est le chemin par défaut.
 3. **LDAPS en priorité** (636) ; le repli LDAP (389) doit afficher un
    avertissement explicite.
 4. **Journal append-only** : `internal/audit` n'expose ni suppression ni mise
-   à jour, et le schéma reste identique à Python.
+   à jour, et le schéma reste celui de la 1.x.
 5. **Aucun secret en clair** : mots de passe AD jamais persistés, coffre
    chiffré AES-256, fichiers de clé en 0600.
-6. **Compatibilité stricte Python ↔ Go** :
+6. **Compatibilité stricte avec les fichiers de la 1.x (Python)** :
    - clés JSON en `snake_case` **français** (identiques à `AppConfig.to_dict()`) ;
    - format de chiffrement identique : `base64(nonce(12) ‖ AES-256-GCM)` avec
      clé brute de 32 octets dans `secret.key` (`internal/crypto`) ;
@@ -73,7 +68,7 @@ internal/crypto/     AES-256-GCM compatible Python (secret.key)
 internal/audit/      journal SQLite append-only, schéma partagé avec Python
 internal/ui/         serveur HTTP, templates, i18n fr/en, sessions
 web/                 templates HTMX + assets (embeddés via //go:embed)
-tests/ (Python)      suite de la version publiée
+tests/integration/   tests d'intégration AD (container Samba)
 ```
 
 ### Ajouter une page (HTMX)
@@ -100,7 +95,6 @@ _ = s.journal.Record(entree)     // jamais de Delete ni d'UPDATE
 
 - **Go** : `go test ./...` — paquets `internal/*`, `cmd/*` (pas de réseau,
   pas de container requis, chemins redirigés dans `t.TempDir()`).
-- **Python** : `.venv/bin/pytest -q` (~843 tests).
 - **AD réel** : `task ad:start` puis `AD_TEST=1 go test ./internal/ad/...`
   (container Samba AD DC, `docs/AD_TEST_ENV.md`) — socle livré
   (`internal/testutil`, `tests/integration/`) ; la campagne complète est

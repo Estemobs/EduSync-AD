@@ -90,7 +90,7 @@ web/templates/
 6. **Annulation exécution** : `context.WithCancel` propagé → bouton « Annuler » → `cancel()` → rollback partiel si possible
 7. **Journalisation liée** : `AuditEntry.SimulationID` → lier simulation + exécution
 8. **i18n communes** : `simulation.preview`, `simulation.diff.added`, `simulation.diff.modified`, `simulation.diff.removed`, `simulation.action.modify`, `simulation.action.confirm`, `simulation.action.cancel`, `simulation.execute.progress`, `simulation.execute.cancelled` (fr+en)
-9. **Validation** : `task lint && task test && task test:python`
+9. **Validation** : `task lint && task test`
 
 ---
 

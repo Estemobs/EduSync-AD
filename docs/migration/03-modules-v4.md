@@ -272,7 +272,7 @@ web/portal/templates/        # C4 (HTML pur, pas HTMX)
 - [ ] **Portail (C4)** : Serveur stdlib démarre/arrête depuis UI, reset MDP par code mail fonctionne, audit `utilisateur="portail"`
 - [ ] **API (C5)** : OpenAPI valide, webhooks signés reçus par cible test, sync bidirectionnelle SIS documentée
 - [ ] **IA + Conformité (C6)** : Alertes pertinentes, rapport RGPD complet, MFA TOTP fonctionnel, PSO lecture/écriture, exports signés
-- [ ] `task lint && task test && task test:python` verts
+- [ ] `task lint && task test` verts
 - [ ] Roadmap mise à jour (statuts §4.3)
 
 ---

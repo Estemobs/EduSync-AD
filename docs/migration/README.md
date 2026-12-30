@@ -13,7 +13,7 @@
 | **2. Sortir l'alpha** | Windows `EduSyncAD-Setup.exe` + Linux `AppImage` + `.tar.gz` | ⬜ Après P1 |
 | **3. Campagne de tests** | Intégration Samba, e2e Playwright, benchmarks vs Python, couverture > 90% | ⬜ Après alpha |
 
-> **Règle** : La boucle d'hygiène `task lint && task test && task test:python` reste obligatoire à **chaque livraison** (voir `AGENTS.md`). Les phases de tests dédiées (campagne complète) sont décalées **après l'alpha**.
+> **Règle** : La boucle d'hygiène `task lint && task test` reste obligatoire à **chaque livraison** (voir `AGENTS.md`). Les phases de tests dédiées (campagne complète) sont décalées **après l'alpha**.
 
 ---
 
@@ -85,7 +85,7 @@
 
 - [ ] Inventaire §4 complet = ✅ vérifié dans le code (M1→M32, T2, coffre, transverses)
 - [ ] Chaque écriture AD passe par `Validate → Simulate → Execute → Audit`
-- [ ] `gofmt`, `go vet`, `go test ./...`, `pytest -q` tous verts
+- [ ] `gofmt`, `go vet`, `go test ./...` tous verts
 - [ ] Toutes les clés i18n ajoutées existent en français **et** anglais
 - [ ] `edusync-cli migrate --from-python` livré
 - [ ] Roadmap + `CLAUDE.md` reflètent le code
@@ -129,7 +129,6 @@
 # Développement
 task dev              # App desktop (Wails v3)
 task test             # Tests Go
-task test:python      # Tests Python
 task lint             # gofmt (lecture) + go vet
 task fmt              # gofmt -w
 task build:all        # Cross-build → dist/ (5 cibles CLI)

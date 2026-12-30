@@ -213,7 +213,7 @@ jobs:
           {
             echo '## EduSync AD ${{ github.ref_name }} (alpha)'
             echo ''
-            echo 'Alpha of the Go/Wails rewrite of EduSync-AD. The Python 1.x version remains the production version.'
+            echo 'Alpha of EduSync-AD, rewritten in Go/Wails. It replaces the Python 1.x version, which is no longer developed (last release: v1.18.0).'
             echo ''
             echo '### Scope'
             echo '- Core M1 → M11: arrivals, migration, departures, passwords, AD explorer, exports, action log, settings, LDAPS connection, updates, simulation.'

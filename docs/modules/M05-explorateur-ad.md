@@ -97,7 +97,7 @@ cmd/edusync-cli/
 11. **Routes** : `GET /explorer`, `GET /explorer/tree`, `GET /explorer/search`, `GET /explorer/detail/:dn`
 12. **i18n** : Clés `explorer.title`, `explorer.search`, `explorer.tree`, `explorer.context.*` (fr+en)
 13. **CLI** : `edusync-cli explorer search --query "martin" --type user`, `explorer tree --ou "DC=..."`, `explorer detail --dn "CN=..."`
-14. **Validation** : `task lint && task test && task test:python`
+14. **Validation** : `task lint && task test`
 
 ---
 

@@ -11,9 +11,9 @@
    coup : aucune écriture AD ne peut contourner la prévisualisation.
 2. **Le cœur est UI-agnostic** : `internal/*` ne dépend d'aucune interface.
    Le desktop (Wails), la CLI et l'API (à venir) partagent les mêmes paquets.
-3. **Compatibilité de données avec Python** : tant que la migration n'est pas
-   terminée, `config.json`, `secret.key` et `journal.db` restent lisibles et
-   écrits par les deux implémentations. Des tests aller-retour le garantissent.
+3. **Compatibilité avec les données de la 1.x (Python, retirée)** :
+   `config.json`, `secret.key` et `journal.db` gardent leur format, pour que
+   `edusync-cli migrate --from-python` fonctionne. Des tests le garantissent.
 4. **Journal append-only** : traçabilité non réfutable, aucune API de
    suppression.
 5. **Zéro dépendance inutile** : stdlib d'abord ; `modernc.org/sqlite` (sans
@@ -65,7 +65,7 @@ Points remarquables :
 | `cmd/edusync-ad` | Fenêtre Wails, montage du serveur d'UI | `internal/ui` |
 | `cmd/edusync-cli` | Scripts, CI, IA — sorties JSON | `audit`, `config` |
 
-## 4. Formats de données partagés avec Python
+## 4. Formats de données hérités de Python
 
 | Donnée | Format | Garantie |
 |---|---|---|
@@ -108,5 +108,3 @@ Chemin (équivalent `platformdirs`) :
   navigation normale **et** en requêtes HTMX.
 - **Intégration AD** (à venir) : `//go:build integration` +
   `internal/testutil` contre le container Samba (`docs/AD_TEST_ENV.md`).
-- **Python** (`.venv/bin/pytest`) : la version publiée reste testée à chaque
-  commit (`ci.yml`).

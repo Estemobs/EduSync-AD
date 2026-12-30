@@ -86,7 +86,7 @@ cmd/edusync-cli/
 6. **Routes** : `GET /audit`, `GET /audit/results` (HTMX), `POST /audit/filter`, `GET /audit/export`
 7. **CLI** : `edusync-cli audit list --since "2026-01-01" --type create --result success --domain EDUSYNC.LOCAL --operator admin --json`, `audit export --output file.csv`
 8. **i18n** : Clés `audit.title`, `audit.filter.date`, `audit.filter.type`, `audit.filter.result`, `audit.filter.domain`, `audit.filter.operator`, `audit.export`, `audit.details` (fr+en)
-9. **Validation** : `task lint && task test && task test:python`
+9. **Validation** : `task lint && task test`
 
 ---
 

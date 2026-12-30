@@ -62,7 +62,7 @@ En quelques clics, pas en PowerShell.
 
 - Active Directory accessible (Windows Server 2012 → 2025)
 - Compte avec droits création/modification utilisateurs (Délégation OU ciblée recommandée)
-- **Pas de Python requis** sur le poste admin (binaires Windows/Linux fournis)
+- Aucun environnement à installer sur le poste admin (binaires Windows/Linux fournis)
 
 ---
 
@@ -73,8 +73,8 @@ En quelques clics, pas en PowerShell.
 EduSyncAD-Setup.exe
 # → Raccourcis Menu Démarrer/Bureau, désinstallation standard via Paramètres Windows
 
-# Linux
-flatpak install EduSyncAD-linux.flatpak
+# Linux (GTK 4 et WebKitGTK 6.0 requis)
+tar -xzf edusync-ad-linux-amd64.tar.gz && ./edusync-ad
 ```
 
 ---
@@ -111,53 +111,33 @@ Des exemples sont disponibles dans le dossier [`exemples/`](exemples/).
 ## Build depuis les sources
 
 ```bash
+# Prérequis : Go 1.27+, Task (go install github.com/go-task/task/v3/cmd/task@latest)
+# Linux : GTK 4 et WebKitGTK 6.0 (paquets de développement)
 git clone <url-du-depot>
 cd EduSync-AD
-python -m venv .venv && source .venv/bin/activate  # Windows : .venv\Scripts\activate
-pip install -e ".[dev]"
-python src/edusync_ad/app.py
-```
-
-**Build Windows (.exe) :**
-```bash
-pip install pyinstaller cairosvg pillow
-python tools/generate_icon.py
-pyinstaller packaging/edusync_ad.spec
-# → dist/EduSyncAD/EduSyncAD.exe
-```
-
-**Tests :**
-```bash
-pytest
+task --list          # toutes les commandes
+task dev             # application desktop
+task cli -- paths --json
+task lint && task test
+task build:all       # cross-build → dist/ (5 cibles CLI)
 ```
 
 ---
 
-## Migration Go / Wails (en cours)
+## Venir de la version 1.x (Python)
 
-La prochaine génération d'EduSync AD est réécrite en **Go** (backend + UI
-desktop Wails v3, HTML + HTMX embarqués) : binaire unique léger, LDAP
-natif concurrent, démarrage instantané, cross-compile en une commande —
-**sans perte de fonctionnalité**.
-
-📖 [Feuille de route de migration](ROADMAP_GO_MIGRATION.md) ·
-[Architecture](docs/ARCHITECTURE.md) ·
-[État d'avancement](docs/STATUS.md) ·
-[Résumé migration](docs/migration/README.md) ·
-[`CLAUDE.md`](CLAUDE.md) / [`AGENTS.md`](AGENTS.md) (contexte IA)
+La version Go (alpha) remplace la version Python, qui n'est plus développée.
+Sa dernière release est `v1.18.0`. Pour reprendre la configuration et le journal :
 
 ```bash
-# Prérequis : Go 1.27+, Task (go install github.com/go-task/task/v3/cmd/task@latest)
-task --list          # toutes les commandes
-task dev             # application desktop
-task cli -- paths --json
-task test            # tests Go (65 tests)
-task lint            # gofmt + go vet
-task build:all       # cross-build → dist/ (5 cibles CLI)
+edusync-cli migrate --from-python --dry-run   # vérifie sans rien écrire
+edusync-cli migrate --from-python
 ```
 
-La version Python publiée reste la version de production jusqu'à la fin de la
-migration : les deux stacks sont testées à chaque commit (`ci.yml`).
+📖 [Feuille de route](ROADMAP_GO_MIGRATION.md) ·
+[Architecture](docs/ARCHITECTURE.md) ·
+[État d'avancement](docs/STATUS.md) ·
+[`CLAUDE.md`](CLAUDE.md) / [`AGENTS.md`](AGENTS.md) (contexte IA)
 
 ---
 
@@ -166,7 +146,7 @@ migration : les deux stacks sont testées à chaque commit (`ci.yml`).
 | Document | Description |
 |----------|-------------|
 | [État d'avancement](docs/STATUS.md) | Vue rapide de l'avancement réel (modules, tests, build, prochaine action) |
-| [Architecture Go](docs/ARCHITECTURE.md) | Architecture cible, flux UI, paquets, formats partagés Python↔Go |
+| [Architecture Go](docs/ARCHITECTURE.md) | Architecture cible, flux UI, paquets, formats hérités de la 1.x |
 | [Environnement test AD](docs/AD_TEST_ENV.md) | Samba AD DC en container (LDAPS, Kerberos, DNS, GPO, PSO) |
 | [Guide utilisateur](docs/guide_utilisateur.md) | Manuel complet v1.x (modules, connexion, dépannage) |
 | **Migration Go** | |
@@ -177,7 +157,7 @@ migration : les deux stacks sont testées à chaque commit (`ci.yml`).
 | [Alpha Windows/Linux](docs/migration/04-alpha.md) | Packaging InnoSetup, AppImage, auto-update, checklist |
 | [Campagne tests post-alpha](docs/migration/05-tests.md) | Intégration Samba, e2e Playwright, benchmarks, couverture |
 | **Modules (fiches détaillées)** | `docs/modules/MXX-*.md` — une fiche par module (objectif, Python ref, Go à faire, validation) |
-| **Python v1.x (référence parité)** | |
+| **Python v1.x (historique, retirée)** | |
 | [Fonctionnalités](docs/python/FEATURES.md) | Périmètre complet M1-M32 + fondations T0-T2 |
 | [État réel](docs/python/STATUS.md) | Statut vérifié dans le code, dette tests identifiée |
 | [Tests manquants](docs/python/TEST_GAPS.md) | Gaps à combler en Go (M26-M32, scénarios erreur, perf) |

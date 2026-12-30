@@ -94,7 +94,7 @@ cmd/edusync-cli/
 7. **Sélecteur politique** : Radio Élèves / Personnels / Personnalisé (champs longueur, complexité, expiry)
 8. **i18n** : Clés `password.simulate.preview`, `password.execute.success`, `password.policy.eleves`, `password.policy.personnels`, `password.force_change` (fr+en)
 9. **CLI** : `edusync-cli password reset --ou "OU=Eleves" --policy eleves --simulate`, `--execute`
-10. **Validation** : `task lint && task test && task test:python`
+10. **Validation** : `task lint && task test`
 
 ---
 

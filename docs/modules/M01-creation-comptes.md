@@ -87,7 +87,7 @@ cmd/edusync-cli/
 6. **Routes** : `POST /arrivals/simulate`, `POST /arrivals/execute` dans `internal/ui/arrivals.go`
 7. **i18n** : Clés `arrivals.simulate.title`, `arrivals.execute.success`, `arrivals.duplicate`, `arrivals.export_labels` (fr + en)
 8. **CLI** : `edusync-cli arrivals import --csv file.csv --simulate`, `--execute`, `--output json`
-9. **Validation** : `task lint && task test && task test:python`
+9. **Validation** : `task lint && task test`
 
 ---
 

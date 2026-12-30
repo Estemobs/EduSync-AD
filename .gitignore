@@ -1,31 +1,17 @@
 *.pdf
 
-# Python
+# Leftovers of the retired Python version
 __pycache__/
-*.py[cod]
 *.egg-info/
-.eggs/
 .pytest_cache/
-.mypy_cache/
-.ruff_cache/
-.coverage
-htmlcov/
-
-# Environnements virtuels
 .venv/
-venv/
-env/
 
 # Build / packaging
 # `build/*` plutôt que `build/` : les scripts de cross-build Go (build/*.sh)
-# font partie du dépôt, les artefacts de packaging Python restent ignorés.
+# font partie du dépôt, les artefacts restent ignorés.
 build/*
 !build/*.sh
 dist/
-*.spec
-!packaging/edusync_ad.spec
-packaging/linux/.flatpak-builder/
-packaging/linux/build-dir/
 
 # Go
 bin/

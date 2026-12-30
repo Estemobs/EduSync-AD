@@ -87,7 +87,7 @@ cmd/edusync-cli/
 6. **Routes** : `GET /departs`, `POST /departs/simulate`, `POST /departs/execute`, `POST /departs/purge`
 6. **i18n** : Clés `departs.title`, `departs.mode.disable`, `departs.mode.archive`, `departs.mode.purge`, `departs.delay`, `departs.simulate.preview` (fr+en)
 7. **CLI** : `edusync-cli departs list`, `departs disable --csv file.csv`, `departs archive --ou ...`, `departs purge --dry-run`
-8. **Validation** : `task lint && task test && task test:python`
+8. **Validation** : `task lint && task test`
 
 ---
 

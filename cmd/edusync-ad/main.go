@@ -23,7 +23,7 @@ import (
 
 // version est renseignée au build :
 //
-//	go build -ldflags "-X main.version=1.17.1" ./cmd/edusync-ad
+//	go build -ldflags "-X main.version=0.1.0" ./cmd/edusync-ad
 var version = "dev"
 
 func main() {

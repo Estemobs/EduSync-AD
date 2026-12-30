@@ -17,7 +17,7 @@ spec → test d'abord → implémentation → gofmt/vet/test → lint CI → rev
 3. **Implémenter** jusqu'à ce qu'ils passent — sans toucher à autre chose.
 4. **Vérifier** avant de déclarer :
    ```bash
-   task lint && task test && task test:python
+   task lint && task test
    ```
 5. **Rapporter** : fichiers créés/modifiés, décisions, commandes exécutées et
    résultats chiffrés, limites connues.
@@ -29,19 +29,18 @@ Un chantier est terminé uniquement si **tous** ces points sont vrais :
 - [ ] `gofmt -l cmd internal web` ne retourne rien ;
 - [ ] `go vet ./...` passe ;
 - [ ] `go test ./...` est vert ;
-- [ ] `.venv/bin/pytest -q` est vert (si du Python a été touché) ;
 - [ ] les nouveaux comportements ont des tests **qui échoueraient sans eux** ;
 - [ ] les clés i18n ajoutées existent en français **et** en anglais ;
-- [ ] les fichiers de configuration produits sont relus par la version
-      Python (`config.json`, `secret.key`, `journal.db`) et inversement ;
+- [ ] les fichiers de la version 1.x (`config.json`, `secret.key`,
+      `journal.db`) restent lisibles ;
 - [ ] la roadmap reflète le nouveau statut ;
 - [ ] aucune donnée sensible n'est écrite en clair, aucun secret commité.
 
 ## Interdits
 
 - Supprimer ou modifier une entrée du journal d'actions (append-only).
-- Casser le format `config.json` / `secret.key` / `journal.db` partagé avec
-  Python sans script de migration **et** test aller-retour.
+- Casser le format `config.json` / `secret.key` / `journal.db` hérité
+  de la 1.x sans script de migration **et** test aller-retour.
 - Ajouter une dépendance sans justification écrite dans le commit.
 - Désactiver un test pour faire passer la CI.
 - Écrire du code non couvert « pour aller plus vite » — la boucle IA en
@@ -58,9 +57,6 @@ wrappées (`fmt.Errorf("paquet: contexte: %w", err)`, sentinelles `Err…`),
 pas de `panic` hors initialisation, chemins de test dans `t.TempDir()`,
 `context.Context` en premier paramètre dès qu'une annulation est possible.
 
-**Python** : `from __future__ import annotations`, typage complet, docstrings,
-stdlib d'abord, conventions identiques aux modules voisins.
-
 **Commits** : en anglais, à l'impératif, même si l'historique contient du
 français ; format `type: message` (`feat:`, `fix:`, `test:`, `docs:`, `chore:`),
 un chantier = un commit. **Ne jamais commité** sans avoir lancé la
@@ -72,7 +68,7 @@ Avant merge, vérifier spécifiquement :
 
 1. les frontières de sécurité (session, redirections, fichiers de clé,
    validation des entrées de formulaire) ;
-2. la parité Python ↔ Go (JSON, crypto, schéma SQLite, chemins) ;
+2. la compatibilité avec les données 1.x (JSON, crypto, schéma SQLite, chemins) ;
 3. le comportement en échec (réseau coupé, fichier absent, corrompu) ;
 4. la lisibilité pour un relecteur humain **et** pour une IA (code explicite,
    variables nommées, pas d'astuce) ;

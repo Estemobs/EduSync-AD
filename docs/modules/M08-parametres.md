@@ -88,7 +88,7 @@ cmd/edusync-cli/
 11. **Routes** : `GET /settings`, `POST /settings`, `GET /settings/tab/:name` (HTMX)
 12. **i18n** : Clés `settings.title`, `settings.tab.accounts`, `settings.tab.passwords`, `settings.tab.appearance`, `settings.tab.delegation`, `settings.accounts.id_format`, `settings.passwords.policy.eleves`, `settings.appearance.theme` (fr+en)
 13. **CLI** : `edusync-cli settings show --json`, `settings set --accounts.id_format "prenom.nom" --appearance.theme dark`
-14. **Validation** : `task lint && task test && task test:python`
+14. **Validation** : `task lint && task test`
 
 ---
 
