@@ -32,6 +32,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"unicode"
 
 	"github.com/boombuler/barcode"
 	"github.com/boombuler/barcode/qr"
@@ -538,6 +539,41 @@ func ModelesIntegres() []ModeleLabel {
 	}
 }
 
+// ModelePourChamps builds a plain model (white, no border) with one line per
+// field, on Avery L7160 or on the larger L7163, and an optional QR code.
+func ModelePourChamps(large bool, champs []string, avecQR bool) ModeleLabel {
+	const marge, qrMM = 3.0, 20.0
+	modele := ModeleLabel{ID: "export", Nom: "Export", Planche: "avery_l7160", FondHex: "#FFFFFF"}
+	if large {
+		modele.Planche = "avery_l7163"
+	}
+	if len(champs) == 0 {
+		champs = []string{"nom_complet", "identifiant"}
+	}
+	w, h := modele.Spec().LabelSizeMM()
+	texteW := w - 2*marge
+	if avecQR {
+		texteW -= qrMM + marge
+		modele.Elements = append(modele.Elements, ElementLabel{
+			Kind: "qr", Field: "identifiant", XMM: w - marge - qrMM, YMM: (h - qrMM) / 2, WMM: qrMM, HMM: qrMM,
+			Font: "Helvetica", SizePT: 9, ColorHex: "#000000", Align: "centre",
+		})
+	}
+	const ligneMM = 7.0
+	y := (h - ligneMM*float64(len(champs))) / 2
+	for i, champ := range champs {
+		el := ElementLabel{
+			Kind: "texte", Field: champ, XMM: marge, YMM: y + float64(i)*ligneMM, WMM: texteW, HMM: ligneMM,
+			Font: "Helvetica", SizePT: 9, ColorHex: "#000000", Align: "gauche",
+		}
+		if i == 0 {
+			el.Font, el.SizePT = "Helvetica-Bold", 12
+		}
+		modele.Elements = append(modele.Elements, el)
+	}
+	return modele
+}
+
 // CheminModelesParDefaut retourne le chemin par défaut des modèles.
 func CheminModelesParDefaut() string {
 	dir, err := config.ConfigDir()
@@ -832,7 +868,7 @@ func GenererTrombinoscopePDF(entries []map[string]any, opts OptionsTrombinoscope
 			if index > 0 {
 				pages++
 			}
-			dessinerEnteteTrombi(pdf, opts.Titre, opts.SousTitre, pageW, pageH, margeMM, headerH, accent)
+			dessinerEnteteTrombi(pdf, opts.Titre, opts.SousTitre, pageW, margeMM, headerH, accent)
 		}
 		row, col := pos/colonnes, pos%colonnes
 		xMM := margeMM + float64(col)*(cellW+gapMM)
@@ -977,6 +1013,8 @@ func appliquerPolice(pdf *gofpdf.Fpdf, police string, taille float64) {
 // dessinerTexte écrit un texte sur une ligne, centré verticalement dans la
 // boîte, réduit puis tronqué pour tenir dans la largeur.
 func dessinerTexte(pdf *gofpdf.Fpdf, texte string, x, yTop, w, h, taillePT float64, police, couleurHex, align string) {
+	const mmParPoint = 25.4 / 72
+	texte = encoderCP1252(texte)
 	taille := taillePT
 	appliquerPolice(pdf, police, taille)
 	for taille > PoliceMinPT && pdf.GetStringWidth(texte) > w {
@@ -984,21 +1022,18 @@ func dessinerTexte(pdf *gofpdf.Fpdf, texte string, x, yTop, w, h, taillePT float
 		appliquerPolice(pdf, police, taille)
 	}
 	if pdf.GetStringWidth(texte) > w {
-		runes := []rune(texte)
-		for len(runes) > 0 && pdf.GetStringWidth(string(runes)+"…") > w {
-			runes = runes[:len(runes)-1]
+		suite := encoderCP1252("…")
+		for len(texte) > 0 && pdf.GetStringWidth(texte+suite) > w {
+			texte = texte[:len(texte)-1] // un octet = un caractère en cp1252
 		}
-		if len(runes) > 0 {
-			texte = string(runes) + "…"
-		} else {
-			texte = ""
+		if texte != "" {
+			texte += suite
 		}
 	}
-	baseline := yTop + h/2 + taille*0.36
+	baseline := yTop + h/2 + taille*0.36*mmParPoint
 	if c, ok := hexVersRGB(couleurHex); ok {
 		pdf.SetTextColor(c[0], c[1], c[2])
 	}
-	appliquerPolice(pdf, police, taille)
 	largeur := pdf.GetStringWidth(texte)
 	switch align {
 	case "gauche":
@@ -1008,6 +1043,40 @@ func dessinerTexte(pdf *gofpdf.Fpdf, texte string, x, yTop, w, h, taillePT float
 	default:
 		pdf.Text(x+(w-largeur)/2, baseline, texte)
 	}
+}
+
+// cp1252Extra holds the characters that cp1252 stores between 0x80 and 0x9F.
+var cp1252Extra = map[rune]byte{
+	'€': 0x80, '‚': 0x82, 'ƒ': 0x83, '„': 0x84, '…': 0x85, '†': 0x86, '‡': 0x87,
+	'ˆ': 0x88, '‰': 0x89, 'Š': 0x8A, '‹': 0x8B, 'Œ': 0x8C, 'Ž': 0x8E,
+	'‘': 0x91, '’': 0x92, '“': 0x93, '”': 0x94, '•': 0x95, '–': 0x96, '—': 0x97,
+	'˜': 0x98, '™': 0x99, 'š': 0x9A, '›': 0x9B, 'œ': 0x9C, 'ž': 0x9E, 'Ÿ': 0x9F,
+}
+
+// encoderCP1252 converts text to the encoding of the PDF core fonts. A letter
+// missing from it loses its accent (« ć » → « c »); anything else becomes « ? ».
+func encoderCP1252(texte string) string {
+	out := make([]byte, 0, len(texte))
+	for _, r := range texte {
+		if r < 0x80 || (r >= 0xA0 && r <= 0xFF) {
+			out = append(out, byte(r))
+			continue
+		}
+		if b, ok := cp1252Extra[r]; ok {
+			out = append(out, b)
+			continue
+		}
+		minuscule := unicode.ToLower(r)
+		base, ok := tableAccents[minuscule]
+		switch {
+		case !ok:
+			base = "?"
+		case minuscule != r:
+			base = strings.ToUpper(base)
+		}
+		out = append(out, base...)
+	}
+	return string(out)
 }
 
 func dessinerQR(pdf *gofpdf.Fpdf, valeur string, x, y, tailleMM float64, couleurHex string, compteur *int) {
@@ -1076,25 +1145,24 @@ func photoPour(user map[string]any, photos map[string][]byte) []byte {
 	return octetsDe(user["photo"])
 }
 
-func dessinerEnteteTrombi(pdf *gofpdf.Fpdf, titre, sousTitre string, pageW, pageH, margeMM, headerH float64, accent string) {
+func dessinerEnteteTrombi(pdf *gofpdf.Fpdf, titre, sousTitre string, pageW, margeMM, headerH float64, accent string) {
 	if titre == "" && sousTitre == "" {
 		return
 	}
-	topY := pageH - margeMM
 	largeur := pageW - 2*margeMM
 	curseur := 0.0
 	if titre != "" {
-		dessinerTexte(pdf, titre, margeMM, topY, largeur, 9, 16, "Helvetica-Bold", accent, "gauche")
+		dessinerTexte(pdf, titre, margeMM, margeMM, largeur, 9, 16, "Helvetica-Bold", accent, "gauche")
 		curseur = 9.0
 	}
 	if sousTitre != "" {
-		dessinerTexte(pdf, sousTitre, margeMM, topY-curseur, largeur, 5, 9, "Helvetica", "#666666", "gauche")
+		dessinerTexte(pdf, sousTitre, margeMM, margeMM+curseur, largeur, 5, 9, "Helvetica", "#666666", "gauche")
 	}
 	if c, ok := hexVersRGB(accent); ok {
 		pdf.SetDrawColor(c[0], c[1], c[2])
 	}
 	pdf.SetLineWidth(0.8)
-	y := topY + (headerH - 1)
+	y := margeMM + headerH - 1
 	pdf.Line(margeMM, y, pageW-margeMM, y)
 }
 

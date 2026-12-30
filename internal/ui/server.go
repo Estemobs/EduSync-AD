@@ -2800,7 +2800,7 @@ func champsExport(valeurs, defauts []string) []ad.ExportField {
 	var out []ad.ExportField
 	for _, v := range valeurs {
 		f := ad.ExportField(v)
-		if permis[f] && f != ad.FieldPassword && f != ad.FieldQRCode {
+		if permis[f] && f != ad.FieldPassword {
 			out = append(out, f)
 		}
 	}
@@ -2863,12 +2863,10 @@ func (s *Server) exportCSV(w http.ResponseWriter, r *http.Request, sess *session
 	}
 
 	params := ad.ExportParams{
-		Format:        ad.FormatCSV,
 		Fields:        fields,
 		IncludeHeader: r.FormValue("en_tete") != "",
 		Separator:     sep,
 		Users:         users,
-		Title:         "Export EduSync AD",
 	}
 
 	data, err := pool.ExportCSV(r.Context(), params)
@@ -2898,11 +2896,8 @@ func (s *Server) exportPDF(w http.ResponseWriter, r *http.Request, sess *session
 		s.erreur(w, Tr(langue, "export.ou_requise"))
 		return
 	}
-	template := ad.LabelTemplate(r.FormValue("template"))
-	if template == "" {
-		template = ad.LabelL7160
-	}
 	fields := champsExport(r.Form["champs"], []string{"displayName", "sAMAccountName", "mail", "ou"})
+	modele := label.ModelePourChamps(r.FormValue("template") == "L7163", champsEtiquette(fields), r.FormValue("qrcode") != "")
 
 	users, err := chercheUsersExport(r, pool, ou)
 	if err != nil {
@@ -2910,26 +2905,12 @@ func (s *Server) exportPDF(w http.ResponseWriter, r *http.Request, sess *session
 		return
 	}
 
-	params := ad.ExportParams{
-		Format:   ad.FormatPDF,
-		Template: template,
-		Fields:   fields,
-		Users:    users,
-		Title:    Tr(langue, "export.pdf_titre"),
-	}
-	// QR code d'identifiant (optionnelle) : contenu = UPN, sinon SAM.
-	if r.FormValue("qrcode") != "" {
-		fields = append(fields, ad.FieldQRCode)
-		params.Fields = fields
-		params.QRCodeData = func(u *ad.User) string {
-			if u.UserPrincipalName != "" {
-				return u.UserPrincipalName
-			}
-			return u.SAMAccountName
-		}
+	if len(users) == 0 {
+		s.erreur(w, Tr(langue, "export.aucun_compte"))
+		return
 	}
 
-	data, err := pool.ExportLabelsPDF(r.Context(), params)
+	data, _, err := label.RendreEtiquettesPDF(lignesExport(users), modele, nil)
 	if err != nil {
 		s.erreur(w, Tr(langue, "erreur.export")+": "+err.Error())
 		return
@@ -2966,20 +2947,22 @@ func (s *Server) exportTrombinoscope(w http.ResponseWriter, r *http.Request, ses
 		return
 	}
 
-	params := ad.ExportParams{
-		Format:         ad.FormatPDF,
-		Fields:         []ad.ExportField{ad.FieldDisplayName, ad.FieldSAMAccountName},
-		Users:          users,
-		Title:          titre,
-		PhotoAttribute: "thumbnailPhoto",
+	if len(users) == 0 {
+		s.erreur(w, Tr(langue, "export.aucun_compte"))
+		return
+	}
+	photos, err := pool.UserPhotos(r.Context(), ou)
+	if err != nil {
+		s.erreur(w, Tr(langue, "erreur.connexion_ad")+": "+err.Error())
+		return
 	}
 
-	data, err := pool.ExportTrombinoscope(r.Context(), params)
+	data, _, err := label.GenererTrombinoscopePDF(lignesExport(users), label.OptionsTrombinoscope{Titre: titre, Photos: photos})
 	if err != nil {
 		s.erreur(w, Tr(langue, "erreur.export")+": "+err.Error())
 		return
 	}
-	s.journaliseExport(sess, "export_trombinoscope", ou, len(users), len(params.Fields))
+	s.journaliseExport(sess, "export_trombinoscope", ou, len(users), 2)
 
 	nom := "trombinoscope_" + time.Now().Format("20060102-1504") + ".pdf"
 	w.Header().Set("Content-Type", "application/pdf")

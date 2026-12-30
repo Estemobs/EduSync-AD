@@ -464,7 +464,7 @@ func cmdExportFields(stdout io.Writer) error {
 	}
 	r := resultatExportFields{
 		Champs:    champs,
-		Templates: []string{string(ad.LabelL7160), string(ad.LabelL7163)},
+		Templates: []string{"L7160", "L7163"},
 	}
 	return ecrireJSON(stdout, r)
 }
