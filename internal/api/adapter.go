@@ -117,6 +117,13 @@ func (a *AnnuaireAD) ModifierUtilisateur(ctx context.Context, sam string,
 		if err := a.Pool.UserMove(ctx, compte.DN, nouvelleOU); err != nil {
 			return nil, traduireErreur(err)
 		}
+		// The DN changed: read the account again before the next steps.
+		if compte, err = a.chercherUtilisateur(ctx, sam); err != nil {
+			return nil, err
+		}
+		if compte == nil {
+			return nil, ErrIntrouvable("Utilisateur", sam)
+		}
 	}
 
 	majs := make([]ad.AttributeUpdate, 0, 4)
@@ -128,7 +135,11 @@ func (a *AnnuaireAD) ModifierUtilisateur(ctx context.Context, sam string,
 		{"sn", "sn"},
 	} {
 		if valeur, ok := champs[cle.api]; ok {
-			majs = append(majs, ad.AttributeUpdate{Nom: cle.ldap, Valeurs: []string{valeur}})
+			maj := ad.AttributeUpdate{Nom: cle.ldap}
+			if valeur != "" { // the directory refuses empty values: clear instead
+				maj.Valeurs = []string{valeur}
+			}
+			majs = append(majs, maj)
 		}
 	}
 	if len(majs) > 0 {
