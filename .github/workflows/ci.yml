@@ -91,25 +91,3 @@ jobs:
         run: |
           go build -ldflags="-s -w" -o bin/edusync-ad ./cmd/edusync-ad
           ls -la bin/edusync-ad
-
-  # ── Python — tests (version publiée) ──────────────────────────────────
-  python:
-    name: Python — tests (version publiée)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-          cache: pip
-
-      - name: Installation des dépendances
-        run: |
-          python -m pip install --upgrade pip
-          # Installe d'abord les dépendances de test pour isoler les échecs.
-          python -m pip install pytest pytest-mock
-          python -m pip install -e ".[dev]"
-
-      - name: Tests
-        run: pytest -q

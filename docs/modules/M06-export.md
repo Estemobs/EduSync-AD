@@ -96,7 +96,7 @@ cmd/edusync-cli/
 9. **Routes** : `GET /export`, `POST /export/preview`, `POST /export/csv`, `POST /export/pdf`
 10. **i18n** : Clés `export.title`, `export.ou_selector`, `export.fields.identity`, `export.fields.password`, `export.format.csv`, `export.format.l7160`, `export.format.l7163`, `export.format.trombinoscope`, `export.preview` (fr+en)
 11. **CLI** : `edusync-cli export csv --ou "OU=Eleves" --fields "sam,givenName,sn,mail" --output file.csv`, `export labels --format L7160 --qr --output file.pdf`
-12. **Validation** : `task lint && task test && task test:python`
+12. **Validation** : `task lint && task test`
 
 ---
 

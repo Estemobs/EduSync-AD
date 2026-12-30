@@ -5,7 +5,7 @@
 #   ./build/cross-build.sh            # toutes les cibles possibles
 #   ./build/cross-build.sh cli        # uniquement la CLI
 #   ./build/cross-build.sh desktop    # uniquement l'application desktop
-#   VERSION=1.18.0 ./build/cross-build.sh
+#   VERSION=0.2.0 ./build/cross-build.sh
 #
 # Philosophie (ROADMAP_GO_MIGRATION.md §9) :
 #   * la CLI est 100 % Go pur (CGO_ENABLED=0) → toutes les cibles se
@@ -16,7 +16,8 @@
 #     « succès » silencieux).
 set -euo pipefail
 
-VERSION="${VERSION:-$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -1)}"
+# Default version: nearest Go tag (v0.*); v1.* tags belong to the retired Python version.
+VERSION="${VERSION:-$(git describe --tags --match 'v0.*' 2>/dev/null | sed 's/^v//' || true)}"
 VERSION="${VERSION:-dev}"
 OUT="${OUT:-dist}"
 GOFLAGS_BUILD="-s -w -X main.version=${VERSION}"

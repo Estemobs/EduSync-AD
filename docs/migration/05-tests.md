@@ -246,12 +246,6 @@ jobs:
       - run: staticcheck ./...
       - run: go test ./...              # unitaires
       - run: go test -bench=. ./internal/... -benchtime=1s  # bench smoke
-  python:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-      - run: .venv/bin/pytest -q
   integration:
     needs: [go]
     runs-on: ubuntu-latest

@@ -5,15 +5,15 @@ Merci de vouloir contribuer à EduSync AD !
 ## Développement
 
 ```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
-python src/edusync_ad/app.py
+# Go 1.27+, Task, GTK 4 and WebKitGTK 6.0 (Linux)
+task setup
+task dev
 ```
 
 ## Vérifications avant PR
 
 ```bash
-pytest
+task lint && task test
 ```
 
 ## Pull requests

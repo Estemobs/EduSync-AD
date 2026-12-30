@@ -1,5 +1,7 @@
 # Python v1.x — État réel des modules (Référence parité Go)
 
+> **Historique** : la version Python a été retirée du dépôt le 30/12/2026. Son code est au tag `v1.18.0`.
+
 > **Mise à jour** : 12 octobre 2026
 > **Source** : Vérifié dans le code `src/edusync_ad/`, pas dans les intentions
 > **Version production** : 1.17.1

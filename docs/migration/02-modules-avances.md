@@ -211,7 +211,7 @@ CREATE INDEX idx_cached_groups_ou ON cached_groups(ou_dn);
 
 - [ ] Chaque module M12-M24 : backend → UI → CLI → i18n fr/en → tests
 - [ ] **T2 Cache AD** : explorateur fluide sur 10k+ objets (test manuel `task ad:start` + 5000 users injectés)
-- [ ] `gofmt`, `go vet`, `go test ./...`, `pytest -q` verts après chaque module
+- [ ] `gofmt`, `go vet`, `go test ./...` verts après chaque module
 - [ ] Roadmap mise à jour (statuts §4.2)
 - [ ] Documentation prérequis Windows (WinRM, FSRM, SMB) pour M14, M17, M18, M21
 

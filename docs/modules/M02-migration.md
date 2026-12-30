@@ -97,7 +97,7 @@ cmd/edusync-cli/
 6. **Routes** : `POST /migration/plan`, `POST /migration/simulate`, `POST /migration/execute`
 7. **i18n** : Clés `migration.plan.title`, `migration.simulate.preview`, `migration.execute.result`, `migration.groups.auto`, `migration.conflict.homonym` (fr + en)
 8. **CLI** : `edusync-cli migration plan --csv file.csv`, `migrate --simulate`, `migrate --execute`
-9. **Validation** : `task lint && task test && task test:python`
+9. **Validation** : `task lint && task test`
 
 ---
 

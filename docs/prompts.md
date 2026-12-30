@@ -20,7 +20,7 @@ Crée le module « X » pour EduSync-AD en Go.
 
 ```
 Reproduis d'abord (test qui échoue), corrige, fais repasser go test ./...
-et .venv/bin/pytest -q. Aucune API publique ne change sans mise à jour des
+puis vérifie : aucune API publique ne change sans mise à jour des
 appelsants et de la doc.
 ```
 

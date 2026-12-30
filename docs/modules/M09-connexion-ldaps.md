@@ -80,7 +80,7 @@ cmd/edusync-cli/
 5. **Erreurs connexion** : Mapper erreurs LDAP → messages i18n (invalid credentials, server down, cert invalid, bind failed)
 6. **Test connexion** : Bouton « Test » → `POST /connect/test` → feedback temps réel (DNS, TCP, TLS, Bind)
 7. **i18n** : Clés `login.ldaps_failed`, `login.ldap_fallback_warning`, `login.ca_selector`, `login.test.dns`, `login.test.tcp`, `login.test.tls`, `login.test.bind` (fr+en)
-8. **Validation** : `task lint && task test && task test:python`
+8. **Validation** : `task lint && task test`
 
 ---
 

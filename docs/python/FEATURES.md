@@ -1,5 +1,7 @@
 # Python v1.x — Fonctionnalités disponibles (Référence parité Go)
 
+> **Historique** : la version Python a été retirée du dépôt le 30/12/2026. Son code est au tag `v1.18.0`.
+
 > **Version** : 1.17.1 (production)
 > **Source** : `src/edusync_ad/`, `docs/ROADMAP_python_v1.md`
 > **Objectif** : Documenter le périmètre fonctionnel exact à reproduire en Go (zéro perte)
