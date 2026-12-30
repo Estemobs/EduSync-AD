@@ -461,7 +461,7 @@ func cmdGroupTemplatesPlan(args []string, stdout io.Writer) error {
 	parent := fs.String("parent-dn", "", "OU parente (obligatoire)")
 	artefacts := fs.String("artifacts", "", "répertoire de génération des artefacts")
 	domaine := fs.String("domain", "", "domaine utilisé pour préfixer les ACE")
-	scope := fs.Bool("scope", false, "enregistrer aussi les configs scopées profil/quota")
+	scope := fs.Bool("scope", false, "appliquer le profil et le dossier personnel aux comptes créés dans cette OU")
 	homeGlobal := fs.Bool("home-global", false, "remplacer la config globale des dossiers personnels")
 	var valeursFlag listeDrapeau
 	fs.Var(&valeursFlag, "value", "valeur de motif champ=valeur (répétable)")
