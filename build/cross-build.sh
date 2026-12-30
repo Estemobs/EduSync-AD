@@ -16,8 +16,8 @@
 #     « succès » silencieux).
 set -euo pipefail
 
-# Default version: nearest Go tag (v0.*); v1.* tags belong to the retired Python version.
-VERSION="${VERSION:-$(git describe --tags --match 'v0.*' 2>/dev/null | sed 's/^v//' || true)}"
+# Default version: nearest Go tag (v0.* or v2.*); v1.* tags belong to the retired Python version.
+VERSION="${VERSION:-$(git describe --tags --match 'v0.*' --match 'v2.*' 2>/dev/null | sed 's/^v//' || true)}"
 VERSION="${VERSION:-dev}"
 OUT="${OUT:-dist}"
 GOFLAGS_BUILD="-s -w -X main.version=${VERSION}"

@@ -1,9 +1,10 @@
-name: Release Go (v0.*)
+name: Release Go (v0.*, v2.*)
 
 on:
   push:
     tags:
       - "v0.*"
+      - "v2.*"
 
 permissions:
   contents: write
@@ -187,7 +188,7 @@ jobs:
             dist/${{ env.APP_NAME }}-linux-amd64.tar.gz
             dist/${{ env.APP_NAME }}-linux-amd64.tar.gz.sha256
 
-  # ─── Publier la Release GitHub (pré-release) ──────────────────────────
+  # ─── Publish the GitHub release ──────────────────────────
   release:
     name: Créer la Release
     needs: [build-cli, build-windows-desktop, build-linux-desktop]
@@ -211,9 +212,9 @@ jobs:
       - name: Write the release notes
         run: |
           {
-            echo '## EduSync AD ${{ github.ref_name }} (alpha)'
+            echo '## EduSync AD ${{ github.ref_name }}'
             echo ''
-            echo 'Alpha of EduSync-AD, rewritten in Go/Wails. It replaces the Python 1.x version, which is no longer developed (last release: v1.18.0).'
+            echo 'EduSync-AD, rewritten in Go/Wails. It replaces the Python 1.x version, which is no longer developed (last release: v1.18.0).'
             echo ''
             echo '### Scope'
             echo '- Core M1 → M11: arrivals, migration, departures, passwords, AD explorer, exports, action log, settings, LDAPS connection, updates, simulation.'
@@ -237,14 +238,16 @@ jobs:
             echo ''
           } > release_notes.md
 
-      - name: Créer la Release GitHub (pré-release)
+      - name: Create the GitHub release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          name: "EduSync AD ${{ github.ref_name }} (alpha)"
+          name: "EduSync AD ${{ github.ref_name }}"
           body_path: release_notes.md
           draft: false
-          prerelease: true
+          # Only a suffix (v2.0.0-beta.1) makes a prerelease: the updater does not
+          # offer prereleases to users of a stable version.
+          prerelease: ${{ startsWith(github.ref_name, 'v0.') || contains(github.ref_name, '-') }}
           fail_on_unmatched_files: true
           files: |
             dist/EduSyncAD-Setup.exe
