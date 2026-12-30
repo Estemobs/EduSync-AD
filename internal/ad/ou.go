@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/go-ldap/ldap/v3"
 )
@@ -220,6 +221,28 @@ func (p *Pool) OUSearch(ctx context.Context, parentDN, filter string) ([]*OU, er
 		ous = append(ous, o)
 	}
 	return ous, nil
+}
+
+// OccupiedParents returns the DNs (lowercase) that directly hold an object other
+// than an OU: account, group, computer, printer…
+func (p *Pool) OccupiedParents(ctx context.Context, base string) (map[string]bool, error) {
+	conn, err := p.Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer p.Put(conn)
+
+	req := ldap.NewSearchRequest(base, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 0, 0, false,
+		"(!(objectClass=organizationalUnit))", []string{"1.1"}, nil)
+	res, err := conn.SearchWithPaging(req, 500)
+	if err != nil {
+		return nil, fmt.Errorf("ad: recherche des objets sous %s: %w", base, err)
+	}
+	occupied := map[string]bool{}
+	for _, e := range res.Entries {
+		occupied[strings.ToLower(parentDN(e.DN))] = true
+	}
+	return occupied, nil
 }
 
 // OUMove déplace une OU vers un autre parent.

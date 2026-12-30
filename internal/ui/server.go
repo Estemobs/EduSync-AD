@@ -632,7 +632,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /app/logon-hours/simulate", s.requireAuthSession(s.logonHoursSimulate))
 	mux.HandleFunc("POST /app/logon-hours/execute", s.requireAuthSession(s.logonHoursExecute))
 
-	// Scripts logon/logoff (M15)
+	// Scripts de connexion (M15)
 	mux.HandleFunc("GET /app/logon-scripts", s.requireAuthSession(s.pageLogonScripts))
 	mux.HandleFunc("POST /app/logon-scripts/simulate", s.requireAuthSession(s.logonScriptsSimulate))
 	mux.HandleFunc("POST /app/logon-scripts/execute", s.requireAuthSession(s.logonScriptsExecute))
@@ -2795,7 +2795,7 @@ func champsExport(valeurs, defauts []string) []ad.ExportField {
 	var out []ad.ExportField
 	for _, v := range valeurs {
 		f := ad.ExportField(v)
-		if permis[f] && f != ad.FieldPassword && f != ad.FieldQRCode {
+		if permis[f] && f != ad.FieldPassword {
 			out = append(out, f)
 		}
 	}
@@ -2858,12 +2858,10 @@ func (s *Server) exportCSV(w http.ResponseWriter, r *http.Request, sess *session
 	}
 
 	params := ad.ExportParams{
-		Format:        ad.FormatCSV,
 		Fields:        fields,
 		IncludeHeader: r.FormValue("en_tete") != "",
 		Separator:     sep,
 		Users:         users,
-		Title:         "Export EduSync AD",
 	}
 
 	data, err := pool.ExportCSV(r.Context(), params)
@@ -2893,11 +2891,8 @@ func (s *Server) exportPDF(w http.ResponseWriter, r *http.Request, sess *session
 		s.erreur(w, Tr(langue, "export.ou_requise"))
 		return
 	}
-	template := ad.LabelTemplate(r.FormValue("template"))
-	if template == "" {
-		template = ad.LabelL7160
-	}
 	fields := champsExport(r.Form["champs"], []string{"displayName", "sAMAccountName", "mail", "ou"})
+	modele := label.ModelePourChamps(r.FormValue("template") == "L7163", champsEtiquette(fields), r.FormValue("qrcode") != "")
 
 	users, err := chercheUsersExport(r, pool, ou)
 	if err != nil {
@@ -2905,26 +2900,12 @@ func (s *Server) exportPDF(w http.ResponseWriter, r *http.Request, sess *session
 		return
 	}
 
-	params := ad.ExportParams{
-		Format:   ad.FormatPDF,
-		Template: template,
-		Fields:   fields,
-		Users:    users,
-		Title:    Tr(langue, "export.pdf_titre"),
-	}
-	// QR code d'identifiant (optionnelle) : contenu = UPN, sinon SAM.
-	if r.FormValue("qrcode") != "" {
-		fields = append(fields, ad.FieldQRCode)
-		params.Fields = fields
-		params.QRCodeData = func(u *ad.User) string {
-			if u.UserPrincipalName != "" {
-				return u.UserPrincipalName
-			}
-			return u.SAMAccountName
-		}
+	if len(users) == 0 {
+		s.erreur(w, Tr(langue, "export.aucun_compte"))
+		return
 	}
 
-	data, err := pool.ExportLabelsPDF(r.Context(), params)
+	data, _, err := label.RendreEtiquettesPDF(lignesExport(users), modele, nil)
 	if err != nil {
 		s.erreur(w, Tr(langue, "erreur.export")+": "+err.Error())
 		return
@@ -2961,20 +2942,22 @@ func (s *Server) exportTrombinoscope(w http.ResponseWriter, r *http.Request, ses
 		return
 	}
 
-	params := ad.ExportParams{
-		Format:         ad.FormatPDF,
-		Fields:         []ad.ExportField{ad.FieldDisplayName, ad.FieldSAMAccountName},
-		Users:          users,
-		Title:          titre,
-		PhotoAttribute: "thumbnailPhoto",
+	if len(users) == 0 {
+		s.erreur(w, Tr(langue, "export.aucun_compte"))
+		return
+	}
+	photos, err := pool.UserPhotos(r.Context(), ou)
+	if err != nil {
+		s.erreur(w, Tr(langue, "erreur.connexion_ad")+": "+err.Error())
+		return
 	}
 
-	data, err := pool.ExportTrombinoscope(r.Context(), params)
+	data, _, err := label.GenererTrombinoscopePDF(lignesExport(users), label.OptionsTrombinoscope{Titre: titre, Photos: photos})
 	if err != nil {
 		s.erreur(w, Tr(langue, "erreur.export")+": "+err.Error())
 		return
 	}
-	s.journaliseExport(sess, "export_trombinoscope", ou, len(users), len(params.Fields))
+	s.journaliseExport(sess, "export_trombinoscope", ou, len(users), 2)
 
 	nom := "trombinoscope_" + time.Now().Format("20060102-1504") + ".pdf"
 	w.Header().Set("Content-Type", "application/pdf")
@@ -3407,7 +3390,7 @@ func (s *Server) logonHoursResultatFragment(w http.ResponseWriter, langue string
 	w.Write([]byte(b.String()))
 }
 
-// ─── Scripts logon/logoff (M15) ──────────────────────────────────────
+// ─── Scripts de connexion (M15) ──────────────────────────────────────
 
 func (s *Server) pageLogonScripts(w http.ResponseWriter, r *http.Request, sess *session) {
 	d := s.donnees(r, Tr(s.langue(r), "logonscripts.titre"))
@@ -3426,21 +3409,21 @@ func (s *Server) logonScriptsSimulate(w http.ResponseWriter, r *http.Request, se
 
 	langue := s.langue(r)
 	userDN := strings.TrimSpace(r.FormValue("user_dn"))
-	typ := ad.ScriptType(strings.TrimSpace(r.FormValue("type")))
-	contenu := strings.TrimSpace(r.FormValue("contenu"))
 
 	params := ad.ScriptParams{
-		UserDN:  userDN,
-		Type:    typ,
-		Contenu: contenu,
+		UserDN: userDN,
+		Script: strings.TrimSpace(r.FormValue("script")),
+	}
+	if err := params.Validate(); err != nil {
+		s.erreur(w, err.Error())
+		return
 	}
 
 	pool, err := s.getPool(sess)
 	if err != nil {
 		s.logonScriptsResultatFragment(w, langue, &ad.ScriptResult{
 			UserDN:   params.UserDN,
-			Type:     params.Type,
-			Contenu:  params.Contenu,
+			Script:   params.Script,
 			Statut:   "attente_ad",
 			Detaille: "connexion AD requise pour vérifier l'existence du compte",
 		})
@@ -3464,21 +3447,21 @@ func (s *Server) logonScriptsExecute(w http.ResponseWriter, r *http.Request, ses
 
 	langue := s.langue(r)
 	userDN := strings.TrimSpace(r.FormValue("user_dn"))
-	typ := ad.ScriptType(strings.TrimSpace(r.FormValue("type")))
-	contenu := strings.TrimSpace(r.FormValue("contenu"))
 
 	params := ad.ScriptParams{
-		UserDN:  userDN,
-		Type:    typ,
-		Contenu: contenu,
+		UserDN: userDN,
+		Script: strings.TrimSpace(r.FormValue("script")),
+	}
+	if err := params.Validate(); err != nil {
+		s.erreur(w, err.Error())
+		return
 	}
 
 	pool, err := s.getPool(sess)
 	if err != nil {
 		s.logonScriptsResultatFragment(w, langue, &ad.ScriptResult{
 			UserDN:   params.UserDN,
-			Type:     params.Type,
-			Contenu:  params.Contenu,
+			Script:   params.Script,
 			Statut:   "attente_ad",
 			Detaille: "connexion AD requise pour appliquer le script",
 		})
@@ -3493,7 +3476,7 @@ func (s *Server) logonScriptsExecute(w http.ResponseWriter, r *http.Request, ses
 
 	if s.journal != nil {
 		entree := nouvelleEntree("script_logon", result.UserDN, result.Statut,
-			fmt.Sprintf("Type: %s", params.Type))
+			fmt.Sprintf("Script: %s", result.Script))
 		entree.Utilisateur = sess.Utilisateur
 		entree.Domaine = sess.Domaine
 		_ = s.journal.Record(entree)
@@ -3508,13 +3491,10 @@ func (s *Server) logonScriptsResultatFragment(w http.ResponseWriter, langue stri
 	var b strings.Builder
 	b.WriteString(`<div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">`)
 	b.WriteString(`<h2 class="text-lg font-semibold">` + Tr(langue, "logonscripts.resultat") + `</h2>`)
-	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "logonscripts.utilisateur"), result.UserDN))
-	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "logonscripts.type"), result.Type))
-	if result.Contenu != "" {
-		b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "logonscripts.contenu"), result.Contenu))
-	}
+	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "logonscripts.utilisateur"), html.EscapeString(result.UserDN)))
+	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "logonscripts.script"), html.EscapeString(result.Script)))
 	b.WriteString(fmt.Sprintf(`<p class="text-sm font-medium"><strong>%s:</strong> %s</p>`, Tr(langue, "logonscripts.statut"), result.Statut))
-	b.WriteString(fmt.Sprintf(`<p class="text-sm text-slate-500"><strong>%s:</strong> %s</p>`, Tr(langue, "logonscripts.detail"), result.Detaille))
+	b.WriteString(fmt.Sprintf(`<p class="text-sm text-slate-500"><strong>%s:</strong> %s</p>`, Tr(langue, "logonscripts.detail"), html.EscapeString(result.Detaille)))
 	b.WriteString(`</div>`)
 	w.Write([]byte(b.String()))
 }

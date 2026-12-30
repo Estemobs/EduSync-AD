@@ -205,6 +205,9 @@ func (p *Pool) GroupGet(ctx context.Context, dn string) (*Group, error) {
 	if len(res.Entries) == 0 {
 		return nil, fmt.Errorf("ad: groupe introuvable: %s", dn)
 	}
+	if err := completeMembers(conn, res.Entries); err != nil {
+		return nil, err
+	}
 	return entryToGroup(res.Entries[0])
 }
 
@@ -292,39 +295,22 @@ func (p *Pool) GroupSearch(ctx context.Context, ou, filter string, attrs []strin
 		attrs = []string{"dn", "cn", "sAMAccountName", "description", "member", "groupType"}
 	}
 
-	var allGroups []*Group
-	pageSize = max(pageSize, 100)
-
-	for {
-		req := ldap.NewSearchRequest(ou, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 0, 0, false, filter, attrs, nil)
-		if pageSize > 0 {
-			req.Controls = []ldap.Control{ldap.NewControlPaging(uint32(pageSize))}
-		}
-
-		res, err := conn.Search(req)
-		if err != nil {
-			return nil, fmt.Errorf("ad: recherche groupes dans %s: %w", ou, err)
-		}
-
-		for _, entry := range res.Entries {
-			g, err := entryToGroup(entry)
-			if err != nil {
-				continue
-			}
-			allGroups = append(allGroups, g)
-		}
-
-		var cookie string
-		for _, ctrl := range res.Controls {
-			if paging, ok := ctrl.(*ldap.ControlPaging); ok {
-				cookie = string(paging.Cookie)
-				break
-			}
-		}
-		if cookie == "" {
-			break
-		}
+	req := ldap.NewSearchRequest(ou, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 0, 0, false, filter, attrs, nil)
+	res, err := conn.SearchWithPaging(req, uint32(max(pageSize, 100)))
+	if err != nil {
+		return nil, fmt.Errorf("ad: recherche groupes dans %s: %w", ou, err)
+	}
+	if err := completeMembers(conn, res.Entries); err != nil {
+		return nil, err
 	}
 
+	var allGroups []*Group
+	for _, entry := range res.Entries {
+		g, err := entryToGroup(entry)
+		if err != nil {
+			continue
+		}
+		allGroups = append(allGroups, g)
+	}
 	return allGroups, nil
 }
