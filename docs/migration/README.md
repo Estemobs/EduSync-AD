@@ -23,7 +23,7 @@
 |-------|---------|---------|
 | **0. Fondations** | `01-core.md` | Starter kit, config, crypto, modèles, audit, pool AD, CLI, UI Wails, testutil Samba |
 | **1. Core v1.x (M1-M11)** | `01-core.md` (suite) | Câblage bout en bout : création, migration, départs, MDP, explorateur, export, journal, paramètres, simulation |
-| **2. Modules avancés (M12-M24)** | `02-modules-avances.md` | Photos, profils, quotas, scripts, heures, dossiers, partages, M365, Exchange, RDS, imports avancés, modèles groupes, Label Studio |
+| **2. Modules avancés (M12-M24)** | `02-modules-avances.md` | Photos, profils, scripts, heures, dossiers, partages, M365, Exchange, RDS, imports avancés, modèles groupes, Label Studio |
 | **3. Modules v4.0 (M25-M32)** | `03-modules-v4.md` | Multisite, RBAC, portail auto-service, API REST, IA, conformité, DFS, sauvegarde, coffre MDP |
 | **4. Alpha & Packaging** | `04-alpha.md` | `release-go.yml`, InnoSetup Windows, AppImage Linux, M10 auto-update, checklist pré-alpha |
 | **5. Tests post-alpha** | `05-tests.md` | Couverture unitaire, intégration Samba, e2e, benchmarks, charge, sécurité, beta → stable 2.0 |

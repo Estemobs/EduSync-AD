@@ -91,7 +91,7 @@ var Permissions = map[string]string{
 	"modify_group":    "Modifier un groupe",
 	"delete_group":    "Supprimer un groupe",
 	"manage_groups":   "Gérer l'appartenance aux groupes",
-	"modify_ad":       "Modifier l'annuaire (explorateur, quotas, scripts)",
+	"modify_ad":       "Modifier l'annuaire (explorateur, scripts)",
 	"admin":           "Administrer la délégation et les paramètres",
 }
 

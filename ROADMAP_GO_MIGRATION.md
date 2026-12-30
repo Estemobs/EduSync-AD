@@ -267,7 +267,7 @@ edusync-ad/
 |---|---|---|
 | **M12 — Photos d'identité** | Import manuel/masse/nommage auto, cadrage 3:4 ≤ 200 Ko, vignettes explorateur + étiquettes | ✅ Livré et testé (B6) |
 | **M13 — Profils utilisateurs** | Itinérant/local/obligatoire par OU ou groupe, variables `%USERNAME%` `%SAM%` `%OU%` | ✅ Livré et testé (B1) |
-| **M14 — Quotas de disque (FSRM)** | Quota par OU/groupe, application auto, rapport CSV | ✅ Livré et testé (B4) |
+| **M14 — Quotas de disque (FSRM)** | Quota par OU/groupe, application auto, rapport CSV | ❌ Retiré : un quota de disque se règle sur le serveur de fichiers (FSRM), pas dans l'annuaire |
 | **M15 — Scripts logon/logoff** | Éditeur bat/powershell/vbs, variables, déploiement `scriptPath`/GPO | ✅ Livré et testé (B3) |
 | **M16 — Heures de connexion** | Grille 24h × 7j, préréglages, attribut `logonHours` | ✅ Livré et testé (B2) |
 | **M17 — Dossiers personnels** | Création auto `\\srv\homes\%USERNAME%`, droits NTFS, lettre lecteur | ✅ Livré et testé (B5) |
@@ -445,7 +445,7 @@ contrôle.
 | v0.3.0 | M16 Heures de connexion | Grille 24h × 7j, préréglages, attribut `logonHours` |
 | v0.4.0 | M15 Scripts logon/logoff | Éditeur bat/powershell/vbs, variables, déploiement `scriptPath`/GPO |
 | v0.5.0 | M17 Dossiers personnels | Création auto `\\srv\homes\%USERNAME%`, droits NTFS, lettre lecteur |
-| v0.6.0 | M14 Quotas de disque (FSRM) | Quota par OU/groupe, application auto, rapport CSV — prérequis serveur Windows à documenter |
+| v0.6.0 | M14 Quotas de disque (FSRM) | ❌ Retiré : un quota de disque se règle sur le serveur de fichiers (FSRM), pas dans l'annuaire |
 | v0.7.0 | M18 Espaces partagés par classe | Partage SMB + NTFS à la création du groupe de classe, sync membres ↔ droits |
 | v0.8.0 | T2 Cache AD | Cache SQLite OU/groupes/users, invalidation TTL + `uSNChanged` — fluidité explorateur |
 | v0.9.0 | M12 Photos d'identité | Import masse + cadrage, vignettes explorateur, intégration étiquettes |
@@ -742,7 +742,7 @@ Ajoute le support multisite (multi-domaine/forêt).
 14. **Lot B, B1** : ✅ fait — M13 Profils utilisateurs : `internal/ad/profiles.go` (itinérant/local/obligatoire, variables %USERNAME%/%SAM%/%OU%), routes UI `/app/profils`, gabarit `profils.html`, CLI `profils simulate/execute`, i18n fr/en, tests unitaires.
 15. **Lot B, B2** : ✅ fait — M16 Heures de connexion : `internal/ad/logon_hours.go` (grille 7×24, attribut logonHours 21 octets, préréglages cours/admin/personnalisé), routes UI `/app/logon-hours`, gabarit `logon_hours.html`, CLI `logon-hours simulate/execute`, i18n fr/en, tests unitaires.
 16. **Lot B, B3** : ✅ fait — M15 Scripts logon/logoff : `internal/ad/logon_scripts.go` (bat/powershell/vbs, variables %USERNAME%/%FULLNAME%/%OU%/%GROUP%/%EMAIL%/%HOMEDIR%, attribut scriptPath), routes UI `/app/logon-scripts`, gabarit `logon_scripts.html`, CLI `logon-scripts simulate/execute`, i18n fr/en, tests unitaires.
-17. **Lot B, B4** : ✅ fait — M14 Quotas de disque : `internal/ad/quota.go` (grille quota, attribut msDS-QuotaAmount, seuils alerte/blocage, formatage taille), routes UI `/app/quotas`, gabarit `quotas.html`, CLI `quotas simulate/execute`, i18n fr/en, tests unitaires.
+17. **Lot B, B4** : M14 Quotas de disque : livré puis retiré (un compte refuse l'attribut `msDS-QuotaAmount` ; les quotas de disque relèvent de FSRM).
 18. **Lot B, B5** : ✅ fait — M17 Dossiers personnels : `internal/ad/homedirs.go` (chemin UNC \\srv\homes\%USERNAME%, lettre de lecteur, attributs homeDirectory/homeDrive), routes UI `/app/homedirs`, gabarit `homedirs.html`, CLI `homedirs simulate/execute`, i18n fr/en, tests unitaires.
 19. **Lot B, B6** : ✅ fait — M12 Photos d'identité : `internal/ad/photos.go` (attributs thumbnailPhoto/jpegPhoto, lecture du fichier disque, recadrage 3:4 centré + redimensionnement + ré-encodage JPEG, limite 200 Ko, import en masse `<sAMAccountName>.jpg`), routes UI `/app/photos`, gabarit `photos.html`, CLI `photos simulate/execute`, i18n fr/en, tests unitaires.
 20. **Lot B, B7** : ✅ fait — M18 Espaces partagés par classe : `internal/classspaces/classspaces.go` (configuration partagée `\\srv\classes\%GROUP%`, classement profs/élèves par groupe ou OU, plan + diff de synchronisation, génération des scripts PowerShell création/partage SMB + droits NTFS et synchro membres AD ↔ droits, persistance `class_spaces.json`/`class_spaces_state.json` au format Python, hook `NotifierCreationGroupe`), routes UI `/app/class-spaces` (+ config/plan/creation-script/sync-script), gabarit `class_spaces.html`, CLI `class-spaces plan/creation-script/sync-script/notify/config`, i18n fr/en, tests unitaires.

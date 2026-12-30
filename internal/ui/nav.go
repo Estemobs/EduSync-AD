@@ -30,7 +30,6 @@ var menuModules = []GroupeMenu{
 	{Cle: "nav.groupe.postes", Entrees: []EntreeMenu{
 		{Chemin: "/app/profils", Cle: "profils.titre"},
 		{Chemin: "/app/homedirs", Cle: "homedirs.titre"},
-		{Chemin: "/app/quotas", Cle: "quotas.titre"},
 		{Chemin: "/app/class-spaces", Cle: "classspaces.titre"},
 		{Chemin: "/app/logon-scripts", Cle: "logonscripts.titre"},
 		{Chemin: "/app/logon-hours", Cle: "logonhours.titre"},

@@ -152,7 +152,7 @@ edusync-cli migrate --from-python
 | **Migration Go** | |
 | [Résumé migration](docs/migration/README.md) | 3 priorités, phases, critères acceptation, risques |
 | [Phase 0 + Core M1-M11](docs/migration/01-core.md) | Fondations + câblage bout en bout (Lot A en cours) |
-| [Modules avancés M12-M24](docs/migration/02-modules-avances.md) | Photos, profils, quotas, scripts, M365, Exchange, RDS, cache T2 (Lot B) |
+| [Modules avancés M12-M24](docs/migration/02-modules-avances.md) | Photos, profils, scripts, M365, Exchange, RDS, cache T2 (Lot B) |
 | [Modules v4.0 M25-M32](docs/migration/03-modules-v4.md) | Multisite, RBAC, portail, API, IA, conformité, sauvegarde (Lot C) |
 | [Alpha Windows/Linux](docs/migration/04-alpha.md) | Packaging InnoSetup, AppImage, auto-update, checklist |
 | [Campagne tests post-alpha](docs/migration/05-tests.md) | Intégration Samba, e2e Playwright, benchmarks, couverture |
