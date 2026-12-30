@@ -19,22 +19,12 @@
                  class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800">
           <p class="mt-1 text-xs text-slate-500">{{tr .Langue "logonscripts.user_dn_aide"}}</p>
         </div>
-        <div class="flex items-end">
-          <label for="ls_type" class="block text-sm font-medium mb-2">{{tr .Langue "logonscripts.type"}}</label>
-          <select id="ls_type" name="type"
-                  class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800">
-            <option value="bat">{{tr .Langue "logonscripts.type_bat"}}</option>
-            <option value="powershell">{{tr .Langue "logonscripts.type_powershell"}}</option>
-            <option value="vbs">{{tr .Langue "logonscripts.type_vbs"}}</option>
-          </select>
+        <div>
+          <label for="ls_script" class="block text-sm font-medium">{{tr .Langue "logonscripts.script"}}</label>
+          <input id="ls_script" name="script" type="text" placeholder="connexion.bat"
+                 class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800">
+          <p class="mt-1 text-xs text-slate-500">{{tr .Langue "logonscripts.script_aide"}}</p>
         </div>
-      </div>
-
-      <div>
-        <label for="ls_contenu" class="block text-sm font-medium">{{tr .Langue "logonscripts.contenu"}}</label>
-        <textarea id="ls_contenu" name="contenu" rows="6"
-                  class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-mono dark:border-slate-700 dark:bg-slate-800">{{tr .Langue "logonscripts.exemple_script"}}</textarea>
-        <p class="mt-1 text-xs text-slate-500">{{tr .Langue "logonscripts.variables_aide"}}</p>
       </div>
 
       <button type="submit"
@@ -52,22 +42,13 @@
           <input id="ls_exec_user_dn" name="user_dn" type="text" placeholder="CN=Nom Prenom,OU=...,DC=..."
                  class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800">
         </div>
-        <div class="flex items-end">
-          <label for="ls_exec_type" class="block text-sm font-medium mb-2">{{tr .Langue "logonscripts.type"}}</label>
-          <select id="ls_exec_type" name="type"
-                  class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800">
-            <option value="bat">{{tr .Langue "logonscripts.type_bat"}}</option>
-            <option value="powershell">{{tr .Langue "logonscripts.type_powershell"}}</option>
-            <option value="vbs">{{tr .Langue "logonscripts.type_vbs"}}</option>
-          </select>
+        <div>
+          <label for="ls_exec_script" class="block text-sm font-medium">{{tr .Langue "logonscripts.script"}}</label>
+          <input id="ls_exec_script" name="script" type="text" placeholder="connexion.bat"
+                 class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800">
+          <p class="mt-1 text-xs text-slate-500">{{tr .Langue "logonscripts.script_aide"}}</p>
         </div>
       </div>
-      <div>
-        <label for="ls_exec_contenu" class="block text-sm font-medium">{{tr .Langue "logonscripts.contenu"}}</label>
-        <textarea id="ls_exec_contenu" name="contenu" rows="6"
-                  class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-mono dark:border-slate-700 dark:bg-slate-800"></textarea>
-      </div>
-
       <button type="submit"
               class="rounded-md bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-500">
         {{tr .Langue "logonscripts.executer"}}
