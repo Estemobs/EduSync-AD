@@ -8,15 +8,19 @@
 package updater
 
 import (
+	"archive/tar"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -63,8 +67,9 @@ var cacheDirFunc = func() (string, error) {
 // CheckForUpdate interroge l'API GitHub releases (liste) et retourne les
 // infos de mise à jour si une version Go plus récente existe.
 //
-// Retourne (nil, nil) si l'application est à jour ou en cas d'erreur réseau
-// (dégradation douce : l'absence de mise à jour n'est pas bloquante).
+// It returns (nil, nil) when the application is up to date, and an error when
+// the releases could not be read, so that the UI never claims "up to date"
+// without knowing.
 func CheckForUpdate(ctx context.Context, apiURL, currentVersion string) (*UpdateInfo, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, apiURL, nil)
 	if err != nil {
@@ -75,18 +80,17 @@ func CheckForUpdate(ctx context.Context, apiURL, currentVersion string) (*Update
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		// Erreur réseau : dégradation douce.
-		return nil, nil
+		return nil, err
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, nil
+		return nil, fmt.Errorf("updater: release list: HTTP %d", resp.StatusCode)
 	}
 
 	var releases []releaseAPI
 	if err := json.NewDecoder(resp.Body).Decode(&releases); err != nil {
-		return nil, nil
+		return nil, fmt.Errorf("updater: release list: %w", err)
 	}
 
 	release := newestRelease(releases, currentVersion)
@@ -159,115 +163,114 @@ func selectionnerArtefact(assets []assetAPI, goos string) (downloadURL, checksum
 	return downloadURL, checksumURL
 }
 
-// DownloadAndInstall télécharge le paquet, vérifie son hash SHA-256 si un
-// checksum_url est fourni, et l'enregistre dans le dossier de cache.
+// Download fetches the package into the cache folder and checks its SHA-256.
+// A missing, unreachable or different checksum is an error: nothing that could
+// not be verified is ever installed.
 //
-// Retourne (ok, finalize, err). finalize, si non nil, doit être appelé par
-// l'appelant uniquement après confirmation explicite de l'utilisateur : il
-// lance l'installateur (Windows) ou remplace le binaire et relance (Linux).
-func DownloadAndInstall(ctx context.Context, downloadURL, checksumURL string) (bool, func() error, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, downloadURL, nil)
-	if err != nil {
-		return false, nil, err
+// The returned finalize function starts the installer (Windows) or replaces the
+// running binary (Linux). Call it only once the user has asked for the install.
+func Download(ctx context.Context, downloadURL, checksumURL string) (finalize func() error, err error) {
+	if downloadURL == "" || checksumURL == "" {
+		return nil, errors.New("updater: no package or checksum for this system")
 	}
-	req.Header.Set("User-Agent", "EduSync-AD-Updater")
 
-	resp, err := http.DefaultClient.Do(req)
+	expected, err := fetchChecksum(ctx, checksumURL)
 	if err != nil {
-		return false, nil, nil // dégradation douce
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return false, nil, nil
+		return nil, err
 	}
 
 	cacheDir, err := cacheDirFunc()
 	if err != nil {
-		return false, nil, fmt.Errorf("updater: dossier de cache: %w", err)
+		return nil, fmt.Errorf("updater: cache folder: %w", err)
 	}
 	if err := os.MkdirAll(cacheDir, 0o700); err != nil {
-		return false, nil, fmt.Errorf("updater: création dossier de cache: %w", err)
+		return nil, fmt.Errorf("updater: cache folder: %w", err)
 	}
-
 	updateDir, err := os.MkdirTemp(cacheDir, "edusync_update_*")
 	if err != nil {
-		return false, nil, fmt.Errorf("updater: création dossier temporaire: %w", err)
+		return nil, fmt.Errorf("updater: update folder: %w", err)
 	}
-
-	nomFichier := filepath.Base(downloadURL)
-	if nomFichier == "." || nomFichier == "/" || nomFichier == "" {
-		nomFichier = "mise-a-jour"
-	}
-	destPath := filepath.Join(updateDir, nomFichier)
-
-	out, err := os.Create(destPath)
-	if err != nil {
-		os.RemoveAll(updateDir)
-		return false, nil, fmt.Errorf("updater: création fichier destination: %w", err)
-	}
-
-	if _, err := io.Copy(out, resp.Body); err != nil {
-		out.Close()
-		os.RemoveAll(updateDir)
-		return false, nil, fmt.Errorf("updater: téléchargement: %w", err)
-	}
-	out.Close()
-
-	// Vérification du checksum si fourni.
-	if checksumURL != "" {
-		if !verifierChecksum(destPath, checksumURL) {
-			os.RemoveAll(updateDir)
-			return false, nil, nil
+	defer func() {
+		if err != nil {
+			_ = os.RemoveAll(updateDir)
 		}
+	}()
+
+	pkg := filepath.Join(updateDir, path.Base(downloadURL))
+	if err := fetchFile(ctx, downloadURL, pkg); err != nil {
+		return nil, err
+	}
+	actual, err := sha256OfFile(pkg)
+	if err != nil {
+		return nil, err
+	}
+	if !strings.EqualFold(actual, expected) {
+		return nil, errors.New("updater: the SHA-256 checksum does not match")
 	}
 
-	// Donner les droits d'exécution (nécessaire sur Linux pour le remplacement du binaire).
-	if err := os.Chmod(destPath, 0o755); err != nil {
-		os.RemoveAll(updateDir)
-		return false, nil, fmt.Errorf("updater: droits d'exécution: %w", err)
-	}
-
-	finalize := func() error {
-		return finaliserInstallation(updateDir, nomFichier)
-	}
-	return true, finalize, nil
+	return func() error { return finaliserInstallation(updateDir, pkg) }, nil
 }
 
-func verifierChecksum(filePath, checksumURL string) bool {
-	req, err := http.NewRequest(http.MethodGet, checksumURL, nil)
+// get sends a GET request and returns the body of a 200 response.
+func get(ctx context.Context, url string) (io.ReadCloser, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return true // dégradation douce
+		return nil, err
 	}
 	req.Header.Set("User-Agent", "EduSync-AD-Updater")
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return true
+		return nil, fmt.Errorf("updater: download: %w", err)
 	}
-	defer resp.Body.Close()
-
 	if resp.StatusCode != http.StatusOK {
-		return true
+		_ = resp.Body.Close()
+		return nil, fmt.Errorf("updater: download: HTTP %d", resp.StatusCode)
 	}
-	content, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return true
-	}
-	attendu := strings.TrimSpace(string(content))
-	attendu = strings.Split(attendu, " ")[0] // format "hash  nom" ou juste "hash"
-	if attendu == "" {
-		return true
-	}
-
-	actual, err := sha256OfFile(filePath)
-	if err != nil {
-		return false
-	}
-	return strings.EqualFold(actual, attendu)
+	return resp.Body, nil
 }
 
-func sha256OfFile(path string) (string, error) {
-	f, err := os.Open(path)
+func fetchFile(ctx context.Context, url, dest string) error {
+	body, err := get(ctx, url)
+	if err != nil {
+		return err
+	}
+	defer body.Close()
+	return writeFile(dest, body, 0o600)
+}
+
+// fetchChecksum reads a checksum file, either "hash" or "hash  name".
+func fetchChecksum(ctx context.Context, url string) (string, error) {
+	body, err := get(ctx, url)
+	if err != nil {
+		return "", err
+	}
+	defer body.Close()
+	content, err := io.ReadAll(io.LimitReader(body, 4096))
+	if err != nil {
+		return "", fmt.Errorf("updater: checksum: %w", err)
+	}
+	fields := strings.Fields(string(content))
+	if len(fields) == 0 {
+		return "", errors.New("updater: empty checksum file")
+	}
+	return fields[0], nil
+}
+
+// writeFile copies src into a new file and reports close errors too.
+func writeFile(dest string, src io.Reader, mode os.FileMode) error {
+	out, err := os.OpenFile(dest, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, mode)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, src); err != nil {
+		_ = out.Close()
+		return err
+	}
+	return out.Close()
+}
+
+func sha256OfFile(name string) (string, error) {
+	f, err := os.Open(name)
 	if err != nil {
 		return "", err
 	}
@@ -279,19 +282,25 @@ func sha256OfFile(path string) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-func finaliserInstallation(updateDir, nomFichier string) error {
+func finaliserInstallation(updateDir, pkg string) error {
 	switch runtime.GOOS {
 	case "windows":
-		return finaliserWindows(updateDir, nomFichier)
+		return finaliserWindows(updateDir, pkg)
 	case "linux":
-		return finaliserLinux(updateDir, nomFichier)
+		exe, err := os.Executable()
+		if err != nil {
+			return err
+		}
+		if err := replaceBinary(pkg, exe); err != nil {
+			return err
+		}
+		return os.RemoveAll(updateDir)
 	default:
 		return fmt.Errorf("updater: finalisation non supportée sur %s", runtime.GOOS)
 	}
 }
 
-func finaliserWindows(updateDir, nomFichier string) error {
-	installeur := filepath.Join(updateDir, nomFichier)
+func finaliserWindows(updateDir, installeur string) error {
 	bat := filepath.Join(updateDir, "run_installer.bat")
 	contenu := fmt.Sprintf(
 		"@echo off\ntimeout /t 2 /nobreak > nul\n\"%s\" /VERYSILENT /NORESTART /SUPPRESSMSGBOXES\nrmdir /S /Q \"%s\"\n",
@@ -304,23 +313,54 @@ func finaliserWindows(updateDir, nomFichier string) error {
 	return cmd.Start()
 }
 
-func finaliserLinux(updateDir, nomFichier string) error {
-	// Remplacer le binaire courant par le nouveau et se relancer.
-	exe, err := os.Executable()
+// linuxBinary is the name of the application inside the release tarball.
+const linuxBinary = "edusync-ad"
+
+// replaceBinary puts the application found in the tarball in place of exe. The
+// new file is written next to exe first: a rename is atomic only within one
+// file system, and Linux allows it on a running binary.
+func replaceBinary(tarball, exe string) error {
+	f, err := os.Open(tarball)
 	if err != nil {
 		return err
 	}
-	nouveau := filepath.Join(updateDir, nomFichier)
-	// Sous Linux, rename peut remplacer un binaire en cours d'exécution
-	// (l'inode reste valide pour le processus courant).
-	if err := os.Rename(nouveau, exe); err != nil {
-		return err
+	defer f.Close()
+	gz, err := gzip.NewReader(f)
+	if err != nil {
+		return fmt.Errorf("updater: package: %w", err)
 	}
-	cmd := exec.Command(exe)
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	cmd.Stdin = os.Stdin
-	return cmd.Start()
+	tr := tar.NewReader(gz)
+	for {
+		h, err := tr.Next()
+		if err == io.EOF {
+			return fmt.Errorf("updater: %s not found in the package", linuxBinary)
+		}
+		if err != nil {
+			return fmt.Errorf("updater: package: %w", err)
+		}
+		if h.Typeflag == tar.TypeReg && path.Clean(h.Name) == linuxBinary {
+			break
+		}
+	}
+
+	// A unique name: two installs at once must not write into the same file.
+	out, err := os.CreateTemp(filepath.Dir(exe), filepath.Base(exe)+".new-*")
+	if err != nil {
+		return fmt.Errorf("updater: writing the new version: %w", err)
+	}
+	tmp := out.Name()
+	_ = out.Close()
+	defer os.Remove(tmp) // no-op once renamed
+	if err := writeFile(tmp, tr, 0o755); err != nil {
+		return fmt.Errorf("updater: writing the new version: %w", err)
+	}
+	if err := os.Chmod(tmp, 0o755); err != nil {
+		return fmt.Errorf("updater: writing the new version: %w", err)
+	}
+	if err := os.Rename(tmp, exe); err != nil {
+		return fmt.Errorf("updater: replacing the application: %w", err)
+	}
+	return nil
 }
 
 // parseVersion extrait Maj.Minor.Patch d'une version "vX.Y-Z...".
