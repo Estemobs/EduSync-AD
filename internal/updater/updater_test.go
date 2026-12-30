@@ -1,11 +1,14 @@
 package updater
 
 import (
+	"archive/tar"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -159,14 +162,10 @@ func TestCheckUpdateDejaAJour(t *testing.T) {
 	}
 }
 
-func TestCheckUpdateErreurReseauDegradationDouce(t *testing.T) {
-	// Serveur qui refuse toute connexion → dégradation douce (nil, nil).
+func TestCheckUpdateReportsUnreachableServer(t *testing.T) {
 	info, err := CheckForUpdate(context.Background(), "http://127.0.0.1:1/invalid", "0.0.0-dev")
-	if err != nil {
-		t.Errorf("CheckForUpdate doit dégrader en douceur en cas d'erreur réseau, obtenu : %v", err)
-	}
-	if info != nil {
-		t.Errorf("attendu nil en cas d'erreur réseau, obtenu %+v", info)
+	if err == nil || info != nil {
+		t.Errorf("info = %+v, err = %v, want an error", info, err)
 	}
 }
 
@@ -202,121 +201,102 @@ func TestSelectionArtefact(t *testing.T) {
 	}
 }
 
-func TestDownloadEtVerificationChecksumValide(t *testing.T) {
-	donnees := []byte("contenu factice du binaire de mise à jour")
-	checksum := hashMemoire(donnees)
+// useTempCache keeps the downloads of a test out of the user's cache folder.
+func useTempCache(t *testing.T) string {
+	t.Helper()
+	dir, previous := t.TempDir(), cacheDirFunc
+	cacheDirFunc = func() (string, error) { return dir, nil }
+	t.Cleanup(func() { cacheDirFunc = previous })
+	return dir
+}
 
-	_, url := nouveauServeurFichier(t, donnees)
-	_, urlChecksum := nouveauServeurFichier(t, []byte(checksum+"  fichier.tar.gz\n"))
+func TestDownloadKeepsVerifiedPackage(t *testing.T) {
+	cache := useTempCache(t)
+	data := []byte("package")
+	_, url := nouveauServeurFichier(t, data)
+	_, sumURL := nouveauServeurFichier(t, []byte(hashMemoire(data)+"  file.tar.gz\n"))
 
-	ok, _, err := DownloadAndInstall(context.Background(), url, urlChecksum)
-	if err != nil {
-		t.Fatalf("DownloadAndInstall: %v", err)
+	finalize, err := Download(context.Background(), url+"/file.tar.gz", sumURL)
+	if err != nil || finalize == nil {
+		t.Fatalf("Download: finalize nil=%v, err=%v", finalize == nil, err)
 	}
-	if !ok {
-		t.Fatal("attendu succès, obtenu échec")
+	found, _ := filepath.Glob(filepath.Join(cache, "edusync_update_*", "file.tar.gz"))
+	if len(found) != 1 {
+		t.Fatalf("package not in the cache: %v", found)
+	}
+	if got, _ := os.ReadFile(found[0]); string(got) != string(data) {
+		t.Errorf("content = %q", got)
 	}
 }
 
-func TestDownloadVerificationChecksumInvalide(t *testing.T) {
-	donnees := []byte("contenu factice")
-	mauvaisHash := "0000000000000000000000000000000000000000000000000000000000000000"
+func TestDownloadRefusesUnverifiedPackage(t *testing.T) {
+	cache := useTempCache(t)
+	_, url := nouveauServeurFichier(t, []byte("package"))
+	_, wrong := nouveauServeurFichier(t, []byte(strings.Repeat("0", 64)))
+	_, empty := nouveauServeurFichier(t, nil)
+	missing := httptest.NewServer(http.NotFoundHandler())
+	t.Cleanup(missing.Close)
 
-	_, url := nouveauServeurFichier(t, donnees)
-	_, urlChecksum := nouveauServeurFichier(t, []byte(mauvaisHash+"\n"))
-
-	ok, _, err := DownloadAndInstall(context.Background(), url, urlChecksum)
-	if err != nil {
-		t.Fatalf("DownloadAndInstall: %v", err)
-	}
-	if ok {
-		t.Error("attendu échec (hash invalide), obtenu succès")
-	}
-}
-
-func TestDownloadSansChecksumDegradation(t *testing.T) {
-	donnees := []byte("contenu sans checksum")
-	_, url := nouveauServeurFichier(t, donnees)
-
-	ok, _, err := DownloadAndInstall(context.Background(), url, "")
-	if err != nil {
-		t.Fatalf("DownloadAndInstall sans checksum: %v", err)
-	}
-	if !ok {
-		t.Error("attendu succès même sans checksum (dégradation douce)")
-	}
-}
-
-func TestDownloadURIInexistante(t *testing.T) {
-	ok, _, err := DownloadAndInstall(context.Background(), "http://127.0.0.1:1/inexistant", "")
-	if err != nil {
-		t.Fatalf("DownloadAndInstall URL inexistante: %v", err)
-	}
-	if ok {
-		t.Error("attendu échec pour URL inexistante")
-	}
-}
-
-func TestDownloadPersisteFichierDansCache(t *testing.T) {
-	// Écraser cacheDirFunc pour que le test puisse vérifier le dossier utilisé.
-	cacheDir, err := cacheDirTest()
-	if err != nil {
-		t.Fatalf("cacheDirTest: %v", err)
-	}
-	ancien := cacheDirFunc
-	cacheDirFunc = func() (string, error) { return cacheDir, nil }
-	defer func() { cacheDirFunc = ancien }()
-
-	donnees := []byte("contenu à persister dans le cache")
-	checksum := hashMemoire(donnees)
-
-	_, url := nouveauServeurFichier(t, donnees)
-	_, urlChecksum := nouveauServeurFichier(t, []byte(checksum+"\n"))
-
-	ok, _, err := DownloadAndInstall(context.Background(), url, urlChecksum)
-	if err != nil {
-		t.Fatalf("DownloadAndInstall: %v", err)
-	}
-	if !ok {
-		t.Fatal("attendu succès")
-	}
-
-	entries, err := os.ReadDir(cacheDir)
-	if err != nil {
-		t.Fatalf("ReadDir cache: %v", err)
-	}
-	var trouve bool
-	for _, e := range entries {
-		if strings.HasPrefix(e.Name(), "edusync_update_") && e.IsDir() {
-			sousEntries, err := os.ReadDir(filepath.Join(cacheDir, e.Name()))
-			if err != nil {
-				t.Fatalf("ReadDir dossier update: %v", err)
-			}
-			for _, se := range sousEntries {
-				if !se.IsDir() {
-					trouve = true
-					contenu, err := os.ReadFile(filepath.Join(cacheDir, e.Name(), se.Name()))
-					if err != nil {
-						t.Fatalf("lecture fichier téléchargé: %v", err)
-					}
-					if string(contenu) != string(donnees) {
-						t.Errorf("contenu du fichier téléchargé ne correspond pas")
-					}
-					break
-				}
-			}
-			break
+	for name, sumURL := range map[string]string{
+		"wrong": wrong, "empty": empty, "404": missing.URL, "none": "", "unreachable": "http://127.0.0.1:1/x",
+	} {
+		if finalize, err := Download(context.Background(), url, sumURL); err == nil || finalize != nil {
+			t.Errorf("%s checksum: package accepted", name)
 		}
 	}
-	if !trouve {
-		t.Error("aucun fichier de mise à jour trouvé dans le cache")
+	if left, _ := os.ReadDir(cache); len(left) != 0 {
+		t.Errorf("refused packages left in the cache: %d", len(left))
 	}
 }
 
-func cacheDirTest() (string, error) {
-	dir := filepath.Join(os.TempDir(), "edusync-updater-test")
-	_ = os.MkdirAll(dir, 0o700)
-	return dir, nil
+func tarball(t *testing.T, files map[string]string) string {
+	t.Helper()
+	name := filepath.Join(t.TempDir(), "pkg.tar.gz")
+	f, err := os.Create(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gz := gzip.NewWriter(f)
+	tw := tar.NewWriter(gz)
+	for n, c := range files {
+		if err := tw.WriteHeader(&tar.Header{Name: n, Mode: 0o755, Size: int64(len(c)), Typeflag: tar.TypeReg}); err != nil {
+			t.Fatal(err)
+		}
+		_, _ = tw.Write([]byte(c))
+	}
+	for _, c := range []io.Closer{tw, gz, f} {
+		if err := c.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return name
+}
+
+func TestReplaceBinary(t *testing.T) {
+	exe := filepath.Join(t.TempDir(), "app")
+	if err := os.WriteFile(exe, []byte("old"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Without the application inside, the installed one must stay untouched.
+	if err := replaceBinary(tarball(t, map[string]string{"./other": "x"}), exe); err == nil {
+		t.Error("package without the application accepted")
+	}
+	if got, _ := os.ReadFile(exe); string(got) != "old" {
+		t.Fatalf("binary changed to %q", got)
+	}
+
+	// Same layout as release-go.yml: `tar -C dist/linux-pkg .`
+	pkg := tarball(t, map[string]string{"./edusync-ad.desktop": "[Desktop Entry]", "./edusync-ad": "new"})
+	if err := replaceBinary(pkg, exe); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(exe); string(got) != "new" {
+		t.Errorf("binary = %q", got)
+	}
+	if info, _ := os.Stat(exe); runtime.GOOS != "windows" && info.Mode().Perm()&0o100 == 0 {
+		t.Errorf("not executable: %v", info.Mode())
+	}
 }
 
 // hashMemoire calcule le SHA-256 d'une slice d'octets en mémoire.

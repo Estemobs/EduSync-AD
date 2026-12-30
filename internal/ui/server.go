@@ -27,6 +27,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -105,6 +106,10 @@ type PageData struct {
 	Version       string
 	Connecte      bool
 	LDAPFallback  bool // true si repli LDAP 389 effectué
+
+	// Updates page: nil Update means up to date, unless the check failed.
+	Update       *updater.UpdateInfo
+	UpdateFailed bool
 
 	// Session courante
 	Utilisateur string
@@ -3031,81 +3036,61 @@ func (s *Server) auditFilter(w http.ResponseWriter, r *http.Request, sess *sessi
 // is needed: releases/latest skips prereleases and returns the last Python one.
 const updaterAPIURLDefault = "https://api.github.com/repos/estemobs/EduSync-AD/releases?per_page=100"
 
-// updaterInfoJSON est la structure de réponse JSON pour /app/updater/check.
-type updaterInfoJSON struct {
-	Version      string `json:"version"`
-	Current      string `json:"current"`
-	DownloadURL  string `json:"download_url"`
-	ChecksumURL  string `json:"checksum_url"`
-	ReleaseNotes string `json:"release_notes,omitempty"`
-	AJour        bool   `json:"a_jour"`
-}
-
-// pageUpdaterCheck vérifie s'il existe une mise à jour et retourne un JSON.
-func (s *Server) pageUpdaterCheck(w http.ResponseWriter, r *http.Request, sess *session, pool *ad.Pool) {
+// checkForUpdate asks GitHub for a newer version of the application.
+func (s *Server) checkForUpdate(ctx context.Context) (*updater.UpdateInfo, error) {
 	apiURL := s.opts.UpdaterAPIURL
 	if apiURL == "" {
 		apiURL = updaterAPIURLDefault
 	}
-
-	info, err := updater.CheckForUpdate(r.Context(), apiURL, s.opts.Version)
-	if err != nil || info == nil {
-		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		_ = json.NewEncoder(w).Encode(updaterInfoJSON{AJour: true})
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	_ = json.NewEncoder(w).Encode(updaterInfoJSON{
-		Version:      info.Version,
-		Current:      info.Current,
-		DownloadURL:  info.DownloadURL,
-		ChecksumURL:  info.ChecksumURL,
-		ReleaseNotes: info.ReleaseNotes,
-		AJour:        false,
-	})
+	return updater.CheckForUpdate(ctx, apiURL, s.opts.Version)
 }
 
-// pageUpdaterInstall télécharge et prépare l'installation de la mise à jour.
-// finalize n'est pas exécuté ici : l'appelant (UI) doit confirmer explicitement
-// avant d'appeler /app/updater/finalize — voir la note de sécurité dans
-// internal/updater (le lancement est différé après confirmation utilisateur).
+// pageUpdaterCheck shows whether a newer version exists.
+func (s *Server) pageUpdaterCheck(w http.ResponseWriter, r *http.Request, sess *session, pool *ad.Pool) {
+	d := s.donnees(r, Tr(s.langue(r), "updater.titre"))
+	d.Connecte = true
+	d.Utilisateur = sess.Utilisateur
+	d.Domaine = sess.Domaine
+	d.Controleur = sess.Controleur
+	d.LDAPFallback = sess.LDAPFallback
+
+	info, err := s.checkForUpdate(r.Context())
+	d.Update = info
+	d.UpdateFailed = err != nil
+	s.rendre(w, http.StatusOK, "updater.html", d)
+}
+
+// pageUpdaterInstall downloads, verifies and installs the newest version. The
+// server looks the release up again: it never takes a URL from the request.
 func (s *Server) pageUpdaterInstall(w http.ResponseWriter, r *http.Request, sess *session, pool *ad.Pool) {
-	if err := r.ParseForm(); err != nil {
-		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
-		return
-	}
-
-	downloadURL := strings.TrimSpace(r.FormValue("download_url"))
-	checksumURL := strings.TrimSpace(r.FormValue("checksum_url"))
-	if downloadURL == "" {
-		s.erreur(w, Tr(s.langue(r), "erreur.url_manquante"))
-		return
-	}
-
-	ok, finalize, err := updater.DownloadAndInstall(r.Context(), downloadURL, checksumURL)
+	langue := s.langue(r)
+	info, err := s.checkForUpdate(r.Context())
 	if err != nil {
-		s.erreur(w, Tr(s.langue(r), "erreur.telechargement")+": "+err.Error())
+		s.erreur(w, Tr(langue, "updater.verification_impossible"))
+		return
+	}
+	if info == nil {
+		s.erreur(w, Tr(langue, "updater.a_jour"))
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	if !ok {
-		w.WriteHeader(http.StatusBadRequest)
-		_ = json.NewEncoder(w).Encode(map[string]string{"erreur": Tr(s.langue(r), "updater.echec_preparation")})
+	finalize, err := updater.Download(r.Context(), info.DownloadURL, info.ChecksumURL)
+	if err == nil {
+		// The click on "Install" is the user's confirmation.
+		err = finalize()
+	}
+	if err != nil {
+		s.erreur(w, Tr(langue, "updater.echec_preparation")+": "+html.EscapeString(err.Error()))
 		return
 	}
 
-	// Le clic sur "Installer" constitue la confirmation explicite de
-	// l'utilisateur : on lance la finalisation (installateur Windows /
-	// remplacement + relance Linux).
-	if finalize != nil {
-		go func() {
-			_ = finalize()
-		}()
+	// Windows closes and restarts the application by itself, Linux does not.
+	message := "updater.installation_lancee"
+	if runtime.GOOS == "linux" {
+		message = "updater.installee_relancer"
 	}
-
-	_ = json.NewEncoder(w).Encode(map[string]string{"ok": Tr(s.langue(r), "updater.installation_lancee")})
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	fmt.Fprintf(w, `<p class="text-sm font-medium">%s</p>`, Tr(langue, message))
 }
 
 // ─── Progression / annulation (A12) ───────────────────────────────────
