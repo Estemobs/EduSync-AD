@@ -486,6 +486,7 @@ func collecterComptesRGPD(profil multisite.ProfilDomaine, ldaps bool) ([]complia
 			Mail:        compte.Mail,
 			OU:          compte.OU,
 			Actif:       compte.Actif,
+			CreeLe:      compte.CreeLeISO(),
 		})
 	}
 	return comptes, nil

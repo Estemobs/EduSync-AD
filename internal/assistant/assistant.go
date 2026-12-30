@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/estemobs/EduSync-AD/internal/config"
 	"github.com/estemobs/EduSync-AD/internal/models"
@@ -50,6 +51,16 @@ type Compte struct {
 	OU string
 	// Groupes est la liste des DN des groupes dont le compte est membre.
 	Groupes []string
+	// CreeLe est la date de création (zéro si inconnue).
+	CreeLe time.Time
+}
+
+// CreeLeISO retourne la date de création en ISO 8601, vide si inconnue.
+func (c Compte) CreeLeISO() string {
+	if c.CreeLe.IsZero() {
+		return ""
+	}
+	return c.CreeLe.Format(time.RFC3339)
 }
 
 // Groupe est un groupe de sécurité ou de distribution vu par l'assistant.
@@ -89,6 +100,16 @@ type Inventaire struct {
 	Groupes []Groupe
 	// Unites liste les unités d'organisation.
 	Unites []Unite
+	// Occupees liste les DN (minuscules) qui contiennent un objet quelconque,
+	// y compris ceux que l'inventaire ne détaille pas (postes, imprimantes…).
+	Occupees map[string]bool
+}
+
+// dansUneOU indique si l'objet est rangé dans une OU. Les comptes et groupes
+// système (krbtgt, Administrators…) vivent dans des conteneurs CN=Users et
+// CN=Builtin : il ne faut jamais proposer de les déplacer ou de les supprimer.
+func dansUneOU(parent string) bool {
+	return strings.HasPrefix(strings.ToUpper(parent), "OU=")
 }
 
 // Anomalie décrit un problème détecté dans l'annuaire.
@@ -239,7 +260,7 @@ func detecterOUsVides(inventaire Inventaire) []Anomalie {
 	dns := []string{}
 	for _, unite := range inventaire.Unites {
 		cle := strings.ToLower(unite.DN)
-		if occupees[cle] || parentes[cle] {
+		if occupees[cle] || parentes[cle] || inventaire.Occupees[cle] {
 			continue
 		}
 		dns = append(dns, unite.DN)
@@ -260,7 +281,7 @@ func detecterOUsVides(inventaire Inventaire) []Anomalie {
 func detecterGroupesSansMembres(inventaire Inventaire) []Anomalie {
 	dns := []string{}
 	for _, groupe := range inventaire.Groupes {
-		if len(groupe.Membres) == 0 {
+		if len(groupe.Membres) == 0 && dansUneOU(ouDuGroupe(groupe)) {
 			dns = append(dns, groupe.DN)
 		}
 	}
@@ -331,7 +352,7 @@ func SuggererNettoyage(inventaire Inventaire, options OptionsNettoyage) []Sugges
 	if options.ComptesDesactives {
 		dns := []string{}
 		for _, compte := range inventaire.Comptes {
-			if !compte.Actif {
+			if !compte.Actif && dansUneOU(ouDuCompte(compte)) {
 				dns = append(dns, compte.DN)
 			}
 		}
@@ -350,7 +371,7 @@ func SuggererNettoyage(inventaire Inventaire, options OptionsNettoyage) []Sugges
 	if options.GroupesVides {
 		dns := []string{}
 		for _, groupe := range inventaire.Groupes {
-			if len(groupe.Membres) == 0 {
+			if len(groupe.Membres) == 0 && dansUneOU(ouDuGroupe(groupe)) {
 				dns = append(dns, groupe.DN)
 			}
 		}

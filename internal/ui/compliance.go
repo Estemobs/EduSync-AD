@@ -122,22 +122,24 @@ func (s *Server) complianceRGPD(w http.ResponseWriter, r *http.Request, sess *se
 
 	// Comptes de l'annuaire AD
 	if pool, err := s.getPool(sess); err == nil {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		defer cancel()
 
 		collecteur := assistant.NouveauCollecteurAD(pool)
 		inventaire, err := collecteur.Collecter(ctx, "")
-		if err == nil {
-			for _, compte := range inventaire.Comptes {
-				sources.Comptes = append(sources.Comptes, compliance.CompteRGPD{
-					Identifiant: compte.Identifiant,
-					NomComplet:  compte.NomComplet,
-					Mail:        compte.Mail,
-					OU:          compte.OU,
-					Actif:       compte.Actif,
-					CreeLe:      "0001-01-01T00:00:00Z", // Default if unknown
-				})
-			}
+		if err != nil {
+			s.complianceReponse(w, Tr(langue, "compliance.rgpd_titre"), html.EscapeString(err.Error()), true)
+			return
+		}
+		for _, compte := range inventaire.Comptes {
+			sources.Comptes = append(sources.Comptes, compliance.CompteRGPD{
+				Identifiant: compte.Identifiant,
+				NomComplet:  compte.NomComplet,
+				Mail:        compte.Mail,
+				OU:          compte.OU,
+				Actif:       compte.Actif,
+				CreeLe:      compte.CreeLeISO(),
+			})
 		}
 	}
 

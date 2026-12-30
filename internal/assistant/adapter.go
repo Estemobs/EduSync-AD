@@ -55,7 +55,12 @@ func (c *CollecteurAD) Collecter(ctx context.Context, baseDN string) (Inventaire
 		return Inventaire{}, fmt.Errorf("assistant: collecte des OU: %w", err)
 	}
 
-	inventaire := Inventaire{BaseDN: baseDN}
+	occupees, err := c.pool.OccupiedParents(ctx, baseDN)
+	if err != nil {
+		return Inventaire{}, fmt.Errorf("assistant: collecte des objets: %w", err)
+	}
+
+	inventaire := Inventaire{BaseDN: baseDN, Occupees: occupees}
 	for _, utilisateur := range utilisateurs {
 		nomComplet := utilisateur.DisplayName
 		if nomComplet == "" {
@@ -69,6 +74,7 @@ func (c *CollecteurAD) Collecter(ctx context.Context, baseDN string) (Inventaire
 			Actif:       utilisateur.Enabled,
 			OU:          utilisateur.OU,
 			Groupes:     utilisateur.MemberOf,
+			CreeLe:      utilisateur.Created,
 		})
 	}
 	for _, groupe := range groupes {

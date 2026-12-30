@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/go-ldap/ldap/v3"
 )
@@ -81,7 +82,7 @@ func (p *Pool) OUCreateSimulate(ctx context.Context, params OUCreateParams) (*Si
 
 	return &SimulateResult{
 		Action:       "create_ou",
-		TargetDN:     fmt.Sprintf("OU=%s,%s", params.Name, params.ParentDN),
+		TargetDN:     fmt.Sprintf("OU=%s,%s", EchapperRDN(params.Name), params.ParentDN),
 		Changes:      changes,
 		WouldSucceed: true,
 	}, nil
@@ -92,7 +93,7 @@ func (p *Pool) OUCreate(ctx context.Context, params OUCreateParams) (*OU, error)
 	if err := params.Validate(); err != nil {
 		return nil, err
 	}
-	if err := p.verifier("create_ou", fmt.Sprintf("OU=%s,%s", params.Name, params.ParentDN), params.ParentDN); err != nil {
+	if err := p.verifier("create_ou", fmt.Sprintf("OU=%s,%s", EchapperRDN(params.Name), params.ParentDN), params.ParentDN); err != nil {
 		return nil, err
 	}
 
@@ -110,7 +111,7 @@ func (p *Pool) OUCreate(ctx context.Context, params OUCreateParams) (*OU, error)
 	}
 	defer p.Put(conn)
 
-	dn := fmt.Sprintf("OU=%s,%s", params.Name, params.ParentDN)
+	dn := fmt.Sprintf("OU=%s,%s", EchapperRDN(params.Name), params.ParentDN)
 
 	attrs := map[string][]string{
 		"objectClass": {"top", "organizationalUnit"},
@@ -220,6 +221,28 @@ func (p *Pool) OUSearch(ctx context.Context, parentDN, filter string) ([]*OU, er
 		ous = append(ous, o)
 	}
 	return ous, nil
+}
+
+// OccupiedParents returns the DNs (lowercase) that directly hold an object other
+// than an OU: account, group, computer, printer…
+func (p *Pool) OccupiedParents(ctx context.Context, base string) (map[string]bool, error) {
+	conn, err := p.Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer p.Put(conn)
+
+	req := ldap.NewSearchRequest(base, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 0, 0, false,
+		"(!(objectClass=organizationalUnit))", []string{"1.1"}, nil)
+	res, err := conn.SearchWithPaging(req, 500)
+	if err != nil {
+		return nil, fmt.Errorf("ad: recherche des objets sous %s: %w", base, err)
+	}
+	occupied := map[string]bool{}
+	for _, e := range res.Entries {
+		occupied[strings.ToLower(parentDN(e.DN))] = true
+	}
+	return occupied, nil
 }
 
 // OUMove déplace une OU vers un autre parent.
