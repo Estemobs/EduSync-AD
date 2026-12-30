@@ -177,7 +177,7 @@ func randInt(n int) (int, error) {
 
 // PasswordResetParams décrit une opération de réinitialisation.
 type PasswordResetParams struct {
-	TargetDN    string // DN de l'utilisateur (ou vide si par OU/groupe/CSV)
+	TargetDN    string // DN ou sAMAccountName de l'utilisateur (vide si par OU/groupe)
 	OU          string // OU pour réinitialisation en masse
 	GroupDN     string // Groupe pour réinitialisation en masse
 	NewPassword string // mot de passe spécifique (vide = généré)
@@ -271,7 +271,13 @@ func (p *Pool) PasswordResetBulk(ctx context.Context, params PasswordResetParams
 // resolveResetTargets retourne la liste des utilisateurs à traiter.
 func (p *Pool) resolveResetTargets(ctx context.Context, params PasswordResetParams) ([]*User, error) {
 	if params.TargetDN != "" {
-		u, err := p.UserGet(ctx, params.TargetDN)
+		// A CSV holds account names, not DNs; "=" is not allowed in a
+		// sAMAccountName, so it tells the two apart.
+		lookup := p.UserGet
+		if !strings.Contains(params.TargetDN, "=") {
+			lookup = p.userByAccountName
+		}
+		u, err := lookup(ctx, params.TargetDN)
 		if err != nil {
 			return nil, err
 		}
@@ -306,6 +312,19 @@ func (p *Pool) resolveResetTargets(ctx context.Context, params PasswordResetPara
 	}
 
 	return p.UserSearch(ctx, baseDN, filter, []string{"dn", "sAMAccountName", "displayName", "givenName", "sn"}, 0)
+}
+
+// userByAccountName finds one user account under the base DN by sAMAccountName.
+func (p *Pool) userByAccountName(ctx context.Context, name string) (*User, error) {
+	filter := fmt.Sprintf("(&(objectClass=user)(objectCategory=person)(sAMAccountName=%s))", ldap.EscapeFilter(name))
+	users, err := p.UserSearch(ctx, p.cfg.BaseDN, filter, nil, 0)
+	if err != nil {
+		return nil, err
+	}
+	if len(users) == 0 {
+		return nil, fmt.Errorf("ad: utilisateur introuvable: %s", name)
+	}
+	return users[0], nil
 }
 
 // setMustChangePassword positionne userMustChangePassword (pwdLastSet = 0).
