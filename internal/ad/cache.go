@@ -379,6 +379,16 @@ func (c *ADCache) syncIncremental(ctx context.Context, p *Pool, base string, dep
 		return err
 	}
 
+	// Moves and deletions do not show up in the delta (the children of a moved
+	// OU keep their USN): any difference in the list of DNs needs a full sync.
+	identique, err := c.memesDN(ctx, p, base)
+	if err != nil {
+		return err
+	}
+	if !identique {
+		return c.syncComplet(ctx, p, base)
+	}
+
 	if max := maxUSNCache(ous, groupes, utilisateurs); max > c.stats.LastUSNChanged {
 		c.stats.LastUSNChanged = max
 	}
@@ -386,6 +396,39 @@ func (c *ADCache) syncIncremental(ctx context.Context, p *Pool, base string, dep
 	c.stats.GroupsCount = c.compter("groups")
 	c.stats.UsersCount = c.compter("users")
 	return nil
+}
+
+// memesDN reports whether the cache holds exactly the DNs of the directory.
+func (c *ADCache) memesDN(ctx context.Context, p *Pool, base string) (bool, error) {
+	entrees, err := p.listerEntrees(ctx, base,
+		"(|(objectClass=organizationalUnit)(objectClass=group)(&(objectClass=user)(objectCategory=person)))", []string{"1.1"})
+	if err != nil {
+		return false, err
+	}
+	annuaire := make(map[string]bool, len(entrees))
+	for _, e := range entrees {
+		annuaire[e.DN] = true
+	}
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	rows, err := c.db.Query("SELECT dn FROM ous UNION ALL SELECT dn FROM groups UNION ALL SELECT dn FROM users")
+	if err != nil {
+		return false, fmt.Errorf("ad: lecture des DN du cache: %w", err)
+	}
+	defer rows.Close()
+	enCache := 0
+	for rows.Next() {
+		var dn string
+		if err := rows.Scan(&dn); err != nil {
+			return false, fmt.Errorf("ad: lecture des DN du cache: %w", err)
+		}
+		if !annuaire[dn] {
+			return false, nil
+		}
+		enCache++
+	}
+	return enCache == len(annuaire), rows.Err()
 }
 
 // maxUSNCache retourne le plus grand uSNChanged parmi tous les objets fournis.
@@ -553,7 +596,7 @@ func (c *ADCache) GetOUs(parentDN string) ([]CacheOU, error) {
 	var rows *sql.Rows
 	var err error
 	if parentDN != "" {
-		rows, err = c.db.Query("SELECT dn, name, COALESCE(parent_dn,''), depth, usn_changed FROM ous WHERE parent_dn = ? ORDER BY name", parentDN)
+		rows, err = c.db.Query("SELECT dn, name, COALESCE(parent_dn,''), depth, usn_changed FROM ous WHERE parent_dn = ? COLLATE NOCASE ORDER BY name", parentDN)
 	} else {
 		rows, err = c.db.Query("SELECT dn, name, COALESCE(parent_dn,''), depth, usn_changed FROM ous ORDER BY depth, name")
 	}
@@ -581,7 +624,7 @@ func (c *ADCache) GetGroups(ouDN string) ([]CacheGroup, error) {
 	var rows *sql.Rows
 	var err error
 	if ouDN != "" {
-		rows, err = c.db.Query("SELECT dn, cn, COALESCE(ou_dn,''), COALESCE(group_type,0), member_count, usn_changed FROM groups WHERE ou_dn = ? ORDER BY cn", ouDN)
+		rows, err = c.db.Query("SELECT dn, cn, COALESCE(ou_dn,''), COALESCE(group_type,0), member_count, usn_changed FROM groups WHERE ou_dn = ? COLLATE NOCASE ORDER BY cn", ouDN)
 	} else {
 		rows, err = c.db.Query("SELECT dn, cn, COALESCE(ou_dn,''), COALESCE(group_type,0), member_count, usn_changed FROM groups ORDER BY cn")
 	}
@@ -607,7 +650,7 @@ func (c *ADCache) GetUsersInOU(ouDN string) ([]CacheUser, error) {
 	defer c.mu.Unlock()
 
 	rows, err := c.db.Query(
-		"SELECT "+colonnesUtilisateur+" FROM users WHERE ou_dn = ? ORDER BY cn",
+		"SELECT "+colonnesUtilisateur+" FROM users WHERE ou_dn = ? COLLATE NOCASE ORDER BY cn",
 		ouDN)
 	if err != nil {
 		return nil, fmt.Errorf("ad: lecture utilisateurs: %w", err)
@@ -684,7 +727,7 @@ func (c *ADCache) GetOUChildren(ouDN string) ([]EnfantOU, error) {
 
 	var resultat []EnfantOU
 
-	ous, err := c.db.Query("SELECT dn, name FROM ous WHERE parent_dn = ? ORDER BY name", ouDN)
+	ous, err := c.db.Query("SELECT dn, name FROM ous WHERE parent_dn = ? COLLATE NOCASE ORDER BY name", ouDN)
 	if err != nil {
 		return nil, fmt.Errorf("ad: lecture enfants OUs: %w", err)
 	}
@@ -698,7 +741,7 @@ func (c *ADCache) GetOUChildren(ouDN string) ([]EnfantOU, error) {
 	}
 	ous.Close()
 
-	groupes, err := c.db.Query("SELECT dn, cn FROM groups WHERE ou_dn = ? ORDER BY cn", ouDN)
+	groupes, err := c.db.Query("SELECT dn, cn FROM groups WHERE ou_dn = ? COLLATE NOCASE ORDER BY cn", ouDN)
 	if err != nil {
 		return nil, fmt.Errorf("ad: lecture enfants groupes: %w", err)
 	}
@@ -712,7 +755,7 @@ func (c *ADCache) GetOUChildren(ouDN string) ([]EnfantOU, error) {
 	}
 	groupes.Close()
 
-	utilisateurs, err := c.db.Query("SELECT dn, sam, cn, user_account_control FROM users WHERE ou_dn = ? ORDER BY cn", ouDN)
+	utilisateurs, err := c.db.Query("SELECT dn, sam, cn, user_account_control FROM users WHERE ou_dn = ? COLLATE NOCASE ORDER BY cn", ouDN)
 	if err != nil {
 		return nil, fmt.Errorf("ad: lecture enfants utilisateurs: %w", err)
 	}
@@ -784,6 +827,9 @@ func (p *Pool) listerEntrees(ctx context.Context, base, filter string, attrs []s
 			break
 		}
 	}
+	if err := completeMembers(conn, entrees); err != nil {
+		return nil, err
+	}
 	return entrees, nil
 }
 
@@ -798,34 +844,17 @@ func (p *Pool) listerOUsAD(ctx context.Context, base string, depuis int64) ([]Ca
 		return nil, err
 	}
 
-	// Parent map pour le calcul de profondeur (comme Python).
-	parents := map[string]string{}
-	for _, e := range entrees {
-		if i := strings.Index(e.DN, ","); i >= 0 {
-			parents[e.DN] = e.DN[i+1:]
-		}
-	}
-
 	var ous []CacheOU
 	for _, e := range entrees {
 		nom := e.GetAttributeValue("ou")
 		if nom == "" {
 			nom = e.GetAttributeValue("cn")
 		}
-		parent := parents[e.DN]
-		depth := 0
-		for courant := parent; courant != ""; {
-			if _, ok := parents[courant]; !ok {
-				break
-			}
-			depth++
-			courant = parents[courant]
-		}
 		ous = append(ous, CacheOU{
 			DN:         e.DN,
 			Name:       nom,
-			ParentDN:   parent,
-			Depth:      depth,
+			ParentDN:   parentDN(e.DN),
+			Depth:      strings.Count(strings.ToUpper(e.DN), ",OU="),
 			USNChanged: attrsEntier(e, "uSNChanged"),
 		})
 	}

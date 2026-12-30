@@ -228,3 +228,25 @@ func TestTypeCompteParDefaut(t *testing.T) {
 		t.Fatalf("format = %q", got)
 	}
 }
+
+// Windows keeps its own objects in CN=Users and CN=Builtin, and its domain
+// controllers in an OU without any account: none of them must be flagged.
+func TestBuiltInObjectsAreNotFlagged(t *testing.T) {
+	inventaire := Inventaire{
+		BaseDN: "DC=lycee,DC=local",
+		Comptes: []Compte{
+			{Identifiant: "krbtgt", DN: "CN=krbtgt,CN=Users,DC=lycee,DC=local"},
+		},
+		Groupes: []Groupe{
+			{Nom: "Account Operators", DN: "CN=Account Operators,CN=Builtin,DC=lycee,DC=local"},
+		},
+		Unites:   []Unite{{Nom: "Domain Controllers", DN: "OU=Domain Controllers,DC=lycee,DC=local"}},
+		Occupees: map[string]bool{"ou=domain controllers,dc=lycee,dc=local": true},
+	}
+	if got := DetecterAnomalies(inventaire, OptionsAnomaliesToutes()); len(got) != 0 {
+		t.Errorf("anomalies: %+v", got)
+	}
+	if got := SuggererNettoyage(inventaire, OptionsNettoyageToutes()); len(got) != 0 {
+		t.Errorf("suggestions: %+v", got)
+	}
+}

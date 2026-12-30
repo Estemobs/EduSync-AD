@@ -189,6 +189,12 @@ func (p *Pool) MigrationGroupsByOU(ctx context.Context, ou string, groupPrefix s
 	if err != nil {
 		return fmt.Errorf("lecture membres groupe: %w", err)
 	}
+	if len(res.Entries) == 0 {
+		return fmt.Errorf("groupe %s introuvable", groupCN)
+	}
+	if err := completeMembers(conn, res.Entries); err != nil {
+		return err
+	}
 	currentMembers := map[string]bool{}
 	for _, m := range res.Entries[0].GetAttributeValues("member") {
 		currentMembers[strings.ToLower(m)] = true
