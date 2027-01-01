@@ -98,7 +98,7 @@ func TestBackupRestoreIsAppliedAtNextStart(t *testing.T) {
 	s, dir, entetes := sessionBackup(t)
 	nom := creerSauvegardeUI(t, s, dir, entetes)
 	configPath := filepath.Join(dir, "config.json")
-	if err := os.WriteFile(configPath, []byte(`{"domaine": "modifie.local"}`), 0o600); err != nil {
+	if err := os.WriteFile(configPath, []byte(`{"domaine": "modifie.local", "langue": "fr"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
