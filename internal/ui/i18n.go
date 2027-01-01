@@ -2,11 +2,11 @@ package ui
 
 import "fmt"
 
-// Dictionary of the interface (French by default, English as a fallback).
+// Dictionary of the interface (English by default, French selectable).
 //
 // Conventions:
 //   - a key is in "point.case" (namespace.element);
-//   - any key missing from the requested language falls back to French,
+//   - any key missing from the requested language falls back to English,
 //     then to the key itself (never an empty text on screen).
 //
 // Adding a key = adding it to both languages (checked by the
@@ -2154,7 +2154,7 @@ var messages = map[string]map[string]string{
 }
 
 // Tr returns the translation of a key for the requested language.
-// Fallback: requested language → French → key. Optional arguments
+// Fallback: requested language → English → key. Optional arguments
 // are interpolated through fmt.Sprintf if the value of the key holds %s/%d.
 func Tr(langue, cle string, args ...any) string {
 	var texte string
@@ -2164,7 +2164,7 @@ func Tr(langue, cle string, args ...any) string {
 		}
 	}
 	if texte == "" {
-		if dico, ok := messages["fr"]; ok {
+		if dico, ok := messages["en"]; ok {
 			if t, ok := dico[cle]; ok {
 				texte = t
 			}

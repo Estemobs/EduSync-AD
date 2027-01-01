@@ -14,7 +14,7 @@ import (
 func sessionBackup(t *testing.T) (*Server, string, map[string]string) {
 	t.Helper()
 	s, dir := nouveauServeur(t)
-	if err := os.WriteFile(filepath.Join(dir, "config.json"), []byte(`{"domaine": "lycee.local"}`), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "config.json"), []byte(`{"domaine": "lycee.local", "langue": "fr"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	cookie := ouvrirSession(t, s)

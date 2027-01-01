@@ -1169,7 +1169,7 @@ func (s *Server) langue(r *http.Request) string {
 	if cfg, err := config.Load(s.opts.ConfigPath); err == nil && (cfg.Langue == "fr" || cfg.Langue == "en") {
 		return cfg.Langue
 	}
-	return "fr"
+	return "en"
 }
 
 // themeCourant reads the theme cookie then the configuration.

@@ -32,7 +32,7 @@ func TestDefaultAppConfigMatchPython(t *testing.T) {
 		{"ou_archive", cfg.OUArchive, ""},
 		{"delai_suppression_jours", cfg.DelaiSuppressionJours, 30},
 		{"theme", cfg.Theme, "clair"},
-		{"langue", cfg.Langue, "fr"},
+		{"langue", cfg.Langue, "en"},
 		{"startup_guide_completed", cfg.StartupGuideCompleted, false},
 		{"ldaps_verifier_certificat", cfg.LDAPSVerifierCertificat, true},
 		{"ldaps_chemin_certificat_ca", cfg.LDAPSCheminCertificatCA, ""},

@@ -22,9 +22,42 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/vault"
 )
 
+// saveFrenchConfig selects French, the language the page assertions are
+// written in (English is the default).
+func saveFrenchConfig(t *testing.T, path string) {
+	t.Helper()
+	cfg := config.DefaultAppConfig()
+	cfg.Langue = "fr"
+	if err := config.Save(cfg, path); err != nil {
+		t.Fatalf("saving the configuration: %v", err)
+	}
+}
+
+// TestDefaultLanguage checks the language of a new installation, and that
+// a saved choice is kept.
+func TestDefaultLanguage(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	s, err := New(Options{ConfigPath: path, AuditPath: filepath.Join(t.TempDir(), "journal.db"), Version: "test"})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+
+	page := demander(t, s, "GET", "/login", nil, nil).Body.String()
+	if !strings.Contains(page, Tr("en", "login.titre")) || !strings.Contains(page, `lang="en"`) {
+		t.Error("a new installation must open in English")
+	}
+	saveFrenchConfig(t, path)
+	page = demander(t, s, "GET", "/login", nil, nil).Body.String()
+	if !strings.Contains(page, Tr("fr", "login.titre")) || !strings.Contains(page, `lang="fr"`) {
+		t.Error("a saved French choice must be kept")
+	}
+}
+
 func nouveauServeur(t *testing.T) (*Server, string) {
 	t.Helper()
 	dir := t.TempDir()
+	saveFrenchConfig(t, filepath.Join(dir, "config.json"))
 	s, err := New(Options{
 		ConfigPath: filepath.Join(dir, "config.json"),
 		AuditPath:  filepath.Join(dir, "journal.db"),
@@ -362,8 +395,8 @@ func TestTrRepli(t *testing.T) {
 	if got := Tr("fr", "login.titre"); got != "Connexion au domaine" {
 		t.Errorf("Tr(fr) = %q", got)
 	}
-	if got := Tr("zz", "login.titre"); got != "Connexion au domaine" {
-		t.Errorf("une langue inconnue doit retomber sur le français (got %q)", got)
+	if got := Tr("zz", "login.titre"); got != "Domain sign-in" {
+		t.Errorf("an unknown language must fall back to English (got %q)", got)
 	}
 	if got := Tr("fr", "cle.absente"); got != "cle.absente" {
 		t.Errorf("une clé inconnue doit être renvoyée telle quelle (got %q)", got)
