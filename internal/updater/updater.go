@@ -1,10 +1,10 @@
-// Package updater implémente la vérification et l'installation des mises à
-// jour depuis les releases GitHub.
+// Package updater implements the check and installation of updates
+// from the GitHub releases.
 //
-// Chaque opération suit le pattern : vérifier → télécharger → vérifier
-// l'intégrité (SHA-256) → préparer l'installation → relancer. Le lancement
-// effectif (finalize) n'est déclenché qu'après confirmation explicite de
-// l'utilisateur, jamais pendant le téléchargement en arrière-plan.
+// Each operation follows the pattern: check → download → verify the
+// integrity (SHA-256) → prepare the installation → restart. The actual
+// launch (finalize) is only triggered after the explicit confirmation of
+// the user, never during the background download.
 package updater
 
 import (
@@ -27,13 +27,13 @@ import (
 	"strings"
 )
 
-// assetAPI décrit un artefact d'une release GitHub.
+// assetAPI describes an artifact of a GitHub release.
 type assetAPI struct {
 	Name               string `json:"name"`
 	BrowserDownloadURL string `json:"browser_download_url"`
 }
 
-// releaseAPI décrit une release dans la réponse de l'API GitHub releases.
+// releaseAPI describes a release in the response of the GitHub releases API.
 type releaseAPI struct {
 	TagName    string     `json:"tag_name"`
 	Prerelease bool       `json:"prerelease"`
@@ -41,21 +41,21 @@ type releaseAPI struct {
 	Assets     []assetAPI `json:"assets"`
 }
 
-// UpdateInfo décrit une mise à jour disponible.
+// UpdateInfo describes an available update.
 type UpdateInfo struct {
 	Version      string // ex: "v0.1.0-alpha.2"
 	Current      string // version courante
-	DownloadURL  string // URL de l'artefact pour la plateforme courante
-	ChecksumURL  string // URL du fichier .sha256 associé
+	DownloadURL  string // URL of the artifact for the current platform
+	ChecksumURL  string // URL of the matching .sha256 file
 	ReleaseNotes string // notes de version (markdown)
 }
 
-// checkForUpdateImpl permet de simuler l'OS dans les tests.
-// Par défaut retourne runtime.GOOS.
+// checkForUpdateImpl allows simulating the OS in the tests.
+// Returns runtime.GOOS by default.
 var checkForUpdateOS = func() string { return runtime.GOOS }
 
-// cacheDirFunc permet de simuler le dossier de cache dans les tests.
-// Par défaut retourne le dossier utilisateur standard.
+// cacheDirFunc allows simulating the cache folder in the tests.
+// Returns the standard user folder by default.
 var cacheDirFunc = func() (string, error) {
 	dir, err := os.UserCacheDir()
 	if err != nil {
@@ -64,8 +64,8 @@ var cacheDirFunc = func() (string, error) {
 	return filepath.Join(dir, "EduSyncAD", "updates"), nil
 }
 
-// CheckForUpdate interroge l'API GitHub releases (liste) et retourne les
-// infos de mise à jour si une version Go plus récente existe.
+// CheckForUpdate queries the GitHub releases API (list) and returns the
+// update information if a more recent Go version exists.
 //
 // It returns (nil, nil) when the application is up to date, and an error when
 // the releases could not be read, so that the UI never claims "up to date"
@@ -139,8 +139,8 @@ func isGoRelease(assets []assetAPI) bool {
 	return false
 }
 
-// selectionnerArtefact choisit l'artefact de téléchargement et son checksum
-// selon le système d'exploitation.
+// selectionnerArtefact chooses the artifact to download and its checksum
+// depending on the operating system.
 func selectionnerArtefact(assets []assetAPI, goos string) (downloadURL, checksumURL string) {
 	suffixes, ok := map[string][]string{
 		"windows": {"EduSyncAD-Setup.exe", "EduSyncAD-Setup.exe.sha256"},
@@ -363,11 +363,11 @@ func replaceBinary(tarball, exe string) error {
 	return nil
 }
 
-// parseVersion extrait Maj.Minor.Patch d'une version "vX.Y-Z...".
-// Retourne ok=false si la version n'est pas parsable.
+// parseVersion extracts Maj.Minor.Patch from a version "vX.Y-Z...".
+// Returns ok=false if the version cannot be parsed.
 func parseVersion(v string) (maj, min, patch int, ok bool) {
 	v = strings.TrimPrefix(v, "v")
-	v = strings.SplitN(v, "-", 2)[0] // ôte le suffixe -alpha.1 etc.
+	v = strings.SplitN(v, "-", 2)[0] // removes the -alpha.1 suffix etc.
 	parts := strings.Split(v, ".")
 	if len(parts) < 3 {
 		return 0, 0, 0, false
@@ -378,7 +378,7 @@ func parseVersion(v string) (maj, min, patch int, ok bool) {
 	return maj, min, patch, true
 }
 
-// versionSuperieure retourne vrai si a est strictement supérieur à b.
+// versionSuperieure returns true if a is strictly higher than b.
 func versionSuperieure(a, b string) bool {
 	ma, mi, pa, oka := parseVersion(a)
 	mb, mi2, pb, okb := parseVersion(b)

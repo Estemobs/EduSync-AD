@@ -213,7 +213,7 @@ func TestEnvoiMailSansPieceJointe(t *testing.T) {
 	}
 }
 
-// contientMot indique si au moins un message contient le fragment donné.
+// contientMot tells whether at least one message holds the given fragment.
 func contientMot(messages []string, fragment string) bool {
 	for _, m := range messages {
 		if strings.Contains(m, fragment) {

@@ -1,20 +1,20 @@
-// Package vault implémente le coffre-fort local des mots de passe positionnés
-// par l'application.
+// Package vault implements the local vault of the passwords set
+// by the application.
 //
-// Exception délibérée et strictement limitée à la règle énoncée dans
-// internal/crypto (« le mot de passe n'est jamais écrit sur disque ») : celle-ci
-// concerne les identifiants de connexion à l'AD. Ici, sur demande explicite de
-// l'utilisateur, EduSync AD retient les mots de passe de comptes élèves ou
-// personnels qu'il vient lui-même de positionner (création, réinitialisation),
-// pour pouvoir les réafficher ensuite (fiche utilisateur, export CSV/étiquettes)
-// sans repasser par une réinitialisation. Un mot de passe changé par un autre
-// outil n'est jamais connu d'EduSync AD et reste introuvable — comportement
-// attendu.
+// Deliberate and strictly limited exception to the rule stated in
+// internal/crypto ("the password is never written to disk"): that rule is
+// about the AD login credentials. Here, on the explicit request of
+// the user, EduSync AD remembers the passwords of the student or staff
+// accounts that it has just set itself (creation, reset), so that they
+// can be shown again later (user sheet, CSV/label export) without going
+// through another reset. A password changed by another tool is never
+// known to EduSync AD and cannot be found: this is the expected
+// behaviour.
 //
-// Chiffrement AES-256-GCM avec la même clé que internal/crypto (fichier
-// secret.key, permissions restrictives). Stocké dans une base SQLite locale,
-// elle aussi à permissions restrictives — jamais sur le serveur AD. Le schéma
-// et le fichier password_vault.sqlite3 sont identiques à la version Python
+// AES-256-GCM encryption with the same key as internal/crypto (secret.key
+// file, restrictive permissions). Stored in a local SQLite database, also
+// with restrictive permissions, never on the AD server. The schema and
+// the password_vault.sqlite3 file are identical to the Python version
 // (src/edusync_ad/core/password_vault.py).
 package vault
 
@@ -25,21 +25,21 @@ import (
 	"path/filepath"
 	"strings"
 
-	_ "modernc.org/sqlite" // pilote pur Go, sans CGO
+	_ "modernc.org/sqlite" // pure Go driver, without CGO
 
 	"github.com/estemobs/EduSync-AD/internal/config"
 	"github.com/estemobs/EduSync-AD/internal/crypto"
 )
 
 const (
-	// NomFichier est le nom du fichier du coffre, partagé avec Python.
+	// NomFichier is the name of the vault file, shared with Python.
 	NomFichier = "password_vault.sqlite3"
-	// NomFichierCle est le nom du fichier de clé (secret.key).
+	// NomFichierCle is the name of the key file (secret.key).
 	NomFichierCle = "secret.key"
 )
 
-// CheminParDefaut retourne le chemin par défaut du coffre, partagé avec Python
-// (dossier de données utilisateur).
+// CheminParDefaut returns the default path of the vault, shared with Python
+// (user data folder).
 func CheminParDefaut() (string, error) {
 	dir, err := config.DataDir()
 	if err != nil {
@@ -48,7 +48,7 @@ func CheminParDefaut() (string, error) {
 	return filepath.Join(dir, NomFichier), nil
 }
 
-// CheminCleParDefaut retourne le chemin de la clé locale (secret.key).
+// CheminCleParDefaut returns the path of the local key (secret.key).
 func CheminCleParDefaut() (string, error) {
 	dir, err := config.ConfigDir()
 	if err != nil {
@@ -57,15 +57,15 @@ func CheminCleParDefaut() (string, error) {
 	return filepath.Join(dir, NomFichierCle), nil
 }
 
-// Vault est le coffre-fort local des mots de passe.
+// Vault is the local password vault.
 type Vault struct {
 	chemin  string
 	clePath string
 	db      *sql.DB
 }
 
-// New ouvre (et crée) le coffre situé à « chemin ». Un chemin vide utilise le
-// chemin par défaut. Un chemin de clé vide utilise la clé locale partagée.
+// New opens (and creates) the vault located at chemin. An empty path uses the
+// default path. An empty key path uses the shared local key.
 func New(chemin, clePath string) (*Vault, error) {
 	if chemin == "" {
 		var err error
@@ -94,19 +94,19 @@ func New(chemin, clePath string) (*Vault, error) {
 		_ = db.Close()
 		return nil, err
 	}
-	// Permissions restrictives (propriétaire uniquement), comme Python.
+	// Restrictive permissions (owner only), like Python.
 	_ = os.Chmod(chemin, 0o600)
 	return v, nil
 }
 
-// dsn construit la chaîne de connexion du pilote modernc.org/sqlite.
+// dsn builds the connection string of the modernc.org/sqlite driver.
 func dsn(chemin string) string {
 	safe := strings.ReplaceAll(chemin, "?", "%3F")
 	safe = strings.ReplaceAll(safe, "#", "%23")
 	return "file:" + safe + "?_pragma=busy_timeout(5000)"
 }
 
-// initialiser crée le schéma (identique à Python).
+// initialiser creates the schema (identical to Python).
 func (v *Vault) initialiser() error {
 	_, err := v.db.Exec(`
 		CREATE TABLE IF NOT EXISTS mots_de_passe (
@@ -121,13 +121,13 @@ func (v *Vault) initialiser() error {
 	return nil
 }
 
-// cle retourne la clé de chiffrement locale (créée si absente).
+// cle returns the local encryption key (created if missing).
 func (v *Vault) cle() ([]byte, error) {
 	return crypto.LoadOrCreateKey(v.clePath)
 }
 
-// Store enregistre (ou remplace) le mot de passe d'un compte. Les identifiants
-// vides sont ignorés.
+// Store records (or replaces) the password of an account. Empty identifiers
+// are ignored.
 func (v *Vault) Store(sam, motDePasse string) error {
 	if strings.TrimSpace(sam) == "" || motDePasse == "" {
 		return nil
@@ -150,9 +150,9 @@ func (v *Vault) Store(sam, motDePasse string) error {
 	return nil
 }
 
-// Get retourne le mot de passe d'un compte. Le second retour vaut false si le
-// compte est inconnu ou si l'entrée n'est pas déchiffrable (clé changée) — dans
-// ce cas l'appelant le traite comme « non enregistré ».
+// Get returns the password of an account. The second return value is false if
+// the account is unknown or if the entry cannot be decrypted (key changed): in
+// that case the caller treats it as "not recorded".
 func (v *Vault) Get(sam string) (string, bool) {
 	if strings.TrimSpace(sam) == "" {
 		return "", false
@@ -174,7 +174,7 @@ func (v *Vault) Get(sam string) (string, bool) {
 	return motDePasse, true
 }
 
-// Has indique si un compte est présent dans le coffre.
+// Has tells whether an account is present in the vault.
 func (v *Vault) Has(sam string) bool {
 	if strings.TrimSpace(sam) == "" {
 		return false
@@ -186,7 +186,7 @@ func (v *Vault) Has(sam string) bool {
 	return err == nil
 }
 
-// Delete supprime l'entrée d'un compte.
+// Delete removes the entry of an account.
 func (v *Vault) Delete(sam string) error {
 	if strings.TrimSpace(sam) == "" {
 		return nil
@@ -197,7 +197,7 @@ func (v *Vault) Delete(sam string) error {
 	return nil
 }
 
-// ClearAll purge tout le coffre et retourne le nombre d'entrées supprimées.
+// ClearAll empties the whole vault and returns the number of entries removed.
 func (v *Vault) ClearAll() (int, error) {
 	nombre, err := v.Count()
 	if err != nil {
@@ -209,7 +209,7 @@ func (v *Vault) ClearAll() (int, error) {
 	return nombre, nil
 }
 
-// Count retourne le nombre d'entrées du coffre.
+// Count returns the number of entries in the vault.
 func (v *Vault) Count() (int, error) {
 	var nombre int
 	if err := v.db.QueryRow("SELECT COUNT(*) FROM mots_de_passe").Scan(&nombre); err != nil {
@@ -218,7 +218,7 @@ func (v *Vault) Count() (int, error) {
 	return nombre, nil
 }
 
-// Liste retourne les identifiants (sam) présents, triés par ordre alphabétique.
+// Liste returns the identifiers (sam) present, in alphabetical order.
 func (v *Vault) Liste() ([]string, error) {
 	lignes, err := v.db.Query("SELECT sam FROM mots_de_passe ORDER BY sam")
 	if err != nil {
@@ -236,7 +236,7 @@ func (v *Vault) Liste() ([]string, error) {
 	return sams, lignes.Err()
 }
 
-// Close ferme le coffre.
+// Close closes the vault.
 func (v *Vault) Close() error {
 	if v == nil || v.db == nil {
 		return nil

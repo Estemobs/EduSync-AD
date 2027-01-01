@@ -18,7 +18,7 @@ import (
 	"testing"
 )
 
-// nouveauServeurAPI simule l'API GitHub releases (liste).
+// nouveauServeurAPI simulates the GitHub releases API (list).
 func nouveauServeurAPI(t *testing.T, releases ...releaseAPI) *httptest.Server {
 	t.Helper()
 	body, err := json.Marshal(releases)
@@ -34,7 +34,7 @@ func nouveauServeurAPI(t *testing.T, releases ...releaseAPI) *httptest.Server {
 	return srv
 }
 
-// nouveauServeurFichier simule un serveur HTTP servant un fichier binaire.
+// nouveauServeurFichier simulates an HTTP server serving a binary file.
 func nouveauServeurFichier(t *testing.T, contenu []byte) (*httptest.Server, string) {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -71,7 +71,7 @@ func TestCheckUpdateVersionDisponible(t *testing.T) {
 	if info.Current != "0.0.0-dev" {
 		t.Errorf("current = %q, attendu 0.0.0-dev", info.Current)
 	}
-	// Le test tourne sur Linux → l'artefact linux doit être sélectionné.
+	// The test runs on Linux → the linux artifact must be selected.
 	if !strings.Contains(info.DownloadURL, "linux.tar.gz") {
 		t.Errorf("download_url = %q, attendu un artefact linux", info.DownloadURL)
 	}
@@ -194,7 +194,7 @@ func TestSelectionArtefact(t *testing.T) {
 		t.Errorf("linux checksum_url = %q, attendu .sha256", cs)
 	}
 
-	// Aucun artefact correspondant → URLs vides.
+	// No matching artifact → empty URLs.
 	dl, cs = selectionnerArtefact(assets, "darwin")
 	if dl != "" || cs != "" {
 		t.Errorf("darwin: attendu URLs vides, obtenu dl=%q cs=%q", dl, cs)
@@ -299,7 +299,7 @@ func TestReplaceBinary(t *testing.T) {
 	}
 }
 
-// hashMemoire calcule le SHA-256 d'une slice d'octets en mémoire.
+// hashMemoire computes the SHA-256 of an in-memory slice of bytes.
 func hashMemoire(donnees []byte) string {
 	somme := sha256.Sum256(donnees)
 	return hex.EncodeToString(somme[:])
@@ -356,7 +356,7 @@ func TestVersionSuperieure(t *testing.T) {
 }
 
 func TestSelectionArtefactUtiliseRuntimeGOOSParDefaut(t *testing.T) {
-	// Vérifie que la sélection par défaut utilise bien l'OS courant.
+	// Checks that the default selection really uses the current OS.
 	dl, _ := selectionnerArtefact([]assetAPI{
 		{Name: "edusync-ad-linux-amd64.tar.gz", BrowserDownloadURL: "https://gh.example.com/linux.tar.gz"},
 	}, runtime.GOOS)

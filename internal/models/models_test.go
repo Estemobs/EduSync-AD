@@ -25,7 +25,7 @@ func TestPolitiqueMotDePasseJSON(t *testing.T) {
 			t.Errorf("clé absente: %s", clee)
 		}
 	}
-	// pattern_fixe vide = None côté Python : la clé ne doit pas être écrite.
+	// empty pattern_fixe = None on the Python side: the key must not be written.
 	if _, ok := data["pattern_fixe"]; ok {
 		t.Error("pattern_fixe vide ne doit pas figurer dans le JSON")
 	}
@@ -84,8 +84,8 @@ func TestNomComplet(t *testing.T) {
 	}
 }
 
-// TestActionLogEntryJSONPlat : les entrées du journal doivent rester
-// plates (pas de champ imbriqué) pour rester lisibles par Python.
+// TestActionLogEntryJSONPlat: the log entries must stay
+// flat (no nested field) to stay readable by Python.
 func TestActionLogEntryJSONPlat(t *testing.T) {
 	raw, err := json.Marshal(ActionLogEntry{
 		Timestamp: "2026-10-12T10:00:00Z", ActionType: "test", Compte: "eleve01",

@@ -453,7 +453,7 @@ func TestScriptFSLogixErreurs(t *testing.T) {
 	}
 }
 
-// ─── Persistance des plans ────────────────────────────────────────────────
+// ─── Persistence of the plans ─────────────────────────────────────────────
 
 func TestPlansRoundTrip(t *testing.T) {
 	dir := t.TempDir()
@@ -522,7 +522,7 @@ func TestSauvegarderScript(t *testing.T) {
 	}
 }
 
-// contientContient indique si une chaîne attendue apparaît dans un slice.
+// contientContient tells whether an expected string appears in a slice.
 func contientContient(valeurs []string, cible string) bool {
 	for _, v := range valeurs {
 		if strings.Contains(v, cible) {

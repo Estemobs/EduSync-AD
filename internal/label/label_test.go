@@ -126,7 +126,7 @@ func TestPageInconnueRejetee(t *testing.T) {
 	}
 }
 
-// ─── Éléments ────────────────────────────────────────────────────────────
+// ─── Elements ────────────────────────────────────────────────────────────
 
 func TestElementParDefautValide(t *testing.T) {
 	if errs := ElementLabelDefaut().Validate(nil); len(errs) != 0 {
@@ -270,7 +270,7 @@ func TestElementHitTest(t *testing.T) {
 	}
 }
 
-// ─── Modèles ─────────────────────────────────────────────────────────────
+// ─── Templates ───────────────────────────────────────────────────────────
 
 func TestQuatreModelesIntegresValides(t *testing.T) {
 	modeles := ModelesIntegres()
@@ -465,7 +465,7 @@ func TestImportRejetteNonObjet(t *testing.T) {
 // ─── Rendu PDF ───────────────────────────────────────────────────────────
 
 func TestRenduMultiPages(t *testing.T) {
-	modele := ModelesIntegres()[0] // 21 étiquettes/planche
+	modele := ModelesIntegres()[0] // 21 labels/sheet
 	donnees, pages, err := RendreEtiquettesPDF(lignesTest(25), modele, nil)
 	if err != nil {
 		t.Fatalf("RendreEtiquettesPDF: %v", err)
@@ -644,7 +644,7 @@ func TestBuildLigneExportDeriveLaClasse(t *testing.T) {
 	}
 }
 
-// contientMot indique si au moins un message contient le fragment donné.
+// contientMot tells whether at least one message holds the given fragment.
 func contientMot(messages []string, fragment string) bool {
 	for _, m := range messages {
 		if strings.Contains(m, fragment) {

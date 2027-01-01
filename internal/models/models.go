@@ -1,16 +1,16 @@
-// Package models définit les types de domaine d'EduSync-AD.
+// Package models defines the domain types of EduSync-AD.
 //
-// Ces types sont le reflet Go des dataclasses Python de
-// src/edusync_ad/core/models.py. Les clés JSON restent en « snake_case »
-// français afin que les fichiers échangés (configuration, exports)
-// restent lisibles par les deux implémentations — cf. ROADMAP_GO_MIGRATION.md §8.
+// These types are the Go mirror of the Python dataclasses of
+// src/edusync_ad/core/models.py. The JSON keys stay in French
+// snake_case so that the exchanged files (configuration, exports)
+// stay readable by both implementations, see ROADMAP_GO_MIGRATION.md §8.
 //
-// Règle du projet : zéro perte fonctionnelle. Toute évolution de ce fichier
-// doit rester compatible avec les fichiers produits par la version Python.
+// Project rule: no functional loss. Any change to this file
+// must stay compatible with the files produced by the Python version.
 package models
 
-// AccountType distingue les élèves et le personnel (politiques de mot de
-// passe distinctes).
+// AccountType tells students from staff (separate password
+// policies).
 type AccountType string
 
 const (
@@ -18,7 +18,7 @@ const (
 	AccountPersonnel AccountType = "personnel"
 )
 
-// DoublonRule décrit la règle de résolution des doublons d'identifiants.
+// DoublonRule describes the rule that resolves duplicate identifiers.
 type DoublonRule string
 
 const (
@@ -30,7 +30,7 @@ const (
 	DoublonAnneeSuffixe        DoublonRule = "annee_suffixe"
 )
 
-// ValidDoublonRule accepte une valeur lue depuis un fichier de configuration.
+// ValidDoublonRule accepts a value read from a configuration file.
 func ValidDoublonRule(v string) bool {
 	switch DoublonRule(v) {
 	case DoublonSuffixeNumerique, DoublonSuffixeNumeriqueSep, DoublonPrefixeNumerique,
@@ -40,8 +40,8 @@ func ValidDoublonRule(v string) bool {
 	return false
 }
 
-// PrenomComposeRule décrit comment un prénom composé est réduit pour
-// fabriquer l'identifiant.
+// PrenomComposeRule describes how a compound first name is reduced to
+// make the identifier.
 type PrenomComposeRule string
 
 const (
@@ -50,8 +50,8 @@ const (
 	PrenomTroncature    PrenomComposeRule = "troncature"
 )
 
-// ValidPrenomComposeRule accepte une valeur lue depuis un fichier de
-// configuration.
+// ValidPrenomComposeRule accepts a value read from a configuration
+// file.
 func ValidPrenomComposeRule(v string) bool {
 	switch PrenomComposeRule(v) {
 	case PrenomPremierPrenom, PrenomConcatenation, PrenomTroncature:
@@ -60,9 +60,9 @@ func ValidPrenomComposeRule(v string) bool {
 	return false
 }
 
-// PasswordPolicy — politique de mot de passe (élèves et personnels sont
-// configurés séparément). Le champ PatternFixe est omis du JSON lorsqu'il
-// est vide, ce qui correspond exactement à `pattern_fixe = None` côté Python.
+// PasswordPolicy is the password policy (students and staff are
+// configured separately). The PatternFixe field is left out of the JSON when
+// it is empty, which matches `pattern_fixe = None` on the Python side exactly.
 type PasswordPolicy struct {
 	Longueur            int    `json:"longueur"`
 	Majuscules          bool   `json:"majuscules"`
@@ -72,7 +72,7 @@ type PasswordPolicy struct {
 	PatternFixe         string `json:"pattern_fixe,omitempty"`
 }
 
-// DefaultPasswordPolicy reprend les valeurs par défaut du dataclass Python.
+// DefaultPasswordPolicy takes the default values of the Python dataclass.
 func DefaultPasswordPolicy() PasswordPolicy {
 	return PasswordPolicy{
 		Longueur:            10,
@@ -83,9 +83,9 @@ func DefaultPasswordPolicy() PasswordPolicy {
 	}
 }
 
-// RawUserRow est une ligne brute telle qu'importée depuis le CSV (avant
-// génération). « ou » peut être vide : l'OU est alors résolue à partir de
-// « classe » ou d'une OU par défaut.
+// RawUserRow is a raw row as imported from the CSV (before
+// generation). "ou" may be empty: the OU is then resolved from
+// "classe" or from a default OU.
 type RawUserRow struct {
 	Prenom        string `json:"prenom"`
 	Nom           string `json:"nom"`
@@ -96,8 +96,8 @@ type RawUserRow struct {
 	Numero        string `json:"numero,omitempty"`
 }
 
-// GeneratedUser est une ligne de prévisualisation prête à être écrite dans
-// l'AD (résultat de Validate → Simulate, avant Execute).
+// GeneratedUser is a preview row ready to be written to
+// the AD (result of Validate → Simulate, before Execute).
 type GeneratedUser struct {
 	Source        RawUserRow `json:"source"`
 	Identifiant   string     `json:"identifiant"`
@@ -110,12 +110,12 @@ type GeneratedUser struct {
 	Erreur        string     `json:"erreur,omitempty"`
 }
 
-// NomComplet retourne « prénom nom ».
+// NomComplet returns "first name last name".
 func (u GeneratedUser) NomComplet() string {
 	return u.Source.Prenom + " " + u.Source.Nom
 }
 
-// ConnectionInfo décrit la cible AD de la session courante.
+// ConnectionInfo describes the AD target of the current session.
 type ConnectionInfo struct {
 	Domaine     string `json:"domaine"`
 	Controleur  string `json:"controleur"`
@@ -123,7 +123,7 @@ type ConnectionInfo struct {
 	UseLDAPS    bool   `json:"use_ldaps"`
 }
 
-// DepartRow est une ligne du fichier de départs.
+// DepartRow is a row of the departures file.
 type DepartRow struct {
 	Identifiant string   `json:"identifiant"`
 	UserDN      string   `json:"user_dn,omitempty"`
@@ -132,7 +132,7 @@ type DepartRow struct {
 	Erreur      string   `json:"erreur,omitempty"`
 }
 
-// MigrationRow est une ligne du fichier de migration de classe.
+// MigrationRow is a row of the class migration file.
 type MigrationRow struct {
 	Identifiant   string `json:"identifiant"`
 	OUSource      string `json:"ou_source"`
@@ -142,10 +142,10 @@ type MigrationRow struct {
 	Erreur        string `json:"erreur,omitempty"`
 }
 
-// ActionLogEntry est une entrée du journal d'actions (append-only).
-// Les champs ou_source / ou_destination sont toujours présents dans le JSON
-// (valeur vide = aucune OU concernée) pour rester acceptés par le
-// dataclass Python, qui les déclare obligatoires.
+// ActionLogEntry is an entry of the action log (append-only).
+// The ou_source / ou_destination fields are always present in the JSON
+// (empty value = no OU concerned) to stay accepted by the Python
+// dataclass, which declares them as required.
 type ActionLogEntry struct {
 	Timestamp     string `json:"timestamp"`
 	ActionType    string `json:"action_type"`
@@ -160,9 +160,9 @@ type ActionLogEntry struct {
 	Domaine       string `json:"domaine"`
 }
 
-// Version de l'application (renseignée au build via -ldflags).
+// Version of the application (set at build time through -ldflags).
 var Version = "dev"
 
-// DataVersionCurrent est la version de schéma des données supportée.
-// Doit correspondre à la dernière migration dans internal/backup/migration.go.
+// DataVersionCurrent is the supported version of the data schema.
+// Must match the last migration in internal/backup/migration.go.
 const DataVersionCurrent = 4

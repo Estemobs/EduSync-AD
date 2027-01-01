@@ -1,30 +1,30 @@
-// Package rbac implémente la délégation d'administration (M26).
+// Package rbac implements the delegation of administration (M26).
 //
-// Cinq rôles pour les opérateurs de l'application :
+// Five roles for the operators of the application:
 //
-//	super_admin     Tout, y compris gérer les délégués et les paramètres.
-//	admin_site      Toutes les actions AD d'un site, sans gérer la délégation.
-//	admin_classe    Créer/migrer/réinitialiser/désactiver… dans ses OU.
-//	helpdesk        Consulter, réinitialiser un mot de passe, activer ou
-//	                désactiver un compte… dans ses OU.
-//	lecture_seule   Consulter et exporter, sans aucune écriture.
+//	super_admin     Everything, including managing the delegates and the settings.
+//	admin_site      Every AD action of a site, without managing the delegation.
+//	admin_classe    Create/migrate/reset/disable… in their OUs.
+//	helpdesk        View, reset a password, enable or
+//	                disable an account… in their OUs.
+//	lecture_seule   View and export, without any write.
 //
-// Trois briques :
+// Three building blocks:
 //
-//   - Permissions : vocabulaire vérifié par le garde-fou de la connexion AD.
-//   - Portées (délégation par OU/groupe) : un Grant associe un opérateur à un
-//     rôle, à un site éventuel (M25) et à des DN cibles. Les rôles admin_classe
-//     et helpdesk sont *scopés* : sans portée ils ne peuvent rien écrire, et
-//     toute cible doit être incluse dans leurs portées.
-//   - Résolution : ChargerPolitique lit delegations.json. Aucun délégué actif
-//     implique que tout le monde est super_admin (comportement historique :
-//     l'outil tourne sur le poste de l'administrateur). Délégués présents mais
-//     opérateur inconnu implique un repli en lecture_seule.
+//   - Permissions: vocabulary checked by the safeguard of the AD connection.
+//   - Scopes (delegation by OU/group): a Grant ties an operator to a
+//     role, to a possible site (M25) and to target DNs. The admin_classe
+//     and helpdesk roles are *scoped*: without a scope they cannot write
+//     anything, and every target must be included in their scopes.
+//   - Resolution: ChargerPolitique reads delegations.json. No active delegate
+//     means that everyone is super_admin (historical behaviour:
+//     the tool runs on the administrator's computer). Delegates present but
+//     unknown operator means a fallback to lecture_seule.
 //
-// Le fichier delegations.json est en clair (il ne contient aucun secret, au
-// contraire de domaines.json) mais il décrit qui peut faire quoi : il protège
-// contre les erreurs d'un opérateur sur un poste partagé, pas contre un
-// utilisateur local déterminé qui possède la machine et la clé secret.key.
+// The delegations.json file is in clear text (it holds no secret, unlike
+// domaines.json) but it describes who may do what: it protects against
+// the mistakes of an operator on a shared computer, not against a
+// determined local user who owns the machine and the secret.key key.
 package rbac
 
 import (
@@ -42,16 +42,16 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/config"
 )
 
-// VersionFormat est la version du fichier delegations.json.
+// VersionFormat is the version of the delegations.json file.
 const VersionFormat = 1
 
-// NomFichier est le nom du fichier des délégués, partagé avec Python.
+// NomFichier is the name of the delegates file, shared with Python.
 const NomFichier = "delegations.json"
 
-// Role identifie le rôle d'un opérateur.
+// Role identifies the role of an operator.
 type Role string
 
-// Les cinq rôles documentés.
+// The five documented roles.
 const (
 	SuperAdmin   Role = "super_admin"
 	AdminSite    Role = "admin_site"
@@ -60,7 +60,7 @@ const (
 	LectureSeule Role = "lecture_seule"
 )
 
-// RoleLabels associe chaque rôle à son libellé français.
+// RoleLabels ties each role to its French label.
 var RoleLabels = map[Role]string{
 	SuperAdmin:   "Super-admin",
 	AdminSite:    "Admin site",
@@ -69,11 +69,11 @@ var RoleLabels = map[Role]string{
 	LectureSeule: "Lecture seule",
 }
 
-// RoleOrder liste les rôles du plus large au plus restreint.
+// RoleOrder lists the roles from the widest to the most restricted.
 var RoleOrder = []Role{SuperAdmin, AdminSite, AdminClasse, Helpdesk, LectureSeule}
 
-// Permissions est le vocabulaire de permissions (repris des métadonnées de
-// plugins) : les clés sont celles vérifiées par la connexion AD.
+// Permissions is the permission vocabulary (taken from the plugin
+// metadata): the keys are those checked by the AD connection.
 var Permissions = map[string]string{
 	"read_ad":         "Consulter l'annuaire (AD)",
 	"read_user":       "Consulter les comptes",
@@ -95,18 +95,18 @@ var Permissions = map[string]string{
 	"admin":           "Administrer la délégation et les paramètres",
 }
 
-// ReadPermissions liste les permissions de lecture : exclusives des portées
-// (tous les rôles lisent), seules les écritures sont limitées aux OU/groupes
-// délégués.
+// ReadPermissions lists the read permissions: they ignore the scopes
+// (every role can read), only the writes are limited to the delegated
+// OUs/groups.
 var ReadPermissions = []string{"read_ad", "read_user", "read_audit", "export_data"}
 
-// ScopedRoles liste les rôles dont les écritures sont restreintes aux portées.
+// ScopedRoles lists the roles whose writes are restricted to the scopes.
 var ScopedRoles = []Role{AdminClasse, Helpdesk}
 
-// RolePermissions est la matrice rôle implique permissions.
+// RolePermissions is the role → permissions matrix.
 var RolePermissions = construireMatrice()
 
-// construireMatrice calcule la matrice rôle implique permissions.
+// construireMatrice computes the role → permissions matrix.
 func construireMatrice() map[Role]map[string]bool {
 	every := map[string]bool{}
 	for cle := range Permissions {
@@ -130,7 +130,7 @@ func construireMatrice() map[Role]map[string]bool {
 	return matrice
 }
 
-// ens construit un ensemble à partir de clés.
+// ens builds a set from keys.
 func ens(cles ...string) map[string]bool {
 	m := make(map[string]bool, len(cles))
 	for _, cle := range cles {
@@ -139,7 +139,7 @@ func ens(cles ...string) map[string]bool {
 	return m
 }
 
-// copie retourne une copie d'un ensemble.
+// copie returns a copy of a set.
 func copie(source map[string]bool) map[string]bool {
 	m := make(map[string]bool, len(source))
 	for cle := range source {
@@ -148,7 +148,7 @@ func copie(source map[string]bool) map[string]bool {
 	return m
 }
 
-// sans retourne une copie sans les clés indiquées.
+// sans returns a copy without the given keys.
 func sans(source map[string]bool, cles ...string) map[string]bool {
 	m := copie(source)
 	for _, cle := range cles {
@@ -157,7 +157,7 @@ func sans(source map[string]bool, cles ...string) map[string]bool {
 	return m
 }
 
-// RoleLabel retourne le libellé français d'un rôle.
+// RoleLabel returns the French label of a role.
 func RoleLabel(role Role) string {
 	if libelle, ok := RoleLabels[role]; ok {
 		return libelle
@@ -165,7 +165,7 @@ func RoleLabel(role Role) string {
 	return string(role)
 }
 
-// estScope indique si un rôle est soumis aux portées.
+// estScope tells whether a role is subject to the scopes.
 func estScope(role Role) bool {
 	for _, r := range ScopedRoles {
 		if r == role {
@@ -175,7 +175,7 @@ func estScope(role Role) bool {
 	return false
 }
 
-// rangRetourne retourne l'index du rôle dans RoleOrder (-1 si inconnu).
+// rangRetourne returns the index of the role in RoleOrder (-1 if unknown).
 func rangRetourne(role Role) int {
 	for i, r := range RoleOrder {
 		if r == role {
@@ -185,24 +185,24 @@ func rangRetourne(role Role) int {
 	return -1
 }
 
-// ─── Portées ─────────────────────────────────────────────────────────────
+// ─── Scopes ──────────────────────────────────────────────────────────────
 
 var (
 	espacesEgal    = regexp.MustCompile(`\s*=\s*`)
 	espacesVirgule = regexp.MustCompile(`\s*,\s*`)
 )
 
-// NormalizeDN retourne le DN en minuscules, sans espaces autour des « = » et
-// des virgules.
+// NormalizeDN returns the DN in lowercase, without spaces around the "="
+// and the commas.
 func NormalizeDN(dn string) string {
 	nettoye := espacesEgal.ReplaceAllString(dn, "=")
 	nettoye = espacesVirgule.ReplaceAllString(nettoye, ",")
 	return strings.ToLower(strings.TrimSpace(nettoye))
 }
 
-// DNInScopes indique si dn est l'une des portées ou vit à l'intérieur
-// (sous-arbre). Une portée OU=3emeA,OU=eleves,DC=lycee,DC=local couvre donc
-// tous les comptes, sous-OU et groupes qui y sont rattachés.
+// DNInScopes tells whether dn is one of the scopes or lives inside one
+// (subtree). A scope OU=3emeA,OU=eleves,DC=lycee,DC=local thus covers
+// every account, sub-OU and group attached to it.
 func DNInScopes(dn string, scopes []string) bool {
 	cible := NormalizeDN(dn)
 	if cible == "" {
@@ -220,8 +220,8 @@ func DNInScopes(dn string, scopes []string) bool {
 	return false
 }
 
-// UniqueGrantID retourne un identifiant de délégué qui n'entre pas en collision
-// avec les identifiants existants.
+// UniqueGrantID returns a delegate identifier that does not clash
+// with the existing identifiers.
 func UniqueGrantID(existants []Grant) string {
 	pris := map[string]bool{}
 	for _, grant := range existants {
@@ -239,9 +239,9 @@ func UniqueGrantID(existants []Grant) string {
 	}
 }
 
-// ─── Délégués ────────────────────────────────────────────────────────────
+// ─── Delegates ───────────────────────────────────────────────────────────
 
-// Grant décrit un opérateur, son rôle, le site concerné et ses portées.
+// Grant describes an operator, their role, the site concerned and their scopes.
 type Grant struct {
 	ID        string   `json:"id"`
 	Operateur string   `json:"operateur"`
@@ -252,16 +252,16 @@ type Grant struct {
 	Actif     bool     `json:"actif"`
 }
 
-// RoleLabel retourne le libellé du rôle du délégué.
+// RoleLabel returns the label of the delegate's role.
 func (g Grant) RoleLabel() string { return RoleLabel(g.Role) }
 
-// IsScoped indique si le rôle du délégué est soumis aux portées.
+// IsScoped tells whether the delegate's role is subject to the scopes.
 func (g Grant) IsScoped() bool { return estScope(g.Role) }
 
-// ScopeCount retourne le nombre de portées (OU + groupes) du délégué.
+// ScopeCount returns the number of scopes (OUs + groups) of the delegate.
 func (g Grant) ScopeCount() int { return len(g.OUs) + len(g.Groupes) }
 
-// Validate retourne les messages d'erreur (vide = délégué valide).
+// Validate returns the error messages (empty = valid delegate).
 func (g Grant) Validate() []string {
 	var erreurs []string
 	if strings.TrimSpace(g.Operateur) == "" {
@@ -282,7 +282,7 @@ func (g Grant) Validate() []string {
 	return erreurs
 }
 
-// grantDepuisDict décode un délégué depuis une map brute (tolérant).
+// grantDepuisDict decodes a delegate from a raw map (tolerant).
 func grantDepuisDict(brut map[string]any) Grant {
 	grant := Grant{
 		ID:        chaine(brut["id"]),
@@ -302,7 +302,7 @@ func grantDepuisDict(brut map[string]any) Grant {
 	return grant
 }
 
-// chaine retourne une valeur comme chaîne (vide si absente).
+// chaine returns a value as a string (empty if missing).
 func chaine(valeur any) string {
 	if valeur == nil {
 		return ""
@@ -313,7 +313,7 @@ func chaine(valeur any) string {
 	return fmt.Sprint(valeur)
 }
 
-// chaines retourne une valeur JSON comme liste de chaînes.
+// chaines returns a JSON value as a list of strings.
 func chaines(valeur any) []string {
 	liste, ok := valeur.([]any)
 	if !ok {
@@ -326,8 +326,8 @@ func chaines(valeur any) []string {
 	return out
 }
 
-// booleenDefaut retourne un booléen, avec valeur par défaut si la clé est
-// absente ; Python utilise actif=True par défaut.
+// booleenDefaut returns a boolean, with a default value if the key is
+// missing; Python uses actif=True by default.
 func booleenDefaut(valeur any, defaut bool) bool {
 	if valeur == nil {
 		return defaut
@@ -339,7 +339,7 @@ func booleenDefaut(valeur any, defaut bool) bool {
 	return b
 }
 
-// DelegationsPath retourne le chemin par défaut du fichier des délégués.
+// DelegationsPath returns the default path of the delegates file.
 func DelegationsPath() (string, error) {
 	dir, err := config.ConfigDir()
 	if err != nil {
@@ -348,8 +348,8 @@ func DelegationsPath() (string, error) {
 	return filepath.Join(dir, NomFichier), nil
 }
 
-// ChargerGrants charge les délégués depuis un fichier. Un chemin vide utilise le
-// chemin par défaut. Un fichier illisible est ignoré (implique aucun délégué).
+// ChargerGrants loads the delegates from a file. An empty path uses the
+// default path. An unreadable file is ignored (which means no delegate).
 func ChargerGrants(chemin string) ([]Grant, error) {
 	if chemin == "" {
 		defaut, err := DelegationsPath()
@@ -381,7 +381,7 @@ func ChargerGrants(chemin string) ([]Grant, error) {
 	return grants, nil
 }
 
-// SauvegarderGrants écrit delegations.json en clair (aucun secret).
+// SauvegarderGrants writes delegations.json in clear text (no secret).
 func SauvegarderGrants(grants []Grant, chemin string) error {
 	if chemin == "" {
 		defaut, err := DelegationsPath()
@@ -411,7 +411,7 @@ func SauvegarderGrants(grants []Grant, chemin string) error {
 	return os.WriteFile(chemin, donnees, 0o600)
 }
 
-// FindGrant retourne le délégué d'identifiant grantID (nil si absent).
+// FindGrant returns the delegate whose identifier is grantID (nil if missing).
 func FindGrant(grants []Grant, grantID string) *Grant {
 	if grantID == "" {
 		return nil
@@ -424,10 +424,10 @@ func FindGrant(grants []Grant, grantID string) *Grant {
 	return nil
 }
 
-// ─── Résolution opérateur implique rôle ──────────────────────────────────
+// ─── Operator → role resolution ──────────────────────────────────────────
 
-// normaliserOperateur accepte « admin », « LYCEE\admin » et
-// « admin@lycee.local ».
+// normaliserOperateur accepts "admin", "LYCEE\admin" and
+// "admin@lycee.local".
 func normaliserOperateur(valeur string) string {
 	nettoye := strings.ToLower(strings.TrimSpace(valeur))
 	if i := strings.LastIndex(nettoye, "\\"); i >= 0 {
@@ -439,7 +439,7 @@ func normaliserOperateur(valeur string) string {
 	return nettoye
 }
 
-// MatchingGrants retourne les délégués actifs d'un opérateur pour un site.
+// MatchingGrants returns the active delegates of an operator for a site.
 func MatchingGrants(grants []Grant, operateur, domain string) []Grant {
 	voulu := normaliserOperateur(operateur)
 	site := strings.ToLower(strings.TrimSpace(domain))
@@ -459,7 +459,7 @@ func MatchingGrants(grants []Grant, operateur, domain string) []Grant {
 	return out
 }
 
-// Policy est la décision pour un opérateur connecté à un site donné.
+// Policy is the decision for an operator connected to a given site.
 type Policy struct {
 	Operator string
 	Domain   string
@@ -469,7 +469,7 @@ type Policy struct {
 	Source   string
 }
 
-// PolicyForGrants construit la politique de l'opérateur à partir des délégués.
+// PolicyForGrants builds the operator's policy from the delegates.
 func PolicyForGrants(operator, domain string, grants []Grant) *Policy {
 	actifs := make([]Grant, 0, len(grants))
 	for _, grant := range grants {
@@ -488,8 +488,8 @@ func PolicyForGrants(operator, domain string, grants []Grant) *Policy {
 			Source: "opérateur non référencé dans la délégation"}
 	}
 
-	// Cumul : on garde le rôle le plus large (rang le plus faible) et l'union
-	// des portées.
+	// Combination: the widest role (lowest rank) is kept, with the union
+	// of the scopes.
 	meilleur := correspondances[0]
 	for _, grant := range correspondances[1:] {
 		if rangRetourne(grant.Role) < rangRetourne(meilleur.Role) {
@@ -516,7 +516,7 @@ func PolicyForGrants(operator, domain string, grants []Grant) *Policy {
 	}
 }
 
-// ajouterUniques ajoute les valeurs non déjà présentes.
+// ajouterUniques adds the values not already present.
 func ajouterUniques(base []string, valeurs []string) []string {
 	for _, valeur := range valeurs {
 		dejaPresent := false
@@ -533,27 +533,27 @@ func ajouterUniques(base []string, valeurs []string) []string {
 	return base
 }
 
-// Label retourne le libellé du rôle.
+// Label returns the label of the role.
 func (p *Policy) Label() string { return RoleLabel(p.Role) }
 
-// Permissions retourne les permissions du rôle.
+// Permissions returns the permissions of the role.
 func (p *Policy) Permissions() map[string]bool {
 	return RolePermissions[p.Role]
 }
 
-// IsScoped indique si le rôle est soumis aux portées.
+// IsScoped tells whether the role is subject to the scopes.
 func (p *Policy) IsScoped() bool { return estScope(p.Role) }
 
-// Readonly indique si le rôle est en lecture seule.
+// Readonly tells whether the role is read-only.
 func (p *Policy) Readonly() bool { return p.Role == LectureSeule }
 
-// CanManageDelegation indique si le rôle peut gérer la délégation.
+// CanManageDelegation tells whether the role may manage the delegation.
 func (p *Policy) CanManageDelegation() bool { return p.Has("admin") }
 
-// Has indique si le rôle possède une permission.
+// Has tells whether the role has a permission.
 func (p *Policy) Has(permission string) bool { return p.Permissions()[permission] }
 
-// HasAny indique si le rôle possède au moins une des permissions.
+// HasAny tells whether the role has at least one of the permissions.
 func (p *Policy) HasAny(permissions ...string) bool {
 	for _, permission := range permissions {
 		if p.Has(permission) {
@@ -563,8 +563,8 @@ func (p *Policy) HasAny(permissions ...string) bool {
 	return false
 }
 
-// May indique si l'action est autorisée : permission et, pour un rôle scopé,
-// inclusion des cibles dans les portées.
+// May tells whether the action is allowed: permission and, for a scoped role,
+// inclusion of the targets in the scopes.
 func (p *Policy) May(permission string, dns ...string) bool {
 	if !p.Has(permission) {
 		return false
@@ -592,7 +592,7 @@ func (p *Policy) May(permission string, dns ...string) bool {
 	return true
 }
 
-// estPermissionLecture indique si une permission est une lecture.
+// estPermissionLecture tells whether a permission is a read.
 func estPermissionLecture(permission string) bool {
 	for _, lecture := range ReadPermissions {
 		if lecture == permission {
@@ -602,10 +602,10 @@ func estPermissionLecture(permission string) bool {
 	return false
 }
 
-// ErrInsufficientRights signale un refus du garde-fou RBAC.
+// ErrInsufficientRights reports a refusal of the RBAC safeguard.
 var ErrInsufficientRights = errors.New("droits insuffisants")
 
-// Check retourne une erreur (ErrInsufficientRights) si l'action est refusée.
+// Check returns an error (ErrInsufficientRights) if the action is refused.
 func (p *Policy) Check(permission string, dns ...string) error {
 	libelle := Permissions[permission]
 	if permission == "" || libelle == "" {
@@ -623,7 +623,7 @@ func (p *Policy) Check(permission string, dns ...string) error {
 	return nil
 }
 
-// operateurOuInconnu retourne l'opérateur ou « opérateur inconnu ».
+// operateurOuInconnu returns the operator or "opérateur inconnu".
 func operateurOuInconnu(operateur string) string {
 	if operateur == "" {
 		return "opérateur inconnu"
@@ -631,7 +631,7 @@ func operateurOuInconnu(operateur string) string {
 	return operateur
 }
 
-// porteesJointes joint les portées de la politique (ou « aucune portée »).
+// porteesJointes joins the scopes of the policy (or "aucune portée").
 func porteesJointes(p *Policy) string {
 	toutes := append(append([]string{}, p.OUs...), p.Groupes...)
 	if len(toutes) == 0 {
@@ -640,7 +640,7 @@ func porteesJointes(p *Policy) string {
 	return strings.Join(toutes, ", ")
 }
 
-// Describe retourne le résumé affiché dans l'interface (rôle + portées).
+// Describe returns the summary shown in the interface (role + scopes).
 func (p *Policy) Describe() string {
 	texte := p.Label() + " — " + p.Source
 	if p.IsScoped() && (len(p.OUs) > 0 || len(p.Groupes) > 0) {
@@ -649,8 +649,8 @@ func (p *Policy) Describe() string {
 	return texte
 }
 
-// BuildPolicy retourne la politique de l'opérateur courant. Un chemin vide
-// utilise delegations.json par défaut.
+// BuildPolicy returns the policy of the current operator. An empty path
+// uses the default delegations.json.
 func BuildPolicy(operator, domain, chemin string) (*Policy, error) {
 	grants, err := ChargerGrants(chemin)
 	if err != nil {

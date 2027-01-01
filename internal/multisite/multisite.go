@@ -1,14 +1,14 @@
-// Package multisite gère le multi-domaine / multi-site (M25).
+// Package multisite handles multi-domain / multi-site (M25).
 //
-// Un même EduSync AD peut piloter plusieurs annuaires (plusieurs
-// établissements, domaines ou forêts). Les profils de domaine — libellé, nom de
-// domaine, contrôleur, identifiant de connexion et, sur demande explicite, le
-// mot de passe associé — sont regroupés dans domaines.json.
+// A single EduSync AD can drive several directories (several
+// schools, domains or forests). The domain profiles (label, domain
+// name, controller, login identifier and, on explicit request, the
+// matching password) are gathered in domaines.json.
 //
-// Ce fichier est chiffré avec la clé AES-256 locale (secret.key) et écrit avec
-// des permissions 0600 : il peut contenir des identifiants. Il reste local à la
-// machine de l'administrateur et n'est jamais transmis. Le format (enveloppe
-// {version, payload} + chiffrement par champ) est identique à la version Python
+// This file is encrypted with the local AES-256 key (secret.key) and written
+// with 0600 permissions: it may hold credentials. It stays local to the
+// administrator's computer and is never sent anywhere. The format ({version,
+// payload} envelope + encryption per field) is identical to the Python version
 // (src/edusync_ad/core/multisite.py).
 package multisite
 
@@ -27,31 +27,31 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/crypto"
 )
 
-// VersionFormat est la version du fichier domaines.json.
+// VersionFormat is the version of the domaines.json file.
 const VersionFormat = 1
 
-// NomFichier est le nom du fichier des sites, partagé avec Python.
+// NomFichier is the name of the sites file, shared with Python.
 const NomFichier = "domaines.json"
 
-// NomFichierCle est le nom du fichier de clé locale (secret.key).
+// NomFichierCle is the name of the local key file (secret.key).
 const NomFichierCle = "secret.key"
 
-// NomFichierHerite est le fichier de connexion mémorisée (M9) migré par M25.
+// NomFichierHerite is the remembered connection file (M9) migrated by M25.
 const NomFichierHerite = "connection.local.json"
 
-// domaineRe valide un nom de domaine DNS (RFC 1123 simplifié).
+// domaineRe validates a DNS domain name (simplified RFC 1123).
 var domaineRe = regexp.MustCompile(
 	`^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*$`,
 )
 
-// MultisiteError signale un fichier domaines.json illisible (corrompu, clé
-// perdue, format inconnu).
+// MultisiteError reports an unreadable domaines.json file (corrupted, key
+// lost, unknown format).
 type MultisiteError struct{ Message string }
 
-// Error implémente error.
+// Error implements error.
 func (e *MultisiteError) Error() string { return e.Message }
 
-// ProfilDomaine décrit un domaine/forêt géré par l'application.
+// ProfilDomaine describes a domain/forest managed by the application.
 type ProfilDomaine struct {
 	ID                string `json:"id"`
 	Label             string `json:"label"`
@@ -64,7 +64,7 @@ type ProfilDomaine struct {
 	CACertPath        string `json:"ca_cert_path"`
 }
 
-// DisplayName retourne le libellé lisible du site.
+// DisplayName returns the readable label of the site.
 func (p ProfilDomaine) DisplayName() string {
 	if strings.TrimSpace(p.Label) != "" {
 		return p.Label + " — " + p.Domain
@@ -72,8 +72,8 @@ func (p ProfilDomaine) DisplayName() string {
 	return p.Domain
 }
 
-// StoredPassword retourne le mot de passe conservé, ou vide si l'utilisateur ne
-// l'a pas mémorisé.
+// StoredPassword returns the password kept, or empty if the user did not
+// have it remembered.
 func (p ProfilDomaine) StoredPassword() string {
 	if p.RememberPassword {
 		return p.Password
@@ -81,7 +81,7 @@ func (p ProfilDomaine) StoredPassword() string {
 	return ""
 }
 
-// Validate retourne les messages d'erreur (vide = profil valide).
+// Validate returns the error messages (empty = valid profile).
 func (p ProfilDomaine) Validate() []string {
 	var erreurs []string
 	if strings.TrimSpace(p.Label) == "" {
@@ -99,8 +99,8 @@ func (p ProfilDomaine) Validate() []string {
 	return erreurs
 }
 
-// Sanitized retourne une copie prête à être écrite sur disque (mot de passe
-// abandonné si non mémorisé, domaine normalisé).
+// Sanitized returns a copy ready to be written to disk (password
+// dropped if not remembered, domain normalized).
 func (p ProfilDomaine) Sanitized() ProfilDomaine {
 	return ProfilDomaine{
 		ID:                p.ID,
@@ -115,7 +115,7 @@ func (p ProfilDomaine) Sanitized() ProfilDomaine {
 	}
 }
 
-// SitesPath retourne le chemin par défaut du fichier des sites.
+// SitesPath returns the default path of the sites file.
 func SitesPath() (string, error) {
 	dir, err := config.ConfigDir()
 	if err != nil {
@@ -124,7 +124,7 @@ func SitesPath() (string, error) {
 	return filepath.Join(dir, NomFichier), nil
 }
 
-// clePathParDefaut retourne le chemin de la clé locale.
+// clePathParDefaut returns the path of the local key.
 func clePathParDefaut() (string, error) {
 	dir, err := config.ConfigDir()
 	if err != nil {
@@ -133,7 +133,7 @@ func clePathParDefaut() (string, error) {
 	return filepath.Join(dir, NomFichierCle), nil
 }
 
-// nouvelID genere un identifiant de site unique (8 caractères hexadécimaux).
+// nouvelID generates a unique site identifier (8 hexadecimal characters).
 func nouvelID(existants []ProfilDomaine) string {
 	pris := map[string]bool{}
 	for _, p := range existants {
@@ -151,13 +151,13 @@ func nouvelID(existants []ProfilDomaine) string {
 	}
 }
 
-// NewSiteID retourne un identifiant de site qui n'entre pas en collision avec
-// les identifiants existants.
+// NewSiteID returns a site identifier that does not clash with
+// the existing identifiers.
 func NewSiteID(existants []ProfilDomaine) string {
 	return nouvelID(existants)
 }
 
-// NouveauProfil construit un profil de domaine avec un identifiant généré.
+// NouveauProfil builds a domain profile with a generated identifier.
 func NouveauProfil(label, domain string, options ...OptionProfil) ProfilDomaine {
 	profil := ProfilDomaine{
 		ID:                nouvelID(nil),
@@ -171,20 +171,20 @@ func NouveauProfil(label, domain string, options ...OptionProfil) ProfilDomaine 
 	return profil
 }
 
-// OptionProfil modifie un profil à la construction.
+// OptionProfil modifies a profile when it is built.
 type OptionProfil func(*ProfilDomaine)
 
-// AvecControleur définit le contrôleur du profil.
+// AvecControleur sets the controller of the profile.
 func AvecControleur(controleur string) OptionProfil {
 	return func(p *ProfilDomaine) { p.Controller = controleur }
 }
 
-// AvecIdentifiant définit l'identifiant de connexion.
+// AvecIdentifiant sets the login identifier.
 func AvecIdentifiant(utilisateur string) OptionProfil {
 	return func(p *ProfilDomaine) { p.Username = utilisateur }
 }
 
-// AvecMotDePasse définit le mot de passe et l'option de mémorisation.
+// AvecMotDePasse sets the password and the option to remember it.
 func AvecMotDePasse(motDePasse string, memoriser bool) OptionProfil {
 	return func(p *ProfilDomaine) {
 		p.Password = motDePasse
@@ -192,27 +192,27 @@ func AvecMotDePasse(motDePasse string, memoriser bool) OptionProfil {
 	}
 }
 
-// AvecVerificationCertificat active/désactive la vérification du certificat.
+// AvecVerificationCertificat turns the certificate verification on/off.
 func AvecVerificationCertificat(verifier bool) OptionProfil {
 	return func(p *ProfilDomaine) { p.VerifyCertificate = verifier }
 }
 
-// AvecCACert définit le chemin du certificat d'autorité.
+// AvecCACert sets the path of the authority certificate.
 func AvecCACert(chemin string) OptionProfil {
 	return func(p *ProfilDomaine) { p.CACertPath = chemin }
 }
 
-// AvecID force l'identifiant du profil.
+// AvecID forces the identifier of the profile.
 func AvecID(id string) OptionProfil {
 	return func(p *ProfilDomaine) { p.ID = id }
 }
 
-// AvecExistants fournit les profils existants pour générer un identifiant unique.
+// AvecExistants provides the existing profiles to generate a unique identifier.
 func AvecExistants(existants []ProfilDomaine) OptionProfil {
 	return func(p *ProfilDomaine) { p.ID = nouvelID(existants) }
 }
 
-// chargerCle retourne la clé de chiffrement locale (créée si absente).
+// chargerCle returns the local encryption key (created if missing).
 func chargerCle(clePath string) ([]byte, error) {
 	if clePath == "" {
 		defaut, err := clePathParDefaut()
@@ -224,8 +224,8 @@ func chargerCle(clePath string) ([]byte, error) {
 	return crypto.LoadOrCreateKey(clePath)
 }
 
-// ChargerSites charge domaines.json. Retourne une liste vide si le fichier est
-// absent ; une *MultisiteError si le fichier est illisible.
+// ChargerSites loads domaines.json. Returns an empty list if the file is
+// missing; a *MultisiteError if the file is unreadable.
 func ChargerSites(chemin, clePath string) ([]ProfilDomaine, error) {
 	if chemin == "" {
 		defaut, err := SitesPath()
@@ -267,7 +267,7 @@ func ChargerSites(chemin, clePath string) ([]ProfilDomaine, error) {
 	return profilsDepuisPayload([]byte(clair))
 }
 
-// profilsDepuisPayload décode la liste de profils (identifiants complétés).
+// profilsDepuisPayload decodes the list of profiles (identifiers completed).
 func profilsDepuisPayload(donnees []byte) ([]ProfilDomaine, error) {
 	var bruts []map[string]any
 	if err := json.Unmarshal(donnees, &bruts); err != nil {
@@ -294,7 +294,7 @@ func profilsDepuisPayload(donnees []byte) ([]ProfilDomaine, error) {
 	return profils, nil
 }
 
-// chaine retourne une valeur comme chaîne (vide si absente).
+// chaine returns a value as a string (empty if missing).
 func chaine(valeur any) string {
 	if valeur == nil {
 		return ""
@@ -305,14 +305,14 @@ func chaine(valeur any) string {
 	return fmt.Sprint(valeur)
 }
 
-// booleen retourne une valeur comme booléen (faux si absente).
+// booleen returns a value as a boolean (false if missing).
 func booleen(valeur any) bool {
 	b, _ := valeur.(bool)
 	return b
 }
 
-// booleenDefaut retourne une valeur comme booléen, avec valeur par défaut si
-// absente (nil).
+// booleenDefaut returns a value as a boolean, with a default value if
+// missing (nil).
 func booleenDefaut(valeur any, defaut bool) bool {
 	if valeur == nil {
 		return defaut
@@ -324,7 +324,7 @@ func booleenDefaut(valeur any, defaut bool) bool {
 	return b
 }
 
-// SauvegarderSites écrit domaines.json chiffré, permissions 0600.
+// SauvegarderSites writes the encrypted domaines.json, 0600 permissions.
 func SauvegarderSites(profils []ProfilDomaine, chemin, clePath string) error {
 	if chemin == "" {
 		defaut, err := SitesPath()
@@ -361,12 +361,12 @@ func SauvegarderSites(profils []ProfilDomaine, chemin, clePath string) error {
 	if err := os.WriteFile(chemin, enveloppe, 0o600); err != nil {
 		return fmt.Errorf("multisite: écriture %s: %w", chemin, err)
 	}
-	// os.WriteFile ne force pas les permissions d'un fichier existant.
+	// os.WriteFile does not enforce the permissions of an existing file.
 	_ = os.Chmod(chemin, 0o600)
 	return nil
 }
 
-// TrouverProfil retourne le profil d'identifiant « siteID » (nil si absent).
+// TrouverProfil returns the profile whose identifier is siteID (nil if missing).
 func TrouverProfil(profils []ProfilDomaine, siteID string) *ProfilDomaine {
 	if siteID == "" {
 		return nil
@@ -379,8 +379,8 @@ func TrouverProfil(profils []ProfilDomaine, siteID string) *ProfilDomaine {
 	return nil
 }
 
-// ProfilPourDomaine retourne le profil correspondant à un nom de domaine (nil si
-// absent), comparaison insensible à la casse.
+// ProfilPourDomaine returns the profile matching a domain name (nil if
+// missing), case-insensitive comparison.
 func ProfilPourDomaine(profils []ProfilDomaine, domain string) *ProfilDomaine {
 	if strings.TrimSpace(domain) == "" {
 		return nil
@@ -394,7 +394,7 @@ func ProfilPourDomaine(profils []ProfilDomaine, domain string) *ProfilDomaine {
 	return nil
 }
 
-// connexionHeritee décrit connection.local.json (M9), champs chiffrés un par un.
+// connexionHeritee describes connection.local.json (M9), fields encrypted one by one.
 type connexionHeritee struct {
 	Domaine     string
 	Controleur  string
@@ -403,7 +403,7 @@ type connexionHeritee struct {
 	aMotDePasse bool
 }
 
-// chargerConnexionHeritee lit connection.local.json (chaque champ chiffré).
+// chargerConnexionHeritee reads connection.local.json (each field encrypted).
 func chargerConnexionHeritee(chemin, clePath string) *connexionHeritee {
 	if chemin == "" {
 		defaut, err := config.ConfigDir()
@@ -448,8 +448,8 @@ func chargerConnexionHeritee(chemin, clePath string) *connexionHeritee {
 	return connexion
 }
 
-// ImporterConnexionHeritee migre connection.local.json (M9). Retourne nil s'il
-// n'y a rien à migrer (fichier absent, domaine déjà présent ou vide).
+// ImporterConnexionHeritee migrates connection.local.json (M9). Returns nil if
+// there is nothing to migrate (missing file, domain already present or empty).
 func ImporterConnexionHeritee(chemin, clePath, cheminHerite string) (*ProfilDomaine, error) {
 	herite := chargerConnexionHeritee(cheminHerite, clePath)
 	if herite == nil || strings.TrimSpace(herite.Domaine) == "" {
@@ -471,9 +471,9 @@ func ImporterConnexionHeritee(chemin, clePath, cheminHerite string) (*ProfilDoma
 	return &profil, nil
 }
 
-// AssurerSites charge les sites, avec migration de la connexion mémorisée si le
-// fichier est vide. Ne retourne jamais d'erreur bloquante : un fichier illisible
-// est simplement ignoré.
+// AssurerSites loads the sites, and migrates the remembered connection if the
+// file is empty. Never returns a blocking error: an unreadable file is
+// simply ignored.
 func AssurerSites(chemin, clePath, cheminHerite string, journal func(string)) []ProfilDomaine {
 	profils, err := ChargerSites(chemin, clePath)
 	if err != nil {

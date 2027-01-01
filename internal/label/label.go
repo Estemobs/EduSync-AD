@@ -1,22 +1,22 @@
-// Package label implémente les étiquettes & trombinoscopes avancés (M24).
+// Package label implements the advanced labels & photo directories (M24).
 //
-// Quatre apports par rapport à l'export v1 (M6) :
+// Four additions compared to the v1 export (M6):
 //
-//  1. Éditeur de modèles d'étiquettes — positionnement libre des champs (en mm
-//     depuis le coin haut-gauche de l'étiquette), police, corps, couleur,
-//     alignement, QR code et photo ; chaque modèle est un document JSON
-//     réutilisable, modifiable puis ré-enregistré.
-//  2. Modèles pré-enregistrés — Avery L7160 (21 étiquettes) et L7163
-//     (14 étiquettes), géométrie reprise de core/export.py pour rester
-//     identique à l'impression, plus un badge 85 × 55 mm et une carte de
-//     visite 85 × 54 mm.
-//  3. Trombinoscope — grille photo + nom sur A4 ou A3, export PDF, photo AD
-//     (jpegPhoto/thumbnailPhoto) ou emplacement réservé.
-//  4. Envoi d'une étiquette par mail — voir le paquet internal/mailer.
+//  1. Label template editor: free positioning of the fields (in mm from
+//     the top-left corner of the label), font, size, colour, alignment,
+//     QR code and photo; each template is a reusable JSON document that
+//     can be modified then saved again.
+//  2. Built-in templates: Avery L7160 (21 labels) and L7163
+//     (14 labels), geometry taken from core/export.py to stay
+//     identical in print, plus an 85 × 55 mm badge and an 85 × 54 mm
+//     business card.
+//  3. Photo directory: photo + name grid on A4 or A3, PDF export, AD photo
+//     (jpegPhoto/thumbnailPhoto) or placeholder.
+//  4. Sending a label by mail: see the internal/mailer package.
 //
-// Le format de `label_templates.json` est **strictement identique** à celui de
-// la version Python (src/edusync_ad/core/label_studio.py) : aller-retour
-// vérifié dans les deux sens.
+// The format of `label_templates.json` is **strictly identical** to that of
+// the Python version (src/edusync_ad/core/label_studio.py): round trip
+// checked both ways.
 package label
 
 import (
@@ -26,7 +26,7 @@ import (
 	"image"
 	"image/color"
 	"image/draw"
-	_ "image/jpeg" // enregistre le décodeur JPEG pour image.DecodeConfig
+	_ "image/jpeg" // registers the JPEG decoder for image.DecodeConfig
 	"image/png"
 	"math"
 	"os"
@@ -43,15 +43,15 @@ import (
 )
 
 const (
-	// NomFichier est le nom du fichier des modèles personnalisés.
+	// NomFichier is the name of the custom template file.
 	NomFichier = "label_templates.json"
-	// EpsMM est la tolérance d'arrondi pour les contrôles de débordement.
+	// EpsMM is the rounding tolerance for the overflow checks.
 	EpsMM = 0.1
-	// PoliceMinPT est la taille de police minimale lors de la réduction auto.
+	// PoliceMinPT is the minimum font size when shrinking automatically.
 	PoliceMinPT = 4.0
 )
 
-// TaillePagesMM associe un nom de page à ses dimensions (mm).
+// TaillePagesMM ties a page name to its dimensions (mm).
 var TaillePagesMM = map[string][2]float64{
 	"A4": {210.0, 297.0},
 	"A3": {297.0, 420.0},
@@ -63,7 +63,7 @@ var (
 	reNonID   = regexp.MustCompile(`[^a-z0-9_-]+`)
 )
 
-// TypesElement catalogue les types d'éléments d'une étiquette.
+// TypesElement catalogs the element types of a label.
 var TypesElement = map[string]string{
 	"texte":    "Champ (variable par compte)",
 	"statique": "Texte fixe (logo, établissement…)",
@@ -71,10 +71,10 @@ var TypesElement = map[string]string{
 	"qr":       "QR code",
 }
 
-// Alignements associe les noms français aux valeurs reportlab/gofpdf.
+// Alignements ties the French names to the reportlab/gofpdf values.
 var Alignements = map[string]string{"gauche": "left", "centre": "center", "droite": "right"}
 
-// Polices liste les polices « cœur » disponibles sans fichier externe.
+// Polices lists the "core" fonts available without an external file.
 var Polices = []string{
 	"Helvetica",
 	"Helvetica-Bold",
@@ -84,8 +84,8 @@ var Polices = []string{
 	"Courier",
 }
 
-// ChampsExport liste les champs disponibles pour l'export (CSV et étiquettes).
-// Les clés sont identiques à core/export.py.
+// ChampsExport lists the fields available for the export (CSV and labels).
+// The keys are identical to core/export.py.
 var ChampsExport = map[string]string{
 	"identifiant":  "Identifiant",
 	"nom_complet":  "Nom complet",
@@ -97,7 +97,7 @@ var ChampsExport = map[string]string{
 	"mot_de_passe": "Mot de passe",
 }
 
-// ThemeCouleur décrit un thème de couleur d'étiquette.
+// ThemeCouleur describes a label colour theme.
 type ThemeCouleur struct {
 	Key      string
 	Nom      string
@@ -114,10 +114,10 @@ var ThemesCouleur = map[string]ThemeCouleur{
 	"gris":   {Key: "gris", Nom: "Gris", FondHex: "#ECECEC", TexteHex: "#333333"},
 }
 
-// ThemeParDefaut est le thème utilisé par les modèles intégrés.
+// ThemeParDefaut is the theme used by the built-in templates.
 const ThemeParDefaut = "bleu"
 
-// FormatAvery décrit la géométrie d'un format Avery (cf. core/export.py).
+// FormatAvery describes the geometry of an Avery format (see core/export.py).
 type FormatAvery struct {
 	Key             string
 	Nom             string
@@ -131,7 +131,7 @@ type FormatAvery struct {
 	PasVerticalMM   float64
 }
 
-// ParPlanche retourne le nombre d'étiquettes par planche.
+// ParPlanche returns the number of labels per sheet.
 func (f FormatAvery) ParPlanche() int { return f.Colonnes * f.Lignes }
 
 // FormatsAvery reprend LABEL_FORMATS de core/export.py.
@@ -148,7 +148,7 @@ var FormatsAvery = map[string]FormatAvery{
 	},
 }
 
-// Planche décrit une planche imprimable : page + grille d'étiquettes.
+// Planche describes a printable sheet: page + label grid.
 type Planche struct {
 	Key             string
 	Nom             string
@@ -163,26 +163,26 @@ type Planche struct {
 	PasVerticalMM   float64
 }
 
-// ParPlanche retourne le nombre d'étiquettes par planche.
+// ParPlanche returns the number of labels per sheet.
 func (p Planche) ParPlanche() int { return p.Colonnes * p.Lignes }
 
-// PageWidthMM retourne la largeur de page en mm.
+// PageWidthMM returns the page width in mm.
 func (p Planche) PageWidthMM() float64 { return TaillePagesMM[p.Page][0] }
 
-// PageHeightMM retourne la hauteur de page en mm.
+// PageHeightMM returns the page height in mm.
 func (p Planche) PageHeightMM() float64 { return TaillePagesMM[p.Page][1] }
 
-// LabelSizeMM retourne la taille d'une étiquette (largeur, hauteur) en mm.
+// LabelSizeMM returns the size of a label (width, height) in mm.
 func (p Planche) LabelSizeMM() (float64, float64) { return p.LargeurMM, p.HauteurMM }
 
-// OriginLabel retourne le coin haut-gauche d'une étiquette (mm depuis le coin
-// haut-gauche de la page).
+// OriginLabel returns the top-left corner of a label (mm from the
+// top-left corner of the page).
 func (p Planche) OriginLabel(row, col int) (float64, float64) {
 	return p.MargeGaucheMM + float64(col)*p.PasHorizontalMM,
 		p.MargeHautMM + float64(row)*p.PasVerticalMM
 }
 
-// Validate vérifie la cohérence de la planche (messages français, comme Python).
+// Validate checks the consistency of the sheet (messages in French, like Python).
 func (p Planche) Validate() []string {
 	var erreurs []string
 	if _, ok := TaillePagesMM[p.Page]; !ok {
@@ -214,7 +214,7 @@ func (p Planche) Validate() []string {
 	return erreurs
 }
 
-// Planches liste toutes les planches disponibles (Avery + badge + carte).
+// Planches lists all the available sheets (Avery + badge + card).
 var Planches = construirePlanches()
 
 func construirePlanches() map[string]*Planche {
@@ -241,12 +241,12 @@ func construirePlanches() map[string]*Planche {
 	return out
 }
 
-// ElementLabel est un élément positionné dans l'étiquette (coordonnées en mm,
-// origine haut-gauche).
+// ElementLabel is an element positioned in the label (coordinates in mm,
+// top-left origin).
 type ElementLabel struct {
 	Kind     string  `json:"kind"`
-	Field    string  `json:"field"` // clé de ChampsExport pour "texte" et "qr"
-	Text     string  `json:"text"`  // valeur pour "statique"
+	Field    string  `json:"field"` // key of ChampsExport for "texte" and "qr"
+	Text     string  `json:"text"`  // value for "statique"
 	XMM      float64 `json:"x"`
 	YMM      float64 `json:"y"`
 	WMM      float64 `json:"w"`
@@ -257,7 +257,7 @@ type ElementLabel struct {
 	Align    string  `json:"align"`
 }
 
-// ElementLabelDefaut retourne un élément texte par défaut (comme Python).
+// ElementLabelDefaut returns a default text element (like Python).
 func ElementLabelDefaut() ElementLabel {
 	return ElementLabel{
 		Kind: "texte", Field: "nom_complet",
@@ -266,7 +266,7 @@ func ElementLabelDefaut() ElementLabel {
 	}
 }
 
-// Name retourne le libellé court utilisé dans les messages et l'UI.
+// Name returns the short label used in the messages and the UI.
 func (e ElementLabel) Name() string {
 	switch e.Kind {
 	case "statique":
@@ -283,7 +283,7 @@ func (e ElementLabel) Name() string {
 	}
 }
 
-// Value retourne la valeur affichée pour ce compte (vide si absente).
+// Value returns the value displayed for this account (empty if missing).
 func (e ElementLabel) Value(user map[string]any) string {
 	if e.Kind == "statique" {
 		return e.Text
@@ -291,7 +291,7 @@ func (e ElementLabel) Value(user map[string]any) string {
 	return valeurChaine(user[e.Field])
 }
 
-// Validate vérifie l'élément ; labelSize (optionnel) contrôle le débordement.
+// Validate checks the element; labelSize (optional) checks the overflow.
 func (e ElementLabel) Validate(labelSize *[2]float64) []string {
 	var erreurs []string
 	if _, ok := TypesElement[e.Kind]; !ok {
@@ -334,7 +334,7 @@ func (e ElementLabel) Validate(labelSize *[2]float64) []string {
 	return erreurs
 }
 
-// ToDict sérialise l'élément au format Python (arrondis compris).
+// ToDict serializes the element to the Python format (roundings included).
 func (e ElementLabel) ToDict() map[string]any {
 	return map[string]any{
 		"kind":  e.Kind,
@@ -351,7 +351,7 @@ func (e ElementLabel) ToDict() map[string]any {
 	}
 }
 
-// ElementDepuisDict reconstruit un élément depuis le format Python.
+// ElementDepuisDict rebuilds an element from the Python format.
 func ElementDepuisDict(data map[string]any) ElementLabel {
 	return ElementLabel{
 		Kind:     chaineDefaut(data["kind"], "texte"),
@@ -368,7 +368,7 @@ func ElementDepuisDict(data map[string]any) ElementLabel {
 	}
 }
 
-// ModeleLabel est un modèle d'étiquette : planche + décor + éléments.
+// ModeleLabel is a label template: sheet + decoration + elements.
 type ModeleLabel struct {
 	ID         string         `json:"id"`
 	Nom        string         `json:"name"`
@@ -379,10 +379,10 @@ type ModeleLabel struct {
 	Elements   []ElementLabel `json:"elements"`
 }
 
-// Spec retourne la planche du modèle (nil si inconnue).
+// Spec returns the sheet of the template (nil if unknown).
 func (m ModeleLabel) Spec() *Planche { return Planches[m.Planche] }
 
-// Validate vérifie le modèle (messages français, comme Python).
+// Validate checks the template (messages in French, like Python).
 func (m ModeleLabel) Validate() []string {
 	var erreurs []string
 	if !reID.MatchString(m.ID) {
@@ -413,7 +413,7 @@ func (m ModeleLabel) Validate() []string {
 	return erreurs
 }
 
-// Clone retourne une copie profonde non « intégrée ».
+// Clone returns a deep copy that is not marked as built-in.
 func (m ModeleLabel) Clone() ModeleLabel {
 	elements := make([]ElementLabel, len(m.Elements))
 	copy(elements, m.Elements)
@@ -422,7 +422,7 @@ func (m ModeleLabel) Clone() ModeleLabel {
 	return m
 }
 
-// ElementIndexAt retourne le dernier élément contenant le point (hit-test).
+// ElementIndexAt returns the last element containing the point (hit-test).
 func (m ModeleLabel) ElementIndexAt(xMM, yMM float64) (int, bool) {
 	trouve := -1
 	for i, el := range m.Elements {
@@ -433,7 +433,7 @@ func (m ModeleLabel) ElementIndexAt(xMM, yMM float64) (int, bool) {
 	return trouve, trouve >= 0
 }
 
-// ToDict sérialise le modèle au format Python.
+// ToDict serializes the template to the Python format.
 func (m ModeleLabel) ToDict() map[string]any {
 	elements := make([]map[string]any, 0, len(m.Elements))
 	for _, el := range m.Elements {
@@ -450,7 +450,7 @@ func (m ModeleLabel) ToDict() map[string]any {
 	}
 }
 
-// ModeleDepuisDict reconstruit un modèle depuis le format Python.
+// ModeleDepuisDict rebuilds a template from the Python format.
 func ModeleDepuisDict(data map[string]any) ModeleLabel {
 	modele := ModeleLabel{
 		ID:         chaineDefaut(data["id"], ""),
@@ -468,8 +468,8 @@ func ModeleDepuisDict(data map[string]any) ModeleLabel {
 	return modele
 }
 
-// listeCartes normalise une liste d'éléments JSON (issue de encoding/json ou
-// construite en mémoire par ToDict).
+// listeCartes normalizes a list of JSON elements (from encoding/json or
+// built in memory by ToDict).
 func listeCartes(v any) []map[string]any {
 	switch t := v.(type) {
 	case []any:
@@ -487,7 +487,7 @@ func listeCartes(v any) []map[string]any {
 	}
 }
 
-// ModelesIntegres retourne les 4 modèles livrés avec l'application (tous valides).
+// ModelesIntegres returns the 4 templates shipped with the application (all valid).
 func ModelesIntegres() []ModeleLabel {
 	bleu := ThemesCouleur[ThemeParDefaut]
 	vert := ThemesCouleur["vert"]
@@ -575,7 +575,7 @@ func ModelePourChamps(large bool, champs []string, avecQR bool) ModeleLabel {
 	return modele
 }
 
-// CheminModelesParDefaut retourne le chemin par défaut des modèles.
+// CheminModelesParDefaut returns the default path of the templates.
 func CheminModelesParDefaut() string {
 	dir, err := config.ConfigDir()
 	if err != nil || dir == "" {
@@ -584,8 +584,8 @@ func CheminModelesParDefaut() string {
 	return filepath.Join(dir, NomFichier)
 }
 
-// ChargerModeles retourne les modèles intégrés + personnalisés enregistrés
-// (fichier absent ou illisible → intégrés seuls).
+// ChargerModeles returns the built-in templates + the custom ones saved
+// (missing or unreadable file → built-in ones only).
 func ChargerModeles(chemin string) []ModeleLabel {
 	if chemin == "" {
 		chemin = CheminModelesParDefaut()
@@ -625,7 +625,7 @@ func ChargerModeles(chemin string) []ModeleLabel {
 	return modeles
 }
 
-// SauvegarderModeles écrit les modèles au format Python (objet {"modeles": [...]}).
+// SauvegarderModeles writes the templates in the Python format ({"modeles": [...]} object).
 func SauvegarderModeles(modeles []ModeleLabel, chemin string) (string, error) {
 	if chemin == "" {
 		chemin = CheminModelesParDefaut()
@@ -649,8 +649,8 @@ func SauvegarderModeles(modeles []ModeleLabel, chemin string) (string, error) {
 	return chemin, nil
 }
 
-// IDModeleUnique retourne un identifiant libre pour une duplication
-// (base, base-2, base-3…), accents pliés et casse ignorée.
+// IDModeleUnique returns a free identifier for a duplication
+// (base, base-2, base-3…), with accents folded and case ignored.
 func IDModeleUnique(modeles []ModeleLabel, base string) string {
 	plie := plierAccents(strings.ToLower(strings.TrimSpace(base)))
 	nettoye := strings.Trim(reNonID.ReplaceAllString(plie, "-"), "-")
@@ -668,7 +668,7 @@ func IDModeleUnique(modeles []ModeleLabel, base string) string {
 	return candidat
 }
 
-// DupliquerModele copie profondément un modèle avec un nouvel id/nom.
+// DupliquerModele makes a deep copy of a template with a new id/name.
 func DupliquerModele(modeles []ModeleLabel, modele ModeleLabel, nouveauNom string) ModeleLabel {
 	clone := modele.Clone()
 	clone.ID = IDModeleUnique(modeles, modele.ID)
@@ -680,7 +680,7 @@ func DupliquerModele(modeles []ModeleLabel, modele ModeleLabel, nouveauNom strin
 	return clone
 }
 
-// ExporterModele écrit un modèle isolé en JSON.
+// ExporterModele writes a single template as JSON.
 func ExporterModele(modele ModeleLabel, dest string) (string, error) {
 	if dir := filepath.Dir(dest); dir != "" && dir != "." {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -697,7 +697,7 @@ func ExporterModele(modele ModeleLabel, dest string) (string, error) {
 	return dest, nil
 }
 
-// ImporterModele lit un modèle JSON (échoue si invalide).
+// ImporterModele reads a JSON template (fails if invalid).
 func ImporterModele(chemin string) (ModeleLabel, error) {
 	data, err := os.ReadFile(chemin)
 	if err != nil {
@@ -720,12 +720,12 @@ func ImporterModele(chemin string) (ModeleLabel, error) {
 
 // ─── Rendu PDF ───────────────────────────────────────────────────────────
 
-// RendreEtiquettesPDF génère la planche d'étiquettes PDF pour « users » et
-// retourne les octets du PDF ainsi que le nombre de pages.
+// RendreEtiquettesPDF generates the PDF label sheet for users and
+// returns the bytes of the PDF and the number of pages.
 //
-// « photos » est indexé par identifiant (sAMAccountName, minuscules) : photo AD
-// (jpegPhoto/thumbnailPhoto) ou fichier traité par M12. Un utilisateur peut
-// aussi porter une clé « photo » ([]byte) dans sa ligne.
+// photos is indexed by identifier (sAMAccountName, lowercase): AD photo
+// (jpegPhoto/thumbnailPhoto) or file processed by M12. A user may
+// also carry a "photo" key ([]byte) in their row.
 func RendreEtiquettesPDF(users []map[string]any, modele ModeleLabel, photos map[string][]byte) ([]byte, int, error) {
 	if errs := modele.Validate(); len(errs) > 0 {
 		return nil, 0, fmt.Errorf("label: modèle d'étiquette invalide : %s", strings.Join(errs, "; "))
@@ -784,22 +784,22 @@ func RendreEtiquettesPDF(users []map[string]any, modele ModeleLabel, photos map[
 	return out.Bytes(), pages, nil
 }
 
-// OptionsTrombinoscope regroupe les paramètres de mise en page d'un
-// trombinoscope.
+// OptionsTrombinoscope groups the layout settings of a
+// photo directory.
 type OptionsTrombinoscope struct {
-	Page      string // "A4" (défaut) ou "A3"
-	Colonnes  int    // 0 = 4 (défaut), borné à [1, 8]
+	Page      string // "A4" (default) or "A3"
+	Colonnes  int    // 0 = 4 (default), bounded to [1, 8]
 	Titre     string
 	SousTitre string
 	Photos    map[string][]byte
-	AccentHex string // vide = thème par défaut
+	AccentHex string // empty = default theme
 }
 
-// ColonnesParDefaut est le nombre de colonnes par défaut du trombinoscope.
+// ColonnesParDefaut is the default number of columns of the photo directory.
 const ColonnesParDefaut = 4
 
-// GenererTrombinoscopePDF génère une grille photo + nom sur A4 ou A3 et
-// retourne les octets du PDF ainsi que le nombre de pages.
+// GenererTrombinoscopePDF generates a photo + name grid on A4 or A3 and
+// returns the bytes of the PDF and the number of pages.
 func GenererTrombinoscopePDF(entries []map[string]any, opts OptionsTrombinoscope) ([]byte, int, error) {
 	page := opts.Page
 	if page == "" {
@@ -888,7 +888,7 @@ func GenererTrombinoscopePDF(entries []map[string]any, opts OptionsTrombinoscope
 	return out.Bytes(), pages, nil
 }
 
-// Initiales retourne les initiales d'un nom complet.
+// Initiales returns the initials of a full name.
 func Initiales(libelle string) string {
 	champs := strings.Fields(strings.TrimSpace(libelle))
 	var alpha []string
@@ -914,7 +914,7 @@ func Initiales(libelle string) string {
 	if len([]rune(initiales)) >= 2 {
 		return initiales
 	}
-	// Repli : deux premiers caractères alphanumériques du libellé.
+	// Fallback: first two alphanumeric characters of the label.
 	var nettoies []rune
 	for _, r := range strings.TrimSpace(libelle) {
 		if (r >= '0' && r <= '9') || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= 0xC0 && r <= 0x24F) {
@@ -931,8 +931,8 @@ func Initiales(libelle string) string {
 	return "?"
 }
 
-// BuildLigneExport construit une ligne d'export à partir des attributs
-// utilisateur bruts (dn, sam, cn, givenName, sn, mail, disabled…).
+// BuildLigneExport builds an export row from the raw user
+// attributes (dn, sam, cn, givenName, sn, mail, disabled…).
 func BuildLigneExport(attrs map[string]any) map[string]any {
 	dn := valeurChaine(attrs["dn"])
 	classe := ""
@@ -977,7 +977,7 @@ func dessinerDecor(pdf *gofpdf.Fpdf, fondHex, bordureHex string, x, y, w, h floa
 	}
 }
 
-// policeGofpdf traduit une police reportlab en couple (famille, style) gofpdf.
+// policeGofpdf translates a reportlab font into a gofpdf (family, style) pair.
 func policeGofpdf(police string) (string, string) {
 	switch police {
 	case "Helvetica-Bold":
@@ -1000,8 +1000,8 @@ func appliquerPolice(pdf *gofpdf.Fpdf, police string, taille float64) {
 	pdf.SetFont(famille, style, taille)
 }
 
-// dessinerTexte écrit un texte sur une ligne, centré verticalement dans la
-// boîte, réduit puis tronqué pour tenir dans la largeur.
+// dessinerTexte writes a text on one line, vertically centred in the
+// box, shrunk then truncated to fit the width.
 func dessinerTexte(pdf *gofpdf.Fpdf, texte string, x, yTop, w, h, taillePT float64, police, couleurHex, align string) {
 	const mmParPoint = 25.4 / 72
 	texte = encoderCP1252(texte)
@@ -1014,7 +1014,7 @@ func dessinerTexte(pdf *gofpdf.Fpdf, texte string, x, yTop, w, h, taillePT float
 	if pdf.GetStringWidth(texte) > w {
 		suite := encoderCP1252("…")
 		for len(texte) > 0 && pdf.GetStringWidth(texte+suite) > w {
-			texte = texte[:len(texte)-1] // un octet = un caractère en cp1252
+			texte = texte[:len(texte)-1] // one byte = one character in cp1252
 		}
 		if texte != "" {
 			texte += suite
@@ -1044,7 +1044,7 @@ var cp1252Extra = map[rune]byte{
 }
 
 // encoderCP1252 converts text to the encoding of the PDF core fonts. A letter
-// missing from it loses its accent (« ć » → « c »); anything else becomes « ? ».
+// missing from it loses its accent ("ć" → "c"); anything else becomes "?".
 func encoderCP1252(texte string) string {
 	out := make([]byte, 0, len(texte))
 	for _, r := range texte {
@@ -1142,8 +1142,8 @@ func pngSimple(donnees []byte) []byte {
 	return buf.Bytes()
 }
 
-// photoPour cherche la photo d'un utilisateur : d'abord la table indexée par
-// identifiant (minuscules), puis une éventuelle clé « photo » de la ligne.
+// photoPour looks for the photo of a user: first in the table indexed by
+// identifier (lowercase), then in a possible "photo" key of the row.
 func photoPour(user map[string]any, photos map[string][]byte) []byte {
 	if photos != nil {
 		if p := photos[strings.ToLower(valeurChaine(user["identifiant"]))]; len(p) > 0 {
@@ -1210,7 +1210,7 @@ func dessinerCelluleTrombi(pdf *gofpdf.Fpdf, entry map[string]any, x, yTop, cell
 	}
 }
 
-// coloriser remplace les modules sombres d'un QR par une couleur donnée.
+// coloriser replaces the dark modules of a QR code with a given colour.
 func coloriser(img image.Image, c color.RGBA) *image.RGBA {
 	b := img.Bounds()
 	out := image.NewRGBA(b)
@@ -1330,7 +1330,7 @@ func clesTriees(m map[string]string) string {
 	for k := range m {
 		cles = append(cles, k)
 	}
-	// Tri simple (les libellés d'erreur ne sont pas comparés mot à mot).
+	// Simple sort (the error labels are not compared word for word).
 	for i := 1; i < len(cles); i++ {
 		for j := i; j > 0 && cles[j-1] > cles[j]; j-- {
 			cles[j-1], cles[j] = cles[j], cles[j-1]
@@ -1339,8 +1339,8 @@ func clesTriees(m map[string]string) string {
 	return strings.Join(cles, ", ")
 }
 
-// tableAccents associe les lettres latines décomposables à leur base. Reproduit
-// le résultat de NFKD + suppression des diacritiques pour les langues latines.
+// tableAccents ties the decomposable Latin letters to their base. Reproduces
+// the result of NFKD + removal of the diacritics for Latin languages.
 var tableAccents = map[rune]string{
 	'à': "a", 'á': "a", 'â': "a", 'ã': "a", 'ä': "a", 'å': "a", 'ā': "a", 'ă': "a", 'ą': "a",
 	'ç': "c", 'ć': "c", 'ĉ': "c", 'ċ': "c", 'č': "c",
@@ -1363,8 +1363,8 @@ var tableAccents = map[rune]string{
 	'ź': "z", 'ż': "z", 'ž': "z",
 }
 
-// plierAccents remplace les lettres accentuées par leur base (la casse doit
-// déjà être abaissée avant l'appel).
+// plierAccents replaces the accented letters with their base (the case must
+// already be lowered before the call).
 func plierAccents(texte string) string {
 	var b strings.Builder
 	for _, r := range texte {

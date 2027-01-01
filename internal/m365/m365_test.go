@@ -14,7 +14,7 @@ import (
 
 const domaineTest = "lycee.local"
 
-// fauxClient est un faux client Graph : enregistre les appels et simule l'état.
+// fauxClient is a fake Graph client: it records the calls and simulates the state.
 type fauxClient struct {
 	users           []map[string]any
 	groups          []map[string]any
@@ -101,7 +101,7 @@ func (f *fauxClient) UploadUserPhoto(userID string, jpeg []byte) error {
 	return nil
 }
 
-// itoa convertit un entier en chaîne (évite strconv pour lisibilité du test).
+// itoa converts an integer to a string (avoids strconv to keep the test readable).
 func itoa(n int) string {
 	if n == 0 {
 		return "0"
@@ -123,7 +123,7 @@ func managerTest(client ClientGraph) *Manager {
 	}, client)
 }
 
-// imagePNG écrit une petite image PNG dans un dossier et retourne son chemin.
+// imagePNG writes a small PNG image to a folder and returns its path.
 func imagePNG(t *testing.T, dossier, nom string) string {
 	t.Helper()
 	img := image.NewRGBA(image.Rect(0, 0, 60, 60))
@@ -289,7 +289,7 @@ func TestMappingPhotos(t *testing.T) {
 	}
 }
 
-// ─── Manager : connexion ──────────────────────────────────────────────────
+// ─── Manager: connection ──────────────────────────────────────────────────
 
 func TestConnexionEtLicences(t *testing.T) {
 	manager := managerTest(nouveauFauxClient())
@@ -326,7 +326,7 @@ func TestLicenceInconnueAvantCreation(t *testing.T) {
 	}
 }
 
-// ─── Manager : comptes ────────────────────────────────────────────────────
+// ─── Manager: accounts ────────────────────────────────────────────────────
 
 func plansUtilisateurs() []PlanUtilisateurCloud {
 	return []PlanUtilisateurCloud{
@@ -449,7 +449,7 @@ func TestSyncUsersProgression(t *testing.T) {
 	}
 }
 
-// ─── Manager : groupes ────────────────────────────────────────────────────
+// ─── Manager: groups ──────────────────────────────────────────────────────
 
 func TestSyncGroupsCreeEtAjouteMembres(t *testing.T) {
 	client := nouveauFauxClient()
@@ -539,7 +539,7 @@ func TestSyncGroupsEchecRapporte(t *testing.T) {
 	}
 }
 
-// ─── Manager : photos ─────────────────────────────────────────────────────
+// ─── Manager: photos ──────────────────────────────────────────────────────
 
 func TestSyncPhotosDeposeJPEG(t *testing.T) {
 	chemin := imagePNG(t, t.TempDir(), "x.png")

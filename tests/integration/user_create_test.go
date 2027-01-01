@@ -1,5 +1,5 @@
-// Package integration_test fournit les tests d'intégration pour la création
-// de comptes utilisateur (module Arrivées) contre un vrai Samba AD DC.
+// Package integration_test provides the integration tests for the creation
+// of user accounts (Arrivals module) against a real Samba AD DC.
 package integration
 
 import (
@@ -12,15 +12,15 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/testutil"
 )
 
-// skipIfNoSamba permet d'ignorer les tests d'intégration si l'AD n'est pas
-// disponible (variable d'env AD_TEST non positionnée).
+// skipIfNoSamba skips the integration tests if the AD is not
+// available (AD_TEST environment variable not set).
 func skipIfNoSamba(t *testing.T) {
 	if os.Getenv("AD_TEST") == "" {
 		t.Skip("AD_TEST non défini — exécute : export AD_TEST=1 (voir docs/AD_TEST_ENV.md)")
 	}
 }
 
-// TestUserCreateSimple vérifie la création d'un utilisateur simple.
+// TestUserCreateSimple checks the creation of a simple user.
 func TestUserCreateSimple(t *testing.T) {
 	skipIfNoSamba(t)
 	testutil.WithSambaADSimple(t, func(ctx context.Context, pool *ad.Pool) {
@@ -39,7 +39,7 @@ func TestUserCreateSimple(t *testing.T) {
 	})
 }
 
-// TestUserCreateDuplicate vérifie le rejet d'un doublon sAMAccountName.
+// TestUserCreateDuplicate checks the rejection of a duplicate sAMAccountName.
 func TestUserCreateDuplicate(t *testing.T) {
 	skipIfNoSamba(t)
 	testutil.WithSambaAD(t, func(ctx context.Context, pool *ad.Pool) {
@@ -54,13 +54,13 @@ func TestUserCreateDuplicate(t *testing.T) {
 			Enabled:           true,
 		}
 
-		// Créer une première fois
+		// Create a first time
 		_, err := pool.UserCreate(ctx, params)
 		if err != nil {
 			t.Fatalf("première création: %v", err)
 		}
 
-		// Simuler la deuxième création - devrait échouer
+		// Simulate the second creation: it should fail
 		sim, err := pool.UserCreateSimulate(ctx, params)
 		if err != nil {
 			t.Fatalf("Simulate #2: %v", err)
@@ -72,7 +72,7 @@ func TestUserCreateDuplicate(t *testing.T) {
 			t.Error("Simulate #2 devrait avoir un message d'erreur")
 		}
 
-		// Execute devrait aussi échouer
+		// Execute should fail too
 		_, err = pool.UserCreate(ctx, params)
 		if err == nil {
 			t.Error("Create #2 devrait échouer")
@@ -86,11 +86,11 @@ func TestUserCreateDuplicate(t *testing.T) {
 	})
 }
 
-// TestUserCreateWithGroups vérifie l'ajout aux groupes lors de la création.
+// TestUserCreateWithGroups checks the addition to the groups at creation.
 func TestUserCreateWithGroups(t *testing.T) {
 	skipIfNoSamba(t)
 	testutil.WithSambaAD(t, func(ctx context.Context, pool *ad.Pool) {
-		// D'abord récupérer le DN du groupe de test
+		// First get the DN of the test group
 		groups, err := pool.GroupSearch(ctx, "OU=Groupes,DC=EDUSYNC,DC=LOCAL",
 			"(cn=Classe_6e_A)", []string{"dn"}, 0)
 		if err != nil || len(groups) == 0 {
@@ -115,7 +115,7 @@ func TestUserCreateWithGroups(t *testing.T) {
 			t.Fatalf("Create avec groupes: %v", err)
 		}
 
-		// Vérifier l'appartenance au groupe
+		// Check the group membership
 		found, err := pool.UserGet(ctx, user.DN)
 		if err != nil {
 			t.Fatalf("UserGet: %v", err)
@@ -135,7 +135,7 @@ func TestUserCreateWithGroups(t *testing.T) {
 	})
 }
 
-// TestUserCreateSimulateOnly vérifie que Simulate n'écrit pas.
+// TestUserCreateSimulateOnly checks that Simulate does not write.
 func TestUserCreateSimulateOnly(t *testing.T) {
 	skipIfNoSamba(t)
 	testutil.WithSambaAD(t, func(ctx context.Context, pool *ad.Pool) {
@@ -159,7 +159,7 @@ func TestUserCreateSimulateOnly(t *testing.T) {
 			t.Fatalf("Simulate devrait réussir: %s", sim.Error)
 		}
 
-		// Vérifier que l'utilisateur n'existe PAS
+		// Check that the user does NOT exist
 		filter := "(&(objectClass=user)(sAMAccountName=simonly01))"
 		users, err := pool.UserSearch(ctx, "OU=Eleves,DC=EDUSYNC,DC=LOCAL", filter, []string{"dn"}, 0)
 		if err != nil {
@@ -171,7 +171,7 @@ func TestUserCreateSimulateOnly(t *testing.T) {
 	})
 }
 
-// TestUserCreateDisabled vérifie la création d'un compte désactivé.
+// TestUserCreateDisabled checks the creation of a disabled account.
 func TestUserCreateDisabled(t *testing.T) {
 	skipIfNoSamba(t)
 	testutil.WithSambaAD(t, func(ctx context.Context, pool *ad.Pool) {
@@ -194,7 +194,7 @@ func TestUserCreateDisabled(t *testing.T) {
 			t.Error("utilisateur devrait être désactivé")
 		}
 
-		// Vérifier userAccountControl = 514 (512 + 2 = ACCOUNTDISABLE)
+		// Check userAccountControl = 514 (512 + 2 = ACCOUNTDISABLE)
 		found, err := pool.UserGet(ctx, user.DN)
 		if err != nil {
 			t.Fatalf("UserGet: %v", err)
@@ -207,8 +207,8 @@ func TestUserCreateDisabled(t *testing.T) {
 	})
 }
 
-// TestUserCreateValidate vérifie la validation des paramètres.
-// Pur test unitaire : ne contacte pas l'AD (pas de container requis).
+// TestUserCreateValidate checks the validation of the parameters.
+// Pure unit test: does not contact the AD (no container needed).
 func TestUserCreateValidate(t *testing.T) {
 	cas := []struct {
 		name    string
@@ -295,7 +295,7 @@ func TestUserCreateValidate(t *testing.T) {
 	}
 }
 
-// TestUserCreateBulkCSV simule un import CSV de 100 utilisateurs.
+// TestUserCreateBulkCSV simulates a CSV import of 100 users.
 func TestUserCreateBulkCSV(t *testing.T) {
 	skipIfNoSamba(t)
 	testutil.WithSambaAD(t, func(ctx context.Context, pool *ad.Pool) {

@@ -19,31 +19,31 @@ import (
 	edcrypto "github.com/estemobs/EduSync-AD/internal/crypto"
 )
 
-// CorpsMaxLecture borne le corps de réponse conservé (4 Kio, comme Python).
+// CorpsMaxLecture bounds the response body kept (4 KiB, like Python).
 const CorpsMaxLecture = 4096
 
-// IntervalleRetrait est la période de la boucle de nouvelles tentatives.
+// IntervalleRetrait is the period of the retry loop.
 const IntervalleRetrait = 30 * time.Second
 
-// NomFichierCle est le fichier de clé locale partagé avec Python.
+// NomFichierCle is the local key file shared with Python.
 const NomFichierCle = "secret.key"
 
-// Dispatcher livre les événements aux webhooks abonnés.
+// Dispatcher delivers the events to the subscribed webhooks.
 //
-// Les secrets sont stockés chiffrés (AES-256-GCM, `secret.key` partagé avec
-// Python). Un secret écrit en clair — ce que fait l'interface Python, malgré
-// son intention — est utilisé tel quel : la relecture reste possible dans les
-// deux sens.
+// The secrets are stored encrypted (AES-256-GCM, `secret.key` shared with
+// Python). A secret written in clear text, which the Python interface does
+// despite its intention, is used as is: reading back stays possible both
+// ways.
 type Dispatcher struct {
 	Store *Store
 
-	// Client est le client HTTP utilisé (injectable dans les tests).
+	// Client is the HTTP client used (can be injected in the tests).
 	Client *http.Client
-	// CheminCle est le chemin de `secret.key` (vide = dossier de config).
+	// CheminCle is the path of `secret.key` (empty = config folder).
 	CheminCle string
-	// IntervalleRetrait est la période de la boucle de réessai.
+	// IntervalleRetrait is the period of the retry loop.
 	IntervalleRetrait time.Duration
-	// Horloge retourne l'instant courant (injectable dans les tests).
+	// Horloge returns the current time (can be injected in the tests).
 	Horloge func() time.Time
 
 	mu      sync.Mutex
@@ -51,7 +51,7 @@ type Dispatcher struct {
 	enCours bool
 }
 
-// NouveauDispatcher construit un dispatcher sur un magasin.
+// NouveauDispatcher builds a dispatcher on a store.
 func NouveauDispatcher(store *Store) *Dispatcher {
 	return &Dispatcher{
 		Store:             store,
@@ -61,7 +61,7 @@ func NouveauDispatcher(store *Store) *Dispatcher {
 	}
 }
 
-// maintenant retourne l'instant courant (UTC).
+// maintenant returns the current time (UTC).
 func (d *Dispatcher) maintenant() time.Time {
 	if d.Horloge != nil {
 		return d.Horloge().UTC()
@@ -69,7 +69,7 @@ func (d *Dispatcher) maintenant() time.Time {
 	return time.Now().UTC()
 }
 
-// cle charge (ou crée) la clé locale de chiffrement.
+// cle loads (or creates) the local encryption key.
 func (d *Dispatcher) cle() ([]byte, error) {
 	chemin := d.CheminCle
 	if chemin == "" {
@@ -81,7 +81,7 @@ func (d *Dispatcher) cle() ([]byte, error) {
 	return edcrypto.LoadOrCreateKey(chemin)
 }
 
-// CheminCleDefaut retourne `secret.key` dans le dossier de configuration.
+// CheminCleDefaut returns `secret.key` in the configuration folder.
 func CheminCleDefaut() (string, error) {
 	dir, err := config.ConfigDir()
 	if err != nil {
@@ -90,8 +90,8 @@ func CheminCleDefaut() (string, error) {
 	return filepath.Join(dir, NomFichierCle), nil
 }
 
-// ChiffrerSecret chiffre un secret de webhook (chaîne vide conservée telle
-// quelle). La clé est lue par le magasin de clés partagé.
+// ChiffrerSecret encrypts a webhook secret (an empty string is kept as
+// is). The key is read by the shared key store.
 func (d *Dispatcher) ChiffrerSecret(secret string) (string, error) {
 	if secret == "" {
 		return "", nil
@@ -103,7 +103,7 @@ func (d *Dispatcher) ChiffrerSecret(secret string) (string, error) {
 	return edcrypto.Encrypt(cle, secret)
 }
 
-// dechiffrerSecret retourne le secret exploitable pour la signature.
+// dechiffrerSecret returns the secret that can be used for the signature.
 func (d *Dispatcher) dechiffrerSecret(secret string) string {
 	if secret == "" {
 		return ""
@@ -114,14 +114,14 @@ func (d *Dispatcher) dechiffrerSecret(secret string) string {
 	}
 	clair, err := edcrypto.Decrypt(cle, secret)
 	if err != nil {
-		// Secret écrit en clair (interface Python) : utilisé tel quel.
+		// Secret written in clear text (Python interface): used as is.
 		return secret
 	}
 	return clair
 }
 
-// Diffuser livre un événement à tous les webhooks abonnés et retourne le
-// journal des livraisons effectuées (une entrée par tentative immédiate).
+// Diffuser delivers an event to every subscribed webhook and returns the
+// log of the deliveries made (one entry per immediate attempt).
 func (d *Dispatcher) Diffuser(evenement string, donnees map[string]any) ([]Livraison, error) {
 	if d.Store == nil {
 		return nil, nouvelleErreurWebhooks("webhooks: aucun magasin configuré")
@@ -140,11 +140,11 @@ func (d *Dispatcher) Diffuser(evenement string, donnees map[string]any) ([]Livra
 	return journal, nil
 }
 
-// Livrer effectue une tentative de livraison et la journalise.
+// Livrer makes a delivery attempt and logs it.
 //
-// `tentative` est le numéro de la tentative précédente : 0 pour un envoi
-// initial. Le corps envoyé est `{"event":…,"timestamp":…,"data":…}` et la
-// signature HMAC-SHA256 du corps est transmise dans `X-Webhook-Signature`.
+// `tentative` is the number of the previous attempt: 0 for a first
+// sending. The body sent is `{"event":…,"timestamp":…,"data":…}` and the
+// HMAC-SHA256 signature of the body is sent in `X-Webhook-Signature`.
 func (d *Dispatcher) Livrer(webhook WebhookConfig, evenement string,
 	donnees map[string]any, tentative int) (*Livraison, error) {
 	if d.Store == nil {
@@ -178,7 +178,7 @@ func (d *Dispatcher) Livrer(webhook WebhookConfig, evenement string,
 		"X-Webhook-Delivery":  livraison.ID,
 		"X-Webhook-Signature": "sha256=" + d.signer(webhook, corps),
 	}
-	// Les entêtes personnalisés priment, comme `headers.update(wh.headers)`.
+	// The custom headers take priority, like `headers.update(wh.headers)`.
 	for nom, valeur := range webhook.Entetes {
 		entetes[nom] = valeur
 	}
@@ -226,7 +226,7 @@ func (d *Dispatcher) Livrer(webhook WebhookConfig, evenement string,
 	return livraison, nil
 }
 
-// signer calcule la signature HMAC-SHA256 du corps (chaîne vide sans secret).
+// signer computes the HMAC-SHA256 signature of the body (empty string without a secret).
 func (d *Dispatcher) signer(webhook WebhookConfig, corps []byte) string {
 	secret := d.dechiffrerSecret(webhook.Secret)
 	if secret == "" {
@@ -237,7 +237,7 @@ func (d *Dispatcher) signer(webhook WebhookConfig, corps []byte) string {
 	return hex.EncodeToString(mac.Sum(nil))
 }
 
-// prochaineTentative planifie une nouvelle tentative après un échec.
+// prochaineTentative plans a new attempt after a failure.
 func (d *Dispatcher) prochaineTentative(webhook WebhookConfig, livraison *Livraison) *string {
 	if livraison.Erreur == nil || livraison.Tentative >= webhook.RetraitsMax {
 		return nil
@@ -259,7 +259,7 @@ func (d *Dispatcher) prochaineTentative(webhook WebhookConfig, livraison *Livrai
 	return &prochaine
 }
 
-// majWebhook met à jour l'état de la dernière livraison.
+// majWebhook updates the state of the last delivery.
 func (d *Dispatcher) majWebhook(webhook WebhookConfig, livraison *Livraison) {
 	if livraison.TermineLe == nil {
 		return
@@ -272,7 +272,7 @@ func (d *Dispatcher) majWebhook(webhook WebhookConfig, livraison *Livraison) {
 	})
 }
 
-// Demarrer lance la boucle de réessai (idempotent).
+// Demarrer starts the retry loop (idempotent).
 func (d *Dispatcher) Demarrer() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -300,7 +300,7 @@ func (d *Dispatcher) Demarrer() {
 	}()
 }
 
-// Arreter arrête la boucle de réessai (idempotent).
+// Arreter stops the retry loop (idempotent).
 func (d *Dispatcher) Arreter() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -312,8 +312,8 @@ func (d *Dispatcher) Arreter() {
 	d.arret = nil
 }
 
-// ExecuterRetraits rejoue les livraisons échues et retourne les livraisons
-// effectuées.
+// ExecuterRetraits replays the deliveries that are due and returns the
+// deliveries made.
 func (d *Dispatcher) ExecuterRetraits() ([]Livraison, error) {
 	if d.Store == nil {
 		return nil, nouvelleErreurWebhooks("webhooks: aucun magasin configuré")
@@ -329,8 +329,8 @@ func (d *Dispatcher) ExecuterRetraits() ([]Livraison, error) {
 			return effectuees, err
 		}
 		if webhook == nil || !webhook.Actif {
-			// Webhook supprimé ou désactivé : la tentative n'a plus lieu
-			// d'être (la ligne de journal est conservée).
+			// Webhook deleted or disabled: the attempt is no longer needed
+			// (the log line is kept).
 			if err := d.annulerRetrait(ancienne); err != nil {
 				return effectuees, err
 			}
@@ -340,8 +340,8 @@ func (d *Dispatcher) ExecuterRetraits() ([]Livraison, error) {
 		if err != nil {
 			return effectuees, err
 		}
-		// La nouvelle tentative remplace la ligne d'origine (Python insérait
-		// une ligne de plus : un correctif de forme, schéma inchangé).
+		// The new attempt replaces the original line (Python inserted one
+		// more line: a fix of form, schema unchanged).
 		if ancienne.ID != livraison.ID {
 			if _, err := d.Store.base.Exec(`DELETE FROM deliveries WHERE id = ?`, ancienne.ID); err != nil {
 				return effectuees, fmt.Errorf("webhooks: suppression de la tentative: %w", err)
@@ -352,7 +352,7 @@ func (d *Dispatcher) ExecuterRetraits() ([]Livraison, error) {
 	return effectuees, nil
 }
 
-// annulerRetrait efface la planification d'une livraison sans webhook actif.
+// annulerRetrait clears the planning of a delivery without an active webhook.
 func (d *Dispatcher) annulerRetrait(livraison Livraison) error {
 	_, err := d.Store.base.Exec(`UPDATE deliveries SET next_retry_at = NULL WHERE id = ?`,
 		livraison.ID)
@@ -362,8 +362,8 @@ func (d *Dispatcher) annulerRetrait(livraison Livraison) error {
 	return nil
 }
 
-// nouvelIdentifiant génère un identifiant de livraison de 16 caractères
-// hexadécimaux (comme `uuid4().hex[:16]`).
+// nouvelIdentifiant generates a delivery identifier of 16 hexadecimal
+// characters (like `uuid4().hex[:16]`).
 func nouvelIdentifiant() string {
 	octets := make([]byte, 8)
 	if _, err := io.ReadFull(rand.Reader, octets); err != nil {
@@ -372,8 +372,8 @@ func nouvelIdentifiant() string {
 	return hex.EncodeToString(octets)
 }
 
-// NouvelIdentifiantWebhook génère un identifiant de webhook (`w` suivi de
-// 12 caractères hexadécimaux), au format `w` + `uuid4().hex[:12]` côté Python.
+// NouvelIdentifiantWebhook generates a webhook identifier (`w` followed by
+// 12 hexadecimal characters), in the `w` + `uuid4().hex[:12]` format of Python.
 func NouvelIdentifiantWebhook() string {
 	octets := make([]byte, 6)
 	if _, err := rand.Read(octets); err != nil {
@@ -405,7 +405,7 @@ func copieChaine(valeur *string) *string {
 	return &copie
 }
 
-// SéparerEvenements découpe une liste « a,b » (utilisée par la CLI).
+// SéparerEvenements splits an "a,b" list (used by the CLI).
 func SéparerEvenements(liste string) []string {
 	var resultat []string
 	for _, morceau := range strings.Split(liste, ",") {

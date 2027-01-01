@@ -54,7 +54,7 @@ func TestTrackerMiseAJour(t *testing.T) {
 		t.Errorf("pourcent = %d, attendu 0 (total=0)", op.Pourcent)
 	}
 
-	// Avec un total défini, le pourcentage doit être calculé.
+	// With a total set, the percentage must be computed.
 	op2 := tr.Get(id)
 	op2.Total = 10
 	tr.MiseAJour(id, 5, "")
@@ -86,7 +86,7 @@ func TestTrackerAnnuler(t *testing.T) {
 		t.Error("termine_le doit être renseigné après annulation")
 	}
 
-	// Le contexte doit être annulé.
+	// The context must be cancelled.
 	select {
 	case <-ctx.Done():
 		// OK
@@ -94,7 +94,7 @@ func TestTrackerAnnuler(t *testing.T) {
 		t.Error("le contexte doit être annulé")
 	}
 
-	// Annuler deux fois retourne false.
+	// Cancelling twice returns false.
 	if tr.Annuler(id) {
 		t.Error("Annuler une opération déjà annulée doit retourner false")
 	}
@@ -121,7 +121,7 @@ func TestTrackerTerminer(t *testing.T) {
 		t.Errorf("message = %q", op.Message)
 	}
 
-	// Contexte annulé après terme.
+	// Context cancelled once finished.
 	select {
 	case <-ctx.Done():
 	case <-time.After(100 * time.Millisecond):
@@ -160,14 +160,14 @@ func TestTrackerListe(t *testing.T) {
 }
 
 func TestTrackerAnnulable(t *testing.T) {
-	// Contexte non annulé.
+	// Context not cancelled.
 	ctx1, cancel1 := context.WithCancel(context.Background())
 	defer cancel1()
 	if Annulable(ctx1) {
 		t.Error("Annulable doit retourner false sur un contexte actif")
 	}
 
-	// Contexte annulé.
+	// Context cancelled.
 	ctx2, cancel := context.WithCancel(context.Background())
 	cancel()
 	if !Annulable(ctx2) {

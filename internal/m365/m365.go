@@ -1,9 +1,9 @@
-// Package m365 contient la logique métier Office 365 / Microsoft Entra ID
-// (M19) : comptes cloud et licences, groupes AD → Entra (avec Teams), photos
-// d'identité vers le cloud et check-list d'identité hybride.
+// Package m365 holds the Office 365 / Microsoft Entra ID business logic
+// (M19): cloud accounts and licenses, AD → Entra groups (with Teams), ID
+// photos to the cloud and hybrid identity checklist.
 //
-// La logique reprend src/edusync_ad/core/m365.py pour rester compatible avec
-// Python. Le client Graph est injectable (interface ClientGraph) pour les
+// The logic follows src/edusync_ad/core/m365.py to stay compatible with
+// Python. The Graph client can be injected (ClientGraph interface) for the
 // tests.
 package m365
 
@@ -19,7 +19,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/graph"
 )
 
-// LicencesEducation associe un skuPartNumber éducation à son libellé.
+// LicencesEducation ties an education skuPartNumber to its label.
 var LicencesEducation = map[string]string{
 	"M365EDU_A1":         "Microsoft 365 A1 (Éducation)",
 	"M365EDU_A3_FACULTY": "Microsoft 365 A3 — enseignants",
@@ -29,17 +29,17 @@ var LicencesEducation = map[string]string{
 	"ENTERPRISEPACK":     "Microsoft 365 E3",
 }
 
-// LicenceParDefaut est la licence éducation proposée par défaut.
+// LicenceParDefaut is the education license suggested by default.
 const LicenceParDefaut = "M365EDU_A1"
 
-// TypesGroupe décrit les types de groupe Entra supportés.
+// TypesGroupe describes the supported Entra group types.
 var TypesGroupe = map[string]string{
 	"m365":         "Groupe Microsoft 365 (base d'un Teams)",
 	"distribution": "Groupe de distribution",
 	"security":     "Groupe de sécurité",
 }
 
-// PolitiqueMotDePasseCloud retourne la politique imposée par Entra ID.
+// PolitiqueMotDePasseCloud returns the policy imposed by Entra ID.
 func PolitiqueMotDePasseCloud() ad.PasswordPolicy {
 	return ad.PasswordPolicy{
 		Length:           20,
@@ -49,8 +49,8 @@ func PolitiqueMotDePasseCloud() ad.PasswordPolicy {
 	}
 }
 
-// MailNickname normalise un nom de groupe en mailNickname autorisé par Entra ID
-// (accents retirés, minuscules, seuls [a-z0-9._-] conservés).
+// MailNickname normalizes a group name to a mailNickname allowed by Entra ID
+// (accents removed, lowercase, only [a-z0-9._-] kept).
 func MailNickname(nom string) string {
 	texte := strings.ToLower(retirerAccents(nom))
 	var b strings.Builder
@@ -66,7 +66,7 @@ func MailNickname(nom string) string {
 	return resultat
 }
 
-// retirerAccents retire les accents des caractères latins usuels.
+// retirerAccents removes the accents of the usual Latin characters.
 func retirerAccents(texte string) string {
 	var b strings.Builder
 	for _, r := range texte {
@@ -92,8 +92,8 @@ func retirerAccents(texte string) string {
 	return b.String()
 }
 
-// SplitDisplayName découpe un « cn » « Prénom Nom » (suffixe de doublon
-// « (sam) » retiré).
+// SplitDisplayName splits a "First Last" cn (duplicate suffix
+// "(sam)" removed).
 func SplitDisplayName(cn, sam string) (string, string) {
 	texte := strings.TrimSpace(cn)
 	if sam != "" && strings.HasSuffix(texte, "("+sam+")") {
@@ -117,7 +117,7 @@ func SplitDisplayName(cn, sam string) (string, string) {
 
 // ─── Plans ────────────────────────────────────────────────────────────────
 
-// PlanUtilisateurCloud décrit un compte cloud à créer (ou déjà présent).
+// PlanUtilisateurCloud describes a cloud account to create (or already present).
 type PlanUtilisateurCloud struct {
 	SAM         string `json:"sam"`
 	UPN         string `json:"upn"`
@@ -129,7 +129,7 @@ type PlanUtilisateurCloud struct {
 	Password    string `json:"password,omitempty"`
 }
 
-// Label retourne un libellé lisible du plan.
+// Label returns a readable label of the plan.
 func (p PlanUtilisateurCloud) Label() string {
 	statut := "à créer"
 	if p.Existing {
@@ -138,14 +138,14 @@ func (p PlanUtilisateurCloud) Label() string {
 	return fmt.Sprintf("%s → %s  [%s]", p.SAM, p.UPN, statut)
 }
 
-// CompteAD décrit un compte AD minimal alimentant les plans.
+// CompteAD describes a minimal AD account feeding the plans.
 type CompteAD struct {
 	SAM      string `json:"sam"`
 	CN       string `json:"cn"`
 	Disabled bool   `json:"disabled"`
 }
 
-// ConstruirePlansUtilisateurs prévoit les comptes cloud depuis des comptes AD.
+// ConstruirePlansUtilisateurs plans the cloud accounts from AD accounts.
 func ConstruirePlansUtilisateurs(comptes []CompteAD, domaine string, upnExistants []string) []PlanUtilisateurCloud {
 	existants := map[string]bool{}
 	for _, u := range upnExistants {
@@ -174,13 +174,13 @@ func ConstruirePlansUtilisateurs(comptes []CompteAD, domaine string, upnExistant
 	return plans
 }
 
-// SpecGroupe décrit un groupe à synchroniser : nom + membres (UPN).
+// SpecGroupe describes a group to synchronize: name + members (UPN).
 type SpecGroupe struct {
 	Nom     string   `json:"name"`
 	Membres []string `json:"members"`
 }
 
-// PlanGroupe décrit un groupe Entra à créer/synchroniser depuis un groupe AD.
+// PlanGroupe describes an Entra group to create/synchronize from an AD group.
 type PlanGroupe struct {
 	Nom          string   `json:"name"`
 	MailNickname string   `json:"mail_nickname"`
@@ -189,7 +189,7 @@ type PlanGroupe struct {
 	ExistingID   string   `json:"existing_id,omitempty"`
 }
 
-// Label retourne un libellé lisible du plan de groupe.
+// Label returns a readable label of the group plan.
 func (p PlanGroupe) Label() string {
 	statut := "à créer"
 	if p.ExistingID != "" {
@@ -198,8 +198,8 @@ func (p PlanGroupe) Label() string {
 	return fmt.Sprintf("%s  [%s, %d membre(s)]", p.Nom, statut, len(p.Membres))
 }
 
-// ConstruirePlansGroupes construit les plans de groupes (dédupliqués par
-// mailNickname). existingByNickname : mailNickname minuscule → id Entra.
+// ConstruirePlansGroupes builds the group plans (deduplicated by
+// mailNickname). existingByNickname: lowercase mailNickname → Entra id.
 func ConstruirePlansGroupes(specs []SpecGroupe, kind string, existingByNickname map[string]string) []PlanGroupe {
 	existants := map[string]string{}
 	for k, v := range existingByNickname {
@@ -229,20 +229,20 @@ func ConstruirePlansGroupes(specs []SpecGroupe, kind string, existingByNickname 
 	return plans
 }
 
-// ResultatSync décrit l'issue d'une opération de synchronisation.
+// ResultatSync describes the outcome of a synchronization operation.
 type ResultatSync struct {
 	Key    string `json:"key"`
 	Action string `json:"action"` // "created" | "exists" | "updated" | "error"
 	Detail string `json:"detail"`
 }
 
-// OK indique si l'opération a réussi.
+// OK tells whether the operation succeeded.
 func (r ResultatSync) OK() bool { return r.Action != "error" }
 
 // ─── Photos ───────────────────────────────────────────────────────────────
 
-// ConstruireMappingPhotos associe des fichiers photo aux UPN selon les
-// conventions de nommage (identifiant.jpg, prenom_nom.jpg, …).
+// ConstruireMappingPhotos ties photo files to UPNs following the
+// naming conventions (identifiant.jpg, prenom_nom.jpg, …).
 func ConstruireMappingPhotos(dossier string, comptes []CompteAD, domaine string) (map[string]string, error) {
 	fichiers := map[string]string{}
 	for _, ext := range []string{".jpg", ".jpeg", ".png", ".bmp", ".tiff", ".webp"} {
@@ -296,7 +296,7 @@ func ConstruireMappingPhotos(dossier string, comptes []CompteAD, domaine string)
 
 // ─── Client Graph (interface injectable) ──────────────────────────────────
 
-// ClientGraph décrit les opérations Graph utilisées par le module M19.
+// ClientGraph describes the Graph operations used by module M19.
 type ClientGraph interface {
 	Organization() (map[string]any, error)
 	ListUsers() ([]map[string]any, error)
@@ -310,13 +310,13 @@ type ClientGraph interface {
 	UploadUserPhoto(userID string, jpeg []byte) error
 }
 
-// Manager enchaîne les opérations Graph du module M19.
+// Manager chains the Graph operations of module M19.
 type Manager struct {
 	Config graph.Config
 	Client ClientGraph
 }
 
-// NewManager construit un manager ; un client nil utilise un vrai client Graph.
+// NewManager builds a manager; a nil client uses a real Graph client.
 func NewManager(cfg graph.Config, client ClientGraph) *Manager {
 	if client == nil {
 		client = graph.NewClient(cfg)
@@ -324,7 +324,7 @@ func NewManager(cfg graph.Config, client ClientGraph) *Manager {
 	return &Manager{Config: cfg, Client: client}
 }
 
-// TestConnection valide la connexion et retourne le nom du locataire.
+// TestConnection validates the connection and returns the tenant name.
 func (m *Manager) TestConnection() (string, error) {
 	organisation, err := m.Client.Organization()
 	if err != nil {
@@ -339,8 +339,8 @@ func (m *Manager) TestConnection() (string, error) {
 	return "OK", nil
 }
 
-// AvailableLicenses retourne les licences éducation souscrites (partNumber →
-// libellé + skuId).
+// AvailableLicenses returns the education licenses subscribed to (partNumber →
+// label + skuId).
 func (m *Manager) AvailableLicenses() (map[string]map[string]string, error) {
 	skus, err := m.Client.SubscribedSkus()
 	if err != nil {
@@ -355,8 +355,8 @@ func (m *Manager) AvailableLicenses() (map[string]map[string]string, error) {
 	return resultat, nil
 }
 
-// SyncUsers crée les comptes absents d'Entra ID et attribue la licence. Un
-// compte déjà présent est signalé « exists » (jamais modifié).
+// SyncUsers creates the accounts missing from Entra ID and assigns the license.
+// An account already present is reported as "exists" (never modified).
 func (m *Manager) SyncUsers(plans []PlanUtilisateurCloud, licensePart string, onProgress func(PlanUtilisateurCloud)) ([]ResultatSync, error) {
 	skuID := ""
 	if licensePart != "" {
@@ -428,7 +428,7 @@ func (m *Manager) SyncUsers(plans []PlanUtilisateurCloud, licensePart string, on
 	return resultats, nil
 }
 
-// CloudIndexes retourne les index réutilisables pendant un lot :
+// CloudIndexes returns the indexes that can be reused during a batch:
 // (UPN→id, mailNickname→id).
 func (m *Manager) CloudIndexes() (map[string]string, map[string]string, error) {
 	utilisateurs, err := m.Client.ListUsers()
@@ -454,7 +454,7 @@ func (m *Manager) CloudIndexes() (map[string]string, map[string]string, error) {
 	return parUPN, parNickname, nil
 }
 
-// SyncGroups crée les groupes manquants et ajoute leurs membres (UPN → id).
+// SyncGroups creates the missing groups and adds their members (UPN → id).
 func (m *Manager) SyncGroups(plans []PlanGroupe, createTeam bool, usersByUPN, groupsByNickname map[string]string, onProgress func(PlanGroupe)) ([]ResultatSync, error) {
 	if usersByUPN == nil || groupsByNickname == nil {
 		idxUtilisateurs, idxGroupes, err := m.CloudIndexes()
@@ -498,7 +498,7 @@ func (m *Manager) SyncGroups(plans []PlanGroupe, createTeam bool, usersByUPN, gr
 				continue
 			}
 			if err := m.Client.AddGroupMember(groupID, userID); err != nil {
-				// Déjà membre (AAD_DataConsistencyError) : non bloquant.
+				// Already a member (AAD_DataConsistencyError): not blocking.
 				continue
 			}
 			ajoutes++
@@ -528,8 +528,8 @@ func (m *Manager) SyncGroups(plans []PlanGroupe, createTeam bool, usersByUPN, gr
 	return resultats, nil
 }
 
-// SyncPhotos dépose chaque photo (recadrée/compressée comme en AD) comme photo
-// de profil cloud.
+// SyncPhotos uploads each photo (cropped/compressed as in the AD) as the
+// cloud profile photo.
 func (m *Manager) SyncPhotos(mapping map[string]string, usersByUPN map[string]string, onProgress func(string)) ([]ResultatSync, error) {
 	if usersByUPN == nil {
 		idxUtilisateurs, _, err := m.CloudIndexes()
@@ -585,8 +585,8 @@ func (m *Manager) SyncPhotos(mapping map[string]string, usersByUPN map[string]st
 
 // ─── Hybride (PHS / ADFS / PTA) ───────────────────────────────────────────
 
-// HybridChecklist retourne les étapes d'exploitation de l'identité hybride
-// AD ↔ Entra ID (title, détail).
+// HybridChecklist returns the operating steps of the AD ↔ Entra ID
+// hybrid identity (title, detail).
 func HybridChecklist() [][2]string {
 	return [][2]string{
 		{
@@ -628,7 +628,7 @@ func HybridChecklist() [][2]string {
 	}
 }
 
-// HybridChecklistMarkdown génère le rapport Markdown de la check-list hybride.
+// HybridChecklistMarkdown generates the Markdown report of the hybrid checklist.
 func HybridChecklistMarkdown() string {
 	lignes := []string{
 		"# Identité hybride AD ↔ Microsoft Entra ID (M19)",

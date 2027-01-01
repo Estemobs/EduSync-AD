@@ -1,10 +1,10 @@
-// Package mailer envoie des courriels SMTP — mutualisé par les étiquettes
-// (M24) et, à terme, le portail auto-service (M27).
+// Package mailer sends SMTP mails; it is shared by the labels
+// (M24) and, in time, the self-service portal (M27).
 //
-// Le mot de passe SMTP n'est chiffré qu'au stockage (AES-256-GCM,
-// internal/crypto), jamais écrit en clair. Le fichier produit
-// (`label_mail.json`) est **strictement compatible** avec la version Python
-// (src/edusync_ad/core/mailer.py) : clé `password_token`, mêmes noms de champs.
+// The SMTP password is only encrypted in storage (AES-256-GCM,
+// internal/crypto), never written in clear text. The file produced
+// (`label_mail.json`) is **strictly compatible** with the Python version
+// (src/edusync_ad/core/mailer.py): `password_token` key, same field names.
 package mailer
 
 import (
@@ -29,26 +29,26 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/crypto"
 )
 
-// NomFichier est le nom du fichier de configuration SMTP (conservé depuis M24,
-// l'UI des étiquettes l'utilise).
+// NomFichier is the name of the SMTP configuration file (kept since M24,
+// the labels UI uses it).
 const NomFichier = "label_mail.json"
 
-// NomFichierCle est le nom du fichier de clé locale (secret.key).
+// NomFichierCle is the name of the local key file (secret.key).
 const NomFichierCle = "secret.key"
 
-// ErreurMail signale un échec de configuration ou d'envoi SMTP (message déjà
-// en français).
+// ErreurMail reports an SMTP configuration or sending failure (message already
+// in French).
 type ErreurMail struct{ Message string }
 
-// Error implémente error.
+// Error implements error.
 func (e *ErreurMail) Error() string { return e.Message }
 
 func erreurMail(format string, args ...any) error {
 	return &ErreurMail{Message: fmt.Sprintf(format, args...)}
 }
 
-// MailConfig est la configuration SMTP — le mot de passe n'est chiffré qu'au
-// stockage.
+// MailConfig is the SMTP configuration; the password is only encrypted in
+// storage.
 type MailConfig struct {
 	Host     string  `json:"host"`
 	Port     int     `json:"port"`
@@ -61,12 +61,12 @@ type MailConfig struct {
 	Timeout  float64 `json:"timeout"`
 }
 
-// ConfigMailDefaut retourne une configuration vide (port 587, STARTTLS).
+// ConfigMailDefaut returns an empty configuration (port 587, STARTTLS).
 func ConfigMailDefaut() *MailConfig {
 	return &MailConfig{Port: 587, UseTLS: true, FromName: "EduSync AD", Timeout: 20.0}
 }
 
-// Validate vérifie la configuration (messages français, comme Python).
+// Validate checks the configuration (messages in French, like Python).
 func (c *MailConfig) Validate() []string {
 	var erreurs []string
 	if strings.TrimSpace(c.Host) == "" {
@@ -86,8 +86,8 @@ func (c *MailConfig) Validate() []string {
 	return erreurs
 }
 
-// VersDictStocke sérialise la configuration pour le disque (mot de passe
-// chiffré sous la clé « password_token »).
+// VersDictStocke serializes the configuration for the disk (password
+// encrypted under the "password_token" key).
 func (c *MailConfig) VersDictStocke(clePath string) (map[string]any, error) {
 	data := map[string]any{
 		"host":      c.Host,
@@ -113,7 +113,7 @@ func (c *MailConfig) VersDictStocke(clePath string) (map[string]any, error) {
 	return data, nil
 }
 
-// DepuisDictStocke reconstruit la configuration depuis le format Python.
+// DepuisDictStocke rebuilds the configuration from the Python format.
 func DepuisDictStocke(data map[string]any, clePath string) *MailConfig {
 	cfg := ConfigMailDefaut()
 	cfg.Host = chaine(data["host"], "")
@@ -132,13 +132,13 @@ func DepuisDictStocke(data map[string]any, clePath string) *MailConfig {
 		if clair, err := crypto.Decrypt(cle, jeton); err == nil {
 			cfg.Password = clair
 		} else {
-			cfg.Password = "" // clé de chiffrement perdue : à ressaisir
+			cfg.Password = "" // encryption key lost: to be typed again
 		}
 	}
 	return cfg
 }
 
-// CheminConfigParDefaut retourne le chemin par défaut de label_mail.json.
+// CheminConfigParDefaut returns the default path of label_mail.json.
 func CheminConfigParDefaut() string {
 	dir, err := config.ConfigDir()
 	if err != nil || dir == "" {
@@ -147,7 +147,7 @@ func CheminConfigParDefaut() string {
 	return filepath.Join(dir, NomFichier)
 }
 
-// CheminCleParDefaut retourne le chemin par défaut de la clé locale.
+// CheminCleParDefaut returns the default path of the local key.
 func CheminCleParDefaut() string {
 	dir, err := config.ConfigDir()
 	if err != nil || dir == "" {
@@ -163,8 +163,8 @@ func clePour(clePath string) ([]byte, error) {
 	return crypto.LoadOrCreateKey(clePath)
 }
 
-// ChargerConfig lit la configuration SMTP (fichier absent ou illisible →
-// configuration vide : jamais bloquant).
+// ChargerConfig reads the SMTP configuration (missing or unreadable file →
+// empty configuration: never blocking).
 func ChargerConfig(chemin, clePath string) *MailConfig {
 	if chemin == "" {
 		chemin = CheminConfigParDefaut()
@@ -184,8 +184,8 @@ func ChargerConfig(chemin, clePath string) *MailConfig {
 	return DepuisDictStocke(carte, clePath)
 }
 
-// SauvegarderConfig écrit la configuration SMTP après validation (mot de passe
-// chiffré sur disque).
+// SauvegarderConfig writes the SMTP configuration after validation (password
+// encrypted on disk).
 func SauvegarderConfig(cfg *MailConfig, chemin, clePath string) (string, error) {
 	if errs := cfg.Validate(); len(errs) > 0 {
 		return "", erreurMail("Configuration SMTP invalide : %s", strings.Join(errs, "; "))
@@ -212,7 +212,7 @@ func SauvegarderConfig(cfg *MailConfig, chemin, clePath string) (string, error) 
 	return chemin, nil
 }
 
-// Message est un courriel prêt à être transmis.
+// Message is a mail ready to be sent.
 type Message struct {
 	Sujet          string
 	De             string
@@ -222,9 +222,9 @@ type Message struct {
 	PieceJointe    []byte
 }
 
-// ConstruireMessage construit le message (configuration et destinataire
-// contrôlés). Lève une ErreurMail si la configuration est incomplète ou si le
-// destinataire n'est pas une adresse valide.
+// ConstruireMessage builds the message (configuration and recipient
+// checked). Returns an ErreurMail if the configuration is incomplete or if the
+// recipient is not a valid address.
 func ConstruireMessage(cfg *MailConfig, vers, sujet, corps, sujetDefaut string) (*Message, error) {
 	if errs := cfg.Validate(); len(errs) > 0 {
 		return nil, erreurMail("Configuration SMTP invalide : %s", strings.Join(errs, "; "))
@@ -248,7 +248,7 @@ func ConstruireMessage(cfg *MailConfig, vers, sujet, corps, sujetDefaut string) 
 	}, nil
 }
 
-// Octets sérialise le message en RFC 5322 (UTF-8, pièce jointe base64).
+// Octets serializes the message in RFC 5322 (UTF-8, base64 attachment).
 func (m *Message) Octets() ([]byte, error) {
 	var corps bytes.Buffer
 	entetes := textproto.MIMEHeader{}
@@ -282,7 +282,7 @@ func (m *Message) Octets() ([]byte, error) {
 		return nil, err
 	}
 
-	// Corps du message.
+	// Message body.
 	teteCorps := textproto.MIMEHeader{}
 	teteCorps.Set("Content-Type", "text/plain; charset=\"utf-8\"")
 	teteCorps.Set("Content-Transfer-Encoding", "base64")
@@ -295,7 +295,7 @@ func (m *Message) Octets() ([]byte, error) {
 		return nil, err
 	}
 
-	// Pièce jointe.
+	// Attachment.
 	tetePiece := textproto.MIMEHeader{}
 	tetePiece.Set("Content-Type", "application/pdf")
 	tetePiece.Set("Content-Transfer-Encoding", "base64")
@@ -313,13 +313,13 @@ func (m *Message) Octets() ([]byte, error) {
 	return corps.Bytes(), nil
 }
 
-// Envoyeur transporte un message déjà construit jusqu'au serveur SMTP.
-// L'implémentation par défaut utilise net/smtp ; les tests injectent un faux.
+// Envoyeur carries a message already built to the SMTP server.
+// The default implementation uses net/smtp; the tests inject a fake one.
 type Envoyeur interface {
 	Envoyer(cfg *MailConfig, msg *Message) error
 }
 
-// Envoyer transmet un message déjà construit — lève une ErreurMail.
+// Envoyer sends a message already built; returns an ErreurMail on failure.
 func Envoyer(cfg *MailConfig, msg *Message, envoyeur Envoyeur) error {
 	if envoyeur == nil {
 		envoyeur = envoyeurSMTP{}
@@ -334,7 +334,7 @@ func Envoyer(cfg *MailConfig, msg *Message, envoyeur Envoyeur) error {
 	return nil
 }
 
-// EnvoyerMail envoie un courriel sans pièce jointe — lève une ErreurMail.
+// EnvoyerMail sends a mail without an attachment; returns an ErreurMail on failure.
 func EnvoyerMail(cfg *MailConfig, vers, sujet, corps, sujetDefaut string, envoyeur Envoyeur) error {
 	msg, err := ConstruireMessage(cfg, vers, sujet, corps, sujetDefaut)
 	if err != nil {
@@ -343,8 +343,8 @@ func EnvoyerMail(cfg *MailConfig, vers, sujet, corps, sujetDefaut string, envoye
 	return Envoyer(cfg, msg, envoyeur)
 }
 
-// EnvoyerEtiquette envoie l'étiquette PDF d'un destinataire — lève une
-// ErreurMail. Les octets doivent être un PDF.
+// EnvoyerEtiquette sends the PDF label of a recipient; returns an
+// ErreurMail on failure. The bytes must be a PDF.
 func EnvoyerEtiquette(cfg *MailConfig, vers, sujet, corps string, donneesPDF []byte, nomFichier string, envoyeur Envoyeur) error {
 	msg, err := ConstruireMessage(cfg, vers, sujet, corps, "Votre étiquette")
 	if err != nil {
@@ -361,7 +361,7 @@ func EnvoyerEtiquette(cfg *MailConfig, vers, sujet, corps string, donneesPDF []b
 	return Envoyer(cfg, msg, envoyeur)
 }
 
-// EnvoyerEtiquetteFichier lit le PDF depuis le disque puis envoie.
+// EnvoyerEtiquetteFichier reads the PDF from the disk then sends it.
 func EnvoyerEtiquetteFichier(cfg *MailConfig, vers, sujet, corps, cheminPDF, nomFichier string, envoyeur Envoyeur) error {
 	donnees, err := os.ReadFile(cheminPDF)
 	if err != nil {
@@ -373,7 +373,7 @@ func EnvoyerEtiquetteFichier(cfg *MailConfig, vers, sujet, corps, cheminPDF, nom
 	return EnvoyerEtiquette(cfg, vers, sujet, corps, donnees, nomFichier, envoyeur)
 }
 
-// envoyeurSMTP est l'implémentation par défaut (net/smtp).
+// envoyeurSMTP is the default implementation (net/smtp).
 type envoyeurSMTP struct{}
 
 func (envoyeurSMTP) Envoyer(cfg *MailConfig, msg *Message) error {
@@ -443,12 +443,12 @@ func (envoyeurSMTP) Envoyer(cfg *MailConfig, msg *Message) error {
 
 // ─── Utilitaires ─────────────────────────────────────────────────────────
 
-// tlsConfig retourne la configuration TLS utilisée pour SMTP.
+// tlsConfig returns the TLS configuration used for SMTP.
 func tlsConfig(serveur string) *tls.Config {
 	return &tls.Config{ServerName: serveur, MinVersion: tls.VersionTLS12}
 }
 
-// tlsDial ouvre une connexion TLS implicite (SMTP sur SSL, port 465).
+// tlsDial opens an implicit TLS connection (SMTP over SSL, port 465).
 func tlsDial(dialer *net.Dialer, addr, serveur string) (net.Conn, error) {
 	return tls.DialWithDialer(dialer, "tcp", addr, tlsConfig(serveur))
 }
@@ -474,8 +474,8 @@ func encoderEntete(texte string) string {
 	return texte
 }
 
-// encoderBase64Lignes encode en base64 et découpe en lignes de 76 caractères
-// (limite RFC 2045).
+// encoderBase64Lignes encodes to base64 and splits into lines of 76 characters
+// (RFC 2045 limit).
 func encoderBase64Lignes(donnees []byte) string {
 	encode := base64.StdEncoding.EncodeToString(donnees)
 	var b strings.Builder
