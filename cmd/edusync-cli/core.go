@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/csv"
 	"errors"
 	"flag"
 	"fmt"
@@ -11,6 +10,7 @@ import (
 
 	"github.com/estemobs/EduSync-AD/internal/ad"
 	"github.com/estemobs/EduSync-AD/internal/config"
+	"github.com/estemobs/EduSync-AD/internal/csvfile"
 	"github.com/estemobs/EduSync-AD/internal/models"
 )
 
@@ -113,12 +113,7 @@ func cmdUsersImportSimulate(args []string, stdout io.Writer) error {
 	}
 	defer f.Close()
 
-	reader := csv.NewReader(f)
-	reader.Comma = ';'
-	reader.FieldsPerRecord = -1
-	reader.LazyQuotes = true
-
-	records, err := reader.ReadAll()
+	records, err := csvfile.Read(f)
 	if err != nil {
 		return &codeSortie{code: 1, err: fmt.Errorf("lecture du CSV: %w", err)}
 	}
@@ -127,10 +122,7 @@ func cmdUsersImportSimulate(args []string, stdout io.Writer) error {
 	}
 
 	header := records[0]
-	indices := make(map[string]int)
-	for i, h := range header {
-		indices[strings.TrimSpace(strings.ToLower(h))] = i
-	}
+	indices := csvfile.Indexes(header)
 	get := func(row []string, key string) string {
 		if idx, ok := indices[key]; ok && idx < len(row) {
 			return strings.TrimSpace(row[idx])
@@ -339,12 +331,7 @@ func cmdMigrationPlan(args []string, stdout io.Writer) error {
 	}
 	defer f.Close()
 
-	reader := csv.NewReader(f)
-	reader.Comma = ';'
-	reader.FieldsPerRecord = -1
-	reader.LazyQuotes = true
-
-	records, err := reader.ReadAll()
+	records, err := csvfile.Read(f)
 	if err != nil {
 		return &codeSortie{code: 1, err: fmt.Errorf("lecture du CSV: %w", err)}
 	}
@@ -353,10 +340,7 @@ func cmdMigrationPlan(args []string, stdout io.Writer) error {
 	}
 
 	header := records[0]
-	indices := make(map[string]int)
-	for i, h := range header {
-		indices[strings.TrimSpace(strings.ToLower(h))] = i
-	}
+	indices := csvfile.Indexes(header)
 	get := func(row []string, key string) string {
 		if idx, ok := indices[key]; ok && idx < len(row) {
 			return strings.TrimSpace(row[idx])

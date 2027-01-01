@@ -24,8 +24,12 @@
       </div>
       <div>
         <label for="audit_type" class="block text-sm font-medium">{{tr .Langue "audit.type_action"}}</label>
-        <input id="audit_type" name="type_action" type="text"
+        <input id="audit_type" name="type_action" type="text" list="audit_types" autocomplete="off"
                class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800">
+        <datalist id="audit_types">
+          {{range actionTypes}}<option value="{{.}}">{{actionLabel $.Langue .}}</option>
+          {{end}}
+        </datalist>
       </div>
       <div>
         <label for="audit_resultat" class="block text-sm font-medium">{{tr .Langue "audit.resultat"}}</label>
