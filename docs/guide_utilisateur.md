@@ -375,6 +375,10 @@ It suggests giving the certificate of your authority, entering the name of the
 controller instead of its IP address, or unticking the verification on a trusted
 network.
 
+If the message says instead that the controller **refused the encrypted connection**,
+the controller has no usable LDAPS certificate at all: unticking the verification does
+not help, install a certificate as described below.
+
 Two solutions: fix LDAPS properly (recommended), or bypass the verification (quick
 help / test lab only).
 

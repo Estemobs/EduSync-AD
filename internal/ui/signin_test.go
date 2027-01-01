@@ -130,6 +130,24 @@ func TestCertificateErrorIsNotAnOfflineController(t *testing.T) {
 	}
 }
 
+// A controller without a certificate answers StartTLS with "unavailable": the
+// advice about verifying the certificate would mislead.
+func TestControllerWithoutCertificateHasItsOwnMessage(t *testing.T) {
+	noCert := fmt.Errorf("ad: StartTLS on dc:389: %w", ldap.NewError(ldap.LDAPResultUnavailable, errors.New("unavailable")))
+	if got, want := formaterErreurConnexion(noCert, "en"), Tr("en", "erreur.connexion_ad_tls", noCert.Error()); got != want {
+		t.Errorf("no certificate: %s", got)
+	}
+	// The text holds "tls" too: a network failure during StartTLS stays one.
+	cut := fmt.Errorf("ad: StartTLS on dc:389: %w", ldap.NewError(ldap.ErrorNetwork, errors.New("read: connection reset by peer")))
+	if got, want := formaterErreurConnexion(cut, "en"), Tr("en", "erreur.connexion_ad_reseau"); got != want {
+		t.Errorf("connection cut: %s", got)
+	}
+	refused := errors.New("tls: failed to verify certificate: x509: unknown authority")
+	if got, want := formaterErreurConnexion(refused, "en"), Tr("en", "erreur.connexion_ad_certificat", refused.Error()); got != want {
+		t.Errorf("unverified certificate: %s", got)
+	}
+}
+
 func TestSignInVerifiesTheCertificateByDefault(t *testing.T) {
 	for query, skip := range map[string]bool{"": false, "verify_cert=0&verify_cert=1": false, "verify_cert=0": true} {
 		r := httptest.NewRequest("POST", "/login", strings.NewReader(query))

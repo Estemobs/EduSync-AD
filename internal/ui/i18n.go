@@ -336,6 +336,7 @@ var messages = map[string]map[string]string{
 		"erreur.connexion_ad_bind":          "Identifiants invalides ou compte verrouillé",
 		"erreur.connexion_ad_reseau":        "Serveur inaccessible (vérifiez l'adresse et le pare-feu)",
 		"erreur.connexion_ad_certificat":    "Le certificat du contrôleur n'a pas pu être vérifié. Indiquez le certificat de votre autorité, saisissez le nom du contrôleur plutôt que son adresse IP, ou décochez la vérification sur un réseau de confiance. Détail : %s",
+		"erreur.connexion_ad_tls":           "Le contrôleur a refusé la connexion chiffrée : il n'a sans doute pas de certificat LDAPS utilisable. Installez-en un sur le contrôleur (voir le guide, chapitre 11). Détail : %s",
 		"erreur.certificat_ca":              "Certificat d'autorité illisible : %s",
 		"avertissement.ldap_fallback":       "⚠️ LDAPS (port 636) indisponible : connexion par le port 389, chiffrée par StartTLS.",
 		"avertissement.ldap_fallback_titre": "Avertissement de sécurité",
@@ -1015,6 +1016,13 @@ var messages = map[string]map[string]string{
 		"departs.simuler":               "Simuler",
 		"departs.executer":              "Exécuter",
 		"departs.simulate_titre":        "Simulation de départ",
+		"departs.resultat":              "Résultat",
+		"departs.resultat_identifiant":  "Identifiant :",
+		"departs.resultat_nom":          "Nom :",
+		"departs.resultat_mode":         "Mode :",
+		"departs.resultat_delai":        "Délai avant suppression (jours) :",
+		"departs.resultat_statut":       "Statut :",
+		"departs.resultat_detail":       "Détail :",
 
 		// Global settings (M8)
 		"parametres.titre":                  "Paramètres globaux",
@@ -1472,6 +1480,7 @@ var messages = map[string]map[string]string{
 		"erreur.connexion_ad_bind":          "Invalid credentials or account locked",
 		"erreur.connexion_ad_reseau":        "Server unreachable (check address and firewall)",
 		"erreur.connexion_ad_certificat":    "The controller certificate could not be verified. Give the certificate of your authority, enter the name of the controller instead of its IP address, or untick the verification on a trusted network. Detail: %s",
+		"erreur.connexion_ad_tls":           "The controller refused the encrypted connection: it probably has no usable LDAPS certificate. Install one on the controller (see chapter 11 of the guide). Detail: %s",
 		"erreur.certificat_ca":              "Certificate of the authority cannot be read: %s",
 		"avertissement.ldap_fallback":       "⚠️ LDAPS (port 636) unavailable: connected on port 389, encrypted with StartTLS.",
 		"avertissement.ldap_fallback_titre": "Security Warning",
@@ -2152,6 +2161,13 @@ var messages = map[string]map[string]string{
 		"departs.simuler":               "Simulate",
 		"departs.executer":              "Execute",
 		"departs.simulate_titre":        "Departure simulation",
+		"departs.resultat":              "Result",
+		"departs.resultat_identifiant":  "Identifier:",
+		"departs.resultat_nom":          "Name:",
+		"departs.resultat_mode":         "Mode:",
+		"departs.resultat_delai":        "Delay before deletion (days):",
+		"departs.resultat_statut":       "Status:",
+		"departs.resultat_detail":       "Detail:",
 
 		// Global settings (M8)
 		"parametres.titre":                  "Global settings",

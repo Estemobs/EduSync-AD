@@ -364,3 +364,11 @@ func TestSelectionArtefactUtiliseRuntimeGOOSParDefaut(t *testing.T) {
 		t.Errorf("download_url = %q, expected linux.tar.gz on %s", dl, runtime.GOOS)
 	}
 }
+
+func TestWindowsScriptDoesNotContainTheFolder(t *testing.T) {
+	want := "@echo off\r\nping -n 3 127.0.0.1 > nul\r\n" +
+		"\"%~dp0EduSyncAD-Setup.exe\" /VERYSILENT /NORESTART /SUPPRESSMSGBOXES\r\nrmdir /S /Q \"%~dp0.\"\r\n"
+	if got := windowsScript("EduSyncAD-Setup.exe"); got != want {
+		t.Errorf("script %q", got)
+	}
+}

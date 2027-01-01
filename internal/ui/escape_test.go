@@ -31,3 +31,18 @@ func TestResultFragmentsAreEscaped(t *testing.T) {
 		t.Errorf("markup not escaped: %s", body)
 	}
 }
+
+func TestDepartureResultIsTranslated(t *testing.T) {
+	for langue, want := range map[string][]string{
+		"fr": {"Archivage + suppression programmée", "Succès", "Identifiant :"},
+		"en": {"Archive + planned deletion", "Success", "Identifier:"},
+	} {
+		w := httptest.NewRecorder()
+		(&Server{}).rendreDepartResultat(w, langue, &ad.DepartResult{SAMAccountName: "jdoe", Mode: "differe", Statut: "succes", DelaiJours: 30})
+		for _, text := range want {
+			if !strings.Contains(w.Body.String(), text) {
+				t.Errorf("%s: %q missing in %s", langue, text, w.Body.String())
+			}
+		}
+	}
+}

@@ -1050,12 +1050,15 @@ func formaterErreurConnexion(err error, langue string) string {
 	msgLower := strings.ToLower(msg)
 
 	switch {
-	case strings.Contains(msgLower, "certificate") || strings.Contains(msgLower, "certificat") || strings.Contains(msgLower, "tls") || strings.Contains(msgLower, "x509"):
+	case certificateError(err) || strings.Contains(msgLower, "certificat") || strings.Contains(msgLower, "x509"):
 		return Tr(langue, "erreur.connexion_ad_certificat", msg)
 	case strings.Contains(msgLower, "invalid credentials") || strings.Contains(msgLower, "invalid dn") || strings.Contains(msgLower, "wrong password") || strings.Contains(msgLower, "account locked") || strings.Contains(msgLower, "logon failure") || strings.Contains(msgLower, "identifiant") || strings.Contains(msgLower, "verrouill"):
 		return Tr(langue, "erreur.connexion_ad_bind")
 	case strings.Contains(msgLower, "connection refused") || strings.Contains(msgLower, "timeout") || strings.Contains(msgLower, "no route") || strings.Contains(msgLower, "unreachable") || strings.Contains(msgLower, "refus") || strings.Contains(msgLower, "inaccessible") || strings.Contains(msgLower, "network"):
 		return Tr(langue, "erreur.connexion_ad_reseau")
+	case strings.Contains(msgLower, "tls"):
+		// A controller without a certificate refuses StartTLS: nothing to verify.
+		return Tr(langue, "erreur.connexion_ad_tls", msg)
 	default:
 		return Tr(langue, "erreur.connexion_ad") + ": " + msg
 	}
@@ -2639,16 +2642,19 @@ func (s *Server) rendreDepartResultat(w http.ResponseWriter, langue string, resu
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	var b strings.Builder
 	b.WriteString(`<div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">`)
-	b.WriteString(`<h2 class="text-lg font-semibold">Deactivation / Reactivation</h2>`)
-	b.WriteString(`<div class="mt-2 space-y-2">`)
-	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>Identifier:</strong> %s</p>`, html.EscapeString(result.SAMAccountName)))
-	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>Name:</strong> %s</p>`, html.EscapeString(result.DisplayName)))
-	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>Mode:</strong> %s</p>`, html.EscapeString(string(result.Mode))))
-	if result.DelaiJours > 0 {
-		b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>Delay before purge:</strong> %d days</p>`, result.DelaiJours))
+	line := func(class, key, value string) {
+		fmt.Fprintf(&b, `<p class="text-sm%s"><strong>%s</strong> %s</p>`, class, html.EscapeString(Tr(langue, key)), html.EscapeString(value))
 	}
-	b.WriteString(fmt.Sprintf(`<p class="text-sm font-medium"><strong>Status:</strong> %s</p>`, html.EscapeString(result.Statut)))
-	b.WriteString(fmt.Sprintf(`<p class="text-sm text-slate-500"><strong>Detail:</strong> %s</p>`, html.EscapeString(result.Detail)))
+	fmt.Fprintf(&b, `<h2 class="text-lg font-semibold">%s</h2>`, html.EscapeString(Tr(langue, "departs.resultat")))
+	b.WriteString(`<div class="mt-2 space-y-2">`)
+	line("", "departs.resultat_identifiant", result.SAMAccountName)
+	line("", "departs.resultat_nom", result.DisplayName)
+	line("", "departs.resultat_mode", Tr(langue, "departs.mode_"+string(result.Mode)))
+	if result.DelaiJours > 0 {
+		line("", "departs.resultat_delai", strconv.Itoa(result.DelaiJours))
+	}
+	line(" font-medium", "departs.resultat_statut", Tr(langue, "statut."+result.Statut))
+	line(" text-slate-500", "departs.resultat_detail", result.Detail)
 	b.WriteString(`</div></div>`)
 	w.Write([]byte(b.String()))
 }

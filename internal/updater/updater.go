@@ -302,15 +302,26 @@ func finaliserInstallation(updateDir, pkg string) error {
 
 func finaliserWindows(updateDir, installeur string) error {
 	bat := filepath.Join(updateDir, "run_installer.bat")
-	contenu := fmt.Sprintf(
-		"@echo off\ntimeout /t 2 /nobreak > nul\n\"%s\" /VERYSILENT /NORESTART /SUPPRESSMSGBOXES\nrmdir /S /Q \"%s\"\n",
-		installeur, updateDir,
-	)
-	if err := os.WriteFile(bat, []byte(contenu), 0o600); err != nil {
+	if err := os.WriteFile(bat, []byte(windowsScript(filepath.Base(installeur))), 0o600); err != nil {
 		return err
 	}
 	cmd := exec.Command("cmd.exe", "/c", bat)
+	hideConsole(cmd)
 	return cmd.Start()
+}
+
+// windowsScript waits for the page to show the message, installs, then deletes
+// its own folder. cmd.exe does not read the script as UTF-8: it must not
+// contain the folder, which holds the Windows user name (C:\Users\Élodie).
+// The wait uses ping because timeout refuses to run without a keyboard.
+func windowsScript(installer string) string {
+	return strings.Join([]string{
+		"@echo off",
+		"ping -n 3 127.0.0.1 > nul",
+		`"%~dp0` + installer + `" /VERYSILENT /NORESTART /SUPPRESSMSGBOXES`,
+		`rmdir /S /Q "%~dp0."`,
+		"",
+	}, "\r\n")
 }
 
 // linuxBinary is the name of the application inside the release tarball.
