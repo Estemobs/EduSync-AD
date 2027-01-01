@@ -1455,6 +1455,8 @@ func (s *Server) simulerCreationUsers(sess *session, pool *ad.Pool, rows []impor
 		existingIdents = s.getExistingSAMAccountNames(sess, pool)
 	}
 
+	exists := dnExists(context.Background(), pool)
+	findGroup := findClassGroup(context.Background(), pool, config.DomaineToBaseDN(sess.Domaine))
 	for _, row := range rows {
 		gu := models.GeneratedUser{
 			Source: models.RawUserRow{
@@ -1514,14 +1516,14 @@ func (s *Server) simulerCreationUsers(sess *session, pool *ad.Pool, rows []impor
 		// Target OU
 		gu.OUCible = normaliserOU(row.OU, config.DomaineToBaseDN(sess.Domaine))
 		if gu.OUCible == "" && row.Classe != "" {
-			gu.OUCible = config.BuildUserDN(config.SanitizeDNPart(row.Classe), "OU=Eleves,"+config.DomaineToBaseDN(sess.Domaine))
+			gu.OUCible = classOU(row.Classe, cfg.OUParenteClasses, config.DomaineToBaseDN(sess.Domaine))
 		} else if gu.OUCible == "" {
 			gu.OUCible = "OU=Eleves," + config.DomaineToBaseDN(sess.Domaine)
 		}
 
 		// Groupe classe auto
 		if cfg.GroupesClasseAuto && row.Classe != "" {
-			gu.Groupe = "CN=" + config.SanitizeDNPart(row.Classe) + ",OU=Groupes," + config.DomaineToBaseDN(sess.Domaine)
+			gu.Groupe = classGroupDN(row.Classe, gu.OUCible, config.DomaineToBaseDN(sess.Domaine), exists, findGroup)
 		}
 
 		simulated = append(simulated, gu)
@@ -1634,6 +1636,23 @@ func (s *Server) usersExecute(w http.ResponseWriter, r *http.Request, sess *sess
 	var resultLines []MigrationExecLine
 	groupesVus := make(map[string]bool)
 	crees, echecs := 0, 0
+	failed := func(gu models.GeneratedUser, detail string) {
+		resultLines = append(resultLines, MigrationExecLine{
+			Prenom: gu.Source.Prenom, Nom: gu.Source.Nom, Identifiant: gu.Identifiant,
+			Statut: "echec", Detail: detail,
+		})
+		echecs++
+	}
+	record := func(gu models.GeneratedUser, result, detail string) {
+		if s.journal == nil {
+			return
+		}
+		entree := nouvelleEntree("creation_utilisateur", gu.Identifiant, result,
+			fmt.Sprintf("First name: %s, Last name: %s. %s", gu.Source.Prenom, gu.Source.Nom, detail))
+		entree.Utilisateur = sess.Utilisateur
+		entree.Domaine = sess.Domaine
+		_ = s.journal.Record(entree)
+	}
 
 	for i, gu := range sessionData.DerniereSimulation {
 		// Check for a cancellation before each row (A12).
@@ -1647,16 +1666,13 @@ func (s *Server) usersExecute(w http.ResponseWriter, r *http.Request, sess *sess
 
 		if gu.Erreur != "" {
 			// Row in error, do not try to create it
-			resultLines = append(resultLines, MigrationExecLine{
-				Prenom: gu.Source.Prenom, Nom: gu.Source.Nom, Identifiant: gu.Identifiant,
-				Statut: "echec", Detail: gu.Erreur,
-			})
-			echecs++
+			failed(gu, gu.Erreur)
 			continue
 		}
 		if !sel[i] {
 			continue
 		}
+		gu = applyRowEdits(r.Form, i, gu)
 
 		// Build the creation parameters
 		params := ad.UserCreateParams{
@@ -1676,11 +1692,8 @@ func (s *Server) usersExecute(w http.ResponseWriter, r *http.Request, sess *sess
 			// Class groups are created on first use (groupes_classe_auto):
 			// a missing one would otherwise make the account creation fail.
 			if err := assurerGroupe(opCtx, pool, gu.Groupe, groupesVus); err != nil {
-				resultLines = append(resultLines, MigrationExecLine{
-					Prenom: gu.Source.Prenom, Nom: gu.Source.Nom, Identifiant: gu.Identifiant,
-					Statut: "echec", Detail: err.Error(),
-				})
-				echecs++
+				failed(gu, err.Error())
+				record(gu, "echec", err.Error())
 				continue
 			}
 			params.Groups = []string{gu.Groupe}
@@ -1689,32 +1702,32 @@ func (s *Server) usersExecute(w http.ResponseWriter, r *http.Request, sess *sess
 		// AD simulation (final check)
 		simResult, err := pool.UserCreateSimulate(opCtx, params)
 		if err != nil || !simResult.WouldSucceed {
-			resultLines = append(resultLines, MigrationExecLine{
-				Prenom: gu.Source.Prenom, Nom: gu.Source.Nom, Identifiant: gu.Identifiant,
-				Statut: "echec", Detail: simResult.Error,
-			})
-			echecs++
+			detail := ""
+			if err != nil {
+				detail = err.Error()
+			} else {
+				detail = simResult.Error
+			}
+			failed(gu, detail)
+			record(gu, "echec", detail)
 			continue
 		}
 
 		// Real execution
 		createdUser, err := pool.UserCreate(opCtx, params)
 		if err != nil {
-			resultLines = append(resultLines, MigrationExecLine{
-				Prenom: gu.Source.Prenom, Nom: gu.Source.Nom, Identifiant: gu.Identifiant,
-				Statut: "echec", Detail: err.Error(),
-			})
-			echecs++
+			failed(gu, err.Error())
+			record(gu, "echec", err.Error())
 			continue
-		}
-
-		// Force a password change if requested
-		if forcerMdp {
-			_ = pool.UserResetPassword(opCtx, createdUser.DN, gu.MotDePasse)
 		}
 
 		// Profile and home folder of the OU: a failure does not undo the account.
 		detail := "Created in " + gu.OUCible
+		if forcerMdp {
+			if err := pool.PasswordExpire(opCtx, createdUser.DN); err != nil {
+				detail += " ; password change at first sign-in not set: " + err.Error()
+			}
+		}
 		applied, err := grouptemplates.ApplyToAccount(opCtx, pool, s.dossierConfig(), createdUser.DN, gu.Identifiant)
 		for _, item := range applied {
 			detail += " ; " + item
@@ -1723,14 +1736,7 @@ func (s *Server) usersExecute(w http.ResponseWriter, r *http.Request, sess *sess
 			detail += " ; " + strings.ReplaceAll(err.Error(), "\n", " ; ")
 		}
 
-		// Journaliser
-		if s.journal != nil {
-			entree := nouvelleEntree("creation_utilisateur", gu.Identifiant, "succes",
-				fmt.Sprintf("First name: %s, Last name: %s. %s", gu.Source.Prenom, gu.Source.Nom, detail))
-			entree.Utilisateur = sess.Utilisateur
-			entree.Domaine = sess.Domaine
-			_ = s.journal.Record(entree)
-		}
+		record(gu, "succes", detail)
 
 		resultLines = append(resultLines, MigrationExecLine{
 			Prenom: gu.Source.Prenom, Nom: gu.Source.Nom, Identifiant: gu.Identifiant,

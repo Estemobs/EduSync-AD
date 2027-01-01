@@ -51,30 +51,28 @@
             <td class="px-4 py-2">{{$u.Prenom}}</td>
             <td class="px-4 py-2">{{$u.Nom}}</td>
             <td class="px-4 py-2">
-              <input type="hidden" name="lignes[{{$idx}}].prenom" value="{{$u.Prenom}}">
-              <input type="hidden" name="lignes[{{$idx}}].nom" value="{{$u.Nom}}">
-              <input type="text" name="lignes[{{$idx}}].identifiant" value="{{$u.Identifiant}}"
+              <input type="text" form="execute-form" name="lignes[{{$idx}}].identifiant" value="{{$u.Identifiant}}"
                      class="w-full rounded border border-slate-300 px-2 py-1 text-sm font-mono dark:border-slate-700"
                      {{if $u.Erreur}}disabled{{end}}>
               {{if $u.DoublonResolu}}<span class="text-xs text-amber-600">{{tr $.Langue "users.doublon"}}</span>{{end}}
             </td>
             <td class="px-4 py-2">
-              <input type="text" name="lignes[{{$idx}}].mail" value="{{$u.Mail}}"
+              <input type="text" form="execute-form" name="lignes[{{$idx}}].mail" value="{{$u.Mail}}"
                      class="w-full rounded border border-slate-300 px-2 py-1 text-sm dark:border-slate-700"
                      {{if $u.Erreur}}disabled{{end}}>
             </td>
             <td class="px-4 py-2">
-              <input type="text" name="lignes[{{$idx}}].mdp" value="{{$u.MotDePasse}}"
+              <input type="text" form="execute-form" name="lignes[{{$idx}}].mdp" value="{{$u.MotDePasse}}"
                      class="w-full rounded border border-slate-300 px-2 py-1 text-sm font-mono dark:border-slate-700"
                      {{if $u.Erreur}}disabled{{end}}>
             </td>
             <td class="px-4 py-2">
-              <input type="text" name="lignes[{{$idx}}].ou" value="{{$u.OUCible}}"
+              <input type="text" form="execute-form" name="lignes[{{$idx}}].ou" value="{{$u.OUCible}}"
                      class="w-full rounded border border-slate-300 px-2 py-1 text-sm dark:border-slate-700"
                      {{if $u.Erreur}}disabled{{end}}>
             </td>
             <td class="px-4 py-2">
-              <input type="text" name="lignes[{{$idx}}].groupe" value="{{$u.Groupe}}"
+              <input type="text" form="execute-form" name="lignes[{{$idx}}].groupe" value="{{$u.Groupe}}"
                      class="w-full rounded border border-slate-300 px-2 py-1 text-sm dark:border-slate-700"
                      {{if $u.Erreur}}disabled{{end}}>
             </td>
