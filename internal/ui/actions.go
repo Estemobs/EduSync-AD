@@ -7,7 +7,7 @@ var actionTypes = []string{
 	"connexion", "deconnexion", "refus_rbac",
 	"creation_utilisateur", "reinitialisation_mdp", "migration", "depart",
 	"profil_utilisateur", "home_dir", "logon_hours", "script_logon", "photo",
-	"class_spaces_config", "class_spaces_creation_script", "class_spaces_sync_script",
+	"class_spaces_config", "class_spaces_creation_script", "class_spaces_marquer_sync", "class_spaces_sync_script",
 	"export_csv", "export_etiquettes", "export_trombinoscope",
 	"adv_io_import", "ad_cache_sync",
 	"portail_code", "portail_consultation", "portail_reinitialisation", "portail_demande_compte",
