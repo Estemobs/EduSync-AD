@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"html"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"regexp"
 	"slices"
@@ -28,12 +29,35 @@ func TestEditChanges(t *testing.T) {
 	}
 }
 
+// A text field sends the value without its line breaks and outer spaces.
+func TestEditChangesIgnoresWhatTheFieldDrops(t *testing.T) {
+	u := &ad.User{Description: " line 1\r\nline 2 "}
+	if got := editChanges(u, url.Values{"description": {" line 1line 2 "}}); len(got) != 0 {
+		t.Errorf("untouched description changed: %+v", got)
+	}
+}
+
 func TestGroupChangesIgnoreUnlistedGroups(t *testing.T) {
 	groups := []explorerGroup{{"CN=A,DC=x", "A", true}, {"CN=B,DC=x", "B", false}, {"CN=C,DC=x", "C", true}}
 	got := groupChanges(groups, []string{"cn=a,dc=x", "CN=B,DC=x", "CN=Domain Admins,CN=Users,DC=x"})
 	if len(got) != 2 || got[0].Label != "explorer.group_add" || got[0].target != "CN=B,DC=x" ||
 		got[1].Label != "explorer.group_remove" || got[1].target != "CN=C,DC=x" {
 		t.Errorf("unexpected changes: %+v", got)
+	}
+}
+
+// When only some groups could be changed, the operator sees which ones.
+func TestExplorerShowsTheResultOfEachGroup(t *testing.T) {
+	s, _ := nouveauServeur(t)
+	w := httptest.NewRecorder()
+	s.rendreFragment(w, http.StatusOK, "explorer_action.html", PageData{Langue: "en", ExplorerAction: &explorerActionView{
+		Kind: "groups", Step: "done", Failed: true, User: &ad.User{SAMAccountName: "lea"},
+		Changes: []explorerChange{{Label: "explorer.group_add", After: "Chess"}, {Label: "explorer.group_add", After: "Staff", Failed: true}},
+	}})
+	body := w.Body.String()
+	chess, staff := strings.Index(body, "Chess"), strings.Index(body, "Staff")
+	if chess < 0 || staff < chess || !strings.Contains(body[chess:staff], "Success") || !strings.Contains(body[staff:], "Failure") {
+		t.Errorf("result of each group missing: %s", body)
 	}
 }
 
@@ -55,8 +79,11 @@ func TestExplorerRefusedActions(t *testing.T) {
 			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
 		}
 	}
-	if !isOperator("lea@x.local", "LEA") || isOperator("lea", "leo") {
-		t.Error("isOperator does not compare the user name alone")
+	lea := &ad.User{SAMAccountName: "LEA", UserPrincipalName: "lea.martin@x.fr"}
+	for operator, want := range map[string]bool{"lea@x.local": true, "Lea.Martin@x.fr": true, "lea.martin": true, "leo": false, "lea.martin@other.fr": false} {
+		if isOperator(operator, lea) != want {
+			t.Errorf("isOperator(%q) is not %v", operator, want)
+		}
 	}
 }
 

@@ -1,5 +1,5 @@
 {{define "explorer_action"}}
-{{$l := .Langue}}{{$fallback := .LDAPFallback}}
+{{$l := .Langue}}{{$done := false}}{{with .ExplorerAction}}{{$done = eq .Step "done"}}{{end}}{{$fallback := .LDAPFallback}}
 {{with .ExplorerAction}}
 <div class="p-6 space-y-4">
   <div class="flex items-start justify-between">
@@ -81,12 +81,12 @@
   <p class="text-sm font-medium text-emerald-600" data-action-done>{{tr $l "explorer.done"}}</p>
   {{end}}
 
-  {{if not (and (eq .Step "done") .Failed)}}
+  {{if or (eq .Kind "groups") (not (and (eq .Step "done") .Failed))}}
   <dl class="space-y-1">
     {{range .Changes}}
     <div>
       <dt class="text-sm text-slate-500">{{tr $l .Label}}</dt>
-      <dd class="text-sm break-all">{{if .Before}}<span class="text-slate-500">{{.Before}}</span>{{end}}{{if and .Before .After}} → {{end}}{{if .After}}<span class="font-medium">{{.After}}</span>{{else if ne $.ExplorerAction.Kind "delete"}}{{if ne .Label "explorer.group_remove"}} → <em>{{tr $l "explorer.empty_value"}}</em>{{end}}{{end}}</dd>
+      <dd class="text-sm break-all">{{if .Before}}<span class="text-slate-500">{{.Before}}</span>{{end}}{{if and .Before .After}} → {{end}}{{if .After}}<span class="font-medium">{{.After}}</span>{{else if ne $.ExplorerAction.Kind "delete"}}{{if ne .Label "explorer.group_remove"}} → <em>{{tr $l "explorer.empty_value"}}</em>{{end}}{{end}}{{if and $done (eq $.ExplorerAction.Kind "groups")}} — {{if .Failed}}<span class="text-red-600 dark:text-red-400">{{tr $l "statut.echec"}}</span>{{else}}<span class="text-emerald-600">{{tr $l "statut.succes"}}</span>{{end}}{{end}}</dd>
     </div>
     {{end}}
     {{if .Force}}<p class="text-sm">{{tr $l "explorer.force_change"}}</p>{{end}}

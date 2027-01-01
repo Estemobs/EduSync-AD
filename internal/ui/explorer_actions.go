@@ -33,6 +33,7 @@ type explorerChange struct {
 	Before string
 	After  string
 	target string // LDAP attribute or group DN
+	Failed bool   // the write was refused
 }
 
 // explorerField is an editable attribute of the "edit" form.
@@ -81,14 +82,22 @@ func editableFields(u *ad.User) []explorerField {
 	}
 }
 
-// isOperator tells whether sam is the signed-in account, which may be written
-// "user", "DOMAIN\user" or "user@domain".
-func isOperator(operator, sam string) bool {
+// isOperator tells whether u is the signed-in account, which may be written
+// "user", "DOMAIN\user" or "user@domain". The name before the @ may differ from
+// the username.
+func isOperator(operator string, u *ad.User) bool {
+	upn := u.UserPrincipalName
+	if !strings.Contains(operator, "@") { // signed in as user@domain all the same
+		upn, _, _ = strings.Cut(upn, "@")
+	}
+	if upn != "" && strings.EqualFold(operator, upn) {
+		return true
+	}
 	if _, after, ok := strings.Cut(operator, `\`); ok {
 		operator = after
 	}
 	operator, _, _ = strings.Cut(operator, "@")
-	return strings.EqualFold(operator, sam)
+	return strings.EqualFold(operator, u.SAMAccountName)
 }
 
 // explorerActionsFor lists the actions the operator may run on the account.
@@ -118,7 +127,7 @@ func refusedKind(sess *session, u *ad.User, kind string) string {
 		return "explorer.err_critical"
 	case kind == "enable" && u.Enabled, kind == "disable" && !u.Enabled:
 		return "explorer.err_no_change"
-	case (kind == "disable" || kind == "delete") && isOperator(sess.Utilisateur, u.SAMAccountName):
+	case (kind == "disable" || kind == "delete") && isOperator(sess.Utilisateur, u):
 		return "explorer.err_self"
 	}
 	return ""
@@ -221,13 +230,16 @@ func containsDN(list []string, dn string) bool {
 	return slices.ContainsFunc(list, func(s string) bool { return strings.EqualFold(s, dn) })
 }
 
+var lineBreaks = strings.NewReplacer("\r", "", "\n", "")
+
 // editChanges compares the form with the account. A field missing from the
-// form is left alone; an empty one clears the attribute.
+// form is left alone; an empty one clears the attribute. A text field drops the
+// line breaks: alone, that is not a change.
 func editChanges(u *ad.User, form url.Values) []explorerChange {
 	var changes []explorerChange
 	for _, f := range editableFields(u) {
-		if value := strings.TrimSpace(form.Get(f.Attr)); form.Has(f.Attr) && value != f.Value {
-			changes = append(changes, explorerChange{f.Label, f.Value, value, f.Attr})
+		if value := strings.TrimSpace(form.Get(f.Attr)); form.Has(f.Attr) && value != strings.TrimSpace(lineBreaks.Replace(f.Value)) {
+			changes = append(changes, explorerChange{Label: f.Label, Before: f.Value, After: value, target: f.Attr})
 		}
 	}
 	return changes
@@ -240,9 +252,9 @@ func groupChanges(groups []explorerGroup, ticked []string) []explorerChange {
 	for _, g := range groups {
 		switch want := containsDN(ticked, g.DN); {
 		case want && !g.Member:
-			changes = append(changes, explorerChange{"explorer.group_add", "", g.Name, g.DN})
+			changes = append(changes, explorerChange{Label: "explorer.group_add", After: g.Name, target: g.DN})
 		case !want && g.Member:
-			changes = append(changes, explorerChange{"explorer.group_remove", g.Name, "", g.DN})
+			changes = append(changes, explorerChange{Label: "explorer.group_remove", Before: g.Name, target: g.DN})
 		}
 	}
 	return changes
@@ -273,7 +285,7 @@ func (s *Server) planExplorerAction(ctx context.Context, langue string, sess *se
 		if _, err := pool.UserGet(ctx, movedDN(u, target.DN)); err == nil {
 			return nil, errors.New(Tr(langue, "explorer.err_name_taken"))
 		}
-		plan.changes = []explorerChange{{"explorer.ou", u.OU, target.DN, target.DN}}
+		plan.changes = []explorerChange{{Label: "explorer.ou", Before: u.OU, After: target.DN, target: target.DN}}
 	case "password":
 		policy := s.explorerPolicy(form)
 		if plan.password = password; plan.password == "" {
@@ -287,7 +299,7 @@ func (s *Server) planExplorerAction(ctx context.Context, langue string, sess *se
 		if err := policy.Validate(plan.password, u.SAMAccountName, u.GivenName, u.SN); err != nil {
 			return nil, err
 		}
-		plan.changes = []explorerChange{{"explorer.new_password", "", plan.password, ""}}
+		plan.changes = []explorerChange{{Label: "explorer.new_password", After: plan.password}}
 	case "groups":
 		groups, err := s.explorerGroups(ctx, sess, pool, u)
 		if err != nil {
@@ -295,11 +307,11 @@ func (s *Server) planExplorerAction(ctx context.Context, langue string, sess *se
 		}
 		plan.changes = groupChanges(groups, form["groups"])
 	case "enable":
-		plan.changes = []explorerChange{{"explorer.state", Tr(langue, "explorer.disabled"), Tr(langue, "explorer.enabled"), ""}}
+		plan.changes = []explorerChange{{Label: "explorer.state", Before: Tr(langue, "explorer.disabled"), After: Tr(langue, "explorer.enabled")}}
 	case "disable":
-		plan.changes = []explorerChange{{"explorer.state", Tr(langue, "explorer.enabled"), Tr(langue, "explorer.disabled"), ""}}
+		plan.changes = []explorerChange{{Label: "explorer.state", Before: Tr(langue, "explorer.enabled"), After: Tr(langue, "explorer.disabled")}}
 	case "delete":
-		plan.changes = []explorerChange{{"explorer.act_delete", u.DN, "", ""}}
+		plan.changes = []explorerChange{{Label: "explorer.act_delete", Before: u.DN}}
 	}
 	if len(plan.changes) == 0 {
 		return nil, errors.New(Tr(langue, "explorer.err_no_change"))
@@ -447,12 +459,16 @@ func (s *Server) runExplorerPlan(ctx context.Context, sid string, sess *session,
 			}
 		}
 	case "groups":
-		for _, c := range plan.changes {
+		for i, c := range plan.changes {
+			var err error
 			if c.Label == "explorer.group_add" {
-				record("ajout_groupe", c.target, pool.UserAddToGroup(ctx, u.DN, c.target), nil)
+				err = pool.UserAddToGroup(ctx, u.DN, c.target)
+				record("ajout_groupe", c.target, err, nil)
 			} else {
-				record("retrait_groupe", c.target, pool.UserRemoveFromGroup(ctx, u.DN, c.target), nil)
+				err = pool.UserRemoveFromGroup(ctx, u.DN, c.target)
+				record("retrait_groupe", c.target, err, nil)
 			}
+			view.Changes[i].Failed = err != nil
 		}
 	case "enable":
 		err := pool.UserEnable(ctx, u.DN, true)

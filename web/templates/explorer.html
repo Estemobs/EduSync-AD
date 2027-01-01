@@ -113,6 +113,7 @@ function explorerApp() {
     lastRequest: 0,
     lastListing: null,
     actionBusy: false,
+    lastDetails: 0,
 
     init() {
       // The tree is rendered on the server side; it is only reloaded if it is
@@ -213,6 +214,7 @@ function explorerApp() {
 
     showDetails(dn) {
       this.detailsOpen = true;
+      const request = ++this.lastDetails;
       fetch('/app/explorer/details', {
         method: 'POST',
         body: new URLSearchParams({ dn }),
@@ -221,6 +223,8 @@ function explorerApp() {
       })
         .then((reponse) => reponse.text())
         .then((html) => {
+          // The window may have been closed or show another object since.
+          if (request !== this.lastDetails) return;
           document.getElementById('explorer-details-content').innerHTML = html;
         });
     },
@@ -239,8 +243,10 @@ function explorerApp() {
     async postAction(url, body) {
       if (this.actionBusy) return;
       this.actionBusy = true;
+      const request = this.lastDetails;
       const content = document.getElementById('explorer-details-content');
       const showError = (html) => {
+        if (request !== this.lastDetails) return;
         const errors = content.querySelector('[data-action-errors]');
         if (errors) errors.innerHTML = html;
       };
@@ -261,8 +267,8 @@ function explorerApp() {
           showError(html);
           return;
         }
-        content.innerHTML = html;
-        if (content.querySelector('[data-action-done]') && this.lastListing) {
+        if (request === this.lastDetails) content.innerHTML = html;
+        if (html.includes('data-action-done') && this.lastListing) {
           this.showResults(this.lastListing);
         }
       } catch {
@@ -274,7 +280,9 @@ function explorerApp() {
 
     closeDetails() {
       this.detailsOpen = false;
+      const request = ++this.lastDetails;
       setTimeout(() => {
+        if (request !== this.lastDetails) return;
         document.getElementById('explorer-details-content').innerHTML = '';
       }, 200);
     },
