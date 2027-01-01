@@ -1,12 +1,12 @@
-// Package ad fournit la gestion des scripts de connexion selon M15 de la
+// Package ad handles the logon scripts, M15 of the
 // roadmap.
 //
-// Chaque opération suit le pattern : Validate() → Simulate() → Execute() → Audit()
-// (ROADMAP_GO_MIGRATION.md §3). Le mode simulation est le chemin par défaut.
+// Every operation follows the pattern: Validate() → Simulate() → Execute() → Audit()
+// (ROADMAP_GO_MIGRATION.md §3). The simulation mode is the default path.
 //
-// L'attribut scriptPath contient le nom d'un fichier du partage NETLOGON, pas
-// le contenu du script. Le nom supporte les variables %USERNAME%, %FULLNAME%,
-// %OU%, %GROUP%, %EMAIL%.
+// The scriptPath attribute holds the name of a file of the NETLOGON share, not
+// the content of the script. The name supports the variables %USERNAME%,
+// %FULLNAME%, %OU%, %GROUP%, %EMAIL%.
 package ad
 
 import (
@@ -19,25 +19,25 @@ import (
 	"github.com/go-ldap/ldap/v3"
 )
 
-// Sentinelles d'erreur pour les scripts de connexion.
-// ErrUserDNManquant est définie dans profiles.go (même package).
+// Sentinel errors for the logon scripts.
+// ErrUserDNManquant is defined in profiles.go (same package).
 var (
-	// ErrScriptVide est retournée quand le nom du fichier de script est vide.
+	// ErrScriptVide is returned when the name of the script file is empty.
 	ErrScriptVide = errors.New("ad: nom du fichier de script obligatoire")
-	// ErrScriptChemin est retournée quand le nom n'est pas un chemin relatif au
-	// partage NETLOGON.
+	// ErrScriptChemin is returned when the name is not a path relative to the
+	// NETLOGON share.
 	ErrScriptChemin = errors.New("ad: indiquer un nom de fichier du partage NETLOGON (exemple : connexion.bat), sans lecteur, « \\\\serveur » ni « .. »")
-	// ErrScriptExtension est retournée quand Windows ne lancerait pas ce fichier.
+	// ErrScriptExtension is returned when Windows would not start this file.
 	ErrScriptExtension = errors.New("ad: extension attendue : .bat, .cmd ou .vbs (un script PowerShell se lance depuis un .bat ou une GPO)")
 )
 
-// ScriptParams décrit les paramètres de définition d'un script de connexion.
+// ScriptParams describes the parameters that set a logon script.
 type ScriptParams struct {
-	UserDN string // DN de l'utilisateur cible
-	Script string // fichier du script, relatif au partage NETLOGON
+	UserDN string // DN of the target user
+	Script string // script file, relative to the NETLOGON share
 }
 
-// Validate vérifie la cohérence des paramètres.
+// Validate checks that the parameters are consistent.
 func (p *ScriptParams) Validate() error {
 	if p.UserDN == "" {
 		return ErrUserDNManquant
@@ -78,23 +78,23 @@ func validateScriptPath(path string) error {
 	return nil
 }
 
-// ScriptResult décrit le résultat d'une opération de script.
+// ScriptResult describes the result of a script operation.
 type ScriptResult struct {
-	UserDN   string // DN de l'utilisateur
-	Script   string // fichier après résolution des variables
+	UserDN   string // DN of the user
+	Script   string // file after the variables are resolved
 	Statut   string // "succes" | "echec" | "skip"
-	Detaille string // détail / message d'erreur
+	Detaille string // detail / error message
 }
 
-// resoudreVariablesScript remplace les variables %USERNAME%, %FULLNAME%, %OU%,
-// %GROUP%, %EMAIL% par leurs valeurs.
+// resoudreVariablesScript replaces the variables %USERNAME%, %FULLNAME%, %OU%,
+// %GROUP%, %EMAIL% with their values.
 func resoudreVariablesScript(contenu string, u *User) string {
 	contenu = strings.ReplaceAll(contenu, "%USERNAME%", u.SAMAccountName)
 	contenu = strings.ReplaceAll(contenu, "%FULLNAME%", u.DisplayName)
 	contenu = strings.ReplaceAll(contenu, "%OU%", config.DNOUName(u.OU))
 	contenu = strings.ReplaceAll(contenu, "%EMAIL%", u.Email)
 
-	// %GROUP% : le groupe du compte (ScriptSimulate refuse s'il y en a plusieurs).
+	// %GROUP%: the group of the account (ScriptSimulate refuses if there are several).
 	groupe := ""
 	if len(u.MemberOf) > 0 {
 		groupe = config.DNName(u.MemberOf[0])
@@ -104,8 +104,8 @@ func resoudreVariablesScript(contenu string, u *User) string {
 	return contenu
 }
 
-// ScriptSimulate simule l'application d'un script (vérifie l'existence,
-// résout les variables, ne modifie pas l'AD).
+// ScriptSimulate simulates the change of a script (checks that the user exists,
+// resolves the variables, does not change the AD).
 func (p *Pool) ScriptSimulate(ctx context.Context, params ScriptParams) (*ScriptResult, error) {
 	if err := params.Validate(); err != nil {
 		return nil, err
@@ -143,7 +143,7 @@ func (p *Pool) ScriptSimulate(ctx context.Context, params ScriptParams) (*Script
 	}, nil
 }
 
-// ScriptExecute applique réellement le script (écrit l'attribut scriptPath).
+// ScriptExecute really applies the script (writes the scriptPath attribute).
 func (p *Pool) ScriptExecute(ctx context.Context, params ScriptParams) (*ScriptResult, error) {
 	if err := params.Validate(); err != nil {
 		return nil, err

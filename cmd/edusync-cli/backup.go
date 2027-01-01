@@ -13,7 +13,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/config"
 )
 
-// cmdBackup gère la sauvegarde / restauration des données locales (M32).
+// cmdBackup handles the backup / restore of the local data (M32).
 func cmdBackup(args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « create », « verify » ou « restore »")}

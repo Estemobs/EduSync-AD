@@ -11,7 +11,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/multisite"
 )
 
-// cheminsMultisite retourne un fichier de sites et une clé isolés.
+// cheminsMultisite returns an isolated sites file and key.
 func cheminsMultisite(t *testing.T) (string, string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -36,7 +36,7 @@ func TestMultisiteAddListRemove(t *testing.T) {
 		t.Errorf("profil = %+v", profil)
 	}
 
-	// Le fichier ne doit jamais contenir les données en clair.
+	// The file must never hold the data in clear text.
 	brut, err := os.ReadFile(fichier)
 	if err != nil {
 		t.Fatal(err)
@@ -120,7 +120,7 @@ func TestMultisiteImportLegacy(t *testing.T) {
 		t.Errorf("profil = %+v", profil)
 	}
 
-	// Deuxième import : plus rien à migrer.
+	// Second import: nothing left to migrate.
 	out2, err := execution(t, "multisite", "import-legacy", "--legacy", herite, "--file", fichier, "--key", cle, "--json")
 	if err != nil {
 		t.Fatalf("import-legacy 2: %v", err)

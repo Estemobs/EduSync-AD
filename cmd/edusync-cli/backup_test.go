@@ -8,8 +8,8 @@ import (
 	"testing"
 )
 
-// dossiersBackup prépare des dossiers config/données isolés avec un fichier
-// de modèle connu, pour vérifier qu'il traverse sauvegarde et restauration.
+// dossiersBackup prepares isolated config/data folders with a known
+// template file, to check that it survives backup and restore.
 func dossiersBackup(t *testing.T) (configDir, dataDir, sortie string) {
 	t.Helper()
 	racine := t.TempDir()

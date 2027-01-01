@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// nouveauStoreTest ouvre un magasin dans un répertoire temporaire.
+// nouveauStoreTest opens a store in a temporary directory.
 func nouveauStoreTest(t *testing.T) *Store {
 	t.Helper()
 	store, err := OuvrirStore(filepath.Join(t.TempDir(), "portail.db"))
@@ -17,7 +17,7 @@ func nouveauStoreTest(t *testing.T) *Store {
 	return store
 }
 
-// utilisateurTest est un compte de test.
+// utilisateurTest is a test account.
 func utilisateurTest() Utilisateur {
 	return Utilisateur{
 		DN:   "CN=Léa Martin,OU=Eleves,DC=college,DC=fr",
@@ -27,8 +27,8 @@ func utilisateurTest() Utilisateur {
 	}
 }
 
-// TestStoreSchemaReprisTelQuel vérifie que le schéma est bien celui attendu par
-// la version Python (deux tables, mêmes colonnes).
+// TestStoreSchemaReprisTelQuel checks that the schema is the one expected by
+// the Python version (two tables, same columns).
 func TestStoreSchemaReprisTelQuel(t *testing.T) {
 	store := nouveauStoreTest(t)
 	for _, table := range []string{"codes", "demandes"} {
@@ -66,8 +66,8 @@ func TestStoreSchemaReprisTelQuel(t *testing.T) {
 	}
 }
 
-// TestStoreCycleDeVieCode couvre l'émission, la vérification, le plafond
-// d'essais et la consommation unique d'un code.
+// TestStoreCycleDeVieCode covers the issue, the verification, the cap on
+// attempts and the single consumption of a code.
 func TestStoreCycleDeVieCode(t *testing.T) {
 	store := nouveauStoreTest(t)
 	moment := time.Date(2026, 10, 17, 12, 0, 0, 0, time.UTC)
@@ -82,7 +82,7 @@ func TestStoreCycleDeVieCode(t *testing.T) {
 		t.Fatalf("ticket = %q", ticket)
 	}
 
-	// Le code n'est jamais stocké en clair.
+	// The code is never stored in clear text.
 	var empreinte, sel []byte
 	if err := store.db.QueryRow("SELECT digest, salt FROM codes WHERE id = ?",
 		ticket).Scan(&empreinte, &sel); err != nil {
@@ -95,7 +95,7 @@ func TestStoreCycleDeVieCode(t *testing.T) {
 		t.Fatal("le code ne doit jamais être stocké en clair")
 	}
 
-	// Mauvais code : refusé, mais la tentative est comptée.
+	// Wrong code: refused, but the attempt is counted.
 	valide, raison, compte, err := store.VerifierCode(ticket, "000000", 5, moment)
 	if err != nil || valide || raison != raisonCodeIncorrect || compte != nil {
 		t.Fatalf("mauvais code : %v %q %v %v", valide, raison, compte, err)
@@ -106,7 +106,7 @@ func TestStoreCycleDeVieCode(t *testing.T) {
 		t.Fatalf("tentatives = %d (%v)", tentatives, err)
 	}
 
-	// Bon code : accepté, sans consommation.
+	// Right code: accepted, without consumption.
 	valide, raison, compte, err = store.VerifierCode(ticket, "123456", 5, moment)
 	if err != nil || !valide || raison != raisonOK {
 		t.Fatalf("bon code : %v %q %v", valide, raison, err)
@@ -129,8 +129,8 @@ func TestStoreCycleDeVieCode(t *testing.T) {
 	}
 }
 
-// TestStoreExpirationEtPlafond vérifie l'expiration et le plafond de
-// tentatives (les tickets à bout sont épuisés, pas rejouables).
+// TestStoreExpirationEtPlafond checks the expiry and the cap on
+// attempts (the exhausted tickets are used up, they cannot be replayed).
 func TestStoreExpirationEtPlafond(t *testing.T) {
 	store := nouveauStoreTest(t)
 	moment := time.Date(2026, 10, 17, 12, 0, 0, 0, time.UTC)
@@ -144,7 +144,7 @@ func TestStoreExpirationEtPlafond(t *testing.T) {
 		moment.Add(11*time.Minute)); valide || raison != raisonExpire {
 		t.Fatalf("code expiré : %v %q", valide, raison)
 	}
-	// Juste avant l'échéance, il est encore valable.
+	// Just before the deadline, it is still valid.
 	if valide, raison, _, _ := store.VerifierCode(ticket, "111111", 5,
 		moment.Add(9*time.Minute)); !valide || raison != raisonOK {
 		t.Fatalf("code valide : %v %q", valide, raison)
@@ -165,14 +165,14 @@ func TestStoreExpirationEtPlafond(t *testing.T) {
 		t.Fatalf("plafond : %v %q", valide, raison)
 	}
 
-	// Un ticket inconnu n'est jamais valide.
+	// An unknown ticket is never valid.
 	if valide, raison, _, _ := store.VerifierCode("inconnu", "222222", 5, moment); valide ||
 		raison != raisonInconnu {
 		t.Fatalf("ticket inconnu : %v %q", valide, raison)
 	}
 }
 
-// TestStoreLimitationEnvois vérifie la fenêtre de limitation par identifiant.
+// TestStoreLimitationEnvois checks the rate-limit window per identifier.
 func TestStoreLimitationEnvois(t *testing.T) {
 	store := nouveauStoreTest(t)
 	moment := time.Date(2026, 10, 17, 12, 0, 0, 0, time.UTC)
@@ -187,21 +187,21 @@ func TestStoreLimitationEnvois(t *testing.T) {
 	if err != nil || n != 3 {
 		t.Fatalf("codes récents = %d (%v)", n, err)
 	}
-	// Un autre identifiant n'est pas concerné.
+	// Another identifier is not affected.
 	if n, _ := store.CompterCodesRecents("j.durand", moment.Add(time.Minute)); n != 0 {
 		t.Fatalf("codes récents = %d", n)
 	}
-	// La limitation couvre en pratique la durée de vie du code (10 min) **et**
-	// la fenêtre glissante (15 min), puisque le comptage porte sur les codes
-	// non encore expirés à la date de référence — comme `count_recent_codes`.
+	// In practice the limit covers the lifetime of the code (10 min) **and**
+	// the sliding window (15 min), since the count is about the codes
+	// not yet expired at the reference date, like `count_recent_codes`.
 	if n, _ := store.CompterCodesRecents("l.martin",
 		moment.Add((FenetreLimitationMinutes+10+1)*time.Minute)); n != 0 {
 		t.Fatalf("codes récents hors fenêtre = %d", n)
 	}
 }
 
-// TestStoreDemandes couvre la création, la lecture, le filtrage et la mise à
-// jour du statut.
+// TestStoreDemandes covers the creation, reading, filtering and update
+// of the status.
 func TestStoreDemandes(t *testing.T) {
 	store := nouveauStoreTest(t)
 	moment := time.Date(2026, 10, 17, 12, 0, 0, 0, time.UTC)
@@ -236,7 +236,7 @@ func TestStoreDemandes(t *testing.T) {
 	if err != nil || len(attentes) != 2 {
 		t.Fatalf("demandes en attente = %d (%v)", len(attentes), err)
 	}
-	// Les plus récentes d'abord.
+	// The newest first.
 	if attentes[0].Nom != "Durand" {
 		t.Fatalf("ordre = %v", attentes)
 	}
@@ -261,8 +261,8 @@ func TestStoreDemandes(t *testing.T) {
 	}
 }
 
-// TestStoreFermetureIdempotente vérifie qu'une fermeture double ne panique
-// pas et qu'un magasin fermé refuse les écritures.
+// TestStoreFermetureIdempotente checks that a double close does not panic
+// and that a closed store refuses the writes.
 func TestStoreFermetureIdempotente(t *testing.T) {
 	store := nouveauStoreTest(t)
 	if err := store.Fermer(); err != nil {

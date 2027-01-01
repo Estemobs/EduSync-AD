@@ -57,7 +57,7 @@ func demander(t *testing.T, s *Server, methode, chemin string, form url.Values, 
 	return w
 }
 
-// ouvrirSession effectue une connexion complète et renvoie le cookie de session.
+// ouvrirSession performs a complete login and returns the session cookie.
 func ouvrirSession(t *testing.T, s *Server) *http.Cookie {
 	t.Helper()
 	w := demander(t, s, "POST", "/login", url.Values{
@@ -147,7 +147,7 @@ func TestConnexionReussie(t *testing.T) {
 	}
 }
 
-// TestConnexionViaHTMX vérifie la variante utilisée par l'interface.
+// TestConnexionViaHTMX checks the variant used by the interface.
 func TestConnexionViaHTMX(t *testing.T) {
 	s, _ := nouveauServeur(t)
 
@@ -203,15 +203,15 @@ func TestDeconnexion(t *testing.T) {
 		t.Fatalf("code=%d location=%q", w.Code, w.Header().Get("Location"))
 	}
 
-	// L'ancien jeton ne doit plus ouvrir l'application.
+	// The old token must no longer open the application.
 	apres := demander(t, s, "GET", "/app", nil, map[string]string{"Cookie": cookie.Name + "=" + cookie.Value})
 	if apres.Code != http.StatusSeeOther || apres.Header().Get("Location") != "/login" {
 		t.Errorf("la session doit être invalide après déconnexion (code=%d)", apres.Code)
 	}
 }
 
-// TestJournaliseConnexionEtDeconnexion : le journal est le cœur de la
-// traçabilité, il doit se remplir dès la connexion.
+// TestJournaliseConnexionEtDeconnexion: the log is the heart of the
+// traceability, it must be filled in from the login onwards.
 func TestJournaliseConnexionEtDeconnexion(t *testing.T) {
 	s, dir := nouveauServeur(t)
 	cookie := ouvrirSession(t, s)
@@ -281,7 +281,7 @@ func TestChangementDeLangue(t *testing.T) {
 		t.Fatal("cookie de langue absent ou incorrect")
 	}
 
-	// La préférence est persistée dans config.json (partageable avec Python).
+	// The preference is persisted in config.json (can be shared with Python).
 	cfg, err := config.Load(filepath.Join(dir, "config.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -295,7 +295,7 @@ func TestChangementDeLangue(t *testing.T) {
 		t.Errorf("la page doit être en anglais (corps: %s)", page.Body.String())
 	}
 
-	// Retour au français.
+	// Back to French.
 	anglais := demander(t, s, "POST", "/langue", url.Values{"langue": {"fr"}},
 		map[string]string{"Cookie": cookieLangue + "=en"})
 	if anglais.Code != http.StatusSeeOther {
@@ -324,8 +324,8 @@ func TestChangementDeTheme(t *testing.T) {
 	}
 }
 
-// TestPageDeConnexionRefleteLeTheme : la classe « sombre » doit être posée
-// dès le premier rendu (aucun flash clair en démarrage).
+// TestPageDeConnexionRefleteLeTheme: the "sombre" class must be set
+// from the first rendering (no bright flash at startup).
 func TestPageDeConnexionRefleteLeTheme(t *testing.T) {
 	s, _ := nouveauServeur(t)
 
@@ -343,8 +343,8 @@ func TestRoutesInconnues(t *testing.T) {
 	}
 }
 
-// TestDictionnaireComplet garantit qu'aucune clé n'existe dans une seule
-// langue : sinon un libellé s'afficherait en clé (« dash.titre »).
+// TestDictionnaireComplet guarantees that no key exists in only one
+// language: otherwise a label would be displayed as a key ("dash.titre").
 func TestDictionnaireComplet(t *testing.T) {
 	for cle := range messages["fr"] {
 		if _, ok := messages["en"][cle]; !ok {
@@ -370,7 +370,7 @@ func TestTrRepli(t *testing.T) {
 	}
 }
 
-// TestFichiersDeConfigEcrites controle le résultat réellement posé sur disque.
+// TestFichiersDeConfigEcrites checks the result really written to disk.
 func TestFichiersDeConfigEcrites(t *testing.T) {
 	s, dir := nouveauServeur(t)
 	demander(t, s, "POST", "/theme", url.Values{"theme": {"sombre"}}, nil)
@@ -404,11 +404,11 @@ func TestProgressAnnuler(t *testing.T) {
 	s, _ := nouveauServeur(t)
 	cookie := ouvrirSession(t, s)
 
-	// Créer une opération directement via le tracker du serveur.
+	// Create an operation directly through the tracker of the server.
 	opID, _ := s.nouvelOperation("import")
 	s.majProgression(opID, 3, "traitement en cours")
 
-	// Annuler l'opération.
+	// Cancel the operation.
 	w := demander(t, s, "POST", "/app/progress/cancel", url.Values{"id": {opID}}, map[string]string{"Cookie": cookie.Name + "=" + cookie.Value})
 	if w.Code != http.StatusOK {
 		t.Fatalf("code = %d, body: %s", w.Code, w.Body.String())
@@ -417,7 +417,7 @@ func TestProgressAnnuler(t *testing.T) {
 		t.Errorf("devrait confirmer l'annulation, body: %s", w.Body.String())
 	}
 
-	// Vérifier que l'opération est bien annulée.
+	// Check that the operation is cancelled.
 	op := s.progress.Get(opID)
 	if op == nil || op.Statut != progress.StatutAnnule {
 		t.Errorf("statut = %q, attendu annule", op.Statut)
@@ -447,7 +447,7 @@ func TestProgressPage(t *testing.T) {
 	}
 }
 
-// TestProgressAnnulerSansSession vérifie que l'annulation est protégée par auth.
+// TestProgressAnnulerSansSession checks that the cancellation is protected by auth.
 func TestProgressAnnulerSansSession(t *testing.T) {
 	s, _ := nouveauServeur(t)
 
@@ -708,7 +708,7 @@ func TestHomeDirsSansSession(t *testing.T) {
 	}
 }
 
-// ─── Photos d'identite (M12) ───────────────────────────────────────────────
+// ─── ID photos (M12) ───────────────────────────────────────────────────────
 
 func TestPhotosPage(t *testing.T) {
 	s, _ := nouveauServeur(t)
@@ -766,7 +766,7 @@ func TestPhotosSansSession(t *testing.T) {
 	}
 }
 
-// ─── Espaces partagés par classe (M18) ────────────────────────────────────
+// ─── Shared class spaces (M18) ────────────────────────────────────────────
 
 func TestClassSpacesPage(t *testing.T) {
 	s, _ := nouveauServeur(t)
@@ -823,7 +823,7 @@ func TestClassSpacesConfigInvalide(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("code = %d", w.Code)
 	}
-	// Configuration invalide : rien ne doit être enregistré.
+	// Invalid configuration: nothing must be saved.
 	if cfg := classspaces.ChargerConfig(dir); cfg.PartageRacine == "D:/classes" {
 		t.Error("une configuration invalide ne doit pas être enregistrée")
 	}
@@ -975,7 +975,7 @@ func TestADCacheSansSession(t *testing.T) {
 	}
 }
 
-// ─── Import/Export avancés (M22) ─────────────────────────────────────────
+// ─── Advanced import/export (M22) ────────────────────────────────────────
 
 func TestAdvancedIOPage(t *testing.T) {
 	s, _ := nouveauServeur(t)
@@ -1067,7 +1067,7 @@ func TestAdvancedIOSansSession(t *testing.T) {
 	}
 }
 
-// ─── RDS / Bureau à distance (M21) ───────────────────────────────────────
+// ─── RDS / Remote Desktop (M21) ──────────────────────────────────────────
 
 func TestRDSPage(t *testing.T) {
 	s, _ := nouveauServeur(t)
@@ -1301,7 +1301,7 @@ func TestM365ConfigEnregistrer(t *testing.T) {
 		t.Errorf("confirmation absente, body: %s", w.Body.String())
 	}
 
-	// Le secret ne doit jamais être réaffiché en clair, même dans un commentaire.
+	// The secret must never be displayed in clear text again, even in a comment.
 	w2 := demander(t, s, "GET", "/app/m365", nil, entetes)
 	if strings.Contains(w2.Body.String(), "super-secret") {
 		t.Error("le secret est réaffiché dans la page")
@@ -1366,7 +1366,7 @@ func TestM365SansSession(t *testing.T) {
 	}
 }
 
-// ─── Coffre-fort local des mots de passe ─────────────────────────────────
+// ─── Local password vault ────────────────────────────────────────────────
 
 func TestVaultPage(t *testing.T) {
 	s, _ := nouveauServeur(t)
@@ -1386,7 +1386,7 @@ func TestVaultRechercherEtSupprimer(t *testing.T) {
 	cookie := ouvrirSession(t, s)
 	entetes := map[string]string{"Cookie": cookie.Name + "=" + cookie.Value}
 
-	// On remplit le coffre du même dossier que celui utilisé par l'UI.
+	// Fill the vault of the same folder as the one used by the UI.
 	v, err := vault.New(filepath.Join(dir, vault.NomFichier), filepath.Join(dir, vault.NomFichierCle))
 	if err != nil {
 		t.Fatalf("ouverture du coffre: %v", err)
@@ -1518,7 +1518,7 @@ func TestMultisiteSansSession(t *testing.T) {
 	}
 }
 
-// ─── RBAC — délégation d'administration (M26) ────────────────────────────
+// ─── RBAC: delegation of administration (M26) ────────────────────────────
 
 func TestRBACPage(t *testing.T) {
 	s, _ := nouveauServeur(t)
@@ -1615,7 +1615,7 @@ func TestRBACSansSession(t *testing.T) {
 	}
 }
 
-// ─── Étiquettes avancées (M24) ───────────────────────────────────────────
+// ─── Advanced labels (M24) ───────────────────────────────────────────────
 
 func TestLabelPage(t *testing.T) {
 	s, _ := nouveauServeur(t)
@@ -1728,7 +1728,7 @@ func TestLabelSansSession(t *testing.T) {
 	}
 }
 
-// ─── Modèles de groupes (M23) ────────────────────────────────────────────
+// ─── Group templates (M23) ───────────────────────────────────────────────
 
 func TestGroupTemplatesPage(t *testing.T) {
 	s, _ := nouveauServeur(t)
@@ -1778,7 +1778,7 @@ func TestGroupTemplatesApercuPlan(t *testing.T) {
 	if !strings.Contains(corps, "dossier personnel") {
 		t.Errorf("the settings to be saved are not listed: %s", corps)
 	}
-	// L'aperçu n'écrit aucune config scopée.
+	// The preview writes no scoped config.
 	if _, err := os.Stat(filepath.Join(dir, grouptemplates.FichierConfigsProfils)); !os.IsNotExist(err) {
 		t.Error("l'aperçu ne doit pas écrire les configs scopées")
 	}

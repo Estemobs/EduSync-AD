@@ -1,7 +1,7 @@
-// Ce fichier fournit les helpers de génération d'identifiants, de mots de
-// passe et d'adresses mail, ainsi que la résolution des doublons. Le moteur
-// d'identifiants lui-même (formats prédéfinis, modèles libres, règles de
-// doublons) est dans `identifiers.go`.
+// This file provides the helpers that generate identifiers, passwords and
+// mail addresses, as well as the duplicate resolution. The identifier
+// engine itself (predefined formats, free patterns, duplicate
+// rules) is in `identifiers.go`.
 package config
 
 import (
@@ -15,9 +15,9 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/models"
 )
 
-// MoteurIdentifiants retourne le moteur d'identifiants configuré pour un type
-// de compte : format élève ou personnel, règle de doublons, règle de prénom
-// composé et année courante.
+// MoteurIdentifiants returns the identifier engine configured for an account
+// type: student or staff format, duplicate rule, compound first name rule
+// and current year.
 func (c *AppConfig) MoteurIdentifiants(typeCompte models.AccountType) MoteurIdentifiants {
 	format := c.IdentifiantFormatEleve
 	if typeCompte == models.AccountPersonnel {
@@ -31,17 +31,17 @@ func (c *AppConfig) MoteurIdentifiants(typeCompte models.AccountType) MoteurIden
 	}
 }
 
-// GenerateIdentifiant crée un identifiant selon le format configuré, sans
-// résolution de doublon. Pour tenir compte des identifiants déjà pris, utiliser
-// `MoteurIdentifiants(...).GenererUnique(...)`.
+// GenerateIdentifiant creates an identifier following the configured format,
+// without duplicate resolution. To take the identifiers already taken into
+// account, use `MoteurIdentifiants(...).GenererUnique(...)`.
 func (c *AppConfig) GenerateIdentifiant(prenom, nom string, typeCompte models.AccountType) string {
 	return c.MoteurIdentifiants(typeCompte).IdentifiantBase(prenom, nom)
 }
 
-// GenerateEmail génère une adresse mail selon `format_mail` : la partie locale
-// passe par le même moteur de modèles que les identifiants ({P}, {N}, {p1},
-// {n1}, {AN}, {ANNEE}), le prénom composé étant d'abord réduit par la règle
-// configurée.
+// GenerateEmail generates a mail address following `format_mail`: the local
+// part goes through the same pattern engine as the identifiers ({P}, {N}, {p1},
+// {n1}, {AN}, {ANNEE}), the compound first name being first reduced by the
+// configured rule.
 func (c *AppConfig) GenerateEmail(prenom, nom, domaine string) string {
 	modele := c.FormatMail
 	if modele == "" {
@@ -53,13 +53,13 @@ func (c *AppConfig) GenerateEmail(prenom, nom, domaine string) string {
 	return locale + "@" + domaine
 }
 
-// ResolveDuplicate résout un conflit sur une valeur déjà calculée (identifiant
-// ou partie locale d'une adresse mail) selon la règle configurée.
+// ResolveDuplicate resolves a conflict on a value already computed (identifier
+// or local part of a mail address) following the configured rule.
 //
-// La limite de 20 caractères du sAMAccountName ne s'applique pas ici : elle est
-// appliquée en amont par le moteur d'identifiants, et les adresses mail n'y
-// sont pas soumises. Les règles « lettres » retombent sur un suffixe numérique,
-// faute de prénom/nom pour allonger un préfixe (même repli que Python).
+// The 20-character limit of the sAMAccountName does not apply here: it is
+// applied upstream by the identifier engine, and mail addresses are not
+// subject to it. The "letters" rules fall back on a numeric suffix,
+// for lack of a first/last name to lengthen a prefix (same fallback as Python).
 func (c *AppConfig) ResolveDuplicate(base string, existants []string, regle models.DoublonRule) (string, bool) {
 	index := make(map[string]bool, len(existants))
 	for _, valeur := range existants {
@@ -91,7 +91,7 @@ func (c *AppConfig) ResolveDuplicate(base string, existants []string, regle mode
 	return base, false
 }
 
-// GeneratePassword génère un mot de passe selon la politique.
+// GeneratePassword generates a password following the policy.
 func (c *AppConfig) GeneratePassword(policy models.PasswordPolicy) (string, error) {
 	const (
 		lower     = "abcdefghijklmnopqrstuvwxyz"
@@ -135,25 +135,25 @@ func (c *AppConfig) GeneratePassword(policy models.PasswordPolicy) (string, erro
 		length = 64
 	}
 
-	// Générer en s'assurant d'avoir au moins un de chaque requis
+	// Generate while making sure there is at least one of each required kind
 	var password strings.Builder
 	for _, req := range required {
 		idx, _ := rand.Int(rand.Reader, big.NewInt(int64(len(req))))
 		password.WriteByte(req[idx.Int64()])
 	}
 
-	// Compléter
+	// Fill up
 	for password.Len() < length {
 		idx, _ := rand.Int(rand.Reader, big.NewInt(int64(len(chars))))
 		c := chars[idx.Int64()]
-		// Éviter caractères ambigus
+		// Avoid ambiguous characters
 		if strings.ContainsRune(ambiguous, rune(c)) {
 			continue
 		}
 		password.WriteByte(c)
 	}
 
-	// Mélanger (Fisher-Yates)
+	// Shuffle (Fisher-Yates)
 	pw := []rune(password.String())
 	for i := len(pw) - 1; i > 0; i-- {
 		j, _ := rand.Int(rand.Reader, big.NewInt(int64(i+1)))
@@ -163,7 +163,7 @@ func (c *AppConfig) GeneratePassword(policy models.PasswordPolicy) (string, erro
 	return string(pw), nil
 }
 
-// SanitizeDNPart nettoie une chaîne pour être utilisée dans un DN (CN, OU, etc.).
+// SanitizeDNPart cleans a string to be used in a DN (CN, OU, etc.).
 var dnInvalidChars = regexp.MustCompile(`[<>,;=+"]`)
 
 func SanitizeDNPart(s string) string {
@@ -172,7 +172,7 @@ func SanitizeDNPart(s string) string {
 	return s
 }
 
-// BuildUserDN construit le DN complet d'un utilisateur.
+// BuildUserDN builds the full DN of a user.
 func BuildUserDN(cn, ou string) string {
 	return "CN=" + SanitizeDNPart(cn) + "," + ou
 }

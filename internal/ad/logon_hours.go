@@ -1,12 +1,12 @@
-// Package ad fournit la gestion des heures de connexion (logonHours) selon
-// M16 de la roadmap.
+// Package ad handles the logon hours (logonHours), M16 of the
+// roadmap.
 //
-// Chaque opération suit le pattern : Validate() → Simulate() → Execute() → Audit()
-// (ROADMAP_GO_MIGRATION.md §3). Le mode simulation est le chemin par défaut.
+// Every operation follows the pattern: Validate() → Simulate() → Execute() → Audit()
+// (ROADMAP_GO_MIGRATION.md §3). The simulation mode is the default path.
 //
-// L'attribut LDAP logonHours est un champ de 21 octets (168 bits) : un bit
-// par heure de la semaine (7 jours × 24 heures). Bit 1 = accès autorisé,
-// bit 0 = accès interdit. L'index du bit = jour*24 + heure avec dimanche=0.
+// The LDAP attribute logonHours is a field of 21 bytes (168 bits): one bit
+// per hour of the week (7 days × 24 hours). Bit 1 = access allowed,
+// bit 0 = access denied. Bit index = day*24 + hour, with Sunday=0.
 package ad
 
 import (
@@ -18,14 +18,14 @@ import (
 	"github.com/go-ldap/ldap/v3"
 )
 
-// LogonHours représente une grille d'autorisation 7 jours × 24 heures.
-// Jours[0] = dimanche, Jours[6] = samedi. Chaque jour comporte 24 heures
-// (index 0 = minuit-1h, …, index 23 = 23h-minuit).
+// LogonHours is a permission grid of 7 days × 24 hours.
+// Jours[0] = Sunday, Jours[6] = Saturday. Each day has 24 hours
+// (index 0 = midnight-1am, …, index 23 = 11pm-midnight).
 type LogonHours struct {
 	Jours [7][24]bool
 }
 
-// EstAutorise indique si l'accès est autorisé à l'heure donnée.
+// EstAutorise tells whether access is allowed at the given hour.
 func (h *LogonHours) EstAutorise(jour, heure int) bool {
 	if jour < 0 || jour > 6 || heure < 0 || heure > 23 {
 		return false
@@ -33,7 +33,7 @@ func (h *LogonHours) EstAutorise(jour, heure int) bool {
 	return h.Jours[jour][heure]
 }
 
-// Definir positionne l'autorisation à l'heure donnée.
+// Definir sets the permission at the given hour.
 func (h *LogonHours) Definir(jour, heure int, autorise bool) {
 	if jour < 0 || jour > 6 || heure < 0 || heure > 23 {
 		return
@@ -84,15 +84,15 @@ func (h LogonHours) toUTC(offset int) LogonHours {
 	return out
 }
 
-// indexBit retourne l'index de bit (0-167) pour un jour et une heure.
+// indexBit returns the bit index (0-167) for a day and an hour.
 func indexBit(jour, heure int) int {
 	return jour*24 + heure
 }
 
-// HeuresCours retourne le préréglage "Heures cours" : lundi-vendredi 8h-17h.
+// HeuresCours returns the "class hours" preset: Monday-Friday 8am-5pm.
 func HeuresCours() LogonHours {
 	h := LogonHours{}
-	for jour := 1; jour <= 5; jour++ { // lundi à vendredi
+	for jour := 1; jour <= 5; jour++ { // Monday to Friday
 		for heure := 8; heure < 17; heure++ {
 			h.Jours[jour][heure] = true
 		}
@@ -100,7 +100,7 @@ func HeuresCours() LogonHours {
 	return h
 }
 
-// HeuresAdmin retourne le préréglage "Heures admin" : toujours autorisé.
+// HeuresAdmin returns the "admin hours" preset: always allowed.
 func HeuresAdmin() LogonHours {
 	h := LogonHours{}
 	for jour := 0; jour < 7; jour++ {
@@ -111,24 +111,24 @@ func HeuresAdmin() LogonHours {
 	return h
 }
 
-// HeuresPersonnalise retourne une grille vide (tout interdit).
+// HeuresPersonnalise returns an empty grid (everything denied).
 func HeuresPersonnalise() LogonHours {
 	return LogonHours{}
 }
 
-// Sentinelles d'erreur pour les heures de connexion.
+// Sentinel errors for the logon hours.
 var (
-	// ErrHeuresInvalides est retournée quand les heures sont invalides.
+	// ErrHeuresInvalides is returned when the hours are invalid.
 	ErrHeuresInvalides = errors.New("ad: heures de connexion invalides")
 )
 
-// LogonHoursParams décrit les paramètres de définition des heures de connexion.
+// LogonHoursParams describes the parameters that set the logon hours.
 type LogonHoursParams struct {
-	UserDN string      // DN de l'utilisateur cible
-	Heures *LogonHours // heures à appliquer (nil = pas de modification)
+	UserDN string      // DN of the target user
+	Heures *LogonHours // hours to apply (nil = no change)
 }
 
-// Validate vérifie la cohérence des paramètres.
+// Validate checks that the parameters are consistent.
 func (p *LogonHoursParams) Validate() error {
 	if p.UserDN == "" {
 		return ErrUserDNManquant
@@ -136,16 +136,16 @@ func (p *LogonHoursParams) Validate() error {
 	return nil
 }
 
-// LogonHoursResult décrit le résultat d'une opération d'heures de connexion.
+// LogonHoursResult describes the result of a logon hours operation.
 type LogonHoursResult struct {
-	UserDN   string      // DN de l'utilisateur
-	Heures   *LogonHours // heures appliquées
+	UserDN   string      // DN of the user
+	Heures   *LogonHours // applied hours
 	Statut   string      // "succes" | "echec" | "skip"
-	Detaille string      // détail / message d'erreur
+	Detaille string      // detail / error message
 }
 
-// LogonHoursSimulate simule l'application des heures de connexion (vérifie
-// l'existence de l'utilisateur, ne modifie pas l'AD).
+// LogonHoursSimulate simulates the change of the logon hours (checks that
+// the user exists, does not change the AD).
 func (p *Pool) LogonHoursSimulate(ctx context.Context, params LogonHoursParams) (*LogonHoursResult, error) {
 	if err := params.Validate(); err != nil {
 		return nil, err
@@ -168,8 +168,8 @@ func (p *Pool) LogonHoursSimulate(ctx context.Context, params LogonHoursParams) 
 	}, nil
 }
 
-// LogonHoursExecute applique réellement les heures de connexion (écrit
-// l'attribut logonHours sur l'utilisateur).
+// LogonHoursExecute really applies the logon hours (writes the
+// logonHours attribute on the user).
 func (p *Pool) LogonHoursExecute(ctx context.Context, params LogonHoursParams) (*LogonHoursResult, error) {
 	if err := params.Validate(); err != nil {
 		return nil, err
@@ -183,7 +183,7 @@ func (p *Pool) LogonHoursExecute(ctx context.Context, params LogonHoursParams) (
 		return sim, fmt.Errorf("simulation échouée: %s", sim.Detaille)
 	}
 
-	// Si Heures est nil, pas de modification à appliquer.
+	// If Heures is nil, there is no change to apply.
 	if params.Heures == nil {
 		return &LogonHoursResult{
 			UserDN:   sim.UserDN,
@@ -218,14 +218,14 @@ func (p *Pool) LogonHoursExecute(ctx context.Context, params LogonHoursParams) (
 	return sim, nil
 }
 
-// LogonHoursBulkParams décrit une opération d'heures de connexion en masse.
+// LogonHoursBulkParams describes a bulk logon hours operation.
 type LogonHoursBulkParams struct {
-	UserDNs []string    // DN des utilisateurs (vide = tous de l'OU)
-	OU      string      // OU pour sélectionner tous les utilisateurs
-	Heures  *LogonHours // heures à appliquer
+	UserDNs []string    // DNs of the users (empty = everyone in the OU)
+	OU      string      // OU used to select all its users
+	Heures  *LogonHours // hours to apply
 }
 
-// Validate vérifie les paramètres en masse.
+// Validate checks the bulk parameters.
 func (p *LogonHoursBulkParams) Validate() error {
 	if len(p.UserDNs) == 0 && p.OU == "" {
 		return errors.New("ad: au moins un user DN ou une OU est obligatoire")
@@ -233,7 +233,7 @@ func (p *LogonHoursBulkParams) Validate() error {
 	return nil
 }
 
-// LogonHoursBulkExecute applique les heures de connexion à plusieurs utilisateurs.
+// LogonHoursBulkExecute applies the logon hours to several users.
 func (p *Pool) LogonHoursBulkExecute(ctx context.Context, params LogonHoursBulkParams) ([]LogonHoursResult, error) {
 	if err := params.Validate(); err != nil {
 		return nil, err
@@ -278,4 +278,4 @@ func (p *Pool) LogonHoursBulkExecute(ctx context.Context, params LogonHoursBulkP
 	return results, nil
 }
 
-var _ = ldap.EscapeFilter // conservé pour cohérence avec les autres fichiers du paquet
+var _ = ldap.EscapeFilter // kept for consistency with the other files of the package

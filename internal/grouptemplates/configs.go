@@ -7,24 +7,24 @@ import (
 	"path/filepath"
 )
 
-// Noms des fichiers de configuration scopée (partagés avec Python : les clés
-// et les valeurs restent strictement identiques).
+// Names of the scoped configuration files (shared with Python: the keys
+// and the values stay strictly identical).
 const (
-	// FichierConfigsProfils correspond à `PROFILE_CONFIG_FILE` (M13).
+	// FichierConfigsProfils matches `PROFILE_CONFIG_FILE` (M13).
 	FichierConfigsProfils = "profile_configs.json"
-	// FichierConfigDossierPerso correspond à `HOME_CONFIG_FILE` (M17).
+	// FichierConfigDossierPerso matches `HOME_CONFIG_FILE` (M17).
 	FichierConfigDossierPerso = "home_dir_config.json"
 )
 
-// ConfigsProfils regroupe les configurations de profil (OU, groupes, défaut).
+// ConfigsProfils groups the profile configurations (OUs, groups, default).
 type ConfigsProfils struct {
 	OU     map[string]ConfigProfil
 	Groupe map[string]ConfigProfil
 	Defaut ConfigProfil
 }
 
-// ChargerConfigsProfils charge `profile_configs.json` (fichier absent ou
-// corrompu → configuration vide + défaut « local »).
+// ChargerConfigsProfils loads `profile_configs.json` (missing or
+// corrupted file → empty configuration + "local" default).
 func ChargerConfigsProfils(dossier string) ConfigsProfils {
 	configs := ConfigsProfils{
 		OU:     map[string]ConfigProfil{},
@@ -47,7 +47,7 @@ func ChargerConfigsProfils(dossier string) ConfigsProfils {
 	return configs
 }
 
-// SauvegarderConfigsProfils écrit `profile_configs.json` et retourne le chemin.
+// SauvegarderConfigsProfils writes `profile_configs.json` and returns the path.
 func SauvegarderConfigsProfils(dossier string, configs ConfigsProfils) (string, error) {
 	donnees := map[string]any{
 		"ou_configs":     profilsVersDicts(configs.OU),
@@ -106,8 +106,8 @@ func profilsVersDicts(source map[string]ConfigProfil) map[string]any {
 	return donnees
 }
 
-// objetDepuisAny normalise une valeur JSON en objet dont les valeurs sont des
-// dictionnaires typés (`map[string]any`).
+// objetDepuisAny normalizes a JSON value to an object whose values are
+// typed dictionaries (`map[string]any`).
 func objetDepuisAny(valeur any) map[string]map[string]any {
 	resultat := map[string]map[string]any{}
 	brut, ok := carteAny(valeur)
@@ -122,8 +122,8 @@ func objetDepuisAny(valeur any) map[string]map[string]any {
 	return resultat
 }
 
-// lireObjetJSON lit un objet JSON ; fichier absent, illisible ou non-objet →
-// (nil, false) comme les `except (OSError, ValueError, TypeError)` Python.
+// lireObjetJSON reads a JSON object; missing, unreadable or non-object file →
+// (nil, false) like Python's `except (OSError, ValueError, TypeError)`.
 func lireObjetJSON(chemin string) (map[string]any, bool) {
 	contenu, err := os.ReadFile(chemin)
 	if err != nil {
@@ -137,7 +137,7 @@ func lireObjetJSON(chemin string) (map[string]any, bool) {
 	return carte, ok
 }
 
-// ecrireJSON écrit un objet JSON indenté (2 espaces, non-ASCII littéral comme
+// ecrireJSON writes an indented JSON object (2 spaces, literal non-ASCII like
 // `json.dump(..., ensure_ascii=False)`).
 func ecrireJSON(dossier, nom string, donnees any) (string, error) {
 	chemin := filepath.Join(dossier, nom)

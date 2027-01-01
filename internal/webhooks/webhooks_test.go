@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-// nouveauMagasin ouvre un magasin dans un dossier temporaire.
+// nouveauMagasin opens a store in a temporary folder.
 func nouveauMagasin(t *testing.T) (*Store, string) {
 	t.Helper()
 	dossier := t.TempDir()
@@ -28,7 +28,7 @@ func nouveauMagasin(t *testing.T) (*Store, string) {
 	return store, dossier
 }
 
-// TestValiderMessages vérifie les messages de validation, identiques à Python.
+// TestValiderMessages checks the validation messages, identical to Python.
 func TestValiderMessages(t *testing.T) {
 	cas := []struct {
 		nom      string
@@ -101,8 +101,8 @@ func contient(liste []string, attendu string) bool {
 	return false
 }
 
-// TestAllerRetourJSON vérifie que les clés écrites sont exactement celles de
-// `asdict(WebhookConfig)` côté Python.
+// TestAllerRetourJSON checks that the keys written are exactly those of
+// `asdict(WebhookConfig)` on the Python side.
 func TestAllerRetourJSON(t *testing.T) {
 	webhook := NouveauWebhook("w1", "Serveur", "https://x.fr/hook", []string{"user.created"})
 	webhook.Secret = "chiffré"
@@ -143,8 +143,8 @@ func TestAllerRetourJSON(t *testing.T) {
 	}
 }
 
-// TestDepuisJSONTolerant vérifie qu'un fichier illisible ou partiel ne bloque
-// jamais (même tolérance que `_load`).
+// TestDepuisJSONTolerant checks that an unreadable or partial file is never
+// blocking (same tolerance as `_load`).
 func TestDepuisJSONTolerant(t *testing.T) {
 	if obtenu := DepuisJSON([]byte("pas du json")); obtenu != nil {
 		t.Errorf("json invalide = %v", obtenu)
@@ -159,7 +159,7 @@ func TestDepuisJSONTolerant(t *testing.T) {
 	}
 }
 
-// TestStoreCycleDeVie couvre création, mise à jour, listage et suppression.
+// TestStoreCycleDeVie covers creation, update, listing and deletion.
 func TestStoreCycleDeVie(t *testing.T) {
 	store, dossier := nouveauMagasin(t)
 
@@ -171,7 +171,7 @@ func TestStoreCycleDeVie(t *testing.T) {
 		t.Error("la date de création doit être renseignée")
 	}
 
-	// Le fichier est écrit en 0600 et relisible.
+	// The file is written in 0600 and can be read back.
 	chemin := filepath.Join(dossier, NomFichier)
 	infos, err := os.Stat(chemin)
 	if err != nil {
@@ -221,7 +221,7 @@ func TestStoreCycleDeVie(t *testing.T) {
 	}
 }
 
-// TestDispatcherSignature vérifie le corps, les entêtes et la signature HMAC.
+// TestDispatcherSignature checks the body, the headers and the HMAC signature.
 func TestDispatcherSignature(t *testing.T) {
 	store, dossier := nouveauMagasin(t)
 	dispatcher := NouveauDispatcher(store)
@@ -302,7 +302,7 @@ func TestDispatcherSignature(t *testing.T) {
 		t.Errorf("entêtes = %v", entetes)
 	}
 
-	// Le journal est relisible en base, au schéma Python.
+	// The log can be read back from the database, in the Python schema.
 	base, err := sql.Open("sqlite", dsnSQLite(filepath.Join(dossier, NomFichierLivraisons)))
 	if err != nil {
 		t.Fatalf("ouverture: %v", err)
@@ -322,13 +322,13 @@ func TestDispatcherSignature(t *testing.T) {
 	}
 }
 
-// TestDispatcherEchecEtRetrait vérifie la journalisation d'un échec HTTP et la
-// planification d'une nouvelle tentative.
+// TestDispatcherEchecEtRetrait checks the logging of an HTTP failure and the
+// planning of a new attempt.
 func TestDispatcherEchecEtRetrait(t *testing.T) {
 	store, _ := nouveauMagasin(t)
 	dispatcher := NouveauDispatcher(store)
 
-	// Horloge contrôlée : le rejeu n'attend pas réellement deux minutes.
+	// Controlled clock: the replay does not really wait two minutes.
 	moment := time.Date(2026, 10, 17, 12, 0, 0, 0, time.UTC)
 	dispatcher.Horloge = func() time.Time { return moment }
 
@@ -358,7 +358,7 @@ func TestDispatcherEchecEtRetrait(t *testing.T) {
 	if livraisons[0].ProchaineTent == nil {
 		t.Fatal("une nouvelle tentative doit être planifiée")
 	}
-	// Retrait exponentiel : 2^1 * 60 = 120 s.
+	// Exponential backoff: 2^1 * 60 = 120 s.
 	prochaine, err := time.Parse(formatISO, *livraisons[0].ProchaineTent)
 	if err != nil {
 		t.Fatalf("échéance: %v", err)
@@ -367,7 +367,7 @@ func TestDispatcherEchecEtRetrait(t *testing.T) {
 		t.Errorf("échéance dans %v, attendu 120s", ecart)
 	}
 
-	// L'état du webhook est mis à jour.
+	// The state of the webhook is updated.
 	relu, err := store.Obtenir("w1")
 	if err != nil || relu == nil {
 		t.Fatalf("relu = %v (%v)", relu, err)
@@ -378,7 +378,7 @@ func TestDispatcherEchecEtRetrait(t *testing.T) {
 		t.Fatalf("webhook = %+v", relu)
 	}
 
-	// Rien n'est rejoué tant que l'échéance n'est pas atteinte.
+	// Nothing is replayed until the due time is reached.
 	if effectuees, err := dispatcher.ExecuterRetraits(); err != nil || len(effectuees) != 0 {
 		t.Fatalf("retraits avant échéance = %+v (%v)", effectuees, err)
 	}
@@ -388,7 +388,7 @@ func TestDispatcherEchecEtRetrait(t *testing.T) {
 		t.Fatalf("tentatives en attente = %d (%v)", len(enAttente), err)
 	}
 
-	// Le rejeu aboutit et ne laisse aucune ligne de plus.
+	// The replay succeeds and leaves no additional line.
 	statut = http.StatusOK
 	effectuees, err := dispatcher.ExecuterRetraits()
 	if err != nil {
@@ -407,7 +407,7 @@ func TestDispatcherEchecEtRetrait(t *testing.T) {
 		t.Errorf("appels HTTP = %d, attendu 2", appels)
 	}
 
-	// Le webhook désactivé arrête les réessais sans erreur.
+	// The disabled webhook stops the retries without an error.
 	_, _ = store.MettreAJour("w1", func(cible *WebhookConfig) { cible.Actif = false })
 	statut = http.StatusInternalServerError
 	if _, err := dispatcher.Diffuser("group.created", nil); err != nil {
@@ -419,8 +419,8 @@ func TestDispatcherEchecEtRetrait(t *testing.T) {
 	}
 }
 
-// TestDiffuserSansAbonne vérifie qu'aucun webhook abonné ne produit aucune
-// livraison.
+// TestDiffuserSansAbonne checks that no subscribed webhook means no
+// delivery.
 func TestDiffuserSansAbonne(t *testing.T) {
 	store, _ := nouveauMagasin(t)
 	dispatcher := NouveauDispatcher(store)
@@ -436,7 +436,7 @@ func TestDiffuserSansAbonne(t *testing.T) {
 	if len(livraisons) != 0 {
 		t.Fatalf("livraisons = %+v", livraisons)
 	}
-	// Le joker reçoit tout.
+	// The wildcard receives everything.
 	if _, err := store.Creer(NouveauWebhook("w2", "Tout", "https://x.fr", []string{"*"})); err != nil {
 		t.Fatalf("création: %v", err)
 	}
@@ -456,8 +456,8 @@ func TestDiffuserSansAbonne(t *testing.T) {
 	}
 }
 
-// TestSecretEnClair vérifie qu'un secret non chiffré (écrit par l'interface
-// Python) reste utilisable pour signer.
+// TestSecretEnClair checks that an unencrypted secret (written by the Python
+// interface) can still be used to sign.
 func TestSecretEnClair(t *testing.T) {
 	store, dossier := nouveauMagasin(t)
 	dispatcher := NouveauDispatcher(store)
@@ -486,7 +486,7 @@ func TestSecretEnClair(t *testing.T) {
 	}
 }
 
-// TestBoucleRetrait vérifie le démarrage et l'arrêt de la boucle de réessai.
+// TestBoucleRetrait checks the start and stop of the retry loop.
 func TestBoucleRetrait(t *testing.T) {
 	store, _ := nouveauMagasin(t)
 	dispatcher := NouveauDispatcher(store)
@@ -498,7 +498,7 @@ func TestBoucleRetrait(t *testing.T) {
 	dispatcher.Arreter() // idempotent
 }
 
-// TestEvenementsStables protège la liste des événements (contrat d'API).
+// TestEvenementsStables protects the list of events (API contract).
 func TestEvenementsStables(t *testing.T) {
 	if len(Evenements) != 24 {
 		t.Fatalf("événements = %d, attendu 24", len(Evenements))
@@ -514,5 +514,5 @@ func TestEvenementsStables(t *testing.T) {
 	}
 }
 
-// NomCleTest est le nom du fichier de clé utilisé par les tests.
+// NomCleTest is the name of the key file used by the tests.
 const NomCleTest = "secret.key"

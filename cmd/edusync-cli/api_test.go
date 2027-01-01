@@ -13,14 +13,14 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/webhooks"
 )
 
-// nouveauAPITest isole les dossiers de configuration et de données.
+// nouveauAPITest isolates the configuration and data folders.
 func nouveauAPITest(t *testing.T) {
 	t.Helper()
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
 }
 
-// TestAPIConfigAfficheEtEnregistre couvre la lecture et l'écriture de api.json.
+// TestAPIConfigAfficheEtEnregistre covers reading and writing api.json.
 func TestAPIConfigAfficheEtEnregistre(t *testing.T) {
 	nouveauAPITest(t)
 
@@ -46,7 +46,7 @@ func TestAPIConfigAfficheEtEnregistre(t *testing.T) {
 	if !strings.HasSuffix(charge.File, "api.json") {
 		t.Errorf("fichier = %q", charge.File)
 	}
-	// Sans --save, le fichier n'est pas écrit.
+	// Without --save, the file is not written.
 	if _, err := execution(t, "api", "config", "--port", "9100"); err != nil {
 		t.Fatalf("config --port: %v", err)
 	}
@@ -76,7 +76,7 @@ func TestAPIConfigAfficheEtEnregistre(t *testing.T) {
 	if len(origines) != 2 || origines[1] != "https://portail.local" {
 		t.Errorf("origines = %v", origines)
 	}
-	// L'URL reste celle de la boucle locale pour un hôte 0.0.0.0.
+	// The URL stays the loopback one for a 0.0.0.0 host.
 	if charge.URL != "http://127.0.0.1:9100" {
 		t.Errorf("url = %q", charge.URL)
 	}
@@ -92,7 +92,7 @@ func TestAPIConfigAfficheEtEnregistre(t *testing.T) {
 		}
 	}
 
-	// --reset repart des valeurs par défaut, sans écrire.
+	// --reset starts again from the default values, without writing.
 	out, err = execution(t, "api", "config", "--reset", "--json")
 	if err != nil {
 		t.Fatalf("config --reset: %v", err)
@@ -107,18 +107,18 @@ func TestAPIConfigAfficheEtEnregistre(t *testing.T) {
 		t.Errorf("port après reset = %v", apresReset.Config["port"])
 	}
 
-	// Une configuration invalide est refusée à l'écriture.
+	// An invalid configuration is refused when writing.
 	if _, err := execution(t, "api", "config", "--port", "99999", "--save"); err == nil {
 		t.Error("une configuration invalide doit être refusée")
 	}
 }
 
-// TestAPIClesCycleDeVie couvre la création, la liste, la révocation et la
-// suppression des clés d'API.
+// TestAPIClesCycleDeVie covers the creation, listing, revocation and
+// deletion of the API keys.
 func TestAPIClesCycleDeVie(t *testing.T) {
 	nouveauAPITest(t)
 
-	// Liste vide.
+	// Empty list.
 	out, err := execution(t, "api", "keys", "list", "--json")
 	if err != nil {
 		t.Fatalf("list: %v", err)
@@ -127,7 +127,7 @@ func TestAPIClesCycleDeVie(t *testing.T) {
 		t.Errorf("liste = %s", out)
 	}
 
-	// Création sans nom : refusée.
+	// Creation without a name: refused.
 	if _, err := execution(t, "api", "keys", "create", "--json"); err == nil {
 		t.Error("un nom vide doit être refusé")
 	}
@@ -154,7 +154,7 @@ func TestAPIClesCycleDeVie(t *testing.T) {
 	if !strings.HasSuffix(creation.File, "api_keys.json") {
 		t.Errorf("fichier = %q", creation.File)
 	}
-	// La clé complète n'est jamais écrite sur disque.
+	// The full key is never written to disk.
 	donnees, err := os.ReadFile(creation.File)
 	if err != nil {
 		t.Fatalf("lecture: %v", err)
@@ -163,7 +163,7 @@ func TestAPIClesCycleDeVie(t *testing.T) {
 		t.Fatal("la clé complète ne doit pas être écrite")
 	}
 
-	// Relecture de la liste.
+	// The list is read back.
 	out, err = execution(t, "api", "keys", "list", "--all", "--json")
 	if err != nil {
 		t.Fatalf("list: %v", err)
@@ -189,7 +189,7 @@ func TestAPIClesCycleDeVie(t *testing.T) {
 		t.Errorf("permissions = %s", out)
 	}
 
-	// Révocation puis suppression.
+	// Revocation then deletion.
 	out, err = execution(t, "api", "keys", "revoke", "--id", creation.Info.ID, "--json")
 	if err != nil {
 		t.Fatalf("revoke: %v", err)
@@ -215,7 +215,7 @@ func TestAPIClesCycleDeVie(t *testing.T) {
 	}
 }
 
-// TestAPIRoutesEtSpec vérifie la liste des routes et le document OpenAPI.
+// TestAPIRoutesEtSpec checks the list of routes and the OpenAPI document.
 func TestAPIRoutesEtSpec(t *testing.T) {
 	nouveauAPITest(t)
 
@@ -262,7 +262,7 @@ func TestAPIRoutesEtSpec(t *testing.T) {
 		t.Errorf("sortie = %s", texte)
 	}
 
-	// Document OpenAPI écrit dans un fichier explicite.
+	// OpenAPI document written to an explicit file.
 	chemin := filepath.Join(t.TempDir(), "spec.json")
 	out, err = execution(t, "api", "spec", "--out", chemin, "--json")
 	if err != nil {
@@ -290,7 +290,7 @@ func TestAPIRoutesEtSpec(t *testing.T) {
 		t.Errorf("titre = %v", title)
 	}
 
-	// Document sur la sortie standard.
+	// Document on the standard output.
 	texte, err = execution(t, "api", "spec", "--stdout")
 	if err != nil {
 		t.Fatalf("spec --stdout: %v", err)
@@ -299,7 +299,7 @@ func TestAPIRoutesEtSpec(t *testing.T) {
 		t.Errorf("sortie = %s", texte[:min(len(texte), 200)])
 	}
 
-	// Écriture par défaut (api-spec.json du dossier courant).
+	// Default write (api-spec.json in the current folder).
 	dossier := t.TempDir()
 	precedent := os.Getenv("PWD")
 	t.Cleanup(func() { _ = os.Chdir(precedent) })
@@ -314,11 +314,11 @@ func TestAPIRoutesEtSpec(t *testing.T) {
 	}
 }
 
-// TestAPIWebhooksCLI couvre les abonnements, le journal et l'envoi de test.
+// TestAPIWebhooksCLI covers the subscriptions, the log and the test sending.
 func TestAPIWebhooksCLI(t *testing.T) {
 	nouveauAPITest(t)
 
-	// Événements disponibles.
+	// Available events.
 	out, err := execution(t, "api", "webhooks", "events", "--json")
 	if err != nil {
 		t.Fatalf("events: %v", err)
@@ -327,7 +327,7 @@ func TestAPIWebhooksCLI(t *testing.T) {
 		t.Errorf("événements = %s", out)
 	}
 
-	// Liste vide.
+	// Empty list.
 	out, err = execution(t, "api", "webhooks", "list", "--json")
 	if err != nil {
 		t.Fatalf("list: %v", err)
@@ -336,7 +336,7 @@ func TestAPIWebhooksCLI(t *testing.T) {
 		t.Errorf("liste = %s", out)
 	}
 
-	// Ajout : le secret est chiffré dans le fichier.
+	// Addition: the secret is encrypted in the file.
 	serveur := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
@@ -346,11 +346,11 @@ func TestAPIWebhooksCLI(t *testing.T) {
 		"--secret", "s3cr3t", "--json"); err != nil {
 		t.Fatalf("add: %v", err)
 	}
-	// Sans nom ni URL : refusé.
+	// Without a name or a URL: refused.
 	if _, err := execution(t, "api", "webhooks", "add", "--events", "*"); err == nil {
 		t.Error("un webhook sans nom ni URL doit être refusé")
 	}
-	// Sans événement : refusé (validation du magasin).
+	// Without an event: refused (validation of the store).
 	if _, err := execution(t, "api", "webhooks", "add", "--name", "Vide", "--url", serveur.URL); err == nil {
 		t.Error("un webhook sans événement doit être refusé")
 	}
@@ -391,7 +391,7 @@ func TestAPIWebhooksCLI(t *testing.T) {
 		t.Error("un webhook inconnu doit être signalé")
 	}
 
-	// Journal des livraisons.
+	// Delivery log.
 	out, err = execution(t, "api", "webhooks", "deliveries", "--json")
 	if err != nil {
 		t.Fatalf("deliveries: %v", err)
@@ -420,7 +420,7 @@ func TestAPIWebhooksCLI(t *testing.T) {
 	}
 }
 
-// TestAPIServeSansCle vérifie que le serveur refuse de démarrer sans clé.
+// TestAPIServeSansCle checks that the server refuses to start without a key.
 func TestAPIServeSansCle(t *testing.T) {
 	nouveauAPITest(t)
 	_, err := execution(t, "api", "serve", "--json")
@@ -432,7 +432,7 @@ func TestAPIServeSansCle(t *testing.T) {
 	}
 }
 
-// TestAPIUsage vérifie les messages d'usage.
+// TestAPIUsage checks the usage messages.
 func TestAPIUsage(t *testing.T) {
 	if _, err := execution(t, "api"); err == nil {
 		t.Error("une sous-commande doit être exigée")

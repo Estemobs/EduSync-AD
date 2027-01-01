@@ -9,7 +9,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/ad"
 )
 
-// cmdHomeDirs gère les commandes liées aux dossiers personnels (M17).
+// cmdHomeDirs handles the commands related to the home folders (M17).
 func cmdHomeDirs(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « simulate » ou « execute »")}
@@ -24,7 +24,7 @@ func cmdHomeDirs(args []string, stdout, _ io.Writer) error {
 	}
 }
 
-// cmdHomeDirsSimulate simule l'application d'un dossier personnel (sans écriture AD).
+// cmdHomeDirsSimulate simulates applying a home folder (without an AD write).
 func cmdHomeDirsSimulate(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("homedirs simulate", flag.ContinueOnError)
 	userDN := fs.String("user-dn", "", "DN de l'utilisateur (obligatoire)")
@@ -67,7 +67,7 @@ func cmdHomeDirsSimulate(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// cmdHomeDirsExecute applique un dossier personnel (ecrit homeDirectory et homeDrive).
+// cmdHomeDirsExecute applies a home folder (writes homeDirectory and homeDrive).
 func cmdHomeDirsExecute(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("homedirs execute", flag.ContinueOnError)
 	userDN := fs.String("user-dn", "", "DN de l'utilisateur (obligatoire)")

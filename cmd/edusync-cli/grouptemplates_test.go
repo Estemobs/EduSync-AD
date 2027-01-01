@@ -125,7 +125,7 @@ func TestGroupTemplatesExportImport(t *testing.T) {
 		}
 	}
 
-	// Suppression puis réimport XML : le modèle revient.
+	// Deletion then XML import again: the template comes back.
 	if _, err := execution(t, "group-templates", "remove", "--id", "classe_eleve"); err != nil {
 		t.Fatalf("remove: %v", err)
 	}
@@ -189,12 +189,12 @@ func TestGroupTemplatesPlan(t *testing.T) {
 		t.Fatalf("artefacts = %v", noms)
 	}
 
-	// Sans --scope, aucune config scopée n'est enregistrée.
+	// Without --scope, no scoped config is saved.
 	if _, err := os.Stat(filepath.Join(dir, "EduSyncAD", "profile_configs.json")); !os.IsNotExist(err) {
 		t.Fatal("les configs scopées ne doivent pas être écrites sans --scope")
 	}
 
-	// Avec --scope, les configs scopées sont écrites.
+	// With --scope, the scoped configs are written.
 	artefacts2 := filepath.Join(dir, "artefacts2")
 	if _, err := execution(t, "group-templates", "plan",
 		"--id", "classe_eleve",

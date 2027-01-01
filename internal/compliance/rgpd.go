@@ -13,146 +13,146 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/portal"
 )
 
-// CompteRGPD est la projection d'un compte pour le rapport RGPD.
+// CompteRGPD is the projection of an account for the GDPR report.
 type CompteRGPD struct {
-	// Identifiant est le sAMAccountName.
+	// Identifiant is the sAMAccountName.
 	Identifiant string
-	// NomComplet est le nom affiché du titulaire.
+	// NomComplet is the display name of the holder.
 	NomComplet string
-	// Mail est l'adresse de messagerie (peut être vide).
+	// Mail is the e-mail address (may be empty).
 	Mail string
-	// OU est l'unité d'organisation d'accueil.
+	// OU is the organizational unit that holds the account.
 	OU string
-	// Actif indique si le compte est activé.
+	// Actif tells whether the account is enabled.
 	Actif bool
-	// CreeLe est l'horodatage de création (ISO 8601, vide si inconnu).
+	// CreeLe is the creation timestamp (ISO 8601, empty if unknown).
 	CreeLe string
 }
 
-// SourcesRGPD rassemble les données brutes nécessaires au rapport.
+// SourcesRGPD gathers the raw data the report needs.
 type SourcesRGPD struct {
-	// Comptes sont les comptes de l'annuaire analysé.
+	// Comptes are the accounts of the directory analyzed.
 	Comptes []CompteRGPD
-	// Entrees est le journal d'actions.
+	// Entrees is the action log.
 	Entrees []audit.Entry
-	// Demandes sont les pré-inscriptions du portail.
+	// Demandes are the pre-registrations of the portal.
 	Demandes []portal.Demande
-	// Secrets liste les identifiants présents dans le coffre local.
+	// Secrets lists the identifiers present in the local vault.
 	Secrets []string
 }
 
-// OptionsRGPD paramètre la génération du rapport.
+// OptionsRGPD sets up the generation of the report.
 type OptionsRGPD struct {
-	// Debut et Fin bornent la période analysée (zéro = période par défaut :
-	// un an avant la fin).
+	// Debut and Fin bound the period analyzed (zero = default period:
+	// one year before the end).
 	Debut time.Time
 	Fin   time.Time
-	// Personne est l'identifiant dont on recherche les données (droit à
-	// l'oubli). Vide = aucune recherche nominative.
+	// Personne is the identifier whose data is searched for (right to
+	// erasure). Empty = no search by person.
 	Personne string
-	// ConservationJours est la durée de conservation retenue (0 = 365).
+	// ConservationJours is the retention period used (0 = 365).
 	ConservationJours int
 }
 
-// InventaireDonnees quantifie les données personnelles stockées.
+// InventaireDonnees quantifies the personal data stored.
 type InventaireDonnees struct {
-	// TotalComptes est le nombre de comptes de l'annuaire.
+	// TotalComptes is the number of accounts in the directory.
 	TotalComptes int `json:"total_comptes"`
-	// ComptesActifs est le nombre de comptes activés.
+	// ComptesActifs is the number of enabled accounts.
 	ComptesActifs int `json:"comptes_actifs"`
-	// ComptesDesactives est le nombre de comptes désactivés.
+	// ComptesDesactives is the number of disabled accounts.
 	ComptesDesactives int `json:"comptes_desactives"`
-	// ComptesSansMail est le nombre de comptes sans adresse de messagerie.
+	// ComptesSansMail is the number of accounts without an e-mail address.
 	ComptesSansMail int `json:"comptes_sans_mail"`
-	// ComptesAnciens est le nombre de comptes créés avant la durée de
-	// conservation.
+	// ComptesAnciens is the number of accounts created before the retention
+	// period.
 	ComptesAnciens int `json:"comptes_anciens"`
-	// EntreesJournal est le nombre d'entrées du journal analysées.
+	// EntreesJournal is the number of log entries analyzed.
 	EntreesJournal int `json:"entrees_journal"`
-	// EntreesSimulation est le nombre d'entrées simulées.
+	// EntreesSimulation is the number of simulated entries.
 	EntreesSimulation int `json:"entrees_simulation"`
-	// EntreesAnciennes est le nombre d'entrées plus vieilles que la durée de
-	// conservation.
+	// EntreesAnciennes is the number of entries older than the retention
+	// period.
 	EntreesAnciennes int `json:"entrees_anciennes"`
-	// DemandesPortail est le nombre de pré-inscriptions enregistrées.
+	// DemandesPortail is the number of pre-registrations recorded.
 	DemandesPortail int `json:"demandes_portail"`
-	// SecretsCoffre est le nombre de secrets conservés dans le coffre local.
+	// SecretsCoffre is the number of secrets kept in the local vault.
 	SecretsCoffre int `json:"secrets_coffre"`
-	// Operateurs est le nombre d'opérateurs distincts présents au journal.
+	// Operateurs is the number of distinct operators present in the log.
 	Operateurs int `json:"operateurs"`
 }
 
-// SectionDonnees décrit une catégorie de données personnelles traitées.
+// SectionDonnees describes a category of personal data processed.
 type SectionDonnees struct {
-	// Categorie nomme le jeu de données.
+	// Categorie names the data set.
 	Categorie string `json:"categorie"`
-	// Source indique le fichier ou l'annuaire d'origine.
+	// Source tells the file or directory of origin.
 	Source string `json:"source"`
-	// Champs liste les données personnelles concernées.
+	// Champs lists the personal data concerned.
 	Champs []string `json:"champs"`
-	// Finalite rappelle la raison du traitement.
+	// Finalite recalls the reason for the processing.
 	Finalite string `json:"finalite"`
-	// ConservationJours est la durée de conservation appliquée.
+	// ConservationJours is the retention period applied.
 	ConservationJours int `json:"conservation_jours"`
 }
 
-// ReferencePersonne localise une donnée personnelle dans les sources locales.
+// ReferencePersonne locates a piece of personal data in the local sources.
 type ReferencePersonne struct {
-	// Source est le jeu de données (« journal », « portail », « coffre »).
+	// Source is the data set ("journal", "portail", "coffre").
 	Source string `json:"source"`
-	// Reference identifie l'enregistrement (id d'entrée, id de demande…).
+	// Reference identifies the record (entry id, request id…).
 	Reference string `json:"reference"`
-	// Champ est le champ concerné.
+	// Champ is the field concerned.
 	Champ string `json:"champ"`
-	// Valeur est la valeur trouvée (donnée personnelle).
+	// Valeur is the value found (personal data).
 	Valeur string `json:"valeur"`
 }
 
-// RecommandationRGPD est un conseil de conformité.
+// RecommandationRGPD is a compliance advice.
 type RecommandationRGPD struct {
-	// Type classe le conseil (« conservation », « anonymisation », « securite »).
+	// Type classifies the advice ("conservation", "anonymisation", "securite").
 	Type string `json:"type"`
-	// Niveau est NiveauInfo, NiveauAvertissement ou NiveauCritique.
+	// Niveau is NiveauInfo, NiveauAvertissement or NiveauCritique.
 	Niveau string `json:"niveau"`
-	// Message est le conseil lisible.
+	// Message is the readable advice.
 	Message string `json:"message"`
 }
 
-// PeriodeRGPD borne la période analysée.
+// PeriodeRGPD bounds the period analyzed.
 type PeriodeRGPD struct {
-	// Debut est la borne basse (ISO 8601, secondes).
+	// Debut is the lower bound (ISO 8601, seconds).
 	Debut string `json:"debut"`
-	// Fin est la borne haute (ISO 8601, secondes).
+	// Fin is the upper bound (ISO 8601, seconds).
 	Fin string `json:"fin"`
 }
 
-// RapportRGPD est le résultat de `GenererRapportRGPD`.
+// RapportRGPD is the result of `GenererRapportRGPD`.
 type RapportRGPD struct {
-	// GenerationDate est l'instant de génération.
+	// GenerationDate is the time of generation.
 	GenerationDate string `json:"generation_date"`
-	// Periode borne l'analyse.
+	// Periode bounds the analysis.
 	Periode PeriodeRGPD `json:"periode"`
-	// Inventaire quantifie les données personnelles.
+	// Inventaire quantifies the personal data.
 	Inventaire InventaireDonnees `json:"inventaire"`
-	// Sections décrit les jeux de données traités.
+	// Sections describes the data sets processed.
 	Sections []SectionDonnees `json:"sections"`
-	// DroitOubli localise les données d'une personne (recherche nominative).
+	// DroitOubli locates the data of a person (search by person).
 	DroitOubli []ReferencePersonne `json:"droit_oubli"`
-	// Recommandations liste les conseils de conformité.
+	// Recommandations lists the compliance advice.
 	Recommandations []RecommandationRGPD `json:"recommandations"`
 }
 
-// ConservationDefautJours est la durée de conservation retenue par défaut.
+// ConservationDefautJours is the default retention period.
 const ConservationDefautJours = 365
 
-// GenererRapportRGPD produit un rapport de conformité sur les données
-// personnelles stockées localement : comptes de l'annuaire, journal d'actions,
-// pré-inscriptions du portail et coffre de mots de passe.
+// GenererRapportRGPD produces a compliance report on the personal data
+// stored locally: directory accounts, action log, portal
+// pre-registrations and password vault.
 //
-// Le rapport est **en lecture seule** : il ne supprime ni ne modifie aucune
-// donnée. Le journal d'actions est « append-only » (exigence de traçabilité),
-// l'exercice du droit à l'oubli y passe donc par une pseudonymisation manuelle
-// documentée, pas par une suppression.
+// The report is **read-only**: it neither deletes nor modifies any
+// data. The action log is append-only (traceability requirement), so
+// the right to erasure is exercised there through a documented manual
+// pseudonymization, not through a deletion.
 func GenererRapportRGPD(sources SourcesRGPD, options OptionsRGPD, maintenant time.Time) RapportRGPD {
 	fin := options.Fin
 	if fin.IsZero() {
@@ -177,7 +177,7 @@ func GenererRapportRGPD(sources SourcesRGPD, options OptionsRGPD, maintenant tim
 		Recommandations: []RecommandationRGPD{},
 	}
 
-	// Comptes de l'annuaire.
+	// Directory accounts.
 	inventaire := rapport.Inventaire
 	inventaire.TotalComptes = len(sources.Comptes)
 	for _, compte := range sources.Comptes {
@@ -194,7 +194,7 @@ func GenererRapportRGPD(sources SourcesRGPD, options OptionsRGPD, maintenant tim
 		}
 	}
 
-	// Journal d'actions.
+	// Action log.
 	operateurs := map[string]bool{}
 	inventaire.EntreesJournal = len(sources.Entrees)
 	for _, entree := range sources.Entrees {
@@ -214,7 +214,7 @@ func GenererRapportRGPD(sources SourcesRGPD, options OptionsRGPD, maintenant tim
 	inventaire.SecretsCoffre = len(sources.Secrets)
 	rapport.Inventaire = inventaire
 
-	// Recherche nominative (droit à l'oubli).
+	// Search by person (right to erasure).
 	if strings.TrimSpace(options.Personne) != "" {
 		rapport.DroitOubli = ChercherDroitOubli(sources, options.Personne)
 	}
@@ -223,9 +223,9 @@ func GenererRapportRGPD(sources SourcesRGPD, options OptionsRGPD, maintenant tim
 	return rapport
 }
 
-// ChercherDroitOubli localise toutes les occurrences d'une personne dans les
-// sources locales (journal, pré-inscriptions, coffre). Aucune donnée n'est
-// modifiée : le résultat sert de base à une pseudonymisation manuelle.
+// ChercherDroitOubli locates every occurrence of a person in the local
+// sources (log, pre-registrations, vault). No data is modified:
+// the result serves as a basis for a manual pseudonymization.
 func ChercherDroitOubli(sources SourcesRGPD, personne string) []ReferencePersonne {
 	cible := strings.ToLower(strings.TrimSpace(personne))
 	if cible == "" {
@@ -275,8 +275,8 @@ func ChercherDroitOubli(sources SourcesRGPD, personne string) []ReferencePersonn
 	return references
 }
 
-// correspond teste si l'un des champs vaut la cible (insensible à la casse) ou
-// la contient comme mot entier délimité (pour `detail` du journal).
+// correspond tests whether one of the fields equals the target (case-insensitive)
+// or holds it as a whole delimited word (for the `detail` of the log).
 func correspond(cible string, champs ...string) bool {
 	for _, champ := range champs {
 		valeur := strings.ToLower(strings.TrimSpace(champ))
@@ -290,8 +290,8 @@ func correspond(cible string, champs ...string) bool {
 	return false
 }
 
-// sectionsRGPD décrit les jeux de données personnelles traités par
-// l'application. Ces fiches sont statiques : elles documentent le traitement.
+// sectionsRGPD describes the sets of personal data processed by the
+// application. These sheets are static: they document the processing.
 func sectionsRGPD(conservation int) []SectionDonnees {
 	return []SectionDonnees{
 		{
@@ -327,8 +327,8 @@ func sectionsRGPD(conservation int) []SectionDonnees {
 	}
 }
 
-// recommandationsRGPD produit les conseils de conformité à partir de
-// l'inventaire.
+// recommandationsRGPD produces the compliance advice from the
+// inventory.
 func recommandationsRGPD(rapport RapportRGPD, conservation int) []RecommandationRGPD {
 	recommandations := []RecommandationRGPD{}
 	inventaire := rapport.Inventaire
@@ -382,9 +382,9 @@ func recommandationsRGPD(rapport RapportRGPD, conservation int) []Recommandation
 	return recommandations
 }
 
-// ExporterRapportRGPDCSV écrit le rapport au format CSV (colonnes
-// `categorie;cle;valeur`). Le fichier est créé avec des permissions 0600 car il
-// contient des données personnelles.
+// ExporterRapportRGPDCSV writes the report in CSV format (columns
+// `categorie;cle;valeur`). The file is created with 0600 permissions because
+// it holds personal data.
 func ExporterRapportRGPDCSV(rapport RapportRGPD, chemin string) (string, error) {
 	if strings.TrimSpace(chemin) == "" {
 		return "", fmt.Errorf("compliance: chemin d'export vide")
@@ -399,7 +399,7 @@ func ExporterRapportRGPDCSV(rapport RapportRGPD, chemin string) (string, error) 
 	if err != nil {
 		return "", fmt.Errorf("compliance: création de %s: %w", chemin, err)
 	}
-	defer fichier.Close() //nolint:errcheck // l'erreur de fermeture n'apporte rien ici
+	defer fichier.Close() //nolint:errcheck // the close error brings nothing here
 
 	writer := csv.NewWriter(fichier)
 	lignes := [][]string{{"categorie", "cle", "valeur"}}

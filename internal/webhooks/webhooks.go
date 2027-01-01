@@ -1,9 +1,9 @@
-// Package webhooks implémente les notifications événementielles (M28) :
-// configuration `webhooks.json`, journal des livraisons
-// `webhook_deliveries.db` et livraison HTTP signée HMAC-SHA256.
+// Package webhooks implements the event notifications (M28):
+// `webhooks.json` configuration, `webhook_deliveries.db` delivery
+// log and HTTP delivery signed with HMAC-SHA256.
 //
-// Les formats de fichiers sont ceux de `core/webhooks.py` : un `webhooks.json`
-// écrit par Python se relit tel quel en Go, et inversement.
+// The file formats are those of `core/webhooks.py`: a `webhooks.json`
+// written by Python is read back as is in Go, and the other way round.
 package webhooks
 
 import (
@@ -14,17 +14,17 @@ import (
 	"strings"
 )
 
-// NomFichier est le fichier de configuration des webhooks (dossier de config).
+// NomFichier is the webhook configuration file (config folder).
 const NomFichier = "webhooks.json"
 
-// NomFichierLivraisons est la base SQLite du journal des livraisons (dossier de
-// configuration, comme côté Python).
+// NomFichierLivraisons is the SQLite database of the delivery log (configuration
+// folder, as on the Python side).
 const NomFichierLivraisons = "webhook_deliveries.db"
 
-// Joker abonne un webhook à tous les événements.
+// Joker subscribes a webhook to every event.
 const Joker = "*"
 
-// Evenements liste les événements standards, dans l'ordre de `WebhookEvent`.
+// Evenements lists the standard events, in the order of `WebhookEvent`.
 var Evenements = []string{
 	"user.created",
 	"user.updated",
@@ -59,7 +59,7 @@ const (
 	RetraitAucun       = "none"
 )
 
-// evenementsConnus indexe les événements standards pour la validation.
+// evenementsConnus indexes the standard events for the validation.
 var evenementsConnus = func() map[string]bool {
 	index := make(map[string]bool, len(Evenements))
 	for _, evenement := range Evenements {
@@ -68,11 +68,11 @@ var evenementsConnus = func() map[string]bool {
 	return index
 }()
 
-// WebhookConfig décrit un webhook abonné.
+// WebhookConfig describes a subscribed webhook.
 //
-// Les noms JSON sont **exactement** ceux du dataclass Python (`asdict`) :
-// `retry_policy`, `max_retries`, `timeout_seconds`… Un fichier écrit par une
-// version se relit sans migration dans l'autre.
+// The JSON names are **exactly** those of the Python dataclass (`asdict`):
+// `retry_policy`, `max_retries`, `timeout_seconds`… A file written by one
+// version is read back by the other without a migration.
 type WebhookConfig struct {
 	ID              string            `json:"id"`
 	Nom             string            `json:"name"`
@@ -90,7 +90,7 @@ type WebhookConfig struct {
 	DelaiSecondes   float64           `json:"timeout_seconds"`
 }
 
-// NouveauWebhook construit un webhook avec les valeurs par défaut de Python.
+// NouveauWebhook builds a webhook with Python's default values.
 func NouveauWebhook(id, nom, adresse string, evenements []string) WebhookConfig {
 	return WebhookConfig{
 		ID:              id,
@@ -105,8 +105,8 @@ func NouveauWebhook(id, nom, adresse string, evenements []string) WebhookConfig 
 	}
 }
 
-// Valider retourne les erreurs de configuration, avec les messages de
-// `WebhookConfig.validate` côté Python.
+// Valider returns the configuration errors, with the messages of
+// `WebhookConfig.validate` on the Python side.
 func (w WebhookConfig) Valider() []string {
 	var erreurs []string
 	if strings.TrimSpace(w.Nom) == "" {
@@ -140,7 +140,7 @@ func (w WebhookConfig) Valider() []string {
 	return erreurs
 }
 
-// Abonne indique si le webhook écoute cet événement.
+// Abonne tells whether the webhook listens to this event.
 func (w WebhookConfig) Abonne(evenement string) bool {
 	for _, abonnement := range w.Evenements {
 		if abonnement == Joker || abonnement == evenement {
@@ -150,9 +150,9 @@ func (w WebhookConfig) Abonne(evenement string) bool {
 	return false
 }
 
-// Dict retourne la représentation JSON du webhook, avec les clés Python.
-// L'ordre des clés suit l'ordre alphabétique de `json.Marshal` (l'ordre des
-// champs du dataclass Python n'est pas significatif en JSON).
+// Dict returns the JSON representation of the webhook, with the Python keys.
+// The key order follows the alphabetical order of `json.Marshal` (the field
+// order of the Python dataclass has no meaning in JSON).
 func (w WebhookConfig) Dict() map[string]any {
 	entetes := map[string]string{}
 	for cle, valeur := range w.Entetes {
@@ -180,7 +180,7 @@ func (w WebhookConfig) Dict() map[string]any {
 	}
 }
 
-// ToJSON sérialise les webhooks comme `json.dump(..., indent=2)`.
+// ToJSON serializes the webhooks like `json.dump(..., indent=2)`.
 func ToJSON(webhooks []WebhookConfig) ([]byte, error) {
 	liste := make([]map[string]any, 0, len(webhooks))
 	for _, webhook := range webhooks {
@@ -193,8 +193,8 @@ func ToJSON(webhooks []WebhookConfig) ([]byte, error) {
 	return donnees, nil
 }
 
-// DepuisJSON relit un `webhooks.json`. Un fichier absent, illisible ou
-// partiellement rempli ne bloque jamais (même tolérance que `_load`).
+// DepuisJSON reads a `webhooks.json` back. A missing, unreadable or partly
+// filled file is never blocking (same tolerance as `_load`).
 func DepuisJSON(donnees []byte) []WebhookConfig {
 	var bruts []map[string]any
 	if err := json.Unmarshal(donnees, &bruts); err != nil {
@@ -226,7 +226,7 @@ func DepuisJSON(donnees []byte) []WebhookConfig {
 	return webhooks
 }
 
-// EvenementsTries retourne la liste triée des événements connus.
+// EvenementsTries returns the sorted list of the known events.
 func EvenementsTries() []string {
 	copie := append([]string{}, Evenements...)
 	sort.Strings(copie)

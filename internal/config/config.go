@@ -1,14 +1,14 @@
-// Package config gère la configuration locale multi-profils d'EduSync-AD.
+// Package config handles the local multi-profile configuration of EduSync-AD.
 //
-// Les chemins reprennent ceux de « platformdirs » utilisées par la version
-// Python (APP_NAME = "EduSyncAD") :
+// The paths are those of "platformdirs", used by the Python version
+// (APP_NAME = "EduSyncAD"):
 //
 //	Linux   : ~/.config/EduSyncAD, ~/.local/share/EduSyncAD, ~/.cache/EduSyncAD
 //	macOS   : ~/Library/Application Support/EduSyncAD, ~/Library/Caches/EduSyncAD
 //	Windows : %APPDATA%\EduSyncAD, %LOCALAPPDATA%\EduSyncAD
 //
-// Un fichier config.json écrit par Python se charge tel quel en Go et
-// inversement — cf. ROADMAP_GO_MIGRATION.md §8 (migration sans perte).
+// A config.json file written by Python loads as is in Go and the other way
+// round, see ROADMAP_GO_MIGRATION.md §8 (lossless migration).
 package config
 
 import (
@@ -22,36 +22,36 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/models"
 )
 
-// AppName est le nom de l'application dans les dossiers système.
+// AppName is the name of the application in the system folders.
 const AppName = "EduSyncAD"
 
-// AppConfig — paramètres globaux. Les tags JSON correspondent exactement aux
-// clés produites par AppConfig.to_dict() en Python.
+// AppConfig holds the global settings. The JSON tags match exactly the
+// keys produced by AppConfig.to_dict() in Python.
 type AppConfig struct {
-	// Nomenclature des identifiants
+	// Naming of the identifiers
 	IdentifiantFormatEleve     string `json:"identifiant_format_eleve"`
 	IdentifiantFormatPersonnel string `json:"identifiant_format_personnel"`
 
-	// Règle de résolution des doublons
+	// Duplicate resolution rule
 	RegleDoublons models.DoublonRule `json:"regle_doublons"`
 
-	// Politiques de mot de passe (distinctes élèves / personnels)
+	// Password policies (separate for students / staff)
 	PolitiqueMDPEleve     models.PasswordPolicy `json:"politique_mdp_eleve"`
 	PolitiqueMDPPersonnel models.PasswordPolicy `json:"politique_mdp_personnel"`
 
-	// Adresses mail — domaine_mail vide = domaine AD connecté
+	// Mail addresses: empty domaine_mail = connected AD domain
 	DomaineMail string `json:"domaine_mail"`
 	FormatMail  string `json:"format_mail"`
 
-	// Prénoms composés
+	// Compound first names
 	ReglePrenomCompose models.PrenomComposeRule `json:"regle_prenom_compose"`
 
 	// Groupes de classe automatiques
 	GroupesClasseAuto bool `json:"groupes_classe_auto"`
-	// OU parente des OU de classe ; vide = racine du domaine.
+	// Parent OU of the class OUs; empty = domain root.
 	OUParenteClasses string `json:"ou_parente_classes"`
 
-	// Gestion des départs
+	// Handling of departures
 	OUArchive             string `json:"ou_archive"`
 	DelaiSuppressionJours int    `json:"delai_suppression_jours"`
 
@@ -59,19 +59,19 @@ type AppConfig struct {
 	Theme  string `json:"theme"`  // "clair" | "sombre"
 	Langue string `json:"langue"` // "fr" | "en"
 
-	// Guide de démarrage
+	// Getting started guide
 	StartupGuideCompleted bool `json:"startup_guide_completed"`
 
-	// Sécurité de la connexion LDAPS : un AD interne utilise presque toujours
-	// un certificat émis par sa propre autorité (AD CS), absente du magasin de
-	// confiance du poste. Indiquer le certificat racine ici évite de désactiver
-	// la vérification.
+	// Security of the LDAPS connection: an internal AD almost always uses a
+	// certificate issued by its own authority (AD CS), missing from the trust
+	// store of the computer. Giving the root certificate here avoids turning
+	// the verification off.
 	LDAPSVerifierCertificat bool   `json:"ldaps_verifier_certificat"`
 	LDAPSCheminCertificatCA string `json:"ldaps_chemin_certificat_ca"`
 }
 
-// DefaultAppConfig retourne les valeurs par défaut (identiques à la version
-// Python : AppConfig() sans argument).
+// DefaultAppConfig returns the default values (identical to the Python
+// version: AppConfig() without arguments).
 func DefaultAppConfig() AppConfig {
 	return AppConfig{
 		IdentifiantFormatEleve:     "prenom.nom",
@@ -100,7 +100,7 @@ func DefaultAppConfig() AppConfig {
 	}
 }
 
-// ConfigDir retourne (et crée) le dossier de configuration.
+// ConfigDir returns (and creates) the configuration folder.
 func ConfigDir() (string, error) {
 	base, err := os.UserConfigDir()
 	if err != nil {
@@ -109,13 +109,13 @@ func ConfigDir() (string, error) {
 	return ensureDir(filepath.Join(base, AppName))
 }
 
-// DataDir retourne (et crée) le dossier de données (journal SQLite…).
+// DataDir returns (and creates) the data folder (SQLite log…).
 func DataDir() (string, error) {
 	var base string
 
 	switch runtime.GOOS {
 	case "linux":
-		// platformdirs : XDG_DATA_HOME puis ~/.local/share
+		// platformdirs: XDG_DATA_HOME then ~/.local/share
 		if v := os.Getenv("XDG_DATA_HOME"); v != "" {
 			base = v
 		} else {
@@ -126,7 +126,7 @@ func DataDir() (string, error) {
 			base = filepath.Join(home, ".local", "share")
 		}
 	default:
-		// macOS / Windows : les données vivent dans le dossier de config.
+		// macOS / Windows: the data lives in the config folder.
 		var err error
 		base, err = os.UserConfigDir()
 		if err != nil {
@@ -136,7 +136,7 @@ func DataDir() (string, error) {
 	return ensureDir(filepath.Join(base, AppName))
 }
 
-// CacheDir retourne (et crée) le dossier de cache.
+// CacheDir returns (and creates) the cache folder.
 func CacheDir() (string, error) {
 	base, err := os.UserCacheDir()
 	if err != nil {
@@ -145,7 +145,7 @@ func CacheDir() (string, error) {
 	return ensureDir(filepath.Join(base, AppName))
 }
 
-// DefaultPath retourne le chemin de config.json dans le dossier courant.
+// DefaultPath returns the path of config.json in the current folder.
 func DefaultPath() (string, error) {
 	dir, err := ConfigDir()
 	if err != nil {
@@ -154,13 +154,13 @@ func DefaultPath() (string, error) {
 	return filepath.Join(dir, "config.json"), nil
 }
 
-// Load charge la configuration.
+// Load loads the configuration.
 //
-// Comportement aligné sur Python :
-//   - fichier absent  → (valeurs par défaut, nil)
-//   - JSON invalide   → (valeurs par défaut, erreur) — l'appelant décide
-//     s'il veut signaler le problème à l'utilisateur ;
-//   - champs inconnus → ignorés (compatibilité ascendante des deux sens).
+// Behaviour aligned with Python:
+//   - missing file    → (default values, nil)
+//   - invalid JSON    → (default values, error): the caller decides
+//     whether to report the problem to the user;
+//   - unknown fields  → ignored (upward compatibility both ways).
 func Load(path string) (AppConfig, error) {
 	cfg := DefaultAppConfig()
 
@@ -180,8 +180,8 @@ func Load(path string) (AppConfig, error) {
 	}
 
 	if err := json.Unmarshal(data, &cfg); err != nil {
-		// On neutralise toute valeur partiellement appliquée : les défauts
-		// doivent être complets.
+		// Any partly applied value is neutralized: the defaults must be
+		// complete.
 		return DefaultAppConfig(), fmt.Errorf("config: %s illisible (JSON invalide): %w", path, err)
 	}
 	// An empty value in the file (e.g. saved by an older form) must not
@@ -199,8 +199,8 @@ func Load(path string) (AppConfig, error) {
 	return cfg, nil
 }
 
-// Save écrit la configuration (JSON indenté 2, UTF-8 non échappé — mêmes
-// réglages que json.dumps(..., indent=2, ensure_ascii=False)).
+// Save writes the configuration (JSON indented by 2, unescaped UTF-8, same
+// settings as json.dumps(..., indent=2, ensure_ascii=False)).
 func Save(cfg AppConfig, path string) error {
 	if path == "" {
 		var err error
@@ -224,8 +224,8 @@ func Save(cfg AppConfig, path string) error {
 		}
 	}
 
-	// Écriture atomique : on ne remplace jamais un fichier sain par un
-	// fichier partiellement écrit.
+	// Atomic write: a sound file is never replaced by a partly
+	// written one.
 	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, buf, 0o600); err != nil {
 		return fmt.Errorf("config: écriture de %s: %w", tmp, err)
@@ -237,9 +237,9 @@ func Save(cfg AppConfig, path string) error {
 	return nil
 }
 
-// marshal produit le JSON final (indentation 2 espaces, UTF-8 non échappé,
-// sans saut de ligne final) — mêmes réglages que
-// json.dumps(..., indent=2, ensure_ascii=False) côté Python.
+// marshal produces the final JSON (2-space indentation, unescaped UTF-8,
+// no final newline), with the same settings as
+// json.dumps(..., indent=2, ensure_ascii=False) on the Python side.
 func marshal(cfg AppConfig) ([]byte, error) {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)

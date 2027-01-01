@@ -1,11 +1,11 @@
-// Package api implémente l'API REST (M28) : serveur HTTP standard, clés d'API,
-// webhooks et document OpenAPI.
+// Package api implements the REST API (M28): standard HTTP server, API keys,
+// webhooks and OpenAPI document.
 //
-// Aucune dépendance externe : routage par motifs `{param}`, JSON
-// requête/réponse, authentification par clé d'API (`X-API-Key` ou
-// `Authorization: Bearer`), CORS configurable et limitation de débit par clé.
-// Les formats de fichiers (`api.json`, `api_keys.json`) sont ceux de
-// `core/api.py` et `core/api_auth.py` : interchangeables avec Python.
+// No external dependency: routing by `{param}` patterns, JSON
+// requests/responses, API key authentication (`X-API-Key` or
+// `Authorization: Bearer`), configurable CORS and rate limiting per key.
+// The file formats (`api.json`, `api_keys.json`) are those of
+// `core/api.py` and `core/api_auth.py`: interchangeable with Python.
 package api
 
 import (
@@ -23,21 +23,21 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/webhooks"
 )
 
-// VersionAPI est la version exposée dans les URL et les réponses.
+// VersionAPI is the version shown in the URLs and the responses.
 const VersionAPI = "v1"
 
-// PrefixeAPI est le préfixe des routes versionnées.
+// PrefixeAPI is the prefix of the versioned routes.
 const PrefixeAPI = "/api/" + VersionAPI
 
-// CorpsMax borne le corps de requête accepté (1 Mio, comme Python).
+// CorpsMax bounds the accepted request body (1 MiB, like Python).
 const CorpsMax = 1024 * 1024
 
-// NomFichier est le fichier de configuration du serveur (dossier de config).
+// NomFichier is the configuration file of the server (config folder).
 const NomFichier = "api.json"
 
 // ─── Erreurs ───────────────────────────────────────────────────────────────
 
-// ErreurAPI est une erreur métier traduite en réponse JSON.
+// ErreurAPI is a business error translated into a JSON response.
 type ErreurAPI struct {
 	Message string
 	Statut  int
@@ -45,22 +45,22 @@ type ErreurAPI struct {
 	Details map[string]any
 }
 
-// Error implémente error.
+// Error implements error.
 func (e *ErreurAPI) Error() string { return e.Message }
 
-// nouvelleErreurAPI construit une erreur d'API.
+// nouvelleErreurAPI builds an API error.
 func nouvelleErreurAPI(statut int, code, message string, details map[string]any) *ErreurAPI {
 	return &ErreurAPI{Message: message, Statut: statut, Code: code, Details: details}
 }
 
-// ErrIntrouvable signale une ressource absente (404).
+// ErrIntrouvable reports a missing resource (404).
 func ErrIntrouvable(ressource, identifiant string) *ErreurAPI {
 	return nouvelleErreurAPI(http.StatusNotFound, "not_found",
 		fmt.Sprintf("%s '%s' introuvable", ressource, identifiant),
 		map[string]any{"resource": ressource, "identifier": identifiant})
 }
 
-// ErrNonAutorise signale une clé absente ou invalide (401).
+// ErrNonAutorise reports a missing or invalid key (401).
 func ErrNonAutorise(message string) *ErreurAPI {
 	if message == "" {
 		message = "Clé API invalide ou absente"
@@ -68,7 +68,7 @@ func ErrNonAutorise(message string) *ErreurAPI {
 	return nouvelleErreurAPI(http.StatusUnauthorized, "unauthorized", message, nil)
 }
 
-// ErrInterdit signale des permissions insuffisantes (403).
+// ErrInterdit reports insufficient permissions (403).
 func ErrInterdit(message string) *ErreurAPI {
 	if message == "" {
 		message = "Accès refusé (permissions insuffisantes)"
@@ -76,32 +76,32 @@ func ErrInterdit(message string) *ErreurAPI {
 	return nouvelleErreurAPI(http.StatusForbidden, "forbidden", message, nil)
 }
 
-// ErrValidation signale des données invalides (422).
+// ErrValidation reports invalid data (422).
 func ErrValidation(message string, details map[string]any) *ErreurAPI {
 	return nouvelleErreurAPI(http.StatusUnprocessableEntity, "validation_error", message, details)
 }
 
 // ─── Configuration ─────────────────────────────────────────────────────────
 
-// Config regroupe les réglages du serveur — fichier `api.json` (en clair,
-// aucun secret). L'ordre des champs suit celui du dataclass Python pour que le
-// JSON produit soit identique.
+// Config holds the server settings: `api.json` file (in clear text,
+// no secret). The field order follows the Python dataclass so that the
+// JSON produced is identical.
 type Config struct {
-	// Actif : démarrage automatique du serveur en même temps que la session.
+	// Actif: start the server automatically together with the session.
 	Actif bool `json:"actif"`
-	// Hote est l'interface d'écoute (127.0.0.1 = poste de l'administrateur).
+	// Hote is the listening interface (127.0.0.1 = the administrator's computer).
 	Hote string `json:"hote"`
-	// Port est le port d'écoute.
+	// Port is the listening port.
 	Port int `json:"port"`
-	// CORSOrigines liste les origines autorisées (« * » = toutes).
+	// CORSOrigines lists the allowed origins ("*" = all).
 	CORSOrigines []string `json:"cors_origins"`
-	// LimiteRPM borne les requêtes par minute et par clé (0 = illimité).
+	// LimiteRPM bounds the requests per minute and per key (0 = unlimited).
 	LimiteRPM int `json:"rate_limit_rpm"`
-	// Titre est affiché dans la documentation et l'interface.
+	// Titre is shown in the documentation and the interface.
 	Titre string `json:"titre"`
 }
 
-// ConfigDefaut retourne les réglages par défaut de Python.
+// ConfigDefaut returns Python's default settings.
 func ConfigDefaut() Config {
 	return Config{
 		Hote:         "127.0.0.1",
@@ -112,8 +112,8 @@ func ConfigDefaut() Config {
 	}
 }
 
-// Valider retourne les erreurs de configuration, avec les messages de
-// `APIConfig.validate` côté Python.
+// Valider returns the configuration errors, with the messages of
+// `APIConfig.validate` on the Python side.
 func (c Config) Valider() []string {
 	var erreurs []string
 	if strings.TrimSpace(c.Hote) == "" {
@@ -128,7 +128,7 @@ func (c Config) Valider() []string {
 	return erreurs
 }
 
-// BaseURL retourne l'adresse d'affichage du serveur.
+// BaseURL returns the address of the server, for display.
 func (c Config) BaseURL() string {
 	if c.URLConfiguree() {
 		return fmt.Sprintf("http://%s:%d", c.Hote, c.Port)
@@ -136,13 +136,13 @@ func (c Config) BaseURL() string {
 	return fmt.Sprintf("http://127.0.0.1:%d", c.Port)
 }
 
-// URLConfiguree indique si l'hôte peut être utilisé tel quel dans une URL.
+// URLConfiguree tells whether the host can be used as is in a URL.
 func (c Config) URLConfiguree() bool {
 	hote := strings.TrimSpace(c.Hote)
 	return hote != "" && hote != "0.0.0.0" && hote != "::" && hote != "*"
 }
 
-// CheminConfigDefaut retourne `api.json` dans le dossier de configuration.
+// CheminConfigDefaut returns `api.json` in the configuration folder.
 func CheminConfigDefaut() (string, error) {
 	dir, err := config.ConfigDir()
 	if err != nil {
@@ -151,9 +151,9 @@ func CheminConfigDefaut() (string, error) {
 	return filepath.Join(dir, NomFichier), nil
 }
 
-// ChargerConfig lit `api.json`. Un fichier absent, illisible ou partiellement
-// renseigné ne bloque jamais : les valeurs manquantes prennent leur défaut
-// (même tolérance que `load_api_config`).
+// ChargerConfig reads `api.json`. A missing, unreadable or partly filled
+// file is never blocking: the missing values take their default
+// (same tolerance as `load_api_config`).
 func ChargerConfig(chemin string) Config {
 	cfg := ConfigDefaut()
 	if chemin == "" {
@@ -198,7 +198,7 @@ func ChargerConfig(chemin string) Config {
 	return cfg
 }
 
-// SauvegarderConfig valide puis écrit `api.json` (indenté, comme Python).
+// SauvegarderConfig validates then writes `api.json` (indented, like Python).
 func SauvegarderConfig(cfg Config, chemin string) (string, error) {
 	if erreurs := cfg.Valider(); len(erreurs) > 0 {
 		return "", nouvelleErreurAPI(http.StatusBadRequest, "invalid_config",
@@ -229,42 +229,42 @@ func SauvegarderConfig(cfg Config, chemin string) (string, error) {
 
 // ─── Routage ───────────────────────────────────────────────────────────────
 
-// motifParam remplace `{nom}` par un groupe de capture nommé.
+// motifParam replaces `{name}` with a named capture group.
 var motifParam = regexp.MustCompile(`\{([a-zA-Z_][a-zA-Z0-9_]*)\}`)
 
-// HandlerAPI traite une requête et retourne (statut, charge JSON).
+// HandlerAPI handles a request and returns (status, JSON payload).
 type HandlerAPI func(*Requete) (int, any)
 
-// Route associe méthode, motif et handler.
+// Route ties together a method, a pattern and a handler.
 type Route struct {
 	Methode string
 	Motif   string
 	Handler HandlerAPI
-	// Publique : route accessible sans clé d'API (documentation OpenAPI).
+	// Publique: route reachable without an API key (OpenAPI documentation).
 	Publique  bool
 	regex     *regexp.Regexp
 	paramNoms []string
 }
 
-// Routeur est le registre des routes de l'API.
+// Routeur is the registry of the API routes.
 type Routeur struct {
 	routes []Route
 }
 
-// NouveauRouteur construit un routeur vide.
+// NouveauRouteur builds an empty router.
 func NouveauRouteur() *Routeur { return &Routeur{} }
 
-// Ajouter enregistre une route protégée par clé d'API (`/users/{sam}`).
+// Ajouter registers a route protected by an API key (`/users/{sam}`).
 func (r *Routeur) Ajouter(methode, motif string, handler HandlerAPI) {
 	r.ajouter(methode, motif, handler, false)
 }
 
-// AjouterPublique enregistre une route accessible sans clé d'API.
+// AjouterPublique registers a route reachable without an API key.
 func (r *Routeur) AjouterPublique(methode, motif string, handler HandlerAPI) {
 	r.ajouter(methode, motif, handler, true)
 }
 
-// ajouter compile le motif et enregistre la route.
+// ajouter compiles the pattern and registers the route.
 func (r *Routeur) ajouter(methode, motif string, handler HandlerAPI, publique bool) {
 	compile := "^" + motifParam.ReplaceAllString(motif, `(?P<$1>[^/]+)`) + "$"
 	route := Route{
@@ -277,18 +277,18 @@ func (r *Routeur) ajouter(methode, motif string, handler HandlerAPI, publique bo
 	for _, trouve := range motifParam.FindAllStringSubmatch(motif, -1) {
 		route.paramNoms = append(route.paramNoms, trouve[1])
 	}
-	// Les paramètres sont lus depuis les groupes nommés : `paramNoms` sert à
-	// documenter la route (page UI, OpenAPI).
+	// The parameters are read from the named groups: `paramNoms` serves to
+	// document the route (UI page, OpenAPI).
 	r.routes = append(r.routes, route)
 }
 
-// Routes retourne les routes déclarées (documentation, page UI).
+// Routes returns the declared routes (documentation, UI page).
 func (r *Routeur) Routes() []Route {
 	return append([]Route{}, r.routes...)
 }
 
-// Resoudre retourne la route correspondante et les paramètres de chemin, ou
-// (nil, nil) quand aucune route ne correspond.
+// Resoudre returns the matching route and the path parameters, or
+// (nil, nil) when no route matches.
 func (r *Routeur) Resoudre(methode, chemin string) (*Route, map[string]string) {
 	for index := range r.routes {
 		route := &r.routes[index]
@@ -311,8 +311,8 @@ func (r *Routeur) Resoudre(methode, chemin string) (*Route, map[string]string) {
 	return nil, nil
 }
 
-// Existe indique qu'un chemin correspond à au moins une route, quelle que soit
-// la méthode (distinguer 404 et 405).
+// Existe tells whether a path matches at least one route, whatever the
+// method (to tell 404 from 405).
 func (r *Routeur) Existe(chemin string) bool {
 	for index := range r.routes {
 		if r.routes[index].regex.MatchString(chemin) {
@@ -322,9 +322,9 @@ func (r *Routeur) Existe(chemin string) bool {
 	return false
 }
 
-// ─── Requête ───────────────────────────────────────────────────────────────
+// ─── Request ───────────────────────────────────────────────────────────────
 
-// Requete encapsule la requête HTTP reçue.
+// Requete wraps the HTTP request received.
 type Requete struct {
 	Methode   string
 	Chemin    string
@@ -338,7 +338,7 @@ type Requete struct {
 	corpsLu   bool
 }
 
-// ValeurRequete retourne la première valeur d'un paramètre de requête.
+// ValeurRequete returns the first value of a query parameter.
 func (r *Requete) ValeurRequete(nom, defaut string) string {
 	if r.Requete == nil {
 		return defaut
@@ -353,7 +353,7 @@ func (r *Requete) ValeurRequete(nom, defaut string) string {
 	return valeurs[0]
 }
 
-// EntierRequete retourne un paramètre entier de requête.
+// EntierRequete returns an integer query parameter.
 func (r *Requete) EntierRequete(nom string, defaut int) int {
 	valeur := r.ValeurRequete(nom, "")
 	if valeur == "" {
@@ -366,7 +366,7 @@ func (r *Requete) EntierRequete(nom string, defaut int) int {
 	return nombre
 }
 
-// JSON décode le corps JSON (nil si le corps est vide).
+// JSON decodes the JSON body (nil if the body is empty).
 func (r *Requete) JSON() (any, error) {
 	if r.corpsLu {
 		return r.corpsJSON, nil
@@ -384,7 +384,7 @@ func (r *Requete) JSON() (any, error) {
 	return valeur, nil
 }
 
-// ObjetJSON décode le corps JSON en objet (erreur si ce n'est pas un objet).
+// ObjetJSON decodes the JSON body to an object (error if it is not one).
 func (r *Requete) ObjetJSON() (map[string]any, error) {
 	valeur, err := r.JSON()
 	if err != nil {
@@ -401,7 +401,7 @@ func (r *Requete) ObjetJSON() (map[string]any, error) {
 	return objet, nil
 }
 
-// Texte retourne une chaîne d'un objet JSON (`""` si absente).
+// Texte returns a string of a JSON object (`""` if missing).
 func Texte(objet map[string]any, cle string) string {
 	valeur, ok := objet[cle]
 	if !ok {
@@ -411,7 +411,7 @@ func Texte(objet map[string]any, cle string) string {
 	return strings.TrimSpace(texte)
 }
 
-// TexteOu retourne une chaîne d'un objet JSON, ou un défaut.
+// TexteOu returns a string of a JSON object, or a default.
 func TexteOu(objet map[string]any, cle, defaut string) string {
 	if texte := Texte(objet, cle); texte != "" {
 		return texte
@@ -419,7 +419,7 @@ func TexteOu(objet map[string]any, cle, defaut string) string {
 	return defaut
 }
 
-// Booleen retourne un booléen d'un objet JSON, ou un défaut.
+// Booleen returns a boolean of a JSON object, or a default.
 func Booleen(objet map[string]any, cle string, defaut bool) bool {
 	valeur, ok := objet[cle]
 	if !ok {
@@ -432,9 +432,9 @@ func Booleen(objet map[string]any, cle string, defaut bool) bool {
 	return drapeau
 }
 
-// ─── Réponses ──────────────────────────────────────────────────────────────
+// ─── Responses ─────────────────────────────────────────────────────────────
 
-// ReponseOK construit une réponse 200 `{"success":true,"data":…}`.
+// ReponseOK builds a 200 response `{"success":true,"data":…}`.
 func ReponseOK(donnees any) (int, any) {
 	reponse := map[string]any{"success": true}
 	if donnees != nil {
@@ -443,7 +443,7 @@ func ReponseOK(donnees any) (int, any) {
 	return http.StatusOK, reponse
 }
 
-// ReponseOKMeta construit une réponse 200 avec métadonnées.
+// ReponseOKMeta builds a 200 response with metadata.
 func ReponseOKMeta(donnees, meta any) (int, any) {
 	reponse := map[string]any{"success": true}
 	if donnees != nil {
@@ -455,7 +455,7 @@ func ReponseOKMeta(donnees, meta any) (int, any) {
 	return http.StatusOK, reponse
 }
 
-// ReponseCree construit une réponse 201 `{"success":true,"data":…}`.
+// ReponseCree builds a 201 response `{"success":true,"data":…}`.
 func ReponseCree(donnees any, emplacement string) (int, any) {
 	reponse := map[string]any{"success": true, "data": donnees}
 	if emplacement != "" {
@@ -464,10 +464,10 @@ func ReponseCree(donnees any, emplacement string) (int, any) {
 	return http.StatusCreated, reponse
 }
 
-// ReponseErreur construit le corps d'une réponse d'erreur structurée.
+// ReponseErreur builds the body of a structured error response.
 //
-// Le code de statut HTTP est fixé par l'appelant : la route le retourne
-// (`repondreErreur`) ou le serveur l'écrit directement.
+// The HTTP status code is set by the caller: the route returns it
+// (`repondreErreur`) or the server writes it directly.
 func ReponseErreur(code, message string, details map[string]any) any {
 	if details == nil {
 		details = map[string]any{}
@@ -482,10 +482,10 @@ func ReponseErreur(code, message string, details map[string]any) any {
 	}
 }
 
-// paginer découpe une tranche de résultats et retourne l'enveloppe JSON.
+// paginer cuts out a slice of results and returns the JSON envelope.
 //
-// `page` et `taille` sont normalisés comme dans les routes Python : la page
-// commence à 1, la taille est bornée à 500 éléments.
+// `page` and `taille` are normalized as in the Python routes: the page
+// starts at 1, the size is bounded to 500 items.
 func paginer[T any](elements []T, page, taille int) ([]T, int, int, int) {
 	if page < 1 {
 		page = 1
@@ -508,7 +508,7 @@ func paginer[T any](elements []T, page, taille int) ([]T, int, int, int) {
 	return elements[debut:fin], total, page, taille
 }
 
-// EvenementsDisponibles retourne la liste des événements de webhook.
+// EvenementsDisponibles returns the list of the webhook events.
 func EvenementsDisponibles() []string {
 	return webhooks.EvenementsTries()
 }

@@ -10,14 +10,14 @@ import (
 	"sync"
 	"time"
 
-	_ "modernc.org/sqlite" // pilote pur Go, sans CGO
+	_ "modernc.org/sqlite" // pure Go driver, without CGO
 
 	"github.com/estemobs/EduSync-AD/internal/config"
 )
 
-// schemaStore reproduit **exactement** le schéma créé par `core/portal.py` :
-// un fichier `portail.db` écrit par Python se rouvre tel quel en Go, et
-// inversement, sans migration.
+// schemaStore reproduces **exactly** the schema created by `core/portal.py`:
+// a `portail.db` file written by Python reopens as is in Go, and
+// the other way round, without a migration.
 const schemaStore = `
 CREATE TABLE IF NOT EXISTS codes (
     id TEXT PRIMARY KEY,
@@ -51,7 +51,7 @@ CREATE TABLE IF NOT EXISTS demandes (
 );
 `
 
-// Raisons de refus d'un code (utilisées par le service et le journal).
+// Reasons for refusing a code (used by the service and the log).
 const (
 	raisonInconnu          = "inconnu"
 	raisonConsomme         = "consomme"
@@ -61,7 +61,7 @@ const (
 	raisonOK               = "ok"
 )
 
-// ligneCode est une ligne de la table `codes`.
+// ligneCode is a row of the `codes` table.
 type ligneCode struct {
 	id          string
 	scope       string
@@ -74,16 +74,16 @@ type ligneCode struct {
 	consomme    bool
 }
 
-// Store conserve les tickets de vérification et les demandes de compte.
-// Une connexion unique protégée par un verrou : le serveur HTTP consulte ce
-// magasin depuis plusieurs goroutines en même temps.
+// Store keeps the verification tickets and the account requests.
+// A single connection protected by a lock: the HTTP server queries this
+// store from several goroutines at the same time.
 type Store struct {
 	db     *sql.DB
 	mu     sync.Mutex
 	chemin string
 }
 
-// CheminBaseDefaut retourne le chemin de `portail.db`.
+// CheminBaseDefaut returns the path of `portail.db`.
 func CheminBaseDefaut() (string, error) {
 	dir, err := config.DataDir()
 	if err != nil {
@@ -92,8 +92,8 @@ func CheminBaseDefaut() (string, error) {
 	return filepath.Join(dir, FichierBase), nil
 }
 
-// OuvrirStore ouvre (et crée si nécessaire) le magasin SQLite. Un chemin vide
-// utilise l'emplacement par défaut.
+// OuvrirStore opens (and creates if needed) the SQLite store. An empty path
+// uses the default location.
 func OuvrirStore(chemin string) (*Store, error) {
 	if chemin == "" {
 		defaut, err := CheminBaseDefaut()
@@ -109,7 +109,7 @@ func OuvrirStore(chemin string) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("portal: ouverture de %s: %w", chemin, err)
 	}
-	// Un seul écrivain à la fois, comme côté Python (sqlite3.connect).
+	// A single writer at a time, as on the Python side (sqlite3.connect).
 	db.SetMaxOpenConns(1)
 
 	s := &Store{db: db, chemin: chemin}
@@ -120,19 +120,19 @@ func OuvrirStore(chemin string) (*Store, error) {
 	return s, nil
 }
 
-// dsnSQLite construit la chaîne de connexion du pilote modernc.org/sqlite avec
-// un délai d'attente, comme le journal d'audit : cela évite « database is
-// locked » quand la version Python accède au même fichier.
+// dsnSQLite builds the connection string of the modernc.org/sqlite driver with
+// a busy timeout, like the audit log: this avoids "database is
+// locked" when the Python version accesses the same file.
 func dsnSQLite(chemin string) string {
 	safe := strings.ReplaceAll(chemin, "?", "%3F")
 	safe = strings.ReplaceAll(safe, "#", "%23")
 	return "file:" + safe + "?_pragma=busy_timeout(5000)"
 }
 
-// Chemin retourne le chemin du fichier ouvert.
+// Chemin returns the path of the open file.
 func (s *Store) Chemin() string { return s.chemin }
 
-// initialiser crée le schéma s'il n'existe pas.
+// initialiser creates the schema if it does not exist.
 func (s *Store) initialiser() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -142,7 +142,7 @@ func (s *Store) initialiser() error {
 	return nil
 }
 
-// Fermer ferme la connexion (idempotent).
+// Fermer closes the connection (idempotent).
 func (s *Store) Fermer() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -156,7 +156,7 @@ func (s *Store) Fermer() error {
 
 // ─── Codes ────────────────────────────────────────────────────────────────
 
-// CreerCode émet un ticket à usage unique et retourne son identifiant.
+// CreerCode issues a single-use ticket and returns its identifier.
 func (s *Store) CreerCode(scope, cible string, utilisateur Utilisateur, code string,
 	ttlMinutes int, maintenant time.Time) (string, error) {
 
@@ -191,7 +191,7 @@ func (s *Store) CreerCode(scope, cible string, utilisateur Utilisateur, code str
 	if err != nil {
 		return "", fmt.Errorf("portal: enregistrement du code: %w", err)
 	}
-	// Purge des tickets expirés : la table ne grossit pas.
+	// Purge of the expired tickets: the table does not grow.
 	if _, err := s.db.Exec("DELETE FROM codes WHERE expires_at < ?",
 		horodatageISO(maintenant.Add(-time.Hour))); err != nil {
 		return "", fmt.Errorf("portal: purge des codes: %w", err)
@@ -199,8 +199,8 @@ func (s *Store) CreerCode(scope, cible string, utilisateur Utilisateur, code str
 	return ticket, nil
 }
 
-// CompterCodesRecents retourne le nombre de codes émis pour `cible` pendant la
-// fenêtre de limitation.
+// CompterCodesRecents returns the number of codes issued for `cible` during the
+// rate-limit window.
 func (s *Store) CompterCodesRecents(cible string, maintenant time.Time) (int, error) {
 	if s.db == nil {
 		return 0, errors.New("portal: magasin fermé")
@@ -219,7 +219,7 @@ func (s *Store) CompterCodesRecents(cible string, maintenant time.Time) (int, er
 	return nombre, nil
 }
 
-// chargerCode lit un ticket (appelé sous verrou).
+// chargerCode reads a ticket (called under the lock).
 func (s *Store) chargerCode(ticket string) (*ligneCode, error) {
 	var (
 		ligne     ligneCode
@@ -240,7 +240,7 @@ func (s *Store) chargerCode(ticket string) (*ligneCode, error) {
 	}
 	moment, err := analyserISO(expire)
 	if err != nil {
-		// Une date illisible rend le ticket inexploitable (comme Python).
+		// An unreadable date makes the ticket unusable (like Python).
 		return nil, nil
 	}
 	ligne.expireLe = moment
@@ -250,8 +250,8 @@ func (s *Store) chargerCode(ticket string) (*ligneCode, error) {
 	return &ligne, nil
 }
 
-// VerifierCode vérifie un code **sans le consommer**. Chaque tentative est
-// comptée, bonne ou mauvaise ; la raison détaillée ne sert qu'au journal.
+// VerifierCode checks a code **without consuming it**. Each attempt is
+// counted, right or wrong; the detailed reason is only used for the log.
 func (s *Store) VerifierCode(ticket, code string, maxTentatives int,
 	moment time.Time) (bool, string, *Utilisateur, error) {
 
@@ -290,7 +290,7 @@ func (s *Store) VerifierCode(ticket, code string, maxTentatives int,
 	return true, raisonOK, &utilisateur, nil
 }
 
-// ConsommerCode marque le ticket comme utilisé (appelé après le succès réel).
+// ConsommerCode marks the ticket as used (called after the real success).
 func (s *Store) ConsommerCode(ticket string) (bool, error) {
 	if s.db == nil {
 		return false, errors.New("portal: magasin fermé")
@@ -311,7 +311,7 @@ func (s *Store) ConsommerCode(ticket string) (bool, error) {
 
 // ─── Demandes ─────────────────────────────────────────────────────────────
 
-// CreerDemande enregistre une nouvelle demande (statut « en attente »).
+// CreerDemande records a new request ("en attente" status).
 func (s *Store) CreerDemande(profil, prenom, nom, mail, classe, motif string,
 	moment time.Time) (*Demande, error) {
 
@@ -348,7 +348,7 @@ func (s *Store) CreerDemande(profil, prenom, nom, mail, classe, motif string,
 	return &demande, nil
 }
 
-// scannerDemande lit une ligne de `demandes`.
+// scannerDemande reads a row of `demandes`.
 func scannerDemande(scanner interface{ Scan(...any) error }) (*Demande, error) {
 	var d Demande
 	err := scanner.Scan(&d.ID, &d.Profil, &d.Prenom, &d.Nom, &d.Mail, &d.Classe,
@@ -359,7 +359,7 @@ func scannerDemande(scanner interface{ Scan(...any) error }) (*Demande, error) {
 	return &d, nil
 }
 
-// DemandeParID retourne une demande (nil si elle n'existe pas).
+// DemandeParID returns a request (nil if it does not exist).
 func (s *Store) DemandeParID(id string) (*Demande, error) {
 	if s.db == nil {
 		return nil, errors.New("portal: magasin fermé")
@@ -377,8 +377,8 @@ func (s *Store) DemandeParID(id string) (*Demande, error) {
 	return demande, nil
 }
 
-// ListerDemandes retourne les demandes d'un statut donné, de la plus récente à
-// la plus ancienne. Un statut vide liste toutes les demandes.
+// ListerDemandes returns the requests with a given status, from the newest to
+// the oldest. An empty status lists all the requests.
 func (s *Store) ListerDemandes(statut string) ([]Demande, error) {
 	if s.db == nil {
 		return nil, errors.New("portal: magasin fermé")
@@ -415,8 +415,8 @@ func (s *Store) ListerDemandes(statut string) ([]Demande, error) {
 	return demandes, nil
 }
 
-// DefinirStatutDemande met à jour le statut d'une demande et retourne la ligne
-// relue (nil si la demande n'existe pas).
+// DefinirStatutDemande updates the status of a request and returns the row
+// read back (nil if the request does not exist).
 func (s *Store) DefinirStatutDemande(id, statut, traitePar, note string,
 	moment time.Time) (*Demande, error) {
 

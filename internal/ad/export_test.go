@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// usersExportFixtures retourne un jeu d'utilisateurs pour les tests d'export.
+// usersExportFixtures returns a set of users for the export tests.
 func usersExportFixtures() []*User {
 	return []*User{
 		{
@@ -59,8 +59,8 @@ func TestExportCSVSeparateurPersonnalise(t *testing.T) {
 		t.Fatalf("ExportCSV: %v", err)
 	}
 	lignes := strings.Split(strings.TrimRight(string(out), "\r\n"), "\r\n")
-	// Sans en-tête : 2 lignes, 1 champ chacune (la virgule ne doit pas
-	// apparaître dans les données).
+	// Without a header: 2 rows, 1 field each (the comma must not
+	// appear in the data).
 	if len(lignes) != 2 {
 		t.Fatalf("lignes: attendu 2, obtenu %d : %q", len(lignes), out)
 	}

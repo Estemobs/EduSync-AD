@@ -11,7 +11,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/rbac"
 )
 
-// cmdRBAC gère la délégation d'administration (M26).
+// cmdRBAC handles the delegation of administration (M26).
 func cmdRBAC(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « roles », « list », « add », « remove » ou « policy »")}
@@ -32,13 +32,13 @@ func cmdRBAC(args []string, stdout, _ io.Writer) error {
 	}
 }
 
-// listeDrapeau collecte un drapeau répétable (--ou, --groupe).
+// listeDrapeau collects a repeatable flag (--ou, --groupe).
 type listeDrapeau []string
 
-// String implémente flag.Value.
+// String implements flag.Value.
 func (l *listeDrapeau) String() string { return strings.Join(*l, ",") }
 
-// Set ajoute une valeur.
+// Set adds a value.
 func (l *listeDrapeau) Set(valeur string) error {
 	*l = append(*l, valeur)
 	return nil
@@ -226,8 +226,8 @@ func cmdRBACPolicy(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// decoderRBACPolicy est un utilitaire de test : décode la sortie JSON de
-// « rbac policy ».
+// decoderRBACPolicy is a test helper: it decodes the JSON output of
+// "rbac policy".
 func decoderRBACPolicy(donnees []byte) (map[string]any, error) {
 	var out map[string]any
 	if err := json.Unmarshal(donnees, &out); err != nil {

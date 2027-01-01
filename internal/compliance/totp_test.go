@@ -7,12 +7,12 @@ import (
 	"time"
 )
 
-// secretRFC6238 est le secret des vecteurs de test du RFC 6238 : les 20 octets
-// ASCII « 12345678901234567890 ».
+// secretRFC6238 is the secret of the RFC 6238 test vectors: the 20 ASCII
+// bytes "12345678901234567890".
 func secretRFC6238() []byte { return []byte("12345678901234567890") }
 
-// TestCodeTOTPVecteursRFC6238 vérifie l'implémentation HOTP/TOTP contre les
-// valeurs publiées dans le RFC 6238 (codes à 8 chiffres, HMAC-SHA1).
+// TestCodeTOTPVecteursRFC6238 checks the HOTP/TOTP implementation against the
+// values published in RFC 6238 (8-digit codes, HMAC-SHA1).
 func TestCodeTOTPVecteursRFC6238(t *testing.T) {
 	cas := []struct {
 		compteur uint64
@@ -117,8 +117,8 @@ func TestCodeTOTPEtVerification(t *testing.T) {
 		t.Fatalf("code courant refusé (ok=%v, err=%v)", ok, err)
 	}
 
-	// Tolérance : un code généré un pas plus tôt reste valable sur le pas
-	// courant, et inversement.
+	// Tolerance: a code generated one step earlier is still valid on the current
+	// step, and the other way round.
 	precedent, _ := CodeTOTP(secret, moment.Add(-TOTPPeriode))
 	if ok, _ := VerifierTOTP(secret, precedent, moment, TOTPTolerance); !ok {
 		t.Error("le code du pas précédent doit être accepté dans la tolérance")
@@ -128,13 +128,13 @@ func TestCodeTOTPEtVerification(t *testing.T) {
 		t.Error("le code du pas suivant doit être accepté dans la tolérance")
 	}
 
-	// Hors tolérance.
+	// Out of tolerance.
 	lointain, _ := CodeTOTP(secret, moment.Add(5*TOTPPeriode))
 	if ok, _ := VerifierTOTP(secret, lointain, moment, TOTPTolerance); ok {
 		t.Error("un code hors tolérance ne doit pas être accepté")
 	}
 
-	// Mauvaise longueur et mauvais code.
+	// Wrong length and wrong code.
 	if ok, _ := VerifierTOTP(secret, "12345", moment, TOTPTolerance); ok {
 		t.Error("un code trop court ne doit pas être accepté")
 	}
@@ -151,7 +151,7 @@ func TestCodeTOTPEtVerification(t *testing.T) {
 }
 
 func TestCompteurTOTP(t *testing.T) {
-	// Le compteur doit valoir 0 sur l'époque Unix et 1 après un pas.
+	// The counter must be 0 at the Unix epoch and 1 after one step.
 	epoque := time.Unix(0, 0).UTC()
 	if got := compteurTOTP(epoque); got != 0 {
 		t.Errorf("compteur à l'époque = %d", got)
@@ -195,7 +195,7 @@ func TestVerifierCodeSecours(t *testing.T) {
 	if index := VerifierCodeSecours(codes[2], empreintes); index != 2 {
 		t.Errorf("index = %d, attendu 2", index)
 	}
-	// Tolérance à la casse et au séparateur, comme à la saisie par un humain.
+	// Tolerance to case and to the separator, as when typed by a human.
 	variante := strings.ToLower(strings.ReplaceAll(codes[0], "-", ""))
 	if index := VerifierCodeSecours(variante, empreintes); index != 0 {
 		t.Errorf("index = %d, attendu 0", index)

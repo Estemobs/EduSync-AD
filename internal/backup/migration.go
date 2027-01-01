@@ -1,4 +1,4 @@
-// Package backup implémente la migration des données vN → vN+1.
+// Package backup implements the data migration vN → vN+1.
 package backup
 
 import (
@@ -15,7 +15,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/config"
 )
 
-// Constantes pour les noms de fichiers (partagées avec backup.py/migration.py).
+// Constants for the file names (shared with backup.py/migration.py).
 const (
 	NomAppConfig           = "appconfig.json"
 	NomConfig              = "config.json"
@@ -28,11 +28,11 @@ const (
 	VersionInitialeDonnees = 1
 )
 
-// DataVersionCurrent est la version de schéma supportée par cette version de l'application.
-// Doit correspondre à la dernière migration dans la table MIGRATIONS.
+// DataVersionCurrent is the schema version supported by this version of the application.
+// Must match the last migration in the MIGRATIONS table.
 var DataVersionCurrent = 4
 
-// MigrationError est une erreur de migration.
+// MigrationError is a migration error.
 type MigrationError struct {
 	msg string
 }
@@ -43,7 +43,7 @@ func newMigrationError(format string, args ...any) *MigrationError {
 	return &MigrationError{msg: fmt.Sprintf(format, args...)}
 }
 
-// Registre représente le registre de migrations.
+// Registre is the migration registry.
 type Registre struct {
 	Format     string            `json:"format"`
 	Version    int               `json:"version"`
@@ -57,12 +57,12 @@ type HistoriqueEntry struct {
 	Elements    []string `json:"elements"`
 }
 
-// RegistrePath retourne le chemin du registre.
+// RegistrePath returns the path of the registry.
 func RegistrePath(repertoireDonnees string) string {
 	return filepath.Join(repertoireDonnees, RegistreMigrations)
 }
 
-// LireRegistre charge le registre (registre absent = version initiale).
+// LireRegistre loads the registry (missing registry = initial version).
 func LireRegistre(chemin string) (*Registre, error) {
 	if chemin == "" {
 		dir, _ := config.DataDir()
@@ -95,7 +95,7 @@ func LireRegistre(chemin string) (*Registre, error) {
 	return &reg, nil
 }
 
-// EcrireRegistre écrit le registre de façon atomique.
+// EcrireRegistre writes the registry atomically.
 func EcrireRegistre(reg *Registre, chemin string) error {
 	if chemin == "" {
 		dir, _ := config.DataDir()
@@ -113,7 +113,7 @@ func EcrireRegistre(reg *Registre, chemin string) error {
 	return os.Rename(tmp, chemin)
 }
 
-// DetecterVersionDonnees retourne la version actuelle.
+// DetecterVersionDonnees returns the current version.
 func DetecterVersionDonnees(chemin string) (int, error) {
 	reg, err := LireRegistre(chemin)
 	if err != nil {
@@ -122,19 +122,19 @@ func DetecterVersionDonnees(chemin string) (int, error) {
 	return reg.Version, nil
 }
 
-// ContexteMigration fournit les chemins pour une migration.
+// ContexteMigration provides the paths for a migration.
 type ContexteMigration struct {
 	RepertoireConfig  string
 	RepertoireDonnees string
 }
 
-// ResultatMigration est le bilan d'une migration.
+// ResultatMigration is the outcome of one migration.
 type ResultatMigration struct {
 	Migres   []string
 	Nouveaux []string
 }
 
-// Migration représente une étape vN → vN+1.
+// Migration is a step vN → vN+1.
 type Migration struct {
 	Identifiant string
 	Version     int
@@ -202,7 +202,7 @@ func migrerJournal(ctx ContexteMigration) (ResultatMigration, error) {
 	}
 	defer db.Close()
 
-	// Vérifier tables
+	// Check the tables
 	tables := make(map[string]bool)
 	rows, err := db.Query("SELECT name FROM sqlite_master WHERE type='table'")
 	if err != nil {
@@ -263,7 +263,7 @@ func migrerJournal(ctx ContexteMigration) (ResultatMigration, error) {
 	return res, nil
 }
 
-// Migration 0003: normalisation SAM du coffre en minuscules
+// Migration 0003: normalization of the vault SAMs to lowercase
 func migrerCoffre(ctx ContexteMigration) (ResultatMigration, error) {
 	var res ResultatMigration
 	coffrePath := filepath.Join(ctx.RepertoireDonnees, NomCoffre)
@@ -279,14 +279,14 @@ func migrerCoffre(ctx ContexteMigration) (ResultatMigration, error) {
 	}
 	defer db.Close()
 
-	// Vérifier table
+	// Check the table
 	var count int
 	err = db.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='mots_de_passe'").Scan(&count)
 	if err != nil || count == 0 {
 		return res, newMigrationError("table mots_de_passe absente")
 	}
 
-	// Lire toutes les entrées
+	// Read all the entries
 	rows, err := db.Query("SELECT rowid, sam, secret, horodatage FROM mots_de_passe ORDER BY rowid")
 	if err != nil {
 		return res, newMigrationError("lecture coffre: %v", err)
@@ -311,7 +311,7 @@ func migrerCoffre(ctx ContexteMigration) (ResultatMigration, error) {
 	}
 	rows.Close()
 
-	// Regrouper par SAM minuscule (rows are read in rowid order)
+	// Group by lowercase SAM (rows are read in rowid order)
 	regroupes := make(map[string]entree)
 	casse := 0
 	for _, l := range lignes {
@@ -352,7 +352,7 @@ func migrerCoffre(ctx ContexteMigration) (ResultatMigration, error) {
 	return res, nil
 }
 
-// Table des migrations (doit être contiguë à partir de VersionInitialeDonnees+1).
+// Migration table (must be contiguous from VersionInitialeDonnees+1).
 var MIGRATIONS = []Migration{
 	{
 		Identifiant: "0001_config_format_identifiant",
@@ -377,7 +377,7 @@ var MIGRATIONS = []Migration{
 	},
 }
 
-// MigrationResult est le résultat complet de la migration.
+// MigrationResult is the full result of the migration.
 type MigrationResult struct {
 	Reussite             bool
 	VersionDepart        int
@@ -393,7 +393,7 @@ type MigrationResult struct {
 	Erreurs              []string
 }
 
-// MigrerDonneesVnVn1 migre les données vers la version cible.
+// MigrerDonneesVnVn1 migrates the data to the target version.
 func MigrerDonneesVnVn1(repertoireConfig, repertoireDonnees string, opts ...MigrateOption) (*MigrationResult, error) {
 	o := migrateOptions{
 		registrePath: "",
@@ -438,7 +438,7 @@ func MigrerDonneesVnVn1(repertoireConfig, repertoireDonnees string, opts ...Migr
 		return res, nil
 	}
 
-	// Vérifier cohérence table
+	// Check the consistency of the table
 	for i, m := range MIGRATIONS {
 		expected := VersionInitialeDonnees + 1 + i
 		if m.Version != expected {

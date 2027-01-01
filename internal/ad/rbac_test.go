@@ -14,13 +14,13 @@ const (
 	rbacGroupe = "CN=3emeA,OU=groupes,DC=lycee,DC=local"
 )
 
-// poolSansConnexion retourne un pool qui ne peut pas dialer : toute écriture
-// autorisée échouera donc sur le réseau, jamais sur le RBAC.
+// poolSansConnexion returns a pool that cannot dial: any allowed write
+// therefore fails on the network, never on the RBAC.
 func poolSansConnexion(t *testing.T) *Pool {
 	t.Helper()
 	pool, err := NewPoolNoValidate(Config{
 		Domain:       "lycee.local",
-		Controller:   "127.0.0.1:1", // port fermé : échec réseau rapide
+		Controller:   "127.0.0.1:1", // closed port: fast network failure
 		BaseDN:       "DC=lycee,DC=local",
 		BindDN:       "CN=admin,DC=lycee,DC=local",
 		BindPassword: "secret",
@@ -33,8 +33,8 @@ func poolSansConnexion(t *testing.T) *Pool {
 
 func TestRBACSansPolitiqueAucunControle(t *testing.T) {
 	pool := poolSansConnexion(t)
-	// Sans politique attachée, le garde-fou ne refuse jamais : l'échec
-	// éventuel vient du réseau, pas du RBAC.
+	// Without an attached policy the guard never refuses: any failure
+	// comes from the network, not from the RBAC.
 	if err := pool.UserResetPassword(context.Background(), "CN=x,"+rbacOUA, "Motdepasse1!"); err != nil {
 		if errors.Is(err, ErrInsufficientRights) {
 			t.Fatalf("refus RBAC alors qu'aucune politique n'est attachée: %v", err)
@@ -70,11 +70,11 @@ func TestRBACRoleScopeConfineASesOU(t *testing.T) {
 	pool := poolSansConnexion(t)
 	pool.SetPolicy(&rbac.Policy{Operator: "alice", Role: rbac.AdminClasse, OUs: []string{rbacOUA}})
 
-	// Hors portée : refus avant tout accès réseau.
+	// Out of scope: refused before any network access.
 	if _, err := pool.OUCreate(context.Background(), OUCreateParams{Name: "9emeX", ParentDN: rbacOUB}); !errors.Is(err, ErrInsufficientRights) {
 		t.Errorf("hors portée devrait être refusé: %v", err)
 	}
-	// Dans la portée : autorisé (l'échec vient alors du réseau).
+	// In scope: allowed (the failure then comes from the network).
 	if _, err := pool.OUCreate(context.Background(), OUCreateParams{Name: "3emeA-2", ParentDN: rbacOUA}); errors.Is(err, ErrInsufficientRights) {
 		t.Errorf("dans la portée ne devrait pas être refusé: %v", err)
 	}
@@ -93,11 +93,11 @@ func TestRBACGroupesCiblesSurLeGroupe(t *testing.T) {
 	pool := poolSansConnexion(t)
 	pool.SetPolicy(&rbac.Policy{Operator: "alice", Role: rbac.AdminClasse, Groupes: []string{"OU=groupes,DC=lycee,DC=local"}})
 
-	// Le groupe délégué est autorisé (échec réseau, pas RBAC).
+	// The delegated group is allowed (network failure, not RBAC).
 	if err := pool.GroupAddMember(context.Background(), rbacGroupe, "CN=x,"+rbacOUA); errors.Is(err, ErrInsufficientRights) {
 		t.Errorf("groupe délégué ne devrait pas être refusé: %v", err)
 	}
-	// Un groupe hors portée est refusé.
+	// A group out of scope is refused.
 	if err := pool.GroupAddMember(context.Background(), "CN=Autre,OU=autres,DC=lycee,DC=local", "CN=x,"+rbacOUA); !errors.Is(err, ErrInsufficientRights) {
 		t.Errorf("groupe hors portée devrait être refusé: %v", err)
 	}
@@ -107,7 +107,7 @@ func TestRBACMoveVerifieToutesLesCibles(t *testing.T) {
 	pool := poolSansConnexion(t)
 	pool.SetPolicy(&rbac.Policy{Operator: "alice", Role: rbac.AdminClasse, OUs: []string{rbacOUA}})
 
-	// La destination est hors portée : refus.
+	// The target is out of scope: refused.
 	if err := pool.UserMove(context.Background(), "CN=x,"+rbacOUA, rbacOUB); !errors.Is(err, ErrInsufficientRights) {
 		t.Errorf("destination hors portée devrait être refusée: %v", err)
 	}

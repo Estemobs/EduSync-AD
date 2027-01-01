@@ -12,10 +12,10 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/grouptemplates"
 )
 
-// ─── Modèles de groupes (M23) ─────────────────────────────────────────────
+// ─── Group templates (M23) ────────────────────────────────────────────────
 
-// annuaireSimule est un annuaire vide : rien n'existe et rien n'est écrit.
-// Il permet un calcul de cible « à blanc » depuis l'interface.
+// annuaireSimule is an empty directory: nothing exists and nothing is written.
+// It allows a dry-run target computation from the interface.
 type annuaireSimule struct{}
 
 func (annuaireSimule) ListerOUEnfants(context.Context, string) ([]string, error) {
@@ -30,12 +30,12 @@ func (annuaireSimule) ListerGroupes(context.Context, string) ([]grouptemplates.G
 
 func (annuaireSimule) CreerGroupe(context.Context, string, string, string) error { return nil }
 
-// cheminModelesGT retourne le chemin de group_templates.json.
+// cheminModelesGT returns the path of group_templates.json.
 func (s *Server) cheminModelesGT() string {
 	return filepath.Join(s.dossierConfig(), grouptemplates.NomFichier)
 }
 
-// trouverModeleGT retourne un modèle de groupe par identifiant.
+// trouverModeleGT returns a group template by identifier.
 func trouverModeleGT(modeles []grouptemplates.ModeleGroupe, id string) (grouptemplates.ModeleGroupe, bool) {
 	for _, modele := range modeles {
 		if modele.ID == id {
@@ -45,7 +45,7 @@ func trouverModeleGT(modeles []grouptemplates.ModeleGroupe, id string) (grouptem
 	return grouptemplates.ModeleGroupe{}, false
 }
 
-// valeursDepuisTexte analyse un bloc « champ=valeur » (une par ligne).
+// valeursDepuisTexte parses a "champ=valeur" block (one per line).
 func valeursDepuisTexte(texte string) (map[string]string, error) {
 	valeurs := map[string]string{}
 	for _, ligne := range strings.Split(texte, "\n") {
@@ -72,7 +72,7 @@ func (s *Server) pageGroupTemplates(w http.ResponseWriter, r *http.Request, sess
 	s.rendre(w, http.StatusOK, "group_templates.html", d)
 }
 
-// gtOptions construit les options d'instanciation depuis le formulaire.
+// gtOptions builds the instantiation options from the form.
 func gtOptions(r *http.Request) (grouptemplates.OptionsInstantiation, map[string]string, error) {
 	valeurs, err := valeursDepuisTexte(r.FormValue("valeurs"))
 	if err != nil {
@@ -90,7 +90,7 @@ func gtOptions(r *http.Request) (grouptemplates.OptionsInstantiation, map[string
 	return opts, valeurs, nil
 }
 
-// groupTemplatesApercu calcule un plan à blanc (aucune écriture AD).
+// groupTemplatesApercu computes a dry-run plan (no AD write).
 func (s *Server) groupTemplatesApercu(w http.ResponseWriter, r *http.Request, _ *session) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -132,7 +132,7 @@ func (s *Server) groupTemplatesApercu(w http.ResponseWriter, r *http.Request, _ 
 	s.gtResultatFragment(w, langue, resultat, Tr(langue, "gt.apercu_statut"))
 }
 
-// groupTemplatesInstancier applique le modèle au domaine connecté.
+// groupTemplatesInstancier applies the template to the connected domain.
 func (s *Server) groupTemplatesInstancier(w http.ResponseWriter, r *http.Request, sess *session) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -163,7 +163,7 @@ func (s *Server) groupTemplatesInstancier(w http.ResponseWriter, r *http.Request
 	s.gtResultatFragment(w, langue, resultat, Tr(langue, "gt.instancie_statut"))
 }
 
-// groupTemplatesDupliquer crée une copie d'un modèle.
+// groupTemplatesDupliquer creates a copy of a template.
 func (s *Server) groupTemplatesDupliquer(w http.ResponseWriter, r *http.Request, _ *session) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -183,7 +183,7 @@ func (s *Server) groupTemplatesDupliquer(w http.ResponseWriter, r *http.Request,
 	http.Redirect(w, r, "/app/group-templates", http.StatusSeeOther)
 }
 
-// groupTemplatesSupprimer retire un modèle personnalisé.
+// groupTemplatesSupprimer removes a custom template.
 func (s *Server) groupTemplatesSupprimer(w http.ResponseWriter, r *http.Request, _ *session) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -211,7 +211,7 @@ func (s *Server) groupTemplatesSupprimer(w http.ResponseWriter, r *http.Request,
 	http.Redirect(w, r, "/app/group-templates", http.StatusSeeOther)
 }
 
-// groupTemplatesExporter télécharge un modèle en JSON ou en XML.
+// groupTemplatesExporter downloads a template as JSON or XML.
 func (s *Server) groupTemplatesExporter(w http.ResponseWriter, r *http.Request, _ *session) {
 	langue := s.langue(r)
 	modele, ok := trouverModeleGT(grouptemplates.ChargerModeles(s.cheminModelesGT()), strings.TrimSpace(r.URL.Query().Get("id")))
@@ -243,7 +243,7 @@ func (s *Server) groupTemplatesExporter(w http.ResponseWriter, r *http.Request, 
 	_, _ = w.Write(donnees)
 }
 
-// gtResultatFragment rend le compte rendu d'un plan ou d'une instanciation.
+// gtResultatFragment renders the report of a plan or of an instantiation.
 func (s *Server) gtResultatFragment(w http.ResponseWriter, langue string, resultat *grouptemplates.ResultatInstantiation, statut string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	var b strings.Builder
@@ -273,7 +273,7 @@ func (s *Server) gtResultatFragment(w http.ResponseWriter, langue string, result
 	_, _ = w.Write([]byte(b.String()))
 }
 
-// gtMessage rend un message d'erreur ou d'information.
+// gtMessage renders an error or information message.
 func (s *Server) gtMessage(w http.ResponseWriter, message string, erreur bool) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	classe := "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200"

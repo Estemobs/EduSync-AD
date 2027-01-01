@@ -1,13 +1,13 @@
-// Package ad fournit la gestion des photos d'identité (M12 de la roadmap).
+// Package ad handles the identity photos (M12 of the roadmap).
 //
-// Chaque opération suit le pattern : Validate() → Simulate() → Execute() → Audit()
-// (ROADMAP_GO_MIGRATION.md §3). Le mode simulation est le chemin par défaut.
+// Every operation follows the pattern: Validate() → Simulate() → Execute() → Audit()
+// (ROADMAP_GO_MIGRATION.md §3). The simulation mode is the default path.
 //
-// Les photos sont stockées dans l'attribut LDAP thumbnailPhoto (vignette
-// affichée par l'explorateur Windows) ou jpegPhoto (photo de type passeport
-// utilisée par les étiquettes et le trombinoscope). Avant écriture, l'image est
-// recadrée au format 3:4, redimensionnée puis ré-encodée en JPEG, et sa taille
-// est limitée à 200 Ko.
+// The photos are stored in the LDAP attribute thumbnailPhoto (thumbnail
+// shown by Windows Explorer) or jpegPhoto (passport-type photo used by the
+// labels and the photo directory). Before writing, the image is cropped to
+// 3:4, resized then encoded again as JPEG, and its size is limited to
+// 200 KB.
 package ad
 
 import (
@@ -16,41 +16,41 @@ import (
 	"errors"
 	"fmt"
 	"image"
-	_ "image/gif" // enregistre le décodeur GIF pour image.Decode
+	_ "image/gif" // registers the GIF decoder for image.Decode
 	"image/jpeg"
-	_ "image/png" // enregistre le décodeur PNG pour image.Decode
+	_ "image/png" // registers the PNG decoder for image.Decode
 	"os"
 	"path/filepath"
 
 	"github.com/go-ldap/ldap/v3"
 )
 
-// PhotoType définit le type de photo.
+// PhotoType is the type of photo.
 type PhotoType string
 
 const (
-	// PhotoTypeVignette photo de petite taille pour la vignette/explorateur.
+	// PhotoTypeVignette is a small photo for the thumbnail/explorer.
 	PhotoTypeVignette PhotoType = "vignette"
-	// PhotoTypePasseport photo de type passeport pour les étiquettes/trombinoscope.
+	// PhotoTypePasseport is a passport-type photo for the labels/photo directory.
 	PhotoTypePasseport PhotoType = "passeport"
 )
 
 const (
-	// TailleMaxPhoto est la taille maximale acceptée pour une photo (200 Ko).
+	// TailleMaxPhoto is the maximum size accepted for a photo (200 KB).
 	TailleMaxPhoto = 200 * 1024
-	// qualiteJPEG est la qualité d'encodage JPEG des photos préparées.
+	// qualiteJPEG is the JPEG encoding quality of the prepared photos.
 	qualiteJPEG = 85
-	// photoVignetteLargeur et photoVignetteHauteur définissent la taille de la
-	// vignette recadrée au format 3:4.
+	// photoVignetteLargeur and photoVignetteHauteur are the size of the
+	// thumbnail cropped to 3:4.
 	photoVignetteLargeur = 96
 	photoVignetteHauteur = 128
-	// photoPasseportLargeur et photoPasseportHauteur définissent la taille de la
-	// photo passeport recadrée au format 3:4.
+	// photoPasseportLargeur and photoPasseportHauteur are the size of the
+	// passport photo cropped to 3:4.
 	photoPasseportLargeur = 300
 	photoPasseportHauteur = 400
 )
 
-// Valide vérifie que le type de photo est connu.
+// Valide checks that the photo type is known.
 func (t PhotoType) Valide() bool {
 	switch t {
 	case PhotoTypeVignette, PhotoTypePasseport:
@@ -59,28 +59,28 @@ func (t PhotoType) Valide() bool {
 	return false
 }
 
-// Sentinelles d'erreur pour les photos.
-// ErrUserDNManquant est définie dans profiles.go (même package).
+// Sentinel errors for the photos.
+// ErrUserDNManquant is defined in profiles.go (same package).
 var (
-	// ErrPhotoTypeInvalide est retournée quand le type de photo est inconnu.
+	// ErrPhotoTypeInvalide is returned when the photo type is unknown.
 	ErrPhotoTypeInvalide = errors.New("ad: type de photo invalide")
-	// ErrCheminPhotoManquant est retournée quand le chemin est obligatoire mais absent.
+	// ErrCheminPhotoManquant is returned when the path is required but missing.
 	ErrCheminPhotoManquant = errors.New("ad: chemin de photo obligatoire")
-	// ErrPhotoTropGrosse est retournée quand la photo dépasse la taille maximale.
+	// ErrPhotoTropGrosse is returned when the photo is over the maximum size.
 	ErrPhotoTropGrosse = errors.New("ad: photo trop volumineuse (max 200 Ko)")
-	// ErrPhotoIllisible est retournée quand le fichier n'est pas un JPEG exploitable.
+	// ErrPhotoIllisible is returned when the file is not a usable JPEG.
 	ErrPhotoIllisible = errors.New("ad: photo illisible (JPEG attendu)")
 )
 
-// PhotoParams décrit les paramètres de définition d'une photo.
+// PhotoParams describes the parameters that set a photo.
 type PhotoParams struct {
-	UserDN string    // DN de l'utilisateur cible
+	UserDN string    // DN of the target user
 	Type   PhotoType // type de photo (vignette, passeport)
-	Chemin string    // chemin du fichier photo sur le disque
-	Taille int64     // taille connue du fichier (0 = inconnue, relue sur le disque)
+	Chemin string    // path of the photo file on disk
+	Taille int64     // known size of the file (0 = unknown, read again from disk)
 }
 
-// Validate vérifie la cohérence des paramètres.
+// Validate checks that the parameters are consistent.
 func (p *PhotoParams) Validate() error {
 	if p.UserDN == "" {
 		return ErrUserDNManquant
@@ -97,17 +97,17 @@ func (p *PhotoParams) Validate() error {
 	return nil
 }
 
-// PhotoResult décrit le résultat d'une opération de photo.
+// PhotoResult describes the result of a photo operation.
 type PhotoResult struct {
-	UserDN   string    // DN de l'utilisateur
-	Type     PhotoType // type appliqué
-	Chemin   string    // chemin du fichier photo
+	UserDN   string    // DN of the user
+	Type     PhotoType // applied type
+	Chemin   string    // path of the photo file
 	Taille   int64     // taille en octets
 	Statut   string    // "succes" | "echec" | "skip"
-	Detaille string    // détail / message d'erreur
+	Detaille string    // detail / error message
 }
 
-// attributPhoto retourne l'attribut LDAP cible selon le type de photo.
+// attributPhoto returns the target LDAP attribute for the photo type.
 func attributPhoto(t PhotoType) string {
 	if t == PhotoTypePasseport {
 		return "jpegPhoto"
@@ -115,7 +115,7 @@ func attributPhoto(t PhotoType) string {
 	return "thumbnailPhoto"
 }
 
-// dimensionsCible retourne les dimensions de recadrage 3:4 pour un type donné.
+// dimensionsCible returns the 3:4 crop dimensions for a given type.
 func dimensionsCible(t PhotoType) (largeur, hauteur int) {
 	if t == PhotoTypePasseport {
 		return photoPasseportLargeur, photoPasseportHauteur
@@ -123,7 +123,7 @@ func dimensionsCible(t PhotoType) (largeur, hauteur int) {
 	return photoVignetteLargeur, photoVignetteHauteur
 }
 
-// lireFichierPhoto lit intégralement un fichier photo depuis le disque.
+// lireFichierPhoto reads a whole photo file from disk.
 func lireFichierPhoto(chemin string) ([]byte, error) {
 	donnees, err := os.ReadFile(chemin)
 	if err != nil {
@@ -132,7 +132,7 @@ func lireFichierPhoto(chemin string) ([]byte, error) {
 	return donnees, nil
 }
 
-// tailleFichier retourne la taille en octets d'un fichier photo.
+// tailleFichier returns the size in bytes of a photo file.
 func tailleFichier(chemin string) (int64, error) {
 	info, err := os.Stat(chemin)
 	if err != nil {
@@ -141,9 +141,9 @@ func tailleFichier(chemin string) (int64, error) {
 	return info.Size(), nil
 }
 
-// preparerPhotoFichier lit, valide (taille + format) puis prépare la photo
-// avant écriture dans l'annuaire. Elle retourne les octets encodés en JPEG
-// ainsi que leur taille finale.
+// preparerPhotoFichier reads, validates (size + format) then prepares the
+// photo before it is written to the directory. It returns the bytes encoded
+// as JPEG and their final size.
 func preparerPhotoFichier(params PhotoParams) ([]byte, int64, error) {
 	donnees, err := lireFichierPhoto(params.Chemin)
 	if err != nil {
@@ -161,8 +161,8 @@ func preparerPhotoFichier(params PhotoParams) ([]byte, int64, error) {
 	return prete, int64(len(prete)), nil
 }
 
-// preparerImageJPEG décode une image JPEG, la recadre au ratio largeur:hauteur
-// cible (centré), la redimensionne puis la ré-encode en JPEG.
+// preparerImageJPEG decodes a JPEG image, crops it to the target
+// width:height ratio (centred), resizes it then encodes it again as JPEG.
 func preparerImageJPEG(donnees []byte, largeur, hauteur int) ([]byte, error) {
 	source, err := jpeg.Decode(bytes.NewReader(donnees))
 	if err != nil {
@@ -177,10 +177,10 @@ func preparerImageJPEG(donnees []byte, largeur, hauteur int) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// PreparerPhotoJPEG lit un fichier photo (JPEG, PNG ou GIF), le recadre au
-// ratio 3:4 du type demandé et retourne les octets JPEG normalisés ainsi que
-// leurs dimensions. Utilisé pour la photo de profil cloud (M19) : la photo
-// déposée dans Entra ID suit le même traitement que celle écrite dans l'AD.
+// PreparerPhotoJPEG reads a photo file (JPEG, PNG or GIF), crops it to the
+// 3:4 ratio of the requested type and returns the normalised JPEG bytes and
+// their dimensions. Used for the cloud profile photo (M19): the photo
+// uploaded to Entra ID gets the same treatment as the one written to the AD.
 func PreparerPhotoJPEG(chemin string, t PhotoType) ([]byte, int, int, error) {
 	donnees, err := os.ReadFile(chemin)
 	if err != nil {
@@ -199,20 +199,20 @@ func PreparerPhotoJPEG(chemin string, t PhotoType) ([]byte, int, int, error) {
 	return buf.Bytes(), largeur, hauteur, nil
 }
 
-// recadrerRatio recadre l'image source au ratio cible (centré) puis
-// l'échantillonne aux dimensions demandées. L'échantillonnage utilise le pixel
-// source le plus proche, ce qui suffit pour une vignette et évite toute
-// dépendance externe.
+// recadrerRatio crops the source image to the target ratio (centred) then
+// samples it to the requested dimensions. The sampling uses the nearest
+// source pixel, which is enough for a thumbnail and avoids any external
+// dependency.
 func recadrerRatio(source image.Image, largeur, hauteur int) *image.RGBA {
 	b := source.Bounds()
 	largeurSource, hauteurSource := float64(b.Dx()), float64(b.Dy())
 
 	cadreLargeur, cadreHauteur := largeurSource, hauteurSource
 	if largeurSource/hauteurSource > float64(largeur)/float64(hauteur) {
-		// Image trop large : on rogne les côtés.
+		// Image too wide: cut the sides.
 		cadreLargeur = hauteurSource * float64(largeur) / float64(hauteur)
 	} else {
-		// Image trop haute : on rogne le haut et le bas.
+		// Image too tall: cut the top and the bottom.
 		cadreHauteur = largeurSource * float64(hauteur) / float64(largeur)
 	}
 	offsetX := (largeurSource - cadreLargeur) / 2
@@ -231,7 +231,7 @@ func recadrerRatio(source image.Image, largeur, hauteur int) *image.RGBA {
 	return dest
 }
 
-// borner contraint une valeur dans l'intervalle [min, max].
+// borner keeps a value within [min, max].
 func borner(valeur, min, max int) int {
 	if valeur < min {
 		return min
@@ -242,8 +242,8 @@ func borner(valeur, min, max int) int {
 	return valeur
 }
 
-// PhotoSimulate simule l'application d'une photo (vérifie l'existence du compte
-// et du fichier, sans modifier l'annuaire).
+// PhotoSimulate simulates the change of a photo (checks that the account
+// and the file exist, without changing the directory).
 func (p *Pool) PhotoSimulate(ctx context.Context, params PhotoParams) (*PhotoResult, error) {
 	if err := params.Validate(); err != nil {
 		return nil, err
@@ -291,8 +291,8 @@ func (p *Pool) PhotoSimulate(ctx context.Context, params PhotoParams) (*PhotoRes
 	}, nil
 }
 
-// PhotoExecute applique réellement la photo (écrit thumbnailPhoto ou
-// jpegPhoto après recadrage 3:4 et ré-encodage JPEG).
+// PhotoExecute really applies the photo (writes thumbnailPhoto or
+// jpegPhoto after the 3:4 crop and the JPEG encoding).
 func (p *Pool) PhotoExecute(ctx context.Context, params PhotoParams) (*PhotoResult, error) {
 	if err := params.Validate(); err != nil {
 		return nil, err
@@ -306,7 +306,7 @@ func (p *Pool) PhotoExecute(ctx context.Context, params PhotoParams) (*PhotoResu
 		return sim, fmt.Errorf("simulation échouée: %s", sim.Detaille)
 	}
 
-	// Préparation de l'image (recadrage 3:4, redimensionnement, encodage).
+	// Image preparation (3:4 crop, resizing, encoding).
 	donnees, taille, err := preparerPhotoFichier(params)
 	if err != nil {
 		return &PhotoResult{
@@ -327,8 +327,8 @@ func (p *Pool) PhotoExecute(ctx context.Context, params PhotoParams) (*PhotoResu
 
 	attribut := attributPhoto(params.Type)
 	modReq := ldap.NewModifyRequest(params.UserDN, nil)
-	// Les attributs photo sont binaires : la valeur est transmise telle quelle
-	// avec le tag ASN.1 OCTET STRING (go-ldap encode les []string en octets).
+	// The photo attributes are binary: the value is sent as is with the
+	// ASN.1 OCTET STRING tag (go-ldap encodes []string as bytes).
 	modReq.Replace(attribut, []string{string(donnees)})
 	if err := conn.Modify(modReq); err != nil {
 		return &PhotoResult{
@@ -351,15 +351,15 @@ func (p *Pool) PhotoExecute(ctx context.Context, params PhotoParams) (*PhotoResu
 	}, nil
 }
 
-// PhotoBulkParams décrit une opération de photos en masse.
+// PhotoBulkParams describes a bulk photo operation.
 type PhotoBulkParams struct {
-	UserDNs []string  // DN des utilisateurs (vide = tous de l'OU)
-	OU      string    // OU pour sélectionner tous les utilisateurs
+	UserDNs []string  // DNs of the users (empty = everyone in the OU)
+	OU      string    // OU used to select all its users
 	Type    PhotoType // type de photo
-	Dossier string    // dossier contenant les photos (nommage <sAMAccountName>.jpg)
+	Dossier string    // folder with the photos (named <sAMAccountName>.jpg)
 }
 
-// Validate vérifie les paramètres en masse.
+// Validate checks the bulk parameters.
 func (p *PhotoBulkParams) Validate() error {
 	if len(p.UserDNs) == 0 && p.OU == "" {
 		return errors.New("ad: au moins un user DN ou une OU est obligatoire")
@@ -373,8 +373,8 @@ func (p *PhotoBulkParams) Validate() error {
 	return nil
 }
 
-// PhotoBulkExecute applique la photo à plusieurs utilisateurs. Le fichier est
-// cherché dans Dossier sous le nom <sAMAccountName>.jpg.
+// PhotoBulkExecute applies the photo to several users. The file is
+// searched in Dossier under the name <sAMAccountName>.jpg.
 func (p *Pool) PhotoBulkExecute(ctx context.Context, params PhotoBulkParams) ([]PhotoResult, error) {
 	if err := params.Validate(); err != nil {
 		return nil, err

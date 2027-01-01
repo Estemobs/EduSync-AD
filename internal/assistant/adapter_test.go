@@ -17,8 +17,8 @@ func TestNouveauCollecteurADNil(t *testing.T) {
 }
 
 func TestCollecterSansBaseDN(t *testing.T) {
-	// Un pool sans base DN ne permet aucune collecte : l'assistant doit
-	// remonter une erreur explicite plutôt que d'interroger une racine vide.
+	// A pool without a base DN allows no collection: the assistant must
+	// return an explicit error rather than query an empty root.
 	collecteur := NouveauCollecteurAD(&ad.Pool{})
 	_, err := collecteur.Collecter(context.Background(), "")
 	if err == nil || !strings.Contains(err.Error(), "base DN") {
@@ -30,7 +30,7 @@ func TestCollecterAnnuaireInjoignable(t *testing.T) {
 	pool, err := ad.NewPoolNoValidate(ad.Config{
 		Domain:       "lycee.local",
 		Controller:   "127.0.0.1",
-		Port:         1, // rien n'écoute : le dial doit échouer vite
+		Port:         1, // nothing is listening: the dial must fail fast
 		BaseDN:       "DC=lycee,DC=local",
 		BindDN:       "CN=admin,DC=lycee,DC=local",
 		BindPassword: "secret",

@@ -16,14 +16,14 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/portal"
 )
 
-// ─── Conformité & sécurité (M30) ───────────────────────────────────────────
+// ─── Compliance & security (M30) ───────────────────────────────────────────
 
-// cheminConfigCompliance retourne le chemin de compliance.json.
+// cheminConfigCompliance returns the path of compliance.json.
 func (s *Server) cheminConfigCompliance() string {
 	return filepath.Join(s.dossierConfig(), compliance.NomFichier)
 }
 
-// pageCompliance affiche la page de conformité et sécurité.
+// pageCompliance displays the compliance and security page.
 func (s *Server) pageCompliance(w http.ResponseWriter, r *http.Request, sess *session) {
 	langue := s.langue(r)
 	d := s.donnees(r, Tr(langue, "compliance.titre"))
@@ -39,7 +39,7 @@ func (s *Server) pageCompliance(w http.ResponseWriter, r *http.Request, sess *se
 	s.rendre(w, http.StatusOK, "compliance.html", d)
 }
 
-// complianceConfigForm enregistre les réglages de conformité.
+// complianceConfigForm saves the compliance settings.
 func (s *Server) complianceConfigForm(w http.ResponseWriter, r *http.Request, sess *session) {
 	langue := s.langue(r)
 	if err := r.ParseForm(); err != nil {
@@ -61,7 +61,7 @@ func (s *Server) complianceConfigForm(w http.ResponseWriter, r *http.Request, se
 	http.Redirect(w, r, "/app/compliance", http.StatusSeeOther)
 }
 
-// complianceMFAStatus (HTMX) affiche l'état MFA de l'administrateur.
+// complianceMFAStatus (HTMX) displays the MFA state of the administrator.
 func (s *Server) complianceMFAStatus(w http.ResponseWriter, r *http.Request, sess *session) {
 	langue := s.langue(r)
 	cfg := compliance.ChargerConfig(s.cheminConfigCompliance())
@@ -71,7 +71,7 @@ func (s *Server) complianceMFAStatus(w http.ResponseWriter, r *http.Request, ses
 		complianceRapportMFA(langue, rapport), false)
 }
 
-// complianceMFAInit (HTMX) génère un nouveau secret TOTP et des codes de secours.
+// complianceMFAInit (HTMX) generates a new TOTP secret and backup codes.
 func (s *Server) complianceMFAInit(w http.ResponseWriter, r *http.Request, sess *session) {
 	langue := s.langue(r)
 	secret, err := compliance.GenererSecretTOTP()
@@ -85,8 +85,8 @@ func (s *Server) complianceMFAInit(w http.ResponseWriter, r *http.Request, sess 
 		return
 	}
 
-	// Note : on n'enregistre rien encore, l'admin doit d'abord valider
-	// qu'il a bien scanné le QR (simulé ici par l'affichage du secret).
+	// Note: nothing is saved yet, the admin must first confirm
+	// that they scanned the QR code (simulated here by displaying the secret).
 	var b strings.Builder
 	fmt.Fprintf(&b, `<div class="space-y-4">`)
 	fmt.Fprintf(&b, `<p class="text-sm">%s</p>`, html.EscapeString(Tr(langue, "compliance.mfa_init_aide")))
@@ -103,7 +103,7 @@ func (s *Server) complianceMFAInit(w http.ResponseWriter, r *http.Request, sess 
 	s.complianceReponse(w, Tr(langue, "compliance.mfa_init_titre"), b.String(), false)
 }
 
-// complianceRGPD (HTMX) génère le rapport RGPD.
+// complianceRGPD (HTMX) generates the GDPR report.
 func (s *Server) complianceRGPD(w http.ResponseWriter, r *http.Request, sess *session) {
 	langue := s.langue(r)
 	store, err := portal.OuvrirStore(s.cheminBasePortail())
@@ -117,10 +117,10 @@ func (s *Server) complianceRGPD(w http.ResponseWriter, r *http.Request, sess *se
 		// Ignore error - we'll use defaults in GenererRapportRGPD if needed
 	}
 
-	// Construire les sources pour le rapport RGPD
+	// Build the sources for the GDPR report
 	var sources compliance.SourcesRGPD
 
-	// Comptes de l'annuaire AD
+	// AD directory accounts
 	if pool, err := s.getPool(sess); err == nil {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		defer cancel()
@@ -143,12 +143,12 @@ func (s *Server) complianceRGPD(w http.ResponseWriter, r *http.Request, sess *se
 		}
 	}
 
-	// Journal d'actions
+	// Action log
 	if entrees, err := s.journal.List(audit.Filter{Limit: 5000}); err == nil {
 		sources.Entrees = entrees
 	}
 
-	// Pré-inscriptions du portail
+	// Pre-registrations of the portal
 	if demandes, err := store.ListerDemandes(""); err == nil {
 		sources.Demandes = demandes
 	}
@@ -161,7 +161,7 @@ func (s *Server) complianceRGPD(w http.ResponseWriter, r *http.Request, sess *se
 		coffre.Close()
 	}
 
-	// Générer le rapport - utiliser directement les options par défaut
+	// Generate the report - use the default options directly
 	rapport := compliance.GenererRapportRGPD(sources, compliance.OptionsRGPD{}, time.Now())
 
 	if err != nil {
@@ -173,7 +173,7 @@ func (s *Server) complianceRGPD(w http.ResponseWriter, r *http.Request, sess *se
 		complianceRapportRGPD(langue, rapport), false)
 }
 
-// compliancePSO (HTMX) analyse la granularité des mots de passe.
+// compliancePSO (HTMX) analyses the password granularity.
 func (s *Server) compliancePSO(w http.ResponseWriter, r *http.Request, sess *session) {
 	langue := s.langue(r)
 	cfg, err := config.Load(s.opts.ConfigPath)
@@ -186,7 +186,7 @@ func (s *Server) compliancePSO(w http.ResponseWriter, r *http.Request, sess *ses
 		complianceRapportPSO(langue, rapport), false)
 }
 
-// complianceReponse écrit un fragment HTML de résultat pour HTMX.
+// complianceReponse writes an HTML result fragment for HTMX.
 func (s *Server) complianceReponse(w http.ResponseWriter, titre, corps string, erreur bool) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	classe := "text-slate-700 dark:text-slate-200"
@@ -197,7 +197,7 @@ func (s *Server) complianceReponse(w http.ResponseWriter, titre, corps string, e
 		classe, html.EscapeString(titre), corps)
 }
 
-// complianceRapportMFA rend le rapport MFA en HTML.
+// complianceRapportMFA renders the MFA report as HTML.
 func complianceRapportMFA(langue string, rapport compliance.RapportMFA) string {
 	var b strings.Builder
 	statut := Tr(langue, "compliance.mfa_statut_"+string(rapport.Statut))
@@ -224,7 +224,7 @@ func complianceRapportMFA(langue string, rapport compliance.RapportMFA) string {
 	return b.String()
 }
 
-// complianceRapportRGPD rend le rapport RGPD en HTML.
+// complianceRapportRGPD renders the GDPR report as HTML.
 func complianceRapportRGPD(langue string, rapport compliance.RapportRGPD) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, `<p class="text-xs text-slate-500 mb-3">%s %s</p>`,
@@ -253,7 +253,7 @@ func complianceRapportRGPD(langue string, rapport compliance.RapportRGPD) string
 	return b.String()
 }
 
-// complianceRapportPSO rend l'analyse PSO en HTML.
+// complianceRapportPSO renders the PSO analysis as HTML.
 func complianceRapportPSO(langue string, rapport compliance.RapportPSO) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, `<p class="mb-2">%s : <span class="font-semibold">%d/100</span></p>`,

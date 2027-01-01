@@ -1,12 +1,12 @@
-// Package rds génère la configuration RDS / Bureau à distance (M21).
+// Package rds generates the RDS / Remote Desktop configuration (M21).
 //
-// Le déploiement RDS se pilote en Remote PowerShell depuis une machine Windows
-// disposant du module « RemoteDesktop » : ce paquet génère les scripts
-// correspondants (collections de sessions, UPD, RemoteApp, FSLogix). Aucun
-// accès direct depuis EduSync-AD n'est possible.
+// The RDS deployment is driven in Remote PowerShell from a Windows machine
+// that has the "RemoteDesktop" module: this package generates the matching
+// scripts (session collections, UPD, RemoteApp, FSLogix). No direct
+// access from EduSync-AD is possible.
 //
-// La logique et le format des fichiers (rds.json, rds_plans.json) reprennent
-// src/edusync_ad/core/rds.py pour rester compatibles avec la version Python.
+// The logic and the format of the files (rds.json, rds_plans.json) follow
+// src/edusync_ad/core/rds.py to stay compatible with the Python version.
 package rds
 
 import (
@@ -21,20 +21,20 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/config"
 )
 
-// FichierConfig est le nom du fichier de configuration RDS.
+// FichierConfig is the name of the RDS configuration file.
 const FichierConfig = "rds.json"
 
-// FichierPlans est le nom du fichier des plans RDS.
+// FichierPlans is the name of the RDS plans file.
 const FichierPlans = "rds_plans.json"
 
-// ModesProfil est le libellé affichable de chaque mode de profil.
+// ModesProfil is the displayable label of each profile mode.
 var ModesProfil = map[string]string{
 	"none":    "Aucun",
 	"upd":     "UPD — disque de profil par collection",
 	"fslogix": "FSLogix — conteneur de profil",
 }
 
-// Config décrit les paramètres du déploiement RDS.
+// Config describes the settings of the RDS deployment.
 type Config struct {
 	Broker           string   `json:"broker"`
 	Domain           string   `json:"domain"`
@@ -48,7 +48,7 @@ type Config struct {
 	FSLogixFlipFlop  bool     `json:"fslogix_flipflop"`
 }
 
-// ConfigParDefaut retourne une configuration RDS avec les valeurs par défaut.
+// ConfigParDefaut returns an RDS configuration with the default values.
 func ConfigParDefaut() Config {
 	return Config{
 		ProfileMode:      "none",
@@ -62,7 +62,7 @@ func ConfigParDefaut() Config {
 	}
 }
 
-// Validate vérifie la cohérence de la configuration.
+// Validate checks the consistency of the configuration.
 func (c Config) Validate() []string {
 	var erreurs []string
 	if strings.TrimSpace(c.Broker) == "" {
@@ -99,12 +99,12 @@ func (c Config) Validate() []string {
 	return erreurs
 }
 
-// DossierConfig retourne le dossier de configuration partagé avec Python.
+// DossierConfig returns the configuration folder shared with Python.
 func DossierConfig() (string, error) {
 	return config.ConfigDir()
 }
 
-// ChargerConfig lit la configuration RDS (défaut si absente ou illisible).
+// ChargerConfig reads the RDS configuration (default if missing or unreadable).
 func ChargerConfig(chemin string) Config {
 	cfg := ConfigParDefaut()
 	if chemin == "" {
@@ -118,14 +118,14 @@ func ChargerConfig(chemin string) Config {
 	if err != nil {
 		return cfg
 	}
-	// Décodage tolérant : les champs absents gardent la valeur par défaut.
+	// Tolerant decoding: the missing fields keep the default value.
 	if err := json.Unmarshal(donnees, &cfg); err != nil {
 		return ConfigParDefaut()
 	}
 	return cfg
 }
 
-// SauvegarderConfig écrit la configuration RDS (JSON indenté UTF-8).
+// SauvegarderConfig writes the RDS configuration (indented UTF-8 JSON).
 func SauvegarderConfig(chemin string, cfg Config) error {
 	if chemin == "" {
 		dir, err := DossierConfig()
@@ -140,7 +140,7 @@ func SauvegarderConfig(chemin string, cfg Config) error {
 	return ecrireJSON(chemin, cfg)
 }
 
-// ecrireJSON sérialise en JSON indenté (2 espaces, sans échappement HTML).
+// ecrireJSON serializes to indented JSON (2 spaces, without HTML escaping).
 func ecrireJSON(chemin string, valeur any) error {
 	f, err := os.Create(chemin)
 	if err != nil {
@@ -160,7 +160,7 @@ func ecrireJSON(chemin string, valeur any) error {
 
 var separateurMulti = regexp.MustCompile(`[;,]`)
 
-// SplitMulti découpe « a ; b, c » en liste nettoyée et dédoublonnée.
+// SplitMulti splits "a ; b, c" into a cleaned and deduplicated list.
 func SplitMulti(texte string) []string {
 	parties := []string{}
 	for _, brut := range separateurMulti.Split(texte, -1) {
@@ -172,7 +172,7 @@ func SplitMulti(texte string) []string {
 	return parties
 }
 
-// NormaliserRefGroupe retourne le format « DOMAINE\Groupe » attendu par RDS.
+// NormaliserRefGroupe returns the "DOMAIN\Group" format RDS expects.
 func NormaliserRefGroupe(groupe, domaine string) string {
 	groupe = strings.TrimSpace(groupe)
 	if groupe == "" {
@@ -191,14 +191,14 @@ func NormaliserRefGroupe(groupe, domaine string) string {
 var aliasInvalide = regexp.MustCompile(`[^a-z0-9._-]+`)
 var aliasTirets = regexp.MustCompile(`-{2,}`)
 
-// CreerAlias construit un alias RemoteApp : minuscules, [a-z0-9._-].
+// CreerAlias builds a RemoteApp alias: lowercase, [a-z0-9._-].
 func CreerAlias(texte string) string {
 	alias := aliasInvalide.ReplaceAllString(strings.ToLower(strings.TrimSpace(texte)), "-")
 	alias = aliasTirets.ReplaceAllString(alias, "-")
 	return strings.Trim(alias, "-._")
 }
 
-// contient indique si un slice contient une valeur.
+// contient tells whether a slice holds a value.
 func contient(valeurs []string, cible string) bool {
 	for _, v := range valeurs {
 		if v == cible {
@@ -210,7 +210,7 @@ func contient(valeurs []string, cible string) bool {
 
 // ─── Plans ────────────────────────────────────────────────────────────────
 
-// PlanCollection décrit une collection de sessions RDS à créer/configurer.
+// PlanCollection describes an RDS session collection to create/configure.
 type PlanCollection struct {
 	Name         string   `json:"name"`
 	Description  string   `json:"description"`
@@ -218,8 +218,8 @@ type PlanCollection struct {
 	UserGroups   []string `json:"user_groups"`
 }
 
-// UnmarshalJSON applique les valeurs par défaut des champs absents, comme le
-// fait Python (listes vides plutôt que nil).
+// UnmarshalJSON applies the default values of the missing fields, as
+// Python does (empty lists rather than nil).
 func (p *PlanCollection) UnmarshalJSON(donnees []byte) error {
 	type planAlias PlanCollection
 	defaut := planAlias{SessionHosts: []string{}, UserGroups: []string{}}
@@ -236,7 +236,7 @@ func (p *PlanCollection) UnmarshalJSON(donnees []byte) error {
 	return nil
 }
 
-// Label retourne un libellé lisible du plan de collection.
+// Label returns a readable label of the collection plan.
 func (p PlanCollection) Label() string {
 	groupes := ""
 	if len(p.UserGroups) > 0 {
@@ -245,7 +245,7 @@ func (p PlanCollection) Label() string {
 	return fmt.Sprintf("%s — %d hôte(s)%s", p.Name, len(p.SessionHosts), groupes)
 }
 
-// PlanRemoteApp décrit une application RemoteApp à publier.
+// PlanRemoteApp describes a RemoteApp application to publish.
 type PlanRemoteApp struct {
 	Alias           string   `json:"alias"`
 	DisplayName     string   `json:"display_name"`
@@ -258,8 +258,8 @@ type PlanRemoteApp struct {
 	RequiredCommand string   `json:"required_command_line"`
 }
 
-// UnmarshalJSON applique les valeurs par défaut de Python : `show_in_web`
-// vaut true et les listes sont vides lorsque les clés sont absentes.
+// UnmarshalJSON applies Python's default values: `show_in_web`
+// is true and the lists are empty when the keys are missing.
 func (p *PlanRemoteApp) UnmarshalJSON(donnees []byte) error {
 	type planAlias PlanRemoteApp
 	defaut := planAlias{ShowInWeb: true, UserGroups: []string{}}
@@ -273,7 +273,7 @@ func (p *PlanRemoteApp) UnmarshalJSON(donnees []byte) error {
 	return nil
 }
 
-// Label retourne un libellé lisible du plan RemoteApp.
+// Label returns a readable label of the RemoteApp plan.
 func (p PlanRemoteApp) Label() string {
 	groupes := ""
 	if len(p.UserGroups) > 0 {
@@ -282,7 +282,7 @@ func (p PlanRemoteApp) Label() string {
 	return fmt.Sprintf("%s (%s) → %s%s", p.Alias, p.DisplayName, p.Collection, groupes)
 }
 
-// ConstruirePlanCollection agrège hôtes et groupes (dédoublonnés, normalisés).
+// ConstruirePlanCollection aggregates hosts and groups (deduplicated, normalized).
 func ConstruirePlanCollection(name, description string, sessionHosts, userGroups []string, cfg Config) PlanCollection {
 	var hotes []string
 	for _, entree := range sessionHosts {
@@ -316,7 +316,7 @@ func ConstruirePlanCollection(name, description string, sessionHosts, userGroups
 	}
 }
 
-// ValiderCollection vérifie un plan de collection.
+// ValiderCollection checks a collection plan.
 func ValiderCollection(plan PlanCollection, cfg Config) []string {
 	var erreurs []string
 	if strings.TrimSpace(plan.Name) == "" {
@@ -337,7 +337,7 @@ func ValiderCollection(plan PlanCollection, cfg Config) []string {
 
 var aliasValide = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
-// ValiderRemoteApp vérifie un plan RemoteApp.
+// ValiderRemoteApp checks a RemoteApp plan.
 func ValiderRemoteApp(plan PlanRemoteApp) []string {
 	var erreurs []string
 	if strings.TrimSpace(plan.Alias) == "" {
@@ -361,13 +361,13 @@ func ValiderRemoteApp(plan PlanRemoteApp) []string {
 	return erreurs
 }
 
-// plansFichier contient la structure du fichier rds_plans.json.
+// plansFichier holds the structure of the rds_plans.json file.
 type plansFichier struct {
 	Collections []PlanCollection `json:"collections"`
 	RemoteApps  []PlanRemoteApp  `json:"remoteapps"`
 }
 
-// ChargerPlans lit les plans RDS (listes vides si absent ou illisible).
+// ChargerPlans reads the RDS plans (empty lists if missing or unreadable).
 func ChargerPlans(chemin string) ([]PlanCollection, []PlanRemoteApp) {
 	if chemin == "" {
 		dir, err := DossierConfig()
@@ -387,7 +387,7 @@ func ChargerPlans(chemin string) ([]PlanCollection, []PlanRemoteApp) {
 	return contenu.Collections, contenu.RemoteApps
 }
 
-// EnregistrerPlans écrit les plans RDS (JSON indenté UTF-8).
+// EnregistrerPlans writes the RDS plans (indented UTF-8 JSON).
 func EnregistrerPlans(chemin string, collections []PlanCollection, remoteapps []PlanRemoteApp) error {
 	if chemin == "" {
 		dir, err := DossierConfig()
@@ -410,12 +410,12 @@ func EnregistrerPlans(chemin string, collections []PlanCollection, remoteapps []
 
 // ─── Scripts PowerShell ───────────────────────────────────────────────────
 
-// echapperPS échappe une valeur pour une chaîne PowerShell entre apostrophes.
+// echapperPS escapes a value for a single-quoted PowerShell string.
 func echapperPS(valeur string) string {
 	return strings.ReplaceAll(valeur, "'", "''")
 }
 
-// tableauPS construit un tableau PowerShell @('a', 'b').
+// tableauPS builds a PowerShell array @('a', 'b').
 func tableauPS(valeurs []string) string {
 	items := make([]string, 0, len(valeurs))
 	for _, v := range valeurs {
@@ -424,8 +424,8 @@ func tableauPS(valeurs []string) string {
 	return "@(" + strings.Join(items, ", ") + ")"
 }
 
-// ScriptCollections génère le script de création/configuration des collections
-// (et de l'UPD si le mode de profil est « upd »).
+// ScriptCollections generates the script that creates/configures the collections
+// (and the UPD if the profile mode is "upd").
 func ScriptCollections(plans []PlanCollection, cfg Config) (string, error) {
 	if erreurs := cfg.Validate(); len(erreurs) > 0 {
 		return "", errors.New(strings.Join(erreurs, "; "))
@@ -503,7 +503,7 @@ func ScriptCollections(plans []PlanCollection, cfg Config) (string, error) {
 	return strings.Join(lignes, "\n") + "\n", nil
 }
 
-// siNonVide retourne suffixe si condition est vraie, sinon "".
+// siNonVide returns suffixe if condition is true, otherwise "".
 func siNonVide(suffixe string, condition bool) string {
 	if condition {
 		return suffixe
@@ -511,7 +511,7 @@ func siNonVide(suffixe string, condition bool) string {
 	return ""
 }
 
-// ScriptRemoteApp génère le script de publication des RemoteApp.
+// ScriptRemoteApp generates the script that publishes the RemoteApps.
 func ScriptRemoteApp(plans []PlanRemoteApp, cfg Config) (string, error) {
 	if strings.TrimSpace(cfg.Broker) == "" {
 		return "", errors.New("Connection Broker vide.")
@@ -584,7 +584,7 @@ func ScriptRemoteApp(plans []PlanRemoteApp, cfg Config) (string, error) {
 	return strings.Join(lignes, "\n") + "\n", nil
 }
 
-// ScriptFSLogix génère le script de configuration FSLogix (registre).
+// ScriptFSLogix generates the FSLogix configuration script (registry).
 func ScriptFSLogix(cfg Config) (string, error) {
 	if cfg.ProfileMode != "fslogix" {
 		return "", errors.New("Le mode de profil sélectionné n'est pas FSLogix.")
@@ -626,7 +626,7 @@ func ScriptFSLogix(cfg Config) (string, error) {
 	return strings.Join(lignes, "\n") + "\n", nil
 }
 
-// SauvegarderScript écrit un script PowerShell (UTF-8 avec BOM, requis par
+// SauvegarderScript writes a PowerShell script (UTF-8 with BOM, required by
 // Windows PowerShell 5.1).
 func SauvegarderScript(dest, contenu string) error {
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {

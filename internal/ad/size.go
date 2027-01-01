@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// FormateTaille formate une taille en octets de façon lisible.
+// FormateTaille formats a size in bytes in a readable way.
 func FormateTaille(octets int64) string {
 	const (
 		ko  = 1024

@@ -1,13 +1,13 @@
-// Package classspaces implémente les espaces partagés par classe (M18) :
-// configuration du partage (\\srv\classes\%GROUP%), classement profs/élèves,
-// génération des scripts PowerShell de création du partage SMB + droits NTFS
-// et de synchronisation membres AD ↔ droits, suivi des espaces en attente.
+// Package classspaces implements the shared spaces per class (M18):
+// share configuration (\\srv\classes\%GROUP%), teacher/student classification,
+// generation of the PowerShell scripts that create the SMB share + NTFS
+// rights and synchronize AD members ↔ rights, tracking of pending spaces.
 //
-// La création effective du dossier, du partage SMB et des droits NTFS se fait
-// sur le serveur de fichiers Windows : ce paquet produit les scripts, à
-// l'image de la version Python (core/class_spaces.py). La configuration et
-// l'état sont persistés dans class_spaces.json et class_spaces_state.json du
-// dossier de configuration, au même format que la version Python.
+// The folder, the SMB share and the NTFS rights are really created on the
+// Windows file server: this package produces the scripts, as the Python
+// version did (core/class_spaces.py). The configuration and the state
+// are persisted in class_spaces.json and class_spaces_state.json in the
+// configuration folder, in the same format as the Python version.
 package classspaces
 
 import (
@@ -23,43 +23,43 @@ import (
 )
 
 const (
-	// PartageRacineDefaut est le partage UNC racine par défaut.
+	// PartageRacineDefaut is the default root UNC share.
 	PartageRacineDefaut = `\\srv\classes`
-	// ModeleDossierDefaut est le modèle de nom de dossier par défaut.
+	// ModeleDossierDefaut is the default folder name template.
 	ModeleDossierDefaut = "%GROUP%"
 
-	// DroitsProfs droits NTFS des professeurs (icacls : Modification).
+	// DroitsProfs: NTFS rights of the teachers (icacls: Modify).
 	DroitsProfs = "Modify"
-	// DroitsEleves droits NTFS des élèves (icacls : Lecture et exécution).
+	// DroitsEleves: NTFS rights of the students (icacls: Read and execute).
 	DroitsEleves = "ReadAndExecute"
-	// DroitsAdmins droits NTFS des comptes d'administration (Contrôle total).
+	// DroitsAdmins: NTFS rights of the administration accounts (Full control).
 	DroitsAdmins = "FullControl"
 
-	// RoleProf désigne un membre classé professeur.
+	// RoleProf marks a member classified as a teacher.
 	RoleProf = "prof"
-	// RoleEleve désigne un membre classé élève.
+	// RoleEleve marks a member classified as a student.
 	RoleEleve = "eleve"
 
-	// FichierConfig est le nom du fichier de configuration.
+	// FichierConfig is the name of the configuration file.
 	FichierConfig = "class_spaces.json"
-	// FichierEtat est le nom du fichier d'état de synchronisation.
+	// FichierEtat is the name of the synchronization state file.
 	FichierEtat = "class_spaces_state.json"
 )
 
-// AdminsPrincipaux liste les comptes d'administration jamais modifiés.
+// AdminsPrincipaux lists the administration accounts that are never modified.
 var AdminsPrincipaux = []string{`BUILTIN\Administrators`, `NT AUTHORITY\SYSTEM`}
 
-// Config décrit la configuration des espaces de classe. Les noms de champs
-// JSON correspondent à ceux de la version Python (parité des fichiers).
+// Config describes the configuration of the class spaces. The JSON field
+// names match those of the Python version (file parity).
 type Config struct {
-	PartageRacine   string `json:"share_root"`           // ex : \\srv\classes
-	ModeleDossier   string `json:"folder_template"`      // ex : %GROUP%
-	GroupeProfs     string `json:"teachers_group"`       // DN du groupe AD des profs (optionnel)
-	OUProfs         string `json:"teachers_ou"`          // DN de l'OU des profs (optionnel)
-	AutoSurCreation bool   `json:"auto_on_group_create"` // enregistrer l'espace à la création du groupe
+	PartageRacine   string `json:"share_root"`           // e.g. \\srv\classes
+	ModeleDossier   string `json:"folder_template"`      // e.g. %GROUP%
+	GroupeProfs     string `json:"teachers_group"`       // DN of the AD group of the teachers (optional)
+	OUProfs         string `json:"teachers_ou"`          // DN of the OU of the teachers (optional)
+	AutoSurCreation bool   `json:"auto_on_group_create"` // record the space when the group is created
 }
 
-// ConfigParDefaut retourne la configuration par défaut.
+// ConfigParDefaut returns the default configuration.
 func ConfigParDefaut() Config {
 	return Config{
 		PartageRacine:   PartageRacineDefaut,
@@ -68,15 +68,15 @@ func ConfigParDefaut() Config {
 	}
 }
 
-// ResolvePath construit le chemin UNC d'un espace pour un groupe donné.
+// ResolvePath builds the UNC path of a space for a given group.
 func (c Config) ResolvePath(nomGroupe string) string {
 	racine := strings.TrimRight(c.PartageRacine, `\`)
 	dossier := strings.ReplaceAll(c.ModeleDossier, "%GROUP%", nomGroupe)
 	return racine + `\` + dossier
 }
 
-// Validate vérifie la cohérence de la configuration et retourne la liste des
-// erreurs (vide si la configuration est valide).
+// Validate checks the consistency of the configuration and returns the list of
+// errors (empty if the configuration is valid).
 func (c Config) Validate() []string {
 	var erreurs []string
 	if strings.TrimSpace(c.PartageRacine) == "" {
@@ -92,7 +92,7 @@ func (c Config) Validate() []string {
 	return erreurs
 }
 
-// Plan décrit l'espace à créer/synchroniser pour un groupe.
+// Plan describes the space to create/synchronize for a group.
 type Plan struct {
 	GroupDN   string
 	GroupName string
@@ -101,17 +101,17 @@ type Plan struct {
 	Eleves    []string
 }
 
-// ShareName retourne le nom du partage SMB (dernier segment du chemin).
+// ShareName returns the name of the SMB share (last segment of the path).
 func (p Plan) ShareName() string {
 	return nomPartage(p.Path)
 }
 
-// Membres retourne la liste ordonnée des membres (profs puis élèves).
+// Membres returns the ordered list of members (teachers then students).
 func (p Plan) Membres() []string {
 	return append(append([]string{}, p.Profs...), p.Eleves...)
 }
 
-// nomPartage extrait le dernier segment d'un chemin UNC.
+// nomPartage extracts the last segment of a UNC path.
 func nomPartage(chemin string) string {
 	tronque := strings.TrimRight(chemin, `\`)
 	if i := strings.LastIndex(tronque, `\`); i >= 0 {
@@ -120,8 +120,8 @@ func nomPartage(chemin string) string {
 	return tronque
 }
 
-// ClasserMembre retourne le rôle d'un membre (« prof » ou « eleve ») selon le
-// groupe des profs puis, à défaut, l'OU des profs.
+// ClasserMembre returns the role of a member ("prof" or "eleve") from the
+// teachers' group or, failing that, the teachers' OU.
 func ClasserMembre(dn string, groupes []string, cfg Config) string {
 	if cfg.GroupeProfs != "" {
 		for _, g := range groupes {
@@ -139,14 +139,14 @@ func ClasserMembre(dn string, groupes []string, cfg Config) string {
 	return RoleEleve
 }
 
-// Diff décrit l'écart entre l'état enregistré et l'appartenance AD actuelle.
+// Diff describes the gap between the recorded state and the current AD membership.
 type Diff struct {
 	Ajoutes   []string
 	Retires   []string
 	Inchanges []string
 }
 
-// PlanifierSync calcule l'écart entre deux ensembles de membres.
+// PlanifierSync computes the gap between two sets of members.
 func PlanifierSync(precedents, actuels []string) Diff {
 	prev, curr := map[string]bool{}, map[string]bool{}
 	for _, m := range precedents {
@@ -175,14 +175,14 @@ func PlanifierSync(precedents, actuels []string) Diff {
 	return Diff{Ajoutes: ajoutes, Retires: retires, Inchanges: inchanges}
 }
 
-// psQuote échappe les apostrophes d'une valeur PowerShell.
+// psQuote escapes the apostrophes of a PowerShell value.
 func psQuote(valeur string) string {
 	return strings.ReplaceAll(valeur, "'", "''")
 }
 
-// ScriptCreation génère le script PowerShell de dossier + partage SMB + droits
-// NTFS pour une liste de plans. Le domaine, s'il est fourni, préfixe les
-// identifiants des ACE (lycee.local\jdurand).
+// ScriptCreation generates the PowerShell script for the folder + SMB share +
+// NTFS rights of a list of plans. The domain, if given, prefixes the
+// identifiers of the ACEs (lycee.local\jdurand).
 func ScriptCreation(plans []Plan, domaine string) string {
 	prefix := ""
 	if domaine != "" {
@@ -231,11 +231,11 @@ func ScriptCreation(plans []Plan, domaine string) string {
 	return b.String()
 }
 
-// ScriptSync génère le script PowerShell de synchronisation membres AD ↔ droits
-// NTFS. Le script interroge AD en direct (Get-ADGroupMember), classe prof/élève
-// puis reconstruit les ACE explicites du dossier : les utilisateurs retirés du
-// groupe perdent leurs droits, les nouveaux reçoivent le leur. Les ACE hérités
-// et ceux des comptes d'administration ne sont jamais touchés.
+// ScriptSync generates the PowerShell script that synchronizes AD members ↔ NTFS
+// rights. The script queries AD live (Get-ADGroupMember), classifies
+// teachers/students then rebuilds the explicit ACEs of the folder: users removed
+// from the group lose their rights, new ones get theirs. Inherited ACEs
+// and those of the administration accounts are never touched.
 func ScriptSync(plan Plan, domaine, groupeProfs, ouProfs string) string {
 	path := psQuote(plan.Path)
 	groupID := psQuote(plan.GroupDN)
@@ -317,7 +317,7 @@ func ScriptSync(plan Plan, domaine, groupeProfs, ouProfs string) string {
 	return b.String()
 }
 
-// EtatEspace décrit l'état de synchronisation d'un espace.
+// EtatEspace describes the synchronization state of a space.
 type EtatEspace struct {
 	Path          string   `json:"path"`
 	GroupName     string   `json:"group_name"`
@@ -326,13 +326,13 @@ type EtatEspace struct {
 	FolderCreated bool     `json:"folder_created"`
 }
 
-// DossierConfig retourne le dossier de configuration partagé avec Python.
+// DossierConfig returns the configuration folder shared with Python.
 func DossierConfig() (string, error) {
 	return config.ConfigDir()
 }
 
-// ChargerConfig lit la configuration depuis un dossier. Fichier absent ou
-// corrompu : configuration par défaut.
+// ChargerConfig reads the configuration from a folder. Missing or
+// corrupted file: default configuration.
 func ChargerConfig(dir string) Config {
 	donnees, err := os.ReadFile(filepath.Join(dir, FichierConfig))
 	if err != nil {
@@ -345,7 +345,7 @@ func ChargerConfig(dir string) Config {
 	return cfg
 }
 
-// EnregistrerConfig écrit la configuration dans un dossier.
+// EnregistrerConfig writes the configuration to a folder.
 func EnregistrerConfig(dir string, cfg Config) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf("classspaces: création dossier config: %w", err)
@@ -353,7 +353,7 @@ func EnregistrerConfig(dir string, cfg Config) error {
 	return ecrireJSON(filepath.Join(dir, FichierConfig), cfg)
 }
 
-// ChargerEtat lit l'état de synchronisation des espaces.
+// ChargerEtat reads the synchronization state of the spaces.
 func ChargerEtat(dir string) map[string]EtatEspace {
 	etat := map[string]EtatEspace{}
 	donnees, err := os.ReadFile(filepath.Join(dir, FichierEtat))
@@ -366,7 +366,7 @@ func ChargerEtat(dir string) map[string]EtatEspace {
 	return etat
 }
 
-// EnregistrerEtat écrit l'état de synchronisation des espaces.
+// EnregistrerEtat writes the synchronization state of the spaces.
 func EnregistrerEtat(dir string, etat map[string]EtatEspace) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf("classspaces: création dossier config: %w", err)
@@ -374,8 +374,8 @@ func EnregistrerEtat(dir string, etat map[string]EtatEspace) error {
 	return ecrireJSON(filepath.Join(dir, FichierEtat), etat)
 }
 
-// ecrireJSON encode en JSON indenté (2 espaces), sans échappement HTML, comme
-// la version Python (indent=2, ensure_ascii=False).
+// ecrireJSON encodes to indented JSON (2 spaces), without HTML escaping, like
+// the Python version (indent=2, ensure_ascii=False).
 func ecrireJSON(dest string, valeur any) error {
 	var b strings.Builder
 	enc := json.NewEncoder(&b)
@@ -384,16 +384,16 @@ func ecrireJSON(dest string, valeur any) error {
 	if err := enc.Encode(valeur); err != nil {
 		return fmt.Errorf("classspaces: encodage JSON: %w", err)
 	}
-	// json.Encoder ajoute un saut de ligne final : identique à Python.
+	// json.Encoder adds a final newline: identical to Python.
 	if err := os.WriteFile(dest, []byte(b.String()), 0o600); err != nil {
 		return fmt.Errorf("classspaces: écriture %s: %w", dest, err)
 	}
 	return nil
 }
 
-// NotifierCreationGroupe enregistre un espace comme en attente à la création
-// d'un groupe de classe et crée le dossier si le chemin est accessible (Windows).
-// Elle retourne le chemin prévu et true si l'option est active, ("", false) sinon.
+// NotifierCreationGroupe records a space as pending when a class group is
+// created, and creates the folder if the path is reachable (Windows).
+// It returns the planned path and true if the option is on, ("", false) otherwise.
 func NotifierCreationGroupe(dir, groupDN, groupName string) (string, bool) {
 	cfg := ChargerConfig(dir)
 	if !cfg.AutoSurCreation {
@@ -423,7 +423,7 @@ func NotifierCreationGroupe(dir, groupDN, groupName string) (string, bool) {
 	return path, true
 }
 
-// MarquerSynchronise enregistre l'état de synchronisation d'un espace.
+// MarquerSynchronise records the synchronization state of a space.
 func MarquerSynchronise(dir, groupDN string, membres []string) error {
 	etat := ChargerEtat(dir)
 	entree := etat[groupDN]

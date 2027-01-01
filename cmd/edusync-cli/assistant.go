@@ -15,8 +15,8 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/multisite"
 )
 
-// cmdAssistant gère l'assistant IA de M29 : anomalies, nettoyage de fin
-// d'année, identifiant intelligent, analyse de sécurité et du journal.
+// cmdAssistant handles the AI assistant of M29: anomalies, end-of-year
+// cleanup, smart identifier, security and log analysis.
 func cmdAssistant(args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New(
@@ -38,8 +38,8 @@ func cmdAssistant(args []string, stdout, stderr io.Writer) error {
 	}
 }
 
-// optionsInventaire ajoute les options communes de collecte AD (mêmes options
-// que « portal approve » : site, fichier chiffré, LDAPS).
+// optionsInventaire adds the common AD collection options (same options
+// as "portal approve": site, encrypted file, LDAPS).
 func optionsInventaire(fs *flag.FlagSet) (fichierSites, cleSites, site *string, ldaps, jsonOut *bool) {
 	fichierSites = fs.String("sites-file", "", "chemin de domaines.json (défaut : partagé)")
 	cleSites = fs.String("sites-key", "", "chemin de la clé des sites (défaut : partagé)")
@@ -49,8 +49,8 @@ func optionsInventaire(fs *flag.FlagSet) (fichierSites, cleSites, site *string, 
 	return
 }
 
-// collecterInventaire construit un pool depuis un site enregistré puis collecte
-// l'inventaire de l'annuaire.
+// collecterInventaire builds a pool from a saved site then collects
+// the inventory of the directory.
 func collecterInventaire(site, fichierSites, cleSites string, ldaps bool) (assistant.Inventaire, error) {
 	profils, err := multisite.ChargerSites(fichierSites, cleSites)
 	if err != nil {
@@ -83,7 +83,7 @@ func collecterInventaire(site, fichierSites, cleSites string, ldaps bool) (assis
 	return inventaire, nil
 }
 
-// cmdAssistantAnomalies détecte les anomalies de l'annuaire d'un site.
+// cmdAssistantAnomalies detects the anomalies in the directory of a site.
 func cmdAssistantAnomalies(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("assistant anomalies", flag.ContinueOnError)
 	fichierSites, cleSites, site, ldaps, jsonOut := optionsInventaire(fs)
@@ -115,7 +115,7 @@ func cmdAssistantAnomalies(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// cmdAssistantCleanup suggère le nettoyage de fin d'année.
+// cmdAssistantCleanup suggests the end-of-year cleanup.
 func cmdAssistantCleanup(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("assistant cleanup", flag.ContinueOnError)
 	fichierSites, cleSites, site, ldaps, jsonOut := optionsInventaire(fs)
@@ -144,7 +144,7 @@ func cmdAssistantCleanup(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// cmdAssistantSmartID génère un identifiant unique selon la charte.
+// cmdAssistantSmartID generates a unique identifier following the naming rules.
 func cmdAssistantSmartID(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("assistant smart-id", flag.ContinueOnError)
 	prenom := fs.String("prenom", "", "prénom de l'usager (obligatoire)")
@@ -190,7 +190,7 @@ func cmdAssistantSmartID(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// formatEffectif retourne le format utilisé (utile en sortie JSON).
+// formatEffectif returns the format used (useful in the JSON output).
 func formatEffectif(cfg config.AppConfig, format string) string {
 	if strings.TrimSpace(format) != "" {
 		return strings.TrimSpace(format)
@@ -198,7 +198,7 @@ func formatEffectif(cfg config.AppConfig, format string) string {
 	return cfg.IdentifiantFormatEleve
 }
 
-// cmdAssistantSecurity produit une analyse de sécurité.
+// cmdAssistantSecurity produces a security analysis.
 func cmdAssistantSecurity(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("assistant security", flag.ContinueOnError)
 	role := fs.String("role", "", "rôle de l'opérateur (super_admin, admin_site, …)")
@@ -235,7 +235,7 @@ func cmdAssistantSecurity(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// cmdAssistantJournal analyse le journal d'actions.
+// cmdAssistantJournal analyses the action log.
 func cmdAssistantJournal(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("assistant journal", flag.ContinueOnError)
 	fichier := fs.String("journal", "", "chemin du journal (défaut : partagé)")

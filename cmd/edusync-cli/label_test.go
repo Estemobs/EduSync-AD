@@ -107,11 +107,11 @@ func TestLabelExportImportRemove(t *testing.T) {
 	if _, err := execution(t, "label", "export", "--id", "carte_visite", "--out", exporte, "--file", store); err != nil {
 		t.Fatalf("export: %v", err)
 	}
-	// Le magasin n'existe pas encore : on part des intégrés.
+	// The store does not exist yet: start from the built-in ones.
 	if _, err := execution(t, "label", "remove", "--id", "carte_visite", "--file", store); err != nil {
 		t.Fatalf("remove: %v", err)
 	}
-	// Import du modèle exporté dans le magasin réduit.
+	// Import of the exported template into the reduced store.
 	if _, err := execution(t, "label", "import", "--file", exporte, "--store", store); err != nil {
 		t.Fatalf("import: %v", err)
 	}

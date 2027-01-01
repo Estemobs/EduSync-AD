@@ -1,9 +1,9 @@
-// Package progress fournit le suivi de progression et l'annulation pour les
-// opérations de masse (import, migration, réinitialisation MDP, départs).
+// Package progress provides progress tracking and cancellation for the
+// mass operations (import, migration, password reset, departures).
 //
-// Chaque opération longue expose un contexte annulable : l'UI peut demander
-// l'arrêt à tout moment et le suivi de progression est consultable en temps
-// réel via HTTP (polling HTMX).
+// Each long operation exposes a cancellable context: the UI can ask to
+// stop at any time and the progress can be read in real time
+// over HTTP (HTMX polling).
 package progress
 
 import (
@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// Statut décrit l'état d'une opération.
+// Statut describes the state of an operation.
 type Statut string
 
 const (
@@ -23,7 +23,7 @@ const (
 	StatutEchec   Statut = "echec"
 )
 
-// Operation décrit une opération de masse en cours ou terminée.
+// Operation describes a mass operation in progress or finished.
 type Operation struct {
 	ID        string    `json:"id"`
 	Type      string    `json:"type"` // import, migration, password, departs
@@ -37,15 +37,15 @@ type Operation struct {
 	Erreur    string    `json:"erreur,omitempty"`
 }
 
-// Tracker suit l'ensemble des opérations de masse. Thread-safe.
+// Tracker follows all the mass operations. Thread-safe.
 type Tracker struct {
 	mu          sync.Mutex
 	operations  map[string]*Operation
 	nextID      int
-	annulations map[string]context.CancelFunc // fonctions d'annulation par ID
+	annulations map[string]context.CancelFunc // cancellation functions by ID
 }
 
-// NewTracker crée un tracker vide.
+// NewTracker creates an empty tracker.
 func NewTracker() *Tracker {
 	return &Tracker{
 		operations:  make(map[string]*Operation),
@@ -53,8 +53,8 @@ func NewTracker() *Tracker {
 	}
 }
 
-// NouvelID enregistre une nouvelle opération et retourne son identifiant
-// unique ainsi qu'un contexte annulable lié à celle-ci.
+// NouvelID registers a new operation and returns its unique
+// identifier and a cancellable context tied to it.
 func (t *Tracker) NouvelID(typeOp string) (string, context.Context) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -75,8 +75,8 @@ func (t *Tracker) NouvelID(typeOp string) (string, context.Context) {
 	return id, ctx
 }
 
-// Annuler demande l'annulation d'une opération. Retourne faux si l'ID est
-// inconnu ou si l'opération est déjà terminée.
+// Annuler asks to cancel an operation. Returns false if the ID is
+// unknown or if the operation is already finished.
 func (t *Tracker) Annuler(id string) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -95,8 +95,8 @@ func (t *Tracker) Annuler(id string) bool {
 	return true
 }
 
-// MiseAJour fait progresser une opération d'un pas. Retourne faux si l'ID est
-// inconnu ou si l'opération n'est plus en cours.
+// MiseAJour moves an operation one step forward. Returns false if the ID is
+// unknown or if the operation is no longer in progress.
 func (t *Tracker) MiseAJour(id string, actuel int, message string) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -116,7 +116,7 @@ func (t *Tracker) MiseAJour(id string, actuel int, message string) bool {
 	return true
 }
 
-// Terminer marque une opération comme terminée (succès ou échec).
+// Terminer marks an operation as finished (success or failure).
 func (t *Tracker) Terminer(id string, succes bool, message, erreur string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -140,14 +140,14 @@ func (t *Tracker) Terminer(id string, succes bool, message, erreur string) {
 	}
 }
 
-// Get retourne l'opération correspondant à l'ID, ou nil.
+// Get returns the operation matching the ID, or nil.
 func (t *Tracker) Get(id string) *Operation {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return t.operations[id]
 }
 
-// Liste retourne toutes les opérations (récentes d'abord).
+// Liste returns all the operations (newest first).
 func (t *Tracker) Liste() []*Operation {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -157,7 +157,7 @@ func (t *Tracker) Liste() []*Operation {
 		liste = append(liste, op)
 	}
 
-	// Tri : les plus récentes d'abord.
+	// Sort: newest first.
 	for i := 0; i < len(liste); i++ {
 		for j := i + 1; j < len(liste); j++ {
 			if liste[j].DemarreLe.After(liste[i].DemarreLe) {
@@ -168,7 +168,7 @@ func (t *Tracker) Liste() []*Operation {
 	return liste
 }
 
-// Annulable indique si le contexte de l'opération a été annulé.
+// Annulable tells whether the context of the operation was cancelled.
 func Annulable(ctx context.Context) bool {
 	select {
 	case <-ctx.Done():
@@ -178,4 +178,4 @@ func Annulable(ctx context.Context) bool {
 	}
 }
 
-var _ = fmt.Sprintf // utilisé pour l'identifiant d'opération
+var _ = fmt.Sprintf // used for the operation identifier

@@ -12,26 +12,26 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/ad"
 )
 
-// adGroupeTest est un groupe AD de référence pour les conversions.
+// adGroupeTest is a reference AD group for the conversions.
 var adGroupeTest = ad.Group{
 	DN: "CN=Eleves,OU=Groupes,DC=edusync,DC=local", CN: "Eleves",
 	SAMAccountName: "Eleves", Description: "Tous les élèves",
 	Members: []string{"CN=Léa Martin,OU=Eleves,DC=edusync,DC=local"},
 }
 
-// urlValues analyse une chaîne de requête (raccourci de test).
+// urlValues parses a query string (test shortcut).
 func urlValues(brut string) (url.Values, error) {
 	return url.ParseQuery(brut)
 }
 
-// TestFiltresLDAP vérifie l'échappement et la forme des filtres de recherche.
+// TestFiltresLDAP checks the escaping and the shape of the search filters.
 func TestFiltresLDAP(t *testing.T) {
-	// Aucune recherche : tous les comptes du domaine.
+	// No search text: every account of the domain.
 	obtenu := filtreUtilisateurs("")
 	if obtenu != "(&(objectClass=user)(objectCategory=person))" {
 		t.Errorf("filtre vide = %q", obtenu)
 	}
-	// Recherche textuelle : six attributs, motif encadré d'étoiles.
+	// Text search: six attributes, pattern surrounded by stars.
 	obtenu = filtreUtilisateurs("Martin")
 	if !strings.Contains(obtenu, "(sAMAccountName=*Martin*)") ||
 		!strings.Contains(obtenu, "(mail=*Martin*)") ||
@@ -39,7 +39,7 @@ func TestFiltresLDAP(t *testing.T) {
 		!strings.HasSuffix(obtenu, "))") {
 		t.Errorf("filtre = %q", obtenu)
 	}
-	// Les caractères spéciaux LDAP sont neutralisés (injection refusée).
+	// LDAP special characters are neutralized (injection refused).
 	obtenu = filtreUtilisateurs("a)(objectClass=*)")
 	if strings.Contains(obtenu, ")(objectClass=*)") && !strings.Contains(obtenu, `\29`) {
 		t.Errorf("filtre non échappé = %q", obtenu)
@@ -65,7 +65,7 @@ func TestFiltresLDAP(t *testing.T) {
 	}
 }
 
-// TestDomaineDNS vérifie la conversion DN → nom DNS.
+// TestDomaineDNS checks the DN → DNS name conversion.
 func TestDomaineDNS(t *testing.T) {
 	cas := map[string]string{
 		"DC=edusync,DC=local":      "edusync.local",
@@ -82,12 +82,12 @@ func TestDomaineDNS(t *testing.T) {
 	}
 }
 
-// TestTraduireErreur vérifie la conversion des erreurs d'annuaire.
+// TestTraduireErreur checks the conversion of directory errors.
 func TestTraduireErreur(t *testing.T) {
 	if obtenu := traduireErreur(nil); obtenu != nil {
 		t.Errorf("nil = %v", obtenu)
 	}
-	// Une erreur d'API est transmise telle quelle.
+	// An API error is passed on as is.
 	origine := ErrIntrouvable("Utilisateur", "x")
 	if obtenu := traduireErreur(origine); obtenu != origine {
 		t.Errorf("erreur d'API = %v", obtenu)
@@ -118,7 +118,7 @@ func TestTraduireErreur(t *testing.T) {
 	}
 }
 
-// TestAnnuaireADSansPool vérifie qu'un adaptateur sans pool refuse proprement.
+// TestAnnuaireADSansPool checks that an adapter without a pool refuses cleanly.
 func TestAnnuaireADSansPool(t *testing.T) {
 	adaptateur := NewAnnuaireAD(nil)
 	if obtenu := adaptateur.BaseDN(); obtenu != "" {
@@ -148,7 +148,7 @@ func TestAnnuaireADSansPool(t *testing.T) {
 	}
 }
 
-// TestVersUtilisateurGroupeUnite vérifie les conversions et la tolérance à nil.
+// TestVersUtilisateurGroupeUnite checks the conversions and the tolerance to nil.
 func TestVersUtilisateurGroupeUnite(t *testing.T) {
 	if obtenu := versUtilisateur(nil); obtenu.SAM != "" {
 		t.Errorf("versUtilisateur(nil) = %+v", obtenu)
@@ -159,7 +159,7 @@ func TestVersUtilisateurGroupeUnite(t *testing.T) {
 	if obtenu := versUnite(nil); obtenu.DN != "" {
 		t.Errorf("versUnite(nil) = %+v", obtenu)
 	}
-	// Un groupe sans membres (liste) ne doit pas produire de champ vide.
+	// A group without members (list) must not produce an empty field.
 	groupe := versGroupe(&adGroupeTest, false)
 	if groupe.Membres != nil {
 		t.Errorf("membres = %v", groupe.Membres)
@@ -170,7 +170,7 @@ func TestVersUtilisateurGroupeUnite(t *testing.T) {
 	}
 }
 
-// TestPaginer vérifie la normalisation des paramètres de pagination.
+// TestPaginer checks the normalization of the pagination parameters.
 func TestPaginer(t *testing.T) {
 	elements := []int{1, 2, 3, 4, 5}
 
@@ -196,7 +196,7 @@ func TestPaginer(t *testing.T) {
 	}
 }
 
-// TestAccesAuxChampsRequete vérifie la lecture des paramètres et du corps.
+// TestAccesAuxChampsRequete checks the reading of the parameters and the body.
 func TestAccesAuxChampsRequete(t *testing.T) {
 	requete := &Requete{Requete: nil}
 	if obtenu := requete.ValeurRequete("absent", "defaut"); obtenu != "defaut" {
@@ -227,7 +227,7 @@ func TestAccesAuxChampsRequete(t *testing.T) {
 	if err != nil || objet["a"].(float64) != 1 {
 		t.Fatalf("objet = %v (%v)", objet, err)
 	}
-	// Le corps est mémorisé : une seconde lecture n'échoue pas.
+	// The body is kept in memory: a second read does not fail.
 	if _, err := requete.JSON(); err != nil {
 		t.Errorf("seconde lecture: %v", err)
 	}
@@ -247,7 +247,7 @@ func TestAccesAuxChampsRequete(t *testing.T) {
 		t.Error("un corps invalide doit être refusé")
 	}
 
-	// Lecture de chaînes et de booléens.
+	// Reading of strings and booleans.
 	objet = map[string]any{"texte": "  valeur  ", "vide": "", "drapeau": true, "nombre": 1}
 	if obtenu := Texte(objet, "texte"); obtenu != "valeur" {
 		t.Errorf("Texte = %q", obtenu)
@@ -267,7 +267,7 @@ func TestAccesAuxChampsRequete(t *testing.T) {
 	}
 }
 
-// TestReponsesJSON vérifie la forme des réponses.
+// TestReponsesJSON checks the shape of the responses.
 func TestReponsesJSON(t *testing.T) {
 	statut, charge := ReponseOK(map[string]any{"a": 1})
 	if statut != http.StatusOK || charge.(map[string]any)["success"] != true {
@@ -312,7 +312,7 @@ func TestReponsesJSON(t *testing.T) {
 	}
 }
 
-// TestChainesJSON vérifie la lecture des listes JSON.
+// TestChainesJSON checks the reading of JSON lists.
 func TestChainesJSON(t *testing.T) {
 	objet := map[string]any{
 		"events":   []any{"a", "b", 3, nil},
@@ -335,7 +335,7 @@ func TestChainesJSON(t *testing.T) {
 	}
 }
 
-// TestPointsEntree vérifie la cohérence de la table des points d'entrée.
+// TestPointsEntree checks the consistency of the endpoint table.
 func TestPointsEntree(t *testing.T) {
 	points := PointsEntree()
 	if len(points) < 15 {
@@ -348,7 +348,7 @@ func TestPointsEntree(t *testing.T) {
 	}
 }
 
-// TestEvenementsDisponibles vérifie l'exposition des événements.
+// TestEvenementsDisponibles checks that the events are exposed.
 func TestEvenementsDisponibles(t *testing.T) {
 	evenements := EvenementsDisponibles()
 	if len(evenements) != 24 {
@@ -361,7 +361,7 @@ func TestEvenementsDisponibles(t *testing.T) {
 	}
 }
 
-// TestNomCleJamaisComplet vérifie que la clé complète n'est jamais journalisée.
+// TestNomCleJamaisComplet checks that the full key is never logged.
 func TestNomCleJamaisComplet(t *testing.T) {
 	anonyme := &Requete{}
 	if obtenu := anonyme.NomCle(); obtenu != "anonyme" {

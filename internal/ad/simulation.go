@@ -1,9 +1,9 @@
-// Package ad implémente le pattern universel Validate → Simulate → Execute → Audit
-// pour toute opération d'écriture AD.
+// Package ad implements the universal pattern Validate → Simulate → Execute → Audit
+// for every AD write operation.
 //
-// Le mode simulation est OBLIGATOIRE : aucune écriture AD ne peut contourner
-// la prévisualisation. L'UI appelle Simulate, affiche le résultat, puis
-// appelle Execute uniquement sur validation utilisateur.
+// The simulation mode is MANDATORY: no AD write can bypass the
+// preview. The UI calls Simulate, shows the result, then
+// calls Execute only when the user confirms.
 package ad
 
 import (
@@ -12,7 +12,7 @@ import (
 	"fmt"
 )
 
-// OperationType identifie le type d'opération pour l'audit.
+// OperationType identifies the type of operation for the audit.
 type OperationType string
 
 const (
@@ -32,16 +32,16 @@ const (
 	OpMigration       OperationType = "migration"
 )
 
-// Simulator définit l'interface de simulation pour toute opération.
+// Simulator is the simulation interface of every operation.
 type Simulator interface {
 	Validate() error
 	Simulate(ctx context.Context) (*SimulateResult, error)
 	Execute(ctx context.Context) error
 	OperationType() OperationType
-	TargetIdentifier() string // pour l'audit (DN, sAMAccountName, etc.)
+	TargetIdentifier() string // for the audit (DN, sAMAccountName, etc.)
 }
 
-// SimulationError est une erreur de simulation (ex: conflit, prérequis manquant).
+// SimulationError is a simulation error (e.g. conflict, missing requirement).
 type SimulationError struct {
 	Message string
 }
@@ -50,31 +50,31 @@ func (e *SimulationError) Error() string {
 	return e.Message
 }
 
-// NewSimulationError crée une erreur de simulation.
+// NewSimulationError creates a simulation error.
 func NewSimulationError(msg string) *SimulationError {
 	return &SimulationError{Message: msg}
 }
 
-// IsSimulationError teste si une erreur est une erreur de simulation.
+// IsSimulationError tells whether an error is a simulation error.
 func IsSimulationError(err error) bool {
 	var se *SimulationError
 	return errors.As(err, &se)
 }
 
-// Executor encapsule le cycle complet Validate → Simulate → Execute → Audit.
+// Executor wraps the whole cycle Validate → Simulate → Execute → Audit.
 type Executor struct {
 	Pool   *Pool
 	Audit  AuditLogger
-	User   string // opérateur
+	User   string // operator
 	Domain string
 }
 
-// AuditLogger est l'interface minimale pour journaliser.
+// AuditLogger is the minimal logging interface.
 type AuditLogger interface {
 	LogEntry(entry AuditEntry) error
 }
 
-// AuditEntry représente une entrée de journal (subset de internal/audit).
+// AuditEntry is a log entry (subset of internal/audit).
 type AuditEntry struct {
 	Timestamp     string
 	ActionType    string
@@ -89,7 +89,7 @@ type AuditEntry struct {
 	Domaine       string
 }
 
-// Run exécute le cycle complet.
+// Run executes the whole cycle.
 func (e *Executor) Run(ctx context.Context, sim Simulator) error {
 	// 1. Validate
 	if err := sim.Validate(); err != nil {
@@ -107,7 +107,7 @@ func (e *Executor) Run(ctx context.Context, sim Simulator) error {
 
 	// 3. Execute
 	if err := sim.Execute(ctx); err != nil {
-		// Log l'échec d'exécution
+		// Log the execution failure
 		if e.Audit != nil {
 			_ = e.Audit.LogEntry(AuditEntry{
 				ActionType:  string(sim.OperationType()),
@@ -121,13 +121,13 @@ func (e *Executor) Run(ctx context.Context, sim Simulator) error {
 		return err
 	}
 
-	// 4. Audit (succès)
+	// 4. Audit (success)
 	if e.Audit != nil {
 		_ = e.Audit.LogEntry(AuditEntry{
 			ActionType:  string(sim.OperationType()),
 			Compte:      sim.TargetIdentifier(),
 			Resultat:    "succes",
-			Detail:      result.Changes[len(result.Changes)-1], // dernière action
+			Detail:      result.Changes[len(result.Changes)-1], // last action
 			Utilisateur: e.User,
 			Domaine:     e.Domain,
 		})
@@ -136,13 +136,13 @@ func (e *Executor) Run(ctx context.Context, sim Simulator) error {
 	return nil
 }
 
-// RunWithSimulatedResult permet à l'UI d'afficher la simulation, puis
-// d'appeler Execute séparément (pattern utilisé par HTMX).
+// RunWithSimulatedResult lets the UI show the simulation, then
+// call Execute separately (pattern used by HTMX).
 //
-// Usage UI :
-//  1. POST /api/simulate → retourne SimulateResult
-//  2. User confirme
-//  3. POST /api/execute → appelle Execute seul
+// UI usage:
+//  1. POST /api/simulate → returns SimulateResult
+//  2. The user confirms
+//  3. POST /api/execute → calls Execute only
 func (e *Executor) RunWithSimulatedResult(ctx context.Context, sim Simulator, alreadySimulated bool, result *SimulateResult) error {
 	if !alreadySimulated {
 		// 1. Validate
@@ -161,7 +161,7 @@ func (e *Executor) RunWithSimulatedResult(ctx context.Context, sim Simulator, al
 		return nil // UI affiche result, attend confirmation
 	}
 
-	// 3. Execute (déjà simulé)
+	// 3. Execute (already simulated)
 	if err := sim.Execute(ctx); err != nil {
 		if e.Audit != nil {
 			_ = e.Audit.LogEntry(AuditEntry{

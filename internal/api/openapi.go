@@ -8,29 +8,29 @@ import (
 	"strings"
 )
 
-// NomFichierOpenAPI est le document OpenAPI écrit sur disque (racine du
-// dossier de travail, comme `api-spec.json` côté Python).
+// NomFichierOpenAPI is the OpenAPI document written to disk (root of the
+// working folder, like `api-spec.json` on the Python side).
 const NomFichierOpenAPI = "api-spec.json"
 
-// TitreDocument est le titre du document OpenAPI.
+// TitreDocument is the title of the OpenAPI document.
 const TitreDocument = "EduSync AD REST API"
 
-// DescriptionDocument décrit l'API dans le document OpenAPI.
+// DescriptionDocument describes the API in the OpenAPI document.
 const DescriptionDocument = "API REST pour la gestion du cycle de vie des comptes " +
 	"Active Directory — établissement scolaire, PME, collectivités. " +
 	"Architecture standard (http.server côté Python, net/http côté Go) : " +
 	"aucune dépendance externe."
 
-// openapi construit le document OpenAPI 3.0.3 (route `GET /openapi.json`).
+// openapi builds the OpenAPI 3.0.3 document (route `GET /openapi.json`).
 func (d Dependances) openapi(_ *Requete) (int, any) {
 	return ReponseOK(DocumentOpenAPI(d.Version, d.Routeur))
 }
 
-// DocumentOpenAPI génère le document OpenAPI 3.0.3 à partir des routes
-// enregistrées.
+// DocumentOpenAPI generates the OpenAPI 3.0.3 document from the registered
+// routes.
 //
-// Les chemins sont décrits sans leur préfixe `/api/v1` (le serveur OpenAPI
-// standard), et les paramètres de chemin sont déduits des motifs.
+// The paths are described without their `/api/v1` prefix (the standard
+// OpenAPI server), and the path parameters are derived from the patterns.
 func DocumentOpenAPI(version string, routeur *Routeur) map[string]any {
 	if version == "" {
 		version = VersionAPI
@@ -39,7 +39,7 @@ func DocumentOpenAPI(version string, routeur *Routeur) map[string]any {
 	if routeur != nil {
 		for _, route := range routeur.Routes() {
 			if route.Publique {
-				continue // la documentation ne se documente pas elle-même
+				continue // the documentation does not document itself
 			}
 			chemin := strings.TrimPrefix(route.Motif, PrefixeAPI)
 			if chemin == "" || !strings.HasPrefix(chemin, "/") {
@@ -97,7 +97,7 @@ func DocumentOpenAPI(version string, routeur *Routeur) map[string]any {
 	}
 }
 
-// operationOpenAPI décrit une opération à partir d'une route.
+// operationOpenAPI describes an operation from a route.
 func operationOpenAPI(route Route) map[string]any {
 	operation := map[string]any{
 		"operationId": operationID(route),
@@ -126,14 +126,14 @@ func operationOpenAPI(route Route) map[string]any {
 	return operation
 }
 
-// operationID construit un identifiant lisible et stable pour l'opération.
+// operationID builds a readable and stable identifier for the operation.
 func operationID(route Route) string {
 	chemin := strings.TrimPrefix(route.Motif, PrefixeAPI)
 	remplacement := strings.NewReplacer("/", "_", "{", "", "}", "")
 	return strings.ToLower(route.Methode) + remplacement.Replace(chemin)
 }
 
-// resumeRoute retourne un libellé court de la route.
+// resumeRoute returns a short label for the route.
 func resumeRoute(route Route) string {
 	chemin := strings.TrimPrefix(route.Motif, PrefixeAPI)
 	libelles := map[string]string{
@@ -169,7 +169,7 @@ func resumeRoute(route Route) string {
 	return route.Methode + " " + chemin
 }
 
-// etiquetteRoute associe un chemin à son étiquette OpenAPI.
+// etiquetteRoute ties a path to its OpenAPI tag.
 func etiquetteRoute(motif string) string {
 	chemin := strings.TrimPrefix(motif, PrefixeAPI)
 	premier := strings.SplitN(strings.TrimPrefix(chemin, "/"), "/", 2)[0]
@@ -181,7 +181,7 @@ func etiquetteRoute(motif string) string {
 	}
 }
 
-// parametresRoute déduit les paramètres de chemin d'un motif (`{sam}`).
+// parametresRoute derives the path parameters of a pattern (`{sam}`).
 func parametresRoute(motif string) []map[string]any {
 	var parametres []map[string]any
 	for _, trouve := range motifParam.FindAllStringSubmatch(motif, -1) {
@@ -195,7 +195,7 @@ func parametresRoute(motif string) []map[string]any {
 	return parametres
 }
 
-// schemasOpenAPI décrit les objets manipulés.
+// schemasOpenAPI describes the objects handled.
 func schemasOpenAPI() map[string]any {
 	return map[string]any{
 		"Utilisateur": map[string]any{
@@ -286,7 +286,7 @@ func schemasOpenAPI() map[string]any {
 	}
 }
 
-// EcrireDocumentOpenAPI écrit le document sur disque (`api-spec.json`).
+// EcrireDocumentOpenAPI writes the document to disk (`api-spec.json`).
 func EcrireDocumentOpenAPI(chemin, version string, routeur *Routeur) (string, error) {
 	if chemin == "" {
 		chemin = NomFichierOpenAPI

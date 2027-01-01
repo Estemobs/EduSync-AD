@@ -13,21 +13,21 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/grouptemplates"
 )
 
-// AnnuaireAD adapte un pool Active Directory à l'interface `Annuaire` de
-// l'API. Toutes les erreurs du paquet `ad` sont traduites en erreurs d'API
-// (404 pour une ressource absente, 503 pour un annuaire indisponible).
+// AnnuaireAD adapts an Active Directory pool to the API's `Annuaire`
+// interface. Every error of the `ad` package is translated into an API error
+// (404 for a missing resource, 503 for an unavailable directory).
 type AnnuaireAD struct {
 	Pool *ad.Pool
 	// ConfigDir holds the settings saved by the group templates; empty = none.
 	ConfigDir string
 }
 
-// NewAnnuaireAD construit l'adaptateur d'un pool existant.
+// NewAnnuaireAD builds the adapter of an existing pool.
 func NewAnnuaireAD(pool *ad.Pool) *AnnuaireAD {
 	return &AnnuaireAD{Pool: pool}
 }
 
-// BaseDN retourne la racine du domaine connecté.
+// BaseDN returns the root of the connected domain.
 func (a *AnnuaireAD) BaseDN() string {
 	if a == nil || a.Pool == nil {
 		return ""
@@ -37,8 +37,8 @@ func (a *AnnuaireAD) BaseDN() string {
 
 // ─── Utilisateurs ──────────────────────────────────────────────────────────
 
-// ChercherUtilisateurs liste les comptes dont le SAM, le CN, le nom affiché ou
-// l'adresse contiennent la recherche (`q` vide = tous les comptes).
+// ChercherUtilisateurs lists the accounts whose SAM, CN, display name or
+// address contain the search text (empty `q` = every account).
 func (a *AnnuaireAD) ChercherUtilisateurs(ctx context.Context, requete string,
 	limite int) ([]Utilisateur, error) {
 	if a == nil || a.Pool == nil {
@@ -58,7 +58,7 @@ func (a *AnnuaireAD) ChercherUtilisateurs(ctx context.Context, requete string,
 	return utilisateurs, nil
 }
 
-// ObtenirUtilisateur retrouve un compte par son SAMAccountName.
+// ObtenirUtilisateur finds an account by its SAMAccountName.
 func (a *AnnuaireAD) ObtenirUtilisateur(ctx context.Context, sam string) (*Utilisateur, error) {
 	compte, err := a.chercherUtilisateur(ctx, sam)
 	if err != nil || compte == nil {
@@ -68,13 +68,13 @@ func (a *AnnuaireAD) ObtenirUtilisateur(ctx context.Context, sam string) (*Utili
 	return &utilisateur, nil
 }
 
-// CreerUtilisateur crée un compte dans l'OU demandée.
+// CreerUtilisateur creates an account in the requested OU.
 func (a *AnnuaireAD) CreerUtilisateur(ctx context.Context,
 	params CreationUtilisateur) (*Utilisateur, error) {
 	if a == nil || a.Pool == nil {
 		return nil, errAnnuaireIndisponible()
 	}
-	// Un compte existant n'est jamais recréé en silence : la création échoue.
+	// An existing account is never silently recreated: the creation fails.
 	existant, err := a.chercherUtilisateur(ctx, params.SAM)
 	if err != nil {
 		return nil, err
@@ -111,7 +111,7 @@ func (a *AnnuaireAD) CreerUtilisateur(ctx context.Context,
 	return &utilisateur, nil
 }
 
-// ModifierUtilisateur applique les champs fournis (cn, mail, description,
+// ModifierUtilisateur applies the given fields (cn, mail, description,
 // given_name, sn, ou, active).
 func (a *AnnuaireAD) ModifierUtilisateur(ctx context.Context, sam string,
 	champs map[string]string) (*Utilisateur, error) {
@@ -163,7 +163,7 @@ func (a *AnnuaireAD) ModifierUtilisateur(ctx context.Context, sam string,
 		}
 	}
 
-	// Relire l'état réel plutôt que de recomposer une réponse approximative.
+	// Read the real state again rather than composing an approximate answer.
 	compte, err = a.Pool.UserGet(ctx, compte.DN)
 	if err != nil {
 		return nil, traduireErreur(err)
@@ -175,7 +175,7 @@ func (a *AnnuaireAD) ModifierUtilisateur(ctx context.Context, sam string,
 	return &utilisateur, nil
 }
 
-// SupprimerUtilisateur efface un compte.
+// SupprimerUtilisateur deletes an account.
 func (a *AnnuaireAD) SupprimerUtilisateur(ctx context.Context, sam string) error {
 	compte, err := a.chercherUtilisateur(ctx, sam)
 	if err != nil {
@@ -187,8 +187,8 @@ func (a *AnnuaireAD) SupprimerUtilisateur(ctx context.Context, sam string) error
 	return traduireErreur(a.Pool.UserDelete(ctx, compte.DN))
 }
 
-// ReinitialiserMotDePasse applique un nouveau mot de passe sans exiger
-// l'ancien (droit de réinitialisation).
+// ReinitialiserMotDePasse applies a new password without requiring
+// the old one (reset right).
 func (a *AnnuaireAD) ReinitialiserMotDePasse(ctx context.Context, sam, motDePasse string) error {
 	compte, err := a.chercherUtilisateur(ctx, sam)
 	if err != nil {
@@ -200,7 +200,7 @@ func (a *AnnuaireAD) ReinitialiserMotDePasse(ctx context.Context, sam, motDePass
 	return traduireErreur(a.Pool.UserResetPassword(ctx, compte.DN, motDePasse))
 }
 
-// chercherUtilisateur retrouve un compte par SAM (nil si absent).
+// chercherUtilisateur finds an account by SAM (nil if missing).
 func (a *AnnuaireAD) chercherUtilisateur(ctx context.Context, sam string) (*ad.User, error) {
 	if a == nil || a.Pool == nil {
 		return nil, errAnnuaireIndisponible()
@@ -221,7 +221,7 @@ func (a *AnnuaireAD) chercherUtilisateur(ctx context.Context, sam string) (*ad.U
 
 // ─── Groupes ───────────────────────────────────────────────────────────────
 
-// ChercherGroupes liste les groupes dont le CN ou le SAM contient la recherche.
+// ChercherGroupes lists the groups whose CN or SAM contains the search text.
 func (a *AnnuaireAD) ChercherGroupes(ctx context.Context, requete string,
 	limite int) ([]Groupe, error) {
 	if a == nil || a.Pool == nil {
@@ -241,7 +241,7 @@ func (a *AnnuaireAD) ChercherGroupes(ctx context.Context, requete string,
 	return resultat, nil
 }
 
-// ObtenirGroupe retrouve un groupe par son CN (membres inclus).
+// ObtenirGroupe finds a group by its CN (members included).
 func (a *AnnuaireAD) ObtenirGroupe(ctx context.Context, cn string) (*Groupe, error) {
 	groupe, err := a.chercherGroupe(ctx, cn)
 	if err != nil || groupe == nil {
@@ -251,7 +251,7 @@ func (a *AnnuaireAD) ObtenirGroupe(ctx context.Context, cn string) (*Groupe, err
 	return &resultat, nil
 }
 
-// CreerGroupe crée un groupe dans l'OU demandée.
+// CreerGroupe creates a group in the requested OU.
 func (a *AnnuaireAD) CreerGroupe(ctx context.Context, params CreationGroupe) (*Groupe, error) {
 	if a == nil || a.Pool == nil {
 		return nil, errAnnuaireIndisponible()
@@ -283,7 +283,7 @@ func (a *AnnuaireAD) CreerGroupe(ctx context.Context, params CreationGroupe) (*G
 	return &resultat, nil
 }
 
-// chercherGroupe retrouve un groupe par CN (nil si absent).
+// chercherGroupe finds a group by CN (nil if missing).
 func (a *AnnuaireAD) chercherGroupe(ctx context.Context, cn string) (*ad.Group, error) {
 	if a == nil || a.Pool == nil {
 		return nil, errAnnuaireIndisponible()
@@ -302,9 +302,9 @@ func (a *AnnuaireAD) chercherGroupe(ctx context.Context, cn string) (*ad.Group, 
 	return groupes[0], nil
 }
 
-// ─── Unités d'organisation ─────────────────────────────────────────────────
+// ─── Organizational units ──────────────────────────────────────────────────
 
-// ChercherOUs liste les OU sous la racine du domaine (un niveau).
+// ChercherOUs lists the OUs under the domain root (one level).
 func (a *AnnuaireAD) ChercherOUs(ctx context.Context, requete string, limite int) ([]Unite, error) {
 	if a == nil || a.Pool == nil {
 		return nil, errAnnuaireIndisponible()
@@ -323,7 +323,7 @@ func (a *AnnuaireAD) ChercherOUs(ctx context.Context, requete string, limite int
 	return resultat, nil
 }
 
-// ObtenirOU retrouve une OU par son DN.
+// ObtenirOU finds an OU by its DN.
 func (a *AnnuaireAD) ObtenirOU(ctx context.Context, dn string) (*Unite, error) {
 	if a == nil || a.Pool == nil {
 		return nil, errAnnuaireIndisponible()
@@ -342,7 +342,7 @@ func (a *AnnuaireAD) ObtenirOU(ctx context.Context, dn string) (*Unite, error) {
 	return &resultat, nil
 }
 
-// CreerOU crée une unité d'organisation sous une OU parente.
+// CreerOU creates an organizational unit under a parent OU.
 func (a *AnnuaireAD) CreerOU(ctx context.Context, nom, description, parentDN string) (*Unite, error) {
 	if a == nil || a.Pool == nil {
 		return nil, errAnnuaireIndisponible()
@@ -364,7 +364,7 @@ func (a *AnnuaireAD) CreerOU(ctx context.Context, nom, description, parentDN str
 
 // ─── Conversions ───────────────────────────────────────────────────────────
 
-// versUtilisateur convertit un compte AD en vue d'API.
+// versUtilisateur converts an AD account to its API view.
 func versUtilisateur(compte *ad.User) Utilisateur {
 	if compte == nil {
 		return Utilisateur{}
@@ -380,7 +380,7 @@ func versUtilisateur(compte *ad.User) Utilisateur {
 	}
 }
 
-// versGroupe convertit un groupe AD en vue d'API.
+// versGroupe converts an AD group to its API view.
 func versGroupe(groupe *ad.Group, avecMembres bool) Groupe {
 	if groupe == nil {
 		return Groupe{}
@@ -398,7 +398,7 @@ func versGroupe(groupe *ad.Group, avecMembres bool) Groupe {
 	return resultat
 }
 
-// versUnite convertit une OU AD en vue d'API.
+// versUnite converts an AD OU to its API view.
 func versUnite(unite *ad.OU) Unite {
 	if unite == nil {
 		return Unite{}
@@ -408,7 +408,7 @@ func versUnite(unite *ad.OU) Unite {
 
 // ─── Filtres ───────────────────────────────────────────────────────────────
 
-// filtreUtilisateurs construit le filtre LDAP de recherche textuelle.
+// filtreUtilisateurs builds the LDAP filter of a text search.
 func filtreUtilisateurs(requete string) string {
 	base := "(&(objectClass=user)(objectCategory=person)"
 	if strings.TrimSpace(requete) == "" {
@@ -419,7 +419,7 @@ func filtreUtilisateurs(requete string) string {
 		base, motif, motif, motif, motif, motif, motif)
 }
 
-// filtreGroupes construit le filtre LDAP des groupes.
+// filtreGroupes builds the LDAP filter of the groups.
 func filtreGroupes(requete string) string {
 	if strings.TrimSpace(requete) == "" {
 		return "(objectClass=group)"
@@ -429,7 +429,7 @@ func filtreGroupes(requete string) string {
 		motif, motif, motif)
 }
 
-// filtreOUs construit le filtre LDAP des unités d'organisation.
+// filtreOUs builds the LDAP filter of the organizational units.
 func filtreOUs(requete string) string {
 	if strings.TrimSpace(requete) == "" {
 		return "(objectClass=organizationalUnit)"
@@ -438,7 +438,7 @@ func filtreOUs(requete string) string {
 	return fmt.Sprintf("(&(objectClass=organizationalUnit)(|(ou=%s)(description=%s)))", motif, motif)
 }
 
-// domaineDNS convertit un DN (`DC=edusync,DC=local`) en nom DNS
+// domaineDNS converts a DN (`DC=edusync,DC=local`) to a DNS name
 // (`edusync.local`).
 func domaineDNS(baseDN string) string {
 	var morceaux []string
@@ -453,16 +453,16 @@ func domaineDNS(baseDN string) string {
 
 // ─── Erreurs ───────────────────────────────────────────────────────────────
 
-// errAnnuaireIndisponible signale l'absence de connexion à l'annuaire.
+// errAnnuaireIndisponible reports that the directory is not connected.
 func errAnnuaireIndisponible() error {
 	return nouvelleErreurAPI(503, "annuaire_indisponible",
 		"Aucune connexion à l'annuaire n'est configurée.", nil)
 }
 
-// traduireErreur convertit une erreur du paquet `ad` en erreur d'API.
+// traduireErreur converts an error of the `ad` package to an API error.
 //
-// Une erreur de recherche sur un objet absent devient un 404 : le message de
-// l'annuaire (`no such object`) ne doit pas fuiter tel quel dans l'API.
+// A search error on a missing object becomes a 404: the directory's own
+// message (`no such object`) must not leak as is through the API.
 func traduireErreur(err error) error {
 	if err == nil {
 		return nil

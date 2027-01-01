@@ -1,20 +1,20 @@
-// Package exchange produit les plans de boîtes aux lettres et les scripts
-// PowerShell du module Microsoft Exchange (M20).
+// Package exchange produces the mailbox plans and the PowerShell scripts
+// for the Microsoft Exchange module (M20).
 //
-// Deux modes, cohérents avec Exchange :
+// Two modes, consistent with Exchange:
 //
-//   - « onprem » — Remote PowerShell vers le serveur Exchange
-//     (Enable-Mailbox / Set-Mailbox / Set-DistributionGroup) ;
-//   - « online » — module ExchangeOnlineManagement (Connect-ExchangeOnline en
-//     app-only : TenantId + ClientId + empreinte de certificat).
+//   - "onprem": Remote PowerShell to the Exchange server
+//     (Enable-Mailbox / Set-Mailbox / Set-DistributionGroup);
+//   - "online": ExchangeOnlineManagement module (app-only
+//     Connect-ExchangeOnline: TenantId + ClientId + certificate thumbprint).
 //
-// Le paquet produit des plans (SMTP principal + alias + quota + archive +
-// rétention) et les scripts correspondants. Les adresses (mail /
-// proxyAddresses) peuvent aussi être écrites directement dans l'AD par LDAP :
-// c'est le volet exécutable depuis n'importe quelle plateforme.
+// The package produces plans (primary SMTP + aliases + quota + archive +
+// retention) and the matching scripts. The addresses (mail /
+// proxyAddresses) can also be written directly in the AD over LDAP:
+// this is the part that can run from any platform.
 //
-// La logique et le format du fichier exchange.json reprennent
-// src/edusync_ad/core/exchange.py pour rester compatibles avec Python.
+// The logic and the format of the exchange.json file follow
+// src/edusync_ad/core/exchange.py to stay compatible with Python.
 package exchange
 
 import (
@@ -32,16 +32,16 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/config"
 )
 
-// FichierConfig est le nom du fichier de configuration Exchange.
+// FichierConfig is the name of the Exchange configuration file.
 const FichierConfig = "exchange.json"
 
-// Modes est le libellé affichable de chaque mode Exchange.
+// Modes is the displayable label of each Exchange mode.
 var Modes = map[string]string{
 	"onprem": "Exchange sur site (Remote PowerShell)",
 	"online": "Exchange Online (EXO)",
 }
 
-// MotifsAlias décrit les motifs de construction d'alias.
+// MotifsAlias describes the patterns used to build aliases.
 var MotifsAlias = map[string]string{
 	"{identifiant}":  "identifiant seul (jdurand)",
 	"{prenom}.{nom}": "prenom.nom (recommandé)",
@@ -50,8 +50,8 @@ var MotifsAlias = map[string]string{
 	"{prenom}_{nom}": "prenom_nom",
 }
 
-// jetonsEAP associe un motif d'alias au gabarit de politique d'adresses
-// Exchange (%g = prénom, %s = nom).
+// jetonsEAP ties an alias pattern to the template of the Exchange address
+// policy (%g = first name, %s = last name).
 var jetonsEAP = map[string]string{
 	"{prenom}.{nom}": "%g.%s",
 	"{nom}.{prenom}": "%s.%g",
@@ -60,7 +60,7 @@ var jetonsEAP = map[string]string{
 	"{prenom}-{nom}": "%g-%s",
 }
 
-// Config décrit les paramètres du module Exchange.
+// Config describes the settings of the Exchange module.
 type Config struct {
 	Mode                  string `json:"mode"`
 	SMTPDomain            string `json:"smtp_domain"`
@@ -76,7 +76,7 @@ type Config struct {
 	Organization          string `json:"organization"`
 }
 
-// ConfigParDefaut retourne une configuration Exchange avec les valeurs par défaut.
+// ConfigParDefaut returns an Exchange configuration with the default values.
 func ConfigParDefaut() Config {
 	return Config{
 		Mode:         "onprem",
@@ -87,7 +87,7 @@ func ConfigParDefaut() Config {
 
 var quotaRe = regexp.MustCompile(`^(\d+)\s?(B|KB|MB|GB|TB)$`)
 
-// Validate vérifie la cohérence de la configuration.
+// Validate checks the consistency of the configuration.
 func (c Config) Validate() []string {
 	var erreurs []string
 	if _, ok := Modes[c.Mode]; !ok {
@@ -123,12 +123,12 @@ func (c Config) Validate() []string {
 	return erreurs
 }
 
-// DossierConfig retourne le dossier de configuration partagé avec Python.
+// DossierConfig returns the configuration folder shared with Python.
 func DossierConfig() (string, error) {
 	return config.ConfigDir()
 }
 
-// ChargerConfig lit la configuration Exchange (défaut si absente ou illisible).
+// ChargerConfig reads the Exchange configuration (default if missing or unreadable).
 func ChargerConfig(chemin string) Config {
 	if chemin == "" {
 		dir, err := DossierConfig()
@@ -142,14 +142,14 @@ func ChargerConfig(chemin string) Config {
 	if err != nil {
 		return cfg
 	}
-	// Décodage tolérant : les clés absentes gardent la valeur par défaut.
+	// Tolerant decoding: the missing keys keep the default value.
 	if err := json.Unmarshal(donnees, &cfg); err != nil {
 		return ConfigParDefaut()
 	}
 	return cfg
 }
 
-// SauvegarderConfig écrit la configuration Exchange (JSON indenté UTF-8).
+// SauvegarderConfig writes the Exchange configuration (indented UTF-8 JSON).
 func SauvegarderConfig(chemin string, cfg Config) error {
 	if chemin == "" {
 		dir, err := DossierConfig()
@@ -164,7 +164,7 @@ func SauvegarderConfig(chemin string, cfg Config) error {
 	return ecrireJSON(chemin, cfg)
 }
 
-// ecrireJSON sérialise en JSON indenté (2 espaces, sans échappement HTML).
+// ecrireJSON serializes to indented JSON (2 spaces, without HTML escaping).
 func ecrireJSON(chemin string, valeur any) error {
 	f, err := os.Create(chemin)
 	if err != nil {
@@ -187,8 +187,8 @@ var (
 	pointsMultiRe   = regexp.MustCompile(`\.{2,}`)
 )
 
-// NormaliserPartieLocale construit une partie locale : accents retirés,
-// minuscules, espaces → points, seuls [a-z0-9._-] conservés.
+// NormaliserPartieLocale builds a local part: accents removed,
+// lowercase, spaces → dots, only [a-z0-9._-] kept.
 func NormaliserPartieLocale(texte string) string {
 	out := strings.ReplaceAll(strings.TrimSpace(retirerAccents(strings.ToLower(texte))), " ", ".")
 	out = localInvalideRe.ReplaceAllString(out, "")
@@ -200,8 +200,8 @@ func NormaliserPartieLocale(texte string) string {
 	return out
 }
 
-// retirerAccents supprime les accents et les caractères non ASCII (comme le
-// normalize NFKD + encode ascii/ignore de Python).
+// retirerAccents removes the accents and the non-ASCII characters (like
+// Python's NFKD normalize + encode ascii/ignore).
 func retirerAccents(texte string) string {
 	var b strings.Builder
 	for _, r := range texte {
@@ -230,8 +230,8 @@ func retirerAccents(texte string) string {
 	return b.String()
 }
 
-// DecouperNomAffichage découpe un « cn » « Prénom Nom » (suffixe de doublon
-// « (sam) » retiré).
+// DecouperNomAffichage splits a "First Last" cn (duplicate suffix
+// "(sam)" removed).
 func DecouperNomAffichage(cn, sam string) (string, string) {
 	texte := strings.TrimSpace(cn)
 	if sam != "" && strings.HasSuffix(texte, "("+sam+")") {
@@ -253,7 +253,7 @@ func DecouperNomAffichage(cn, sam string) (string, string) {
 	return texte[:idx], strings.TrimSpace(texte[idx:])
 }
 
-// adresseMotif applique un motif d'alias puis normalise la partie locale.
+// adresseMotif applies an alias pattern then normalizes the local part.
 func adresseMotif(motif, sam, prenom, nom string) string {
 	s := motif
 	s = strings.ReplaceAll(s, "{identifiant}", sam)
@@ -264,7 +264,7 @@ func adresseMotif(motif, sam, prenom, nom string) string {
 
 // ─── Plans ────────────────────────────────────────────────────────────────
 
-// PlanBal décrit une boîte aux lettres (ou un groupe de messagerie) à traiter.
+// PlanBal describes a mailbox (or a mail group) to process.
 type PlanBal struct {
 	Kind     string   `json:"kind"`
 	DN       string   `json:"dn"`
@@ -277,7 +277,7 @@ type PlanBal struct {
 	Alias    []string `json:"aliases"`
 }
 
-// AdressesSMTP retourne la liste préfixée SMTP:/smtp: attendue par Exchange.
+// AdressesSMTP returns the list prefixed with SMTP:/smtp: that Exchange expects.
 func (p PlanBal) AdressesSMTP() []string {
 	adresses := []string{"SMTP:" + p.Primaire}
 	for _, a := range p.Alias {
@@ -286,7 +286,7 @@ func (p PlanBal) AdressesSMTP() []string {
 	return adresses
 }
 
-// Label retourne un libellé lisible du plan.
+// Label returns a readable label of the plan.
 func (p PlanBal) Label() string {
 	qui := p.SAM
 	if qui == "" {
@@ -299,21 +299,21 @@ func (p PlanBal) Label() string {
 	return qui + " → " + p.Primaire + extra
 }
 
-// UtilisateurBal décrit un compte AD minimal pour construire un plan.
+// UtilisateurBal describes a minimal AD account used to build a plan.
 type UtilisateurBal struct {
 	SAM string `json:"sam"`
 	CN  string `json:"cn"`
 	DN  string `json:"dn"`
 }
 
-// GroupeBal décrit un groupe AD minimal pour construire un plan.
+// GroupeBal describes a minimal AD group used to build a plan.
 type GroupeBal struct {
 	DN  string `json:"dn"`
 	Nom string `json:"nom"`
 }
 
-// ConstruirePlansBals construit les plans de boîtes depuis des comptes AD.
-// « domain » sert à construire l'identité Exchange (UPN).
+// ConstruirePlansBals builds the mailbox plans from AD accounts.
+// domain serves to build the Exchange identity (UPN).
 func ConstruirePlansBals(utilisateurs []UtilisateurBal, cfg Config, domain string) []PlanBal {
 	plans := []PlanBal{}
 	for _, u := range utilisateurs {
@@ -353,7 +353,7 @@ func ConstruirePlansBals(utilisateurs []UtilisateurBal, cfg Config, domain strin
 	return plans
 }
 
-// ConstruirePlansGroupes construit les plans de groupes de messagerie.
+// ConstruirePlansGroupes builds the mail group plans.
 func ConstruirePlansGroupes(groupes []GroupeBal, cfg Config) []PlanBal {
 	plans := []PlanBal{}
 	for _, g := range groupes {
@@ -371,8 +371,8 @@ func ConstruirePlansGroupes(groupes []GroupeBal, cfg Config) []PlanBal {
 	return plans
 }
 
-// QuotaAlerte retourne le quota d'alerte = 90 % du quota de prohibition
-// (inchangé si non calculable).
+// QuotaAlerte returns the warning quota = 90% of the prohibit quota
+// (unchanged if it cannot be computed).
 func QuotaAlerte(quota string) string {
 	m := quotaRe.FindStringSubmatch(strings.TrimSpace(quota))
 	if m == nil {
@@ -387,23 +387,23 @@ func QuotaAlerte(quota string) string {
 	return fmt.Sprintf("%d%s", alerte, unite)
 }
 
-// ─── Résultats ────────────────────────────────────────────────────────────
+// ─── Results ──────────────────────────────────────────────────────────────
 
-// ResultatAlias décrit l'issue d'une écriture d'adresses dans l'AD.
+// ResultatAlias describes the outcome of writing addresses in the AD.
 type ResultatAlias struct {
 	Key    string `json:"key"`
 	Action string `json:"action"` // "updated" | "error"
 	Detail string `json:"detail"`
 }
 
-// OK indique si l'écriture a réussi.
+// OK tells whether the write succeeded.
 func (r ResultatAlias) OK() bool { return r.Action != "error" }
 
 // ─── Application LDAP ─────────────────────────────────────────────────────
 
-// AppliquerAdressesAD écrit « mail » + « proxyAddresses » (SMTP:/smtp:) sur
-// chaque objet via LDAP. Exchange lit ces attributs pour le routage (scénario
-// hybride / mise en place des adresses avant les boîtes).
+// AppliquerAdressesAD writes "mail" + "proxyAddresses" (SMTP:/smtp:) on
+// each object over LDAP. Exchange reads these attributes for routing (hybrid
+// scenario / addresses set up before the mailboxes).
 func AppliquerAdressesAD(ctx context.Context, pool *ad.Pool, plans []PlanBal) []ResultatAlias {
 	resultats := []ResultatAlias{}
 	for _, plan := range plans {
@@ -441,12 +441,12 @@ func AppliquerAdressesAD(ctx context.Context, pool *ad.Pool, plans []PlanBal) []
 
 // ─── Scripts PowerShell ───────────────────────────────────────────────────
 
-// psQuote échappe une valeur pour une chaîne PowerShell entre apostrophes.
+// psQuote escapes a value for a single-quoted PowerShell string.
 func psQuote(valeur string) string {
 	return strings.ReplaceAll(valeur, "'", "''")
 }
 
-// addressesLitteral construit la liste PowerShell des adresses SMTP.
+// addressesLitteral builds the PowerShell list of the SMTP addresses.
 func addressesLitteral(plan PlanBal) string {
 	items := make([]string, 0)
 	for _, a := range plan.AdressesSMTP() {
@@ -455,7 +455,7 @@ func addressesLitteral(plan PlanBal) string {
 	return strings.Join(items, ", ")
 }
 
-// lignesCommunesBAL construit les lignes quotas + archive + rétention.
+// lignesCommunesBAL builds the quota + archive + retention lines.
 func lignesCommunesBAL(cfg Config, identiteVar string) []string {
 	quota := cfg.MailboxQuota
 	lignes := []string{
@@ -474,7 +474,7 @@ func lignesCommunesBAL(cfg Config, identiteVar string) []string {
 	return lignes
 }
 
-// ScriptEnLigne génère le script Exchange Online (module ExchangeOnlineManagement).
+// ScriptEnLigne generates the Exchange Online script (ExchangeOnlineManagement module).
 func ScriptEnLigne(plans []PlanBal, cfg Config) string {
 	var utilisateurs, groupes []PlanBal
 	for _, p := range plans {
@@ -550,8 +550,8 @@ func ScriptEnLigne(plans []PlanBal, cfg Config) string {
 	return strings.Join(lignes, "\n") + "\n"
 }
 
-// ScriptSurSite génère le script Exchange sur site (Remote PowerShell + création
-// si absence).
+// ScriptSurSite generates the on-premises Exchange script (Remote PowerShell +
+// creation if missing).
 func ScriptSurSite(plans []PlanBal, cfg Config) string {
 	var utilisateurs, groupes []PlanBal
 	for _, p := range plans {
@@ -636,7 +636,7 @@ func ScriptSurSite(plans []PlanBal, cfg Config) string {
 	return strings.Join(lignes, "\n") + "\n"
 }
 
-// ScriptPolitiqueAdresses génère la politique d'adresses (Exchange on-prem).
+// ScriptPolitiqueAdresses generates the address policy (Exchange on-prem).
 func ScriptPolitiqueAdresses(cfg Config) string {
 	motif, ok := jetonsEAP[cfg.AliasPattern]
 	if !ok {
@@ -672,13 +672,13 @@ func ScriptPolitiqueAdresses(cfg Config) string {
 		"Write-Host \"Politique d'adresses appliquée : $policyName\"",
 	}
 	if note != "" {
-		// Inséré après « Domaine SMTP » (index 4), comme en Python.
+		// Inserted after "Domaine SMTP" (index 4), as in Python.
 		lignes = append(lignes[:4], append([]string{note}, lignes[4:]...)...)
 	}
 	return strings.Join(lignes, "\n") + "\n"
 }
 
-// ouiNon retourne « oui » ou « non ».
+// ouiNon returns "oui" or "non".
 func ouiNon(valeur bool) string {
 	if valeur {
 		return "oui"
@@ -686,7 +686,7 @@ func ouiNon(valeur bool) string {
 	return "non"
 }
 
-// valeurOu retourne la valeur, ou défaut si vide.
+// valeurOu returns the value, or the default if empty.
 func valeurOu(valeur, defaut string) string {
 	if valeur == "" {
 		return defaut
@@ -694,7 +694,7 @@ func valeurOu(valeur, defaut string) string {
 	return valeur
 }
 
-// SauvegarderScript écrit un script PowerShell (UTF-8 avec BOM — requis par
+// SauvegarderScript writes a PowerShell script (UTF-8 with BOM, required by
 // Windows PowerShell 5.1).
 func SauvegarderScript(dest, contenu string) error {
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
@@ -707,7 +707,7 @@ func SauvegarderScript(dest, contenu string) error {
 	return nil
 }
 
-// RapportCSV écrit le rapport des adresses (CSV ';' UTF-8 BOM).
+// RapportCSV writes the address report (CSV ';' UTF-8 BOM).
 func RapportCSV(plans []PlanBal, dest string) error {
 	lignes := []string{"Identifiant;Type;SMTP principal;Aliases"}
 	for _, plan := range plans {

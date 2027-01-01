@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// coffreArgs retourne les options --vault/--key pointant sur un coffre isolé.
+// coffreArgs returns the --vault/--key options pointing to an isolated vault.
 func coffreArgs(t *testing.T) (string, string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -29,7 +29,7 @@ func TestVaultSetGet(t *testing.T) {
 		t.Errorf("get = %q", out)
 	}
 
-	// Insensible à la casse.
+	// Case-insensitive.
 	outJSON, err := execution(t, "vault", "has", "--sam", "THOMAS.MARTIN", "--vault", chemin, "--key", cle, "--json")
 	if err != nil {
 		t.Fatalf("has: %v", err)

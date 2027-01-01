@@ -1,19 +1,19 @@
-// Package portal implémente le portail auto-service (M27) : réinitialisation
-// de mot de passe et consultation d'identifiant par code à usage unique envoyé
-// par courriel, et demandes de création de compte validées par un
-// administrateur.
+// Package portal implements the self-service portal (M27): password reset
+// and identifier lookup through a one-time code sent
+// by mail, and account creation requests approved by an
+// administrator.
 //
-// Le module est indépendant de l'interface (aucune dépendance au paquet ui) :
-// l'annuaire, l'envoi de courriel, l'horloge et le magasin sont injectés, ce
-// qui permet de tout tester sans contrôleur de domaine ni serveur SMTP.
+// The module is independent from the interface (no dependency on the ui package):
+// the directory, the mail sending, the clock and the store are injected, which
+// makes it possible to test everything without a domain controller or an SMTP server.
 //
-// Choix de conception repris de la version Python (`core/portal.py`) :
-//   - aucune dépendance externe : SQLite (modernc.org/sqlite) et net/http ;
-//   - les codes ne sont jamais stockés en clair : dérivation PBKDF2-HMAC-SHA256
-//     (sel aléatoire par ticket), à usage unique, avec expiration et plafond
-//     d'essais ;
-//   - pas d'énumération de comptes : la réponse est identique que le compte
-//     existe ou non.
+// Design choices taken from the Python version (`core/portal.py`):
+//   - no external dependency: SQLite (modernc.org/sqlite) and net/http;
+//   - the codes are never stored in clear text: PBKDF2-HMAC-SHA256 derivation
+//     (random salt per ticket), single use, with an expiry and a cap on
+//     attempts;
+//   - no account enumeration: the response is the same whether the account
+//     exists or not.
 package portal
 
 import (
@@ -27,108 +27,108 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/config"
 )
 
-// FichierConfig est le nom du fichier de réglages (dossier de configuration).
+// FichierConfig is the name of the settings file (configuration folder).
 const FichierConfig = "portail.json"
 
-// FichierBase est le nom du fichier SQLite du portail (dossier de données).
+// FichierBase is the name of the SQLite file of the portal (data folder).
 const FichierBase = "portail.db"
 
-// LongueurCode est le nombre de chiffres du code envoyé par courriel
-// (6 chiffres = 10^6 combinaisons).
+// LongueurCode is the number of digits of the code sent by mail
+// (6 digits = 10^6 combinations).
 const LongueurCode = 6
 
-// FenetreLimitationMinutes borne le nombre d'envois par identifiant.
+// FenetreLimitationMinutes bounds the number of sendings per identifier.
 const FenetreLimitationMinutes = 15
 
-// iterationsPBKDF2 rend volontairement coûteuse la dérivation d'un code
-// (quelques dizaines de millisecondes).
+// iterationsPBKDF2 makes the derivation of a code costly on purpose
+// (a few tens of milliseconds).
 const iterationsPBKDF2 = 60_000
 
-// MessageCodeGenerique est la réponse unique, quel que soit le compte demandé
-// (anti-énumération).
+// MessageCodeGenerique is the single response, whatever the requested account
+// (anti-enumeration).
 const MessageCodeGenerique = "Si un compte correspond, un code vient d'être envoyé à " +
 	"l'adresse de messagerie associée."
 
-// Portées de vérification d'un code.
+// Verification scopes of a code.
 const (
 	ScopeReinitialisation = "reinitialisation"
 	ScopeConsultation     = "consultation"
 )
 
-// Scopes liste les portées acceptées.
+// Scopes lists the accepted scopes.
 var Scopes = []string{ScopeReinitialisation, ScopeConsultation}
 
-// Profils d'une demande de création de compte.
+// Profiles of an account creation request.
 const (
 	ProfilEleve     = "eleve"
 	ProfilPersonnel = "personnel"
 )
 
-// Profils liste les profils acceptés.
+// Profils lists the accepted profiles.
 var Profils = []string{ProfilEleve, ProfilPersonnel}
 
-// Statuts d'une demande de création de compte.
+// Statuses of an account creation request.
 const (
 	StatutEnAttente = "en_attente"
 	StatutApprouvee = "approuvee"
 	StatutRefusee   = "refusee"
 )
 
-// LabelsPolitique associe chaque profil à son libellé (politique de mot de
-// passe appliquée aux réinitialisations).
+// LabelsPolitique ties each profile to its label (password policy
+// applied to the resets).
 var LabelsPolitique = map[string]string{
 	ProfilEleve:     "Élèves",
 	ProfilPersonnel: "Personnels",
 }
 
-// formatISO est le format d'horodatage écrit en base. Il reproduit exactement
-// `datetime.isoformat(timespec="seconds")` sur un instant UTC côté Python
-// (« 2026-10-17T12:34:56+00:00 ») : les dates écrites par l'une et l'autre
-// implémentation sont donc interchangeables et comparables telles quelles.
+// formatISO is the timestamp format written to the database. It reproduces exactly
+// `datetime.isoformat(timespec="seconds")` on a UTC instant on the Python side
+// ("2026-10-17T12:34:56+00:00"): the dates written by either
+// implementation are therefore interchangeable and can be compared as they are.
 const formatISO = "2006-01-02T15:04:05-07:00"
 
-// ErreurPortail est une erreur métier affichable (message déjà en français).
+// ErreurPortail is a business error fit for display (message already in French).
 type ErreurPortail struct{ Message string }
 
-// Error implémente error.
+// Error implements error.
 func (e *ErreurPortail) Error() string { return e.Message }
 
-// nouvelleErreurPortail construit une erreur métier.
+// nouvelleErreurPortail builds a business error.
 func nouvelleErreurPortail(format string, args ...any) *ErreurPortail {
 	return &ErreurPortail{Message: fmt.Sprintf(format, args...)}
 }
 
 // ─── Configuration ─────────────────────────────────────────────────────────
 
-// Config regroupe les réglages du portail — fichier `portail.json` (en clair,
-// aucun secret). L'ordre des champs suit celui du dataclass Python pour que le
-// JSON produit soit identique.
+// Config groups the settings of the portal: `portail.json` file (clear text,
+// no secret). The field order follows the Python dataclass so that the
+// JSON produced is identical.
 type Config struct {
-	// Actif : démarrage automatique du serveur en même temps que la session.
+	// Actif: automatic start of the server together with the session.
 	Actif bool `json:"actif"`
-	// Hote est l'interface d'écoute : 127.0.0.1 = machine de l'administrateur,
-	// 0.0.0.0 = tout le réseau interne.
+	// Hote is the listening interface: 127.0.0.1 = the administrator's computer,
+	// 0.0.0.0 = the whole internal network.
 	Hote string `json:"hote"`
 	Port int    `json:"port"`
-	// CodeMinutes est la durée de validité d'un code.
+	// CodeMinutes is the validity period of a code.
 	CodeMinutes int `json:"code_minutes"`
-	// TentativesMax est le nombre maximal de tentatives (bonnes ou mauvaises)
-	// par code.
+	// TentativesMax is the maximum number of attempts (right or wrong)
+	// per code.
 	TentativesMax int `json:"tentatives_max"`
-	// EnvoisMax est le nombre maximal de codes demandés pour un même
-	// identifiant.
+	// EnvoisMax is the maximum number of codes requested for the same
+	// identifier.
 	EnvoisMax int `json:"envois_max"`
-	// Politique de mot de passe appliquée aux réinitialisations.
+	// Password policy applied to the resets.
 	Politique string `json:"politique"`
-	// OUAccueil est l'OU dans laquelle un compte est créé lors de la validation
-	// d'une demande.
+	// OUAccueil is the OU in which an account is created when a request
+	// is approved.
 	OUAccueil string `json:"ou_accueil"`
-	// NotificationMail envoie les identifiants générés à la validation.
+	// NotificationMail sends the generated identifiers on approval.
 	NotificationMail bool   `json:"notification_mail"`
 	Titre            string `json:"titre"`
 }
 
-// ConfigDefaut retourne les réglages par défaut (identiques à PortalConfig()).
+// ConfigDefaut returns the default settings (identical to PortalConfig()).
 func ConfigDefaut() Config {
 	return Config{
 		Actif:            false,
@@ -144,7 +144,7 @@ func ConfigDefaut() Config {
 	}
 }
 
-// Valider retourne la liste des réglages incohérents (vide = valide).
+// Valider returns the list of inconsistent settings (empty = valid).
 func (c Config) Valider() []string {
 	var erreurs []string
 	if strings.TrimSpace(c.Hote) == "" {
@@ -172,7 +172,7 @@ func (c Config) Valider() []string {
 	return erreurs
 }
 
-// BaseURL est l'adresse à communiquer aux usagers.
+// BaseURL is the address to give to the users.
 func (c Config) BaseURL() string {
 	hote := strings.TrimSpace(c.Hote)
 	if hote == "0.0.0.0" || hote == "::" || hote == "*" {
@@ -181,7 +181,7 @@ func (c Config) BaseURL() string {
 	return fmt.Sprintf("http://%s:%d", hote, c.Port)
 }
 
-// CheminConfigDefaut retourne le chemin de `portail.json`.
+// CheminConfigDefaut returns the path of `portail.json`.
 func CheminConfigDefaut() (string, error) {
 	dir, err := config.ConfigDir()
 	if err != nil {
@@ -190,9 +190,9 @@ func CheminConfigDefaut() (string, error) {
 	return filepath.Join(dir, FichierConfig), nil
 }
 
-// ChargerConfig lit `portail.json`. Un fichier absent, illisible ou
-// partiellement renseigné ne bloque jamais : les valeurs manquantes prennent
-// leur défaut (même tolérance que `load_portal_config`).
+// ChargerConfig reads `portail.json`. A missing, unreadable or
+// partly filled file is never blocking: the missing values take
+// their default (same tolerance as `load_portal_config`).
 func ChargerConfig(chemin string) Config {
 	if chemin == "" {
 		if defaut, err := CheminConfigDefaut(); err == nil {
@@ -206,15 +206,15 @@ func ChargerConfig(chemin string) Config {
 	if err != nil {
 		return cfg
 	}
-	// Les clés inconnues sont ignorées, les clés absentes conservent le défaut.
+	// The unknown keys are ignored, the missing keys keep the default.
 	if err := json.Unmarshal(brut, &cfg); err != nil {
 		return ConfigDefaut()
 	}
 	return cfg
 }
 
-// SauvegarderConfig écrit `portail.json` après validation. Le JSON indenté
-// (deux espaces, UTF-8 non échappé) est relu tel quel par la version Python.
+// SauvegarderConfig writes `portail.json` after validation. The indented JSON
+// (two spaces, unescaped UTF-8) is read back as is by the Python version.
 func SauvegarderConfig(cfg Config, chemin string) (string, error) {
 	if erreurs := cfg.Valider(); len(erreurs) > 0 {
 		return "", nouvelleErreurPortail("Configuration du portail invalide : %s",
@@ -240,9 +240,9 @@ func SauvegarderConfig(cfg Config, chemin string) (string, error) {
 	return chemin, nil
 }
 
-// ─── Compte lu dans l'annuaire ─────────────────────────────────────────────
+// ─── Account read from the directory ──────────────────────────────────────
 
-// Utilisateur est la projection minimale d'un compte pour le portail.
+// Utilisateur is the minimal projection of an account for the portal.
 type Utilisateur struct {
 	DN        string `json:"dn"`
 	SAM       string `json:"sam"`
@@ -251,7 +251,7 @@ type Utilisateur struct {
 	Desactive bool   `json:"disabled"`
 }
 
-// NomAffichage retourne le nom à afficher (CN, à défaut l'identifiant).
+// NomAffichage returns the name to display (CN, or else the identifier).
 func (u Utilisateur) NomAffichage() string {
 	if u.CN != "" {
 		return u.CN
@@ -259,9 +259,9 @@ func (u Utilisateur) NomAffichage() string {
 	return u.SAM
 }
 
-// ─── Demandes de création de compte ────────────────────────────────────────
+// ─── Account creation requests ────────────────────────────────────────────
 
-// Demande est une pré-inscription soumise depuis le portail.
+// Demande is a pre-registration submitted from the portal.
 type Demande struct {
 	ID        string `json:"id"`
 	Profil    string `json:"profil"`
@@ -277,23 +277,23 @@ type Demande struct {
 	Note      string `json:"note"`
 }
 
-// NomComplet retourne « prénom nom ».
+// NomComplet returns "first name last name".
 func (d Demande) NomComplet() string {
 	return strings.TrimSpace(d.Prenom + " " + d.Nom)
 }
 
-// horodatageISO formate un instant comme la version Python.
+// horodatageISO formats an instant like the Python version.
 func horodatageISO(moment time.Time) string {
 	return moment.UTC().Format(formatISO)
 }
 
-// analyserISO relit un horodatage écrit par Go ou par Python.
+// analyserISO reads back a timestamp written by Go or by Python.
 func analyserISO(valeur string) (time.Time, error) {
 	return time.Parse(time.RFC3339, valeur)
 }
 
-// chiffresAleatoires retourne une chaîne de n chiffres décimaux (chaque
-// chiffre tiré uniformément), comme `secrets.randbelow(10**n)` mis en forme.
+// chiffresAleatoires returns a string of n decimal digits (each
+// digit drawn uniformly), like a formatted `secrets.randbelow(10**n)`.
 func chiffresAleatoires(n int) (string, error) {
 	limite := 1
 	for i := 0; i < n; i++ {
@@ -306,8 +306,8 @@ func chiffresAleatoires(n int) (string, error) {
 	return fmt.Sprintf("%0*d", n, valeur), nil
 }
 
-// identifiantAleatoireHex retourne n caractères hexadécimaux minuscules
-// (équivalent de `uuid.uuid4().hex[:n]` pour un identifiant opaque).
+// identifiantAleatoireHex returns n lowercase hexadecimal characters
+// (equivalent of `uuid.uuid4().hex[:n]` for an opaque identifier).
 func identifiantAleatoireHex(n int) (string, error) {
 	octets, err := octetsAleatoires((n + 1) / 2)
 	if err != nil {

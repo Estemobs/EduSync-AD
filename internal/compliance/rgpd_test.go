@@ -12,8 +12,8 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/portal"
 )
 
-// sourcesTest construit un jeu de données personnelles « riche » : chaque
-// compteur du rapport doit y trouver de quoi s'incrémenter.
+// sourcesTest builds a "rich" set of personal data: each counter
+// of the report must find something to count in it.
 func sourcesTest(maintenant time.Time) SourcesRGPD {
 	ancien := maintenant.AddDate(-3, 0, 0).Format(formatISO)
 	recent := maintenant.AddDate(0, -1, 0).Format(formatISO)
@@ -140,15 +140,15 @@ func TestChercherDroitOubli(t *testing.T) {
 			t.Errorf("référence incomplète : %+v", reference)
 		}
 	}
-	// La personne doit apparaître dans l'annuaire, le journal, le portail et le
-	// coffre.
+	// The person must appear in the directory, the log, the portal and the
+	// vault.
 	for _, source := range []string{"annuaire", "journal", "portail", "coffre"} {
 		if sourcesVues[source] == 0 {
 			t.Errorf("source %q absente : %+v", source, rapport.DroitOubli)
 		}
 	}
 
-	// Recherche par adresse : la casse et l'espacement ne doivent pas gêner.
+	// Search by address: case and spacing must not get in the way.
 	parMail := ChercherDroitOubli(sources, "  LEA.MARTIN@COLLEGE.FR ")
 	if len(parMail) == 0 {
 		t.Error("la recherche par adresse doit trouver la personne")
@@ -207,7 +207,7 @@ func TestExporterRapportRGPDCSV(t *testing.T) {
 	if _, err := ExporterRapportRGPDCSV(rapport, "   "); err == nil {
 		t.Error("un chemin vide doit être refusé")
 	}
-	// Écrire dans un dossier existant doit échouer proprement.
+	// Writing to an existing folder must fail cleanly.
 	dossier := filepath.Join(t.TempDir(), "deja-la")
 	if err := os.Mkdir(dossier, 0o700); err != nil {
 		t.Fatal(err)

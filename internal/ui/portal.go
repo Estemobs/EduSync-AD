@@ -16,14 +16,14 @@ import (
 
 // ─── Portail auto-service (M27) ───────────────────────────────────────────
 
-// portailEnCours regroupe le serveur HTTP du portail et la base qu'il utilise :
-// la base doit rester ouverte tant que le serveur écoute.
+// portailEnCours groups the HTTP server of the portal and the database it uses:
+// the database must stay open as long as the server is listening.
 type portailEnCours struct {
 	serveur *portal.Serveur
 	store   *portal.Store
 }
 
-// cheminConfigPortail retourne le chemin de portail.json.
+// cheminConfigPortail returns the path of portail.json.
 func (s *Server) cheminConfigPortail() string {
 	if s.opts.ConfigPath != "" {
 		return filepath.Join(s.dossierConfig(), portal.FichierConfig)
@@ -34,7 +34,7 @@ func (s *Server) cheminConfigPortail() string {
 	return filepath.Join(s.dossierConfig(), portal.FichierConfig)
 }
 
-// cheminBasePortail retourne le chemin de portail.db.
+// cheminBasePortail returns the path of portail.db.
 func (s *Server) cheminBasePortail() string {
 	if s.opts.ConfigPath != "" {
 		return filepath.Join(s.dossierConfig(), portal.FichierBase)
@@ -45,8 +45,8 @@ func (s *Server) cheminBasePortail() string {
 	return filepath.Join(s.dossierConfig(), portal.FichierBase)
 }
 
-// servicePortail assemble le service du portail pour la session courante.
-// `annuaire` vaut false pour les actions hors ligne (configuration, refus).
+// servicePortail assembles the portal service for the current session.
+// `annuaire` is false for the offline actions (configuration, refusal).
 func (s *Server) servicePortail(sess *session, store *portal.Store, annuaire bool) (*portal.Service, error) {
 	appConfig, err := config.Load(s.opts.ConfigPath)
 	if err != nil {
@@ -72,12 +72,12 @@ func (s *Server) servicePortail(sess *session, store *portal.Store, annuaire boo
 
 	service := portal.NouveauService(portal.ChargerConfig(s.cheminConfigPortail()),
 		appConfig, annuaireAD, store, domaine, cheminJournal)
-	// Le portail réutilise la configuration SMTP commune (comme core/mailer.py).
+	// The portal reuses the common SMTP configuration (like core/mailer.py).
 	service.SMTP = mailer.ChargerConfig("", "")
 	return service, nil
 }
 
-// etatPortail retourne l'état du serveur du portail (écoute et adresse).
+// etatPortail returns the state of the portal server (listening and address).
 func (s *Server) etatPortail() (bool, string) {
 	s.portailMu.Lock()
 	defer s.portailMu.Unlock()
@@ -87,7 +87,7 @@ func (s *Server) etatPortail() (bool, string) {
 	return s.portail.serveur.EnEcoute(), s.portail.serveur.URL()
 }
 
-// fermerPortail arrête le serveur du portail et libère sa base.
+// fermerPortail stops the portal server and releases its database.
 func (s *Server) fermerPortail() {
 	s.portailMu.Lock()
 	defer s.portailMu.Unlock()
@@ -127,8 +127,8 @@ func (s *Server) pagePortail(w http.ResponseWriter, r *http.Request, sess *sessi
 	s.rendre(w, http.StatusOK, "portal.html", d)
 }
 
-// portailConfigForm enregistre les réglages ; en cas d'erreur, la page est
-// réaffichée avec les messages et les valeurs saisies.
+// portailConfigForm saves the settings; on error, the page is
+// displayed again with the messages and the values typed.
 func (s *Server) portailConfigForm(w http.ResponseWriter, r *http.Request, sess *session) {
 	langue := s.langue(r)
 	if err := r.ParseForm(); err != nil {
@@ -236,14 +236,14 @@ func (s *Server) portailArreter(w http.ResponseWriter, r *http.Request, _ *sessi
 	s.portailMessage(w, Tr(s.langue(r), "portal.arrete"), false)
 }
 
-// portailEtat publie l'état courant du serveur (fragment HTMX).
+// portailEtat publishes the current state of the server (HTMX fragment).
 func (s *Server) portailEtat(w http.ResponseWriter, _ *http.Request, _ *session) {
 	enEcoute, adresse := s.etatPortail()
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	fmt.Fprintf(w, `<span id="portail-etat" class="text-sm">%s</span>`, portalEtatTexte(enEcoute, adresse))
 }
 
-// portalEtatTexte rend l'état du serveur en HTML échappé.
+// portalEtatTexte renders the state of the server as escaped HTML.
 func portalEtatTexte(enEcoute bool, adresse string) string {
 	if !enEcoute {
 		return `<span class="text-rose-600 dark:text-rose-400">arrêté</span>`
@@ -276,8 +276,8 @@ func (s *Server) portailApprouver(w http.ResponseWriter, r *http.Request, sess *
 		return
 	}
 
-	// Le mot de passe est conservé dans le coffre local, comme côté Python :
-	// l'administrateur peut le réafficher après avoir fermé la page.
+	// The password is kept in the local vault, as on the Python side:
+	// the administrator can display it again after closing the page.
 	coffre, errCoffre := s.ouvrirCoffreUI()
 	if errCoffre != nil {
 		s.portailMessage(w, errCoffre.Error(), true)
@@ -319,7 +319,7 @@ func (s *Server) portailRefuser(w http.ResponseWriter, r *http.Request, _ *sessi
 	s.portailMessage(w, Tr(langue, "portal.demande_refusee"), false)
 }
 
-// portailCompteFragment rend les identifiants du compte créé.
+// portailCompteFragment renders the credentials of the created account.
 func (s *Server) portailCompteFragment(w http.ResponseWriter, langue string, infos map[string]string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	var b strings.Builder
@@ -339,7 +339,7 @@ func (s *Server) portailCompteFragment(w http.ResponseWriter, langue string, inf
 	_, _ = w.Write([]byte(b.String()))
 }
 
-// portailMessage rend un message d'erreur ou d'information (fragment HTMX).
+// portailMessage renders an error or information message (HTMX fragment).
 func (s *Server) portailMessage(w http.ResponseWriter, message string, erreur bool) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	classe := "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200"

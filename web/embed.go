@@ -1,16 +1,16 @@
-// Package web contient l'interface graphique d'EduSync-AD, embarquée dans
-// le binaire via //go:embed (zéro fichier externe à distribuer).
+// Package web holds the graphical interface of EduSync-AD, embedded in
+// the binary through //go:embed (no external file to distribute).
 //
-// Choix technologiques (ROADMAP_GO_MIGRATION.md §2) :
-//   - HTMX 2 pour les échanges serveur (l'IA génère du HTML, pas de composants JS) ;
-//   - Alpine.js pour l'état client minimal (thème, langue) ;
-//   - Tailwind CSS compilé une fois puis versionné (aucun build obligatoire
-//     à l'installation, voir Taskfile « web:css »).
+// Technology choices (ROADMAP_GO_MIGRATION.md §2):
+//   - HTMX 2 for the server exchanges (the AI generates HTML, no JS components);
+//   - Alpine.js for the minimal client state (theme, language);
+//   - Tailwind CSS compiled once then versioned (no mandatory build
+//     at installation, see "web:css" in the Taskfile).
 package web
 
 import "embed"
 
-// FS regroupe les templates et les assets statiques.
+// FS groups the templates and the static assets.
 //
 //go:embed templates static
 var FS embed.FS

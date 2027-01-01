@@ -74,7 +74,7 @@ func TestAnalyserSecuriteComptesDesactives(t *testing.T) {
 	if len(rapport.Recommandations) != 1 || rapport.Recommandations[0].Type != "annuaire" {
 		t.Fatalf("recommandations = %+v", rapport.Recommandations)
 	}
-	// Sous le seuil de 20 %, aucune recommandation.
+	// Below the 20% threshold, no recommendation.
 	rapport = AnalyserSecurite(cfg, ContexteSecurite{ComptesTotal: 10, ComptesDesactives: 1})
 	if len(rapport.Recommandations) != 0 {
 		t.Fatalf("recommandations = %+v", rapport.Recommandations)
@@ -123,8 +123,8 @@ func TestAnalyserJournalSain(t *testing.T) {
 	if rapport.Echecs != 0 || rapport.HorsHoraires != 0 || len(rapport.Recommandations) != 0 {
 		t.Fatalf("rapport = %+v", rapport)
 	}
-	// Les listes doivent être sérialisées en `[]` (et non `null`) pour rester
-	// consommables directement par un client JSON.
+	// The lists must be serialized as `[]` (and not `null`) so that a JSON
+	// client can use them directly.
 	if rapport.Recommandations == nil || rapport.ParType == nil {
 		t.Fatalf("listes nil : %+v", rapport)
 	}

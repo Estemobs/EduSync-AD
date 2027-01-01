@@ -13,7 +13,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/mailer"
 )
 
-// cmdLabel gère les étiquettes avancées, les trombinoscopes et l'envoi SMTP (M24).
+// cmdLabel handles the advanced labels, the photo directories and the SMTP sending (M24).
 func cmdLabel(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « templates », « show », « render », « trombinoscope », « export », « import », « remove », « mail-config », « mail-set » ou « send »")}
@@ -44,7 +44,7 @@ func cmdLabel(args []string, stdout, _ io.Writer) error {
 	}
 }
 
-// trouverModele retourne un modèle par identifiant.
+// trouverModele returns a template by identifier.
 func trouverModele(modeles []label.ModeleLabel, id string) (label.ModeleLabel, bool) {
 	for _, m := range modeles {
 		if m.ID == id {
@@ -54,8 +54,8 @@ func trouverModele(modeles []label.ModeleLabel, id string) (label.ModeleLabel, b
 	return label.ModeleLabel{}, false
 }
 
-// lireLignesCSV lit un export CSV (séparateur « ; », en-tête = clés ou libellés
-// des champs d'export) et retourne des lignes prêtes pour le rendu.
+// lireLignesCSV reads a CSV export (";" separator, header = keys or labels
+// of the export fields) and returns rows ready for rendering.
 func lireLignesCSV(chemin string) ([]map[string]any, error) {
 	fichier, err := os.Open(chemin)
 	if err != nil {
@@ -106,8 +106,8 @@ func lireLignesCSV(chemin string) ([]map[string]any, error) {
 	return lignes, nil
 }
 
-// chargerPhotos lit les photos « identifiant=chemin » fournies sur la ligne de
-// commande.
+// chargerPhotos reads the "identifiant=chemin" photos given on the command
+// line.
 func chargerPhotos(drapeaux []string) (map[string][]byte, error) {
 	if len(drapeaux) == 0 {
 		return nil, nil

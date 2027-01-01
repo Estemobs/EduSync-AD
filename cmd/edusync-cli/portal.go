@@ -16,12 +16,12 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/portal"
 )
 
-// cmdPortal gère le portail auto-service (M27) : réglages, file des demandes
-// de création de compte et validation.
+// cmdPortal handles the self-service portal (M27): settings, queue of account
+// creation requests and approval.
 //
-// Les commandes de consultation (config, requests, status, refuse) sont
-// entièrement hors ligne : elles n'ouvrent que les fichiers du portail. Seule
-// « approve » se connecte à l'annuaire, via un site enregistré (M25).
+// The query commands (config, requests, status, refuse) are
+// entirely offline: they only open the files of the portal. Only
+// "approve" connects to the directory, through a saved site (M25).
 func cmdPortal(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New(
@@ -43,14 +43,14 @@ func cmdPortal(args []string, stdout, _ io.Writer) error {
 	}
 }
 
-// optionsPortail déclare les deux chemins du portail (réglages et base).
+// optionsPortail declares the two paths of the portal (settings and database).
 func optionsPortail(fs *flag.FlagSet) (*string, *string) {
 	fichier := fs.String("file", "", "chemin de portail.json (défaut : partagé)")
 	base := fs.String("db", "", "chemin de portail.db (défaut : partagé)")
 	return fichier, base
 }
 
-// cheminConfigPortail retourne le chemin effectif du fichier de réglages.
+// cheminConfigPortail returns the effective path of the settings file.
 func cheminConfigPortail(chemin string) string {
 	if chemin != "" {
 		return chemin
@@ -62,7 +62,7 @@ func cheminConfigPortail(chemin string) string {
 	return defaut
 }
 
-// ouvrirStorePortail ouvre la base du portail (fermée par l'appelant).
+// ouvrirStorePortail opens the portal database (closed by the caller).
 func ouvrirStorePortail(chemin string) (*portal.Store, error) {
 	store, err := portal.OuvrirStore(chemin)
 	if err != nil {
@@ -71,8 +71,8 @@ func ouvrirStorePortail(chemin string) (*portal.Store, error) {
 	return store, nil
 }
 
-// nouveauServicePortail assemble un service du portail (annuaire optionnel :
-// les commandes hors ligne passent nil).
+// nouveauServicePortail assembles a portal service (optional directory:
+// the offline commands pass nil).
 func nouveauServicePortail(cfg portal.Config, annuaire portal.Annuaire,
 	store *portal.Store, domaine string) (*portal.Service, error) {
 
@@ -85,12 +85,12 @@ func nouveauServicePortail(cfg portal.Config, annuaire portal.Annuaire,
 		return nil, &codeSortie{code: 1, err: err}
 	}
 	service := portal.NouveauService(cfg, appConfig, annuaire, store, domaine, journal)
-	// Le portail réutilise la configuration SMTP commune (comme core/mailer.py).
+	// The portal reuses the common SMTP configuration (like core/mailer.py).
 	service.SMTP = mailer.ChargerConfig("", "")
 	return service, nil
 }
 
-// cmdPortalConfig affiche et/ou enregistre les réglages du portail.
+// cmdPortalConfig displays and/or saves the settings of the portal.
 func cmdPortalConfig(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("portal config", flag.ContinueOnError)
 	fichier, _ := optionsPortail(fs)
@@ -179,7 +179,7 @@ func cmdPortalConfig(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// actifTexte rend un booléen en texte lisible.
+// actifTexte returns a boolean as readable text.
 func actifTexte(valeur bool) string {
 	if valeur {
 		return "oui"
@@ -187,7 +187,7 @@ func actifTexte(valeur bool) string {
 	return "non"
 }
 
-// ouTexte rend l'OU d'accueil ou un tiret si elle n'est pas renseignée.
+// ouTexte returns the target OU, or a dash if it is not set.
 func ouTexte(valeur string) string {
 	if strings.TrimSpace(valeur) == "" {
 		return "—"
@@ -195,7 +195,7 @@ func ouTexte(valeur string) string {
 	return valeur
 }
 
-// cmdPortalRequests liste les demandes de création de compte.
+// cmdPortalRequests lists the account creation requests.
 func cmdPortalRequests(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("portal requests", flag.ContinueOnError)
 	_, base := optionsPortail(fs)
@@ -239,7 +239,7 @@ func cmdPortalRequests(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// cmdPortalStatus publie l'état du portail (mêmes informations que /etat).
+// cmdPortalStatus publishes the state of the portal (same information as /etat).
 func cmdPortalStatus(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("portal status", flag.ContinueOnError)
 	fichier, base := optionsPortail(fs)
@@ -286,7 +286,7 @@ func cmdPortalStatus(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// cmdPortalRefuse refuse une demande sans se connecter à l'annuaire.
+// cmdPortalRefuse refuses a request without connecting to the directory.
 func cmdPortalRefuse(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("portal refuse", flag.ContinueOnError)
 	fichier, base := optionsPortail(fs)
@@ -321,7 +321,7 @@ func cmdPortalRefuse(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// poolDepuisProfil construit un pool LDAP à partir d'un site enregistré.
+// poolDepuisProfil builds an LDAP pool from a saved site.
 func poolDepuisProfil(profil multisite.ProfilDomaine, ldaps bool) (*ad.Pool, error) {
 	motDePasse := profil.StoredPassword()
 	if motDePasse == "" {
@@ -351,8 +351,8 @@ func poolDepuisProfil(profil multisite.ProfilDomaine, ldaps bool) (*ad.Pool, err
 	return pool, nil
 }
 
-// cmdPortalApprove valide une demande : le compte est créé dans l'annuaire du
-// site enregistré indiqué, puis le demandeur est prévenu si l'option est active.
+// cmdPortalApprove approves a request: the account is created in the directory of
+// the given saved site, then the requester is notified if the option is active.
 func cmdPortalApprove(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("portal approve", flag.ContinueOnError)
 	fichier, base := optionsPortail(fs)
@@ -413,7 +413,7 @@ func cmdPortalApprove(args []string, stdout io.Writer) error {
 		return &codeSortie{code: 1, err: err}
 	}
 
-	// Le mot de passe n'est pas écrit dans les journaux sauf demande explicite.
+	// The password is not written to the logs unless explicitly requested.
 	resultat := map[string]any{
 		"id":          *id,
 		"statut":      portal.StatutApprouvee,

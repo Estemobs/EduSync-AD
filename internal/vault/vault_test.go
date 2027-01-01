@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// coffreTest ouvre un coffre isolé dans un dossier temporaire.
+// coffreTest opens an isolated vault in a temporary folder.
 func coffreTest(t *testing.T) *Vault {
 	t.Helper()
 	dir := t.TempDir()
@@ -134,8 +134,8 @@ func TestStoreIgnoreLesVides(t *testing.T) {
 	}
 }
 
-// TestCompatiblePython vérifie que le schéma et le chiffrement sont relus par un
-// coffre ouvert séparément avec la même clé (format partagé avec Python).
+// TestCompatiblePython checks that the schema and the encryption are read back by a
+// vault opened separately with the same key (format shared with Python).
 func TestCompatiblePython(t *testing.T) {
 	dir := t.TempDir()
 	chemin := filepath.Join(dir, "vault.sqlite3")
@@ -162,7 +162,7 @@ func TestCompatiblePython(t *testing.T) {
 	}
 }
 
-// containsBytes indique si « aiguille » apparaît dans « botte ».
+// containsBytes tells whether aiguille appears in botte.
 func containsBytes(botte, aiguille []byte) bool {
 	if len(aiguille) == 0 {
 		return true

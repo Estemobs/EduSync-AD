@@ -14,7 +14,7 @@ const (
 	groupe = "CN=3emeA,OU=groupes,DC=lycee,DC=local"
 )
 
-// grantTest construit un délégué de test.
+// grantTest builds a test delegate.
 func grantTest(options ...func(*Grant)) Grant {
 	grant := Grant{ID: UniqueGrantID(nil), Operateur: "alice", Role: LectureSeule, Actif: true}
 	for _, option := range options {
@@ -31,7 +31,7 @@ func avecOUs(ous ...string) func(*Grant)   { return func(g *Grant) { g.OUs = ous
 func avecGroupes(g ...string) func(*Grant) { return func(grant *Grant) { grant.Groupes = g } }
 func inactif() func(*Grant)                { return func(g *Grant) { g.Actif = false } }
 
-// ─── Matrice des rôles ───────────────────────────────────────────────────
+// ─── Role matrix ─────────────────────────────────────────────────────────
 
 func TestMatriceDesRoles(t *testing.T) {
 	var valeurs []string
@@ -133,7 +133,7 @@ func TestRoleLabelEstLaLegendeFrancaise(t *testing.T) {
 	}
 }
 
-// ─── Résolution opérateur implique rôle ──────────────────────────────────
+// ─── Operator → role resolution ──────────────────────────────────────────
 
 func TestAucunDelegueGardeLEAccesComplet(t *testing.T) {
 	policy := PolicyForGrants("admin", "lycee.local", []Grant{})
@@ -234,7 +234,7 @@ func TestCumulGardeLeRoleLePlusLargeEtLUnionDesPortees(t *testing.T) {
 	}
 }
 
-// ─── Portées ─────────────────────────────────────────────────────────────
+// ─── Scopes ──────────────────────────────────────────────────────────────
 
 func TestNormalizeDN(t *testing.T) {
 	attendu := "ou=3emea,ou=eleves,dc=lycee,dc=local"
@@ -320,7 +320,7 @@ func TestRoleNonScopeIgnoreLesPortees(t *testing.T) {
 	}
 }
 
-// ─── Décisions ───────────────────────────────────────────────────────────
+// ─── Decisions ───────────────────────────────────────────────────────────
 
 func TestCheckLeveUnMessageExploitable(t *testing.T) {
 	policy := &Policy{Operator: "bob", Role: LectureSeule}
@@ -518,7 +518,7 @@ func TestValidateExpliqueCeQuiManque(t *testing.T) {
 	}
 }
 
-// contient indique si foin contient aiguille.
+// contient tells whether foin holds aiguille.
 func contient(foin, aiguille string) bool {
 	for i := 0; i+len(aiguille) <= len(foin); i++ {
 		if foin[i:i+len(aiguille)] == aiguille {
@@ -528,7 +528,7 @@ func contient(foin, aiguille string) bool {
 	return false
 }
 
-// contientListe indique si une des chaînes contient « cible ».
+// contientListe tells whether one of the strings holds cible.
 func contientListe(valeurs []string, cible string) bool {
 	for _, v := range valeurs {
 		if contient(v, cible) {

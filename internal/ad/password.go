@@ -1,7 +1,7 @@
-// Package ad fournit la gestion des mots de passe Active Directory.
+// Package ad handles the Active Directory passwords.
 //
-// Politiques distinctes élèves / personnels, génération ANSSI-compatible,
-// historique, réinitialisation en masse par OU/groupe/CSV.
+// Separate student / staff policies, ANSSI-compatible generation,
+// history, bulk reset by OU/group/CSV.
 package ad
 
 import (
@@ -17,20 +17,20 @@ import (
 	"github.com/go-ldap/ldap/v3"
 )
 
-// PasswordPolicy décrit une politique de mot de passe (reflet internal/models).
+// PasswordPolicy describes a password policy (mirror of internal/models).
 type PasswordPolicy struct {
 	Length           int
 	RequireUppercase bool
 	RequireDigits    bool
 	RequireSpecial   bool
-	ForbidUserInfo   bool // interdit prénom/nom/identifiant dans le MDP
-	MaxAgeDays       int  // 0 = pas d'expiration
-	HistorySize      int  // nb de MDP précédents interdits
-	MinAgeDays       int  // délai minimum avant changement
+	ForbidUserInfo   bool // forbids first name/last name/identifier in the password
+	MaxAgeDays       int  // 0 = no expiry
+	HistorySize      int  // number of previous passwords forbidden
+	MinAgeDays       int  // minimum delay before a change
 	ComplexityRegex  string
 }
 
-// DefaultStudentPolicy politique par défaut élèves (8 chars, pas de majuscule obligatoire).
+// DefaultStudentPolicy is the default student policy (8 chars, no uppercase required).
 func DefaultStudentPolicy() PasswordPolicy {
 	return PasswordPolicy{
 		Length:           8,
@@ -44,7 +44,7 @@ func DefaultStudentPolicy() PasswordPolicy {
 	}
 }
 
-// DefaultStaffPolicy politique par défaut personnels (12 chars, complexité complète).
+// DefaultStaffPolicy is the default staff policy (12 chars, full complexity).
 func DefaultStaffPolicy() PasswordPolicy {
 	return PasswordPolicy{
 		Length:           12,
@@ -58,7 +58,7 @@ func DefaultStaffPolicy() PasswordPolicy {
 	}
 }
 
-// Validate vérifie qu'un mot de passe respecte la politique.
+// Validate checks that a password follows the policy.
 func (p *PasswordPolicy) Validate(password, samAccountName, givenName, sn string) error {
 	if len(password) < p.Length {
 		return fmt.Errorf("mot de passe trop court (minimum %d caractères)", p.Length)
@@ -92,12 +92,12 @@ func (p *PasswordPolicy) Validate(password, samAccountName, givenName, sn string
 	return nil
 }
 
-// Generate génère un mot de passe conforme à la politique.
+// Generate generates a password that follows the policy.
 func (p *PasswordPolicy) Generate() (string, error) {
 	const (
-		lower   = "abcdefghijkmnopqrstuvwxyz" // sans l (confusion 1)
-		upper   = "ABCDEFGHJKLMNPQRSTUVWXYZ"  // sans I, O
-		digits  = "23456789"                  // sans 0, 1
+		lower   = "abcdefghijkmnopqrstuvwxyz" // without l (looks like 1)
+		upper   = "ABCDEFGHJKLMNPQRSTUVWXYZ"  // without I, O
+		digits  = "23456789"                  // without 0, 1
 		special = "!@#$%^&*_-+=?"
 	)
 
@@ -125,7 +125,7 @@ func (p *PasswordPolicy) Generate() (string, error) {
 		charset = lower
 	}
 
-	// Assurer au moins un caractère de chaque classe requise
+	// Make sure there is at least one character of each required class
 	pwd := make([]byte, p.Length)
 	for i, r := range required {
 		if i >= p.Length {
@@ -138,7 +138,7 @@ func (p *PasswordPolicy) Generate() (string, error) {
 		pwd[i] = r[idx]
 	}
 
-	// Remplir le reste
+	// Fill the rest
 	for i := len(required); i < p.Length; i++ {
 		idx, err := randInt(len(charset))
 		if err != nil {
@@ -147,7 +147,7 @@ func (p *PasswordPolicy) Generate() (string, error) {
 		pwd[i] = charset[idx]
 	}
 
-	// Mélanger (Fisher-Yates)
+	// Shuffle (Fisher-Yates)
 	for i := p.Length - 1; i > 0; i-- {
 		j, err := randInt(i + 1)
 		if err != nil {
@@ -158,7 +158,7 @@ func (p *PasswordPolicy) Generate() (string, error) {
 
 	candidate := string(pwd)
 	if err := p.Validate(candidate, "", "", ""); err != nil {
-		// Retry rare si la validation échoue (ex: ForbidUserInfo pas testé ici)
+		// Rare retry if the validation fails (e.g. ForbidUserInfo not tested here)
 		return p.Generate()
 	}
 	return candidate, nil
@@ -175,19 +175,19 @@ func randInt(n int) (int, error) {
 	return int(val.Int64()), nil
 }
 
-// PasswordResetParams décrit une opération de réinitialisation.
+// PasswordResetParams describes a reset operation.
 type PasswordResetParams struct {
-	TargetDN    string // DN ou sAMAccountName de l'utilisateur (vide si par OU/groupe)
-	OU          string // OU pour réinitialisation en masse
-	GroupDN     string // Groupe pour réinitialisation en masse
-	NewPassword string // mot de passe spécifique (vide = généré)
+	TargetDN    string // DN or sAMAccountName of the user (empty when by OU/group)
+	OU          string // OU for a bulk reset
+	GroupDN     string // group for a bulk reset
+	NewPassword string // specific password (empty = generated)
 	Policy      PasswordPolicy
-	ForceChange bool // userMustChangePassword au prochain logon
-	NotifyUser  bool // envoyer par mail (à brancher plus tard)
+	ForceChange bool // userMustChangePassword at next logon
+	NotifyUser  bool // send by email (to be wired later)
 	DryRun      bool // simulation seulement
 }
 
-// PasswordResetResult décrit le résultat d'une réinitialisation.
+// PasswordResetResult describes the result of a reset.
 type PasswordResetResult struct {
 	UserDN         string
 	SAMAccountName string
@@ -197,8 +197,8 @@ type PasswordResetResult struct {
 	Error          string
 }
 
-// PasswordResetBulk réinitialise les MDP pour tous les utilisateurs d'une OU
-// ou membres d'un groupe. Si TargetDN est fourni, ne traite que cet utilisateur.
+// PasswordResetBulk resets the passwords of all users of an OU or of all
+// members of a group. If TargetDN is given, only processes that user.
 func (p *Pool) PasswordResetBulk(ctx context.Context, params PasswordResetParams) ([]PasswordResetResult, error) {
 	var results []PasswordResetResult
 
@@ -230,7 +230,7 @@ func (p *Pool) PasswordResetBulk(ctx context.Context, params PasswordResetParams
 			continue
 		}
 
-		// Valider le mot de passe contre la politique
+		// Validate the password against the policy
 		if err := params.Policy.Validate(pwd, u.SAMAccountName, u.GivenName, u.SN); err != nil {
 			results = append(results, PasswordResetResult{
 				UserDN: u.DN, SAMAccountName: u.SAMAccountName,
@@ -239,7 +239,7 @@ func (p *Pool) PasswordResetBulk(ctx context.Context, params PasswordResetParams
 			continue
 		}
 
-		// Réinitialiser
+		// Reset
 		if err := p.UserResetPassword(ctx, u.DN, pwd); err != nil {
 			results = append(results, PasswordResetResult{
 				UserDN: u.DN, SAMAccountName: u.SAMAccountName,
@@ -248,7 +248,7 @@ func (p *Pool) PasswordResetBulk(ctx context.Context, params PasswordResetParams
 			continue
 		}
 
-		// Forcer changement au prochain logon
+		// Force a change at next logon
 		if params.ForceChange {
 			if err := p.setMustChangePassword(ctx, u.DN, true); err != nil {
 				// Non bloquant
@@ -256,7 +256,7 @@ func (p *Pool) PasswordResetBulk(ctx context.Context, params PasswordResetParams
 			}
 		}
 
-		// Historique (pwdLastSet + nTFRSPrevPasswords si dispo) - pour l'instant log
+		// History (pwdLastSet + nTFRSPrevPasswords if available) - only logged for now
 		fmt.Printf("ad: MDP réinitialisé pour %s (%s) [généré=%v]\n", u.SAMAccountName, u.DN, generated)
 
 		results = append(results, PasswordResetResult{
@@ -268,7 +268,7 @@ func (p *Pool) PasswordResetBulk(ctx context.Context, params PasswordResetParams
 	return results, nil
 }
 
-// resolveResetTargets retourne la liste des utilisateurs à traiter.
+// resolveResetTargets returns the list of the users to process.
 func (p *Pool) resolveResetTargets(ctx context.Context, params PasswordResetParams) ([]*User, error) {
 	if params.TargetDN != "" {
 		// A CSV holds account names, not DNs; "=" is not allowed in a
@@ -288,7 +288,7 @@ func (p *Pool) resolveResetTargets(ctx context.Context, params PasswordResetPara
 	var baseDN string
 
 	if params.GroupDN != "" {
-		// Membres du groupe (récursif si possible)
+		// Members of the group (recursive if possible)
 		group, err := p.GroupGet(ctx, params.GroupDN)
 		if err != nil {
 			return nil, err
@@ -339,19 +339,19 @@ func (p *Pool) setMustChangePassword(ctx context.Context, dn string, mustChange 
 	if mustChange {
 		val = "0"
 	} else {
-		val = "-1" // jamais expirer / pas de forçage
+		val = "-1" // never expires / no forced change
 	}
 	modReq := ldap.NewModifyRequest(dn, nil)
 	modReq.Replace("pwdLastSet", []string{val})
 	return conn.Modify(modReq)
 }
 
-// PasswordExpire expire immédiatement le mot de passe (force changement).
+// PasswordExpire expires the password right away (forces a change).
 func (p *Pool) PasswordExpire(ctx context.Context, dn string) error {
 	return p.setMustChangePassword(ctx, dn, true)
 }
 
-// PasswordNeverExpire configure le mot de passe pour ne jamais expirer.
+// PasswordNeverExpire sets the password to never expire.
 func (p *Pool) PasswordNeverExpire(ctx context.Context, dn string) error {
 	conn, err := p.Get(ctx)
 	if err != nil {
@@ -366,7 +366,7 @@ func (p *Pool) PasswordNeverExpire(ctx context.Context, dn string) error {
 	return conn.Modify(modReq)
 }
 
-// PasswordGetInfo récupère les infos d'expiration/historique d'un utilisateur.
+// PasswordGetInfo gets the expiry/history information of a user.
 func (p *Pool) PasswordGetInfo(ctx context.Context, dn string) (*PasswordInfo, error) {
 	conn, err := p.Get(ctx)
 	if err != nil {
@@ -401,13 +401,13 @@ func (p *Pool) PasswordGetInfo(ctx context.Context, dn string) (*PasswordInfo, e
 		PwdLastSet:     time.Unix((pwdLastSet-116444736000000000)/10000000, 0), // FILETIME → time.Time
 		NeverExpires:   (uac & 65536) != 0,
 		UserMustChange: pwdLastSet == 0,
-		MaxPwdAgeDays:  0, // lire depuis domain policy si nécessaire
+		MaxPwdAgeDays:  0, // read from the domain policy if needed
 		MinPwdAgeDays:  0,
 		HistoryLength:  0,
 	}, nil
 }
 
-// PasswordInfo informations sur l'état du mot de passe.
+// PasswordInfo holds information about the state of the password.
 type PasswordInfo struct {
 	DN             string
 	PwdLastSet     time.Time

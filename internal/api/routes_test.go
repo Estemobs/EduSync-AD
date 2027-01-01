@@ -13,7 +13,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/portal"
 )
 
-// TestRoutesUtilisateursListe vérifie le listage, la pagination et le filtre.
+// TestRoutesUtilisateursListe checks the listing, the pagination and the filter.
 func TestRoutesUtilisateursListe(t *testing.T) {
 	b := nouveauBanc(t)
 
@@ -35,14 +35,14 @@ func TestRoutesUtilisateursListe(t *testing.T) {
 		t.Errorf("pagination = %v", bloc)
 	}
 
-	// Filtre textuel insensible à la casse.
+	// Case-insensitive text filter.
 	enregistreur = b.appeler(t, http.MethodGet, "/api/v1/users?q=DUPONT", "")
 	bloc = donnees(t, enregistreur)
 	if len(bloc["items"].([]any)) != 1 {
 		t.Errorf("filtre = %v", bloc["items"])
 	}
 
-	// Pagination : une page de 1.
+	// Pagination: a page of 1.
 	enregistreur = b.appeler(t, http.MethodGet, "/api/v1/users?page=2&page_size=1", "")
 	bloc = donnees(t, enregistreur)
 	if bloc["page"].(float64) != 2 || bloc["page_size"].(float64) != 1 ||
@@ -50,7 +50,7 @@ func TestRoutesUtilisateursListe(t *testing.T) {
 		t.Errorf("pagination = %v", bloc)
 	}
 
-	// Le paramètre de requête invalide retombe sur la valeur par défaut.
+	// An invalid query parameter falls back to the default value.
 	enregistreur = b.appeler(t, http.MethodGet, "/api/v1/users?page=abc&page_size=-4", "")
 	bloc = donnees(t, enregistreur)
 	if bloc["page"].(float64) != 1 || bloc["page_size"].(float64) != 50 {
@@ -58,7 +58,7 @@ func TestRoutesUtilisateursListe(t *testing.T) {
 	}
 }
 
-// TestRoutesUtilisateurDetail vérifie le détail et le 404.
+// TestRoutesUtilisateurDetail checks the detail view and the 404.
 func TestRoutesUtilisateurDetail(t *testing.T) {
 	b := nouveauBanc(t)
 
@@ -80,7 +80,7 @@ func TestRoutesUtilisateurDetail(t *testing.T) {
 	}
 }
 
-// TestRoutesUtilisateurCreation vérifie la création (mot de passe généré).
+// TestRoutesUtilisateurCreation checks the creation (generated password).
 func TestRoutesUtilisateurCreation(t *testing.T) {
 	b := nouveauBanc(t)
 
@@ -102,7 +102,7 @@ func TestRoutesUtilisateurCreation(t *testing.T) {
 		t.Errorf("créations = %+v", b.faux.creations)
 	}
 
-	// Création avec mot de passe imposé.
+	// Creation with an imposed password.
 	enregistreur = b.appeler(t, http.MethodPost, "/api/v1/users",
 		`{"sam":"o.petit","mail":"o.petit@edusync.local","password":"MotDePasse1!"}`)
 	if enregistreur.Code != http.StatusCreated {
@@ -125,7 +125,7 @@ func TestRoutesUtilisateurCreation(t *testing.T) {
 		t.Errorf("code = %q", code)
 	}
 
-	// Compte existant : 409.
+	// Existing account: 409.
 	enregistreur = b.appeler(t, http.MethodPost, "/api/v1/users",
 		`{"sam":"l.martin","mail":"l.martin@edusync.local"}`)
 	if enregistreur.Code != http.StatusConflict {
@@ -133,7 +133,7 @@ func TestRoutesUtilisateurCreation(t *testing.T) {
 	}
 }
 
-// TestRoutesUtilisateurModification vérifie la modification (PATCH).
+// TestRoutesUtilisateurModification checks the update (PATCH).
 func TestRoutesUtilisateurModification(t *testing.T) {
 	b := nouveauBanc(t)
 
@@ -147,7 +147,7 @@ func TestRoutesUtilisateurModification(t *testing.T) {
 		t.Errorf("utilisateur = %v", bloc)
 	}
 
-	// Aucun champ reconnu.
+	// No recognized field.
 	enregistreur = b.appeler(t, http.MethodPatch, "/api/v1/users/p.dupont", `{"bidon":1}`)
 	if enregistreur.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("statut = %d", enregistreur.Code)
@@ -174,7 +174,7 @@ func TestRoutesUtilisateurModification(t *testing.T) {
 	}
 }
 
-// TestRoutesUtilisateurSuppression vérifie la suppression.
+// TestRoutesUtilisateurSuppression checks the deletion.
 func TestRoutesUtilisateurSuppression(t *testing.T) {
 	b := nouveauBanc(t)
 
@@ -191,11 +191,11 @@ func TestRoutesUtilisateurSuppression(t *testing.T) {
 	}
 }
 
-// TestRoutesMotDePasse vérifie la réinitialisation et sa permission.
+// TestRoutesMotDePasse checks the reset and its permission.
 func TestRoutesMotDePasse(t *testing.T) {
 	b := nouveauBanc(t)
 
-	// Avec la permission `users:password` (clé `*`).
+	// With the `users:password` permission (key `*`).
 	enregistreur := b.appeler(t, http.MethodPost, "/api/v1/users/l.martin/password", `{}`)
 	if enregistreur.Code != http.StatusOK {
 		t.Fatalf("statut = %d (%s)", enregistreur.Code, enregistreur.Body.String())
@@ -209,7 +209,7 @@ func TestRoutesMotDePasse(t *testing.T) {
 		t.Errorf("mot de passe appliqué = %q", b.faux.motsDePasse["l.martin"])
 	}
 
-	// Mot de passe imposé : non renvoyé.
+	// Imposed password: not returned.
 	enregistreur = b.appeler(t, http.MethodPost, "/api/v1/users/l.martin/password",
 		`{"password":"NouveauMdp1!"}`)
 	bloc = donnees(t, enregistreur)
@@ -220,7 +220,7 @@ func TestRoutesMotDePasse(t *testing.T) {
 		t.Errorf("mot de passe appliqué = %q", b.faux.motsDePasse["l.martin"])
 	}
 
-	// Sans la permission : 403.
+	// Without the permission: 403.
 	cle, _, err := b.magasin.Creer("Sans mot de passe", []string{"users:read"}, 0, time.Now().UTC())
 	if err != nil {
 		t.Fatalf("création de la clé: %v", err)
@@ -235,7 +235,7 @@ func TestRoutesMotDePasse(t *testing.T) {
 		t.Errorf("message = %v", charge(t, enregistreur)["error"])
 	}
 
-	// Utilisateur inconnu, avec une clé disposant de la permission.
+	// Unknown user, with a key that has the permission.
 	admin, _, err := b.magasin.Creer("Admin", []string{"*"}, 0, time.Now().UTC())
 	if err != nil {
 		t.Fatalf("création de la clé admin: %v", err)
@@ -247,7 +247,7 @@ func TestRoutesMotDePasse(t *testing.T) {
 	}
 }
 
-// TestRoutesGroupes vérifie le listage, le détail et la création des groupes.
+// TestRoutesGroupes checks the listing, the detail view and the creation of groups.
 func TestRoutesGroupes(t *testing.T) {
 	b := nouveauBanc(t)
 
@@ -260,7 +260,7 @@ func TestRoutesGroupes(t *testing.T) {
 	if len(items) != 1 || bloc["total"].(float64) != 1 {
 		t.Fatalf("items = %v", items)
 	}
-	// La liste est allégée : les membres ne sont pas transmis.
+	// The list is light: the members are not sent.
 	if _, present := items[0].(map[string]any)["members"]; present {
 		t.Error("la liste ne doit pas inclure les membres")
 	}
@@ -282,17 +282,17 @@ func TestRoutesGroupes(t *testing.T) {
 	if donnees(t, enregistreur)["cn"] != "Professeurs" {
 		t.Errorf("groupe créé = %v", donnees(t, enregistreur))
 	}
-	// Sans CN : 422.
+	// Without a CN: 422.
 	if enregistreur := b.appeler(t, http.MethodPost, "/api/v1/groups", `{}`); enregistreur.Code != http.StatusUnprocessableEntity {
 		t.Errorf("statut sans cn = %d", enregistreur.Code)
 	}
-	// Groupe existant : 409.
+	// Existing group: 409.
 	if enregistreur := b.appeler(t, http.MethodPost, "/api/v1/groups", `{"cn":"Eleves"}`); enregistreur.Code != http.StatusConflict {
 		t.Errorf("statut conflit = %d", enregistreur.Code)
 	}
 }
 
-// TestRoutesOUs vérifie le listage, le détail et la création des OU.
+// TestRoutesOUs checks the listing, the detail view and the creation of OUs.
 func TestRoutesOUs(t *testing.T) {
 	b := nouveauBanc(t)
 
@@ -328,12 +328,12 @@ func TestRoutesOUs(t *testing.T) {
 	}
 }
 
-// TestRoutesPortail vérifie la liste, la validation et le refus des demandes.
+// TestRoutesPortail checks the list, the approval and the refusal of requests.
 func TestRoutesPortail(t *testing.T) {
 	b := nouveauBanc(t)
 	service := b.deps.Portail.(*portal.Service)
 
-	// Aucune demande pour l'instant.
+	// No request for now.
 	enregistreur := b.appeler(t, http.MethodGet, "/api/v1/portal/requests", "")
 	if enregistreur.Code != http.StatusOK {
 		t.Fatalf("statut = %d (%s)", enregistreur.Code, enregistreur.Body.String())
@@ -342,7 +342,7 @@ func TestRoutesPortail(t *testing.T) {
 		t.Errorf("total = %v", donnees(t, enregistreur)["total"])
 	}
 
-	// Pré-inscription d'un élève.
+	// Pre-registration of a student.
 	demande, err := service.Store.CreerDemande(portal.ProfilEleve, "Nina", "Bernard",
 		"nina.bernard@edusync.local", "5eB", "Arrivée en cours d'année", time.Now().UTC())
 	if err != nil {
@@ -367,7 +367,7 @@ func TestRoutesPortail(t *testing.T) {
 		t.Errorf("demande = %v", premier)
 	}
 
-	// Refus : la demande change d'état.
+	// Refusal: the request changes state.
 	enregistreur = b.appeler(t, http.MethodPost,
 		"/api/v1/portal/requests/"+seconde.ID+"/refuse", `{"note":"Dossier incomplet"}`)
 	if enregistreur.Code != http.StatusOK {
@@ -378,7 +378,7 @@ func TestRoutesPortail(t *testing.T) {
 		t.Errorf("refus = %v", bloc)
 	}
 
-	// Validation : le compte est créé dans l'annuaire.
+	// Approval: the account is created in the directory.
 	enregistreur = b.appeler(t, http.MethodPost,
 		"/api/v1/portal/requests/"+demande.ID+"/approve", `{}`)
 	if enregistreur.Code != http.StatusOK {
@@ -398,7 +398,7 @@ func TestRoutesPortail(t *testing.T) {
 		t.Errorf("infos = %v", bloc["infos"])
 	}
 
-	// Une demande déjà traitée n'est plus validable.
+	// A request already handled can no longer be approved.
 	enregistreur = b.appeler(t, http.MethodPost,
 		"/api/v1/portal/requests/"+demande.ID+"/approve", `{}`)
 	if enregistreur.Code == http.StatusOK {
@@ -411,7 +411,7 @@ func TestRoutesPortail(t *testing.T) {
 		t.Error("une demande inconnue ne doit pas être validée")
 	}
 
-	// Sans portail configuré : 503.
+	// Without a configured portal: 503.
 	deps := b.deps
 	deps.Portail = nil
 	routeur := NouveauRouteur()
@@ -429,12 +429,12 @@ func TestRoutesPortail(t *testing.T) {
 	}
 }
 
-// TestRoutesWebhooksCUD vérifie la création, la lecture, la modification et la
-// suppression des webhooks via l'API.
+// TestRoutesWebhooksCUD checks the creation, reading, update and deletion
+// of webhooks through the API.
 func TestRoutesWebhooksCUD(t *testing.T) {
 	b := nouveauBanc(t)
 
-	// Liste vide.
+	// Empty list.
 	enregistreur := b.appeler(t, http.MethodGet, "/api/v1/webhooks", "")
 	if enregistreur.Code != http.StatusOK {
 		t.Fatalf("statut = %d", enregistreur.Code)
@@ -443,7 +443,7 @@ func TestRoutesWebhooksCUD(t *testing.T) {
 		t.Errorf("liste = %v", listeDonnees(t, enregistreur))
 	}
 
-	// Création : le secret est chiffré au stockage.
+	// Creation: the secret is encrypted in storage.
 	enregistreur = b.appeler(t, http.MethodPost, "/api/v1/webhooks",
 		`{"name":"Journalisation","url":"https://journal.edusync.local/hook",
 		  "events":["user.created","user.deleted"],"secret":"topsecret",
@@ -465,7 +465,7 @@ func TestRoutesWebhooksCUD(t *testing.T) {
 		t.Errorf("webhook = %v", bloc)
 	}
 
-	// Détail.
+	// Detail view.
 	enregistreur = b.appeler(t, http.MethodGet, "/api/v1/webhooks/"+identifiant, "")
 	if enregistreur.Code != http.StatusOK {
 		t.Fatalf("statut = %d", enregistreur.Code)
@@ -484,12 +484,12 @@ func TestRoutesWebhooksCUD(t *testing.T) {
 	if bloc["name"] != "Journal" || bloc["active"] != false {
 		t.Errorf("webhook modifié = %v", bloc)
 	}
-	// Seuls les webhooks actifs sont listés sur demande.
+	// Only the active webhooks are listed on request.
 	enregistreur = b.appeler(t, http.MethodGet, "/api/v1/webhooks?active=true", "")
 	if len(listeDonnees(t, enregistreur)) != 0 {
 		t.Errorf("webhooks actifs = %v", listeDonnees(t, enregistreur))
 	}
-	// Modification invalide : 422.
+	// Invalid update: 422.
 	enregistreur = b.appeler(t, http.MethodPatch, "/api/v1/webhooks/"+identifiant,
 		`{"url":"ftp://invalide"}`)
 	if enregistreur.Code != http.StatusUnprocessableEntity {
@@ -501,14 +501,14 @@ func TestRoutesWebhooksCUD(t *testing.T) {
 		t.Errorf("statut = %d", enregistreur.Code)
 	}
 
-	// Création sans événement.
+	// Creation without an event.
 	enregistreur = b.appeler(t, http.MethodPost, "/api/v1/webhooks",
 		`{"name":"Vide","url":"https://x.local"}`)
 	if enregistreur.Code != http.StatusUnprocessableEntity {
 		t.Errorf("statut = %d", enregistreur.Code)
 	}
 
-	// Événements disponibles.
+	// Available events.
 	enregistreur = b.appeler(t, http.MethodGet, "/api/v1/webhooks/events", "")
 	if enregistreur.Code != http.StatusOK {
 		t.Fatalf("statut = %d", enregistreur.Code)
@@ -527,7 +527,7 @@ func TestRoutesWebhooksCUD(t *testing.T) {
 	}
 }
 
-// TestRoutesWebhookTest vérifie l'envoi d'un événement de test (signature HMAC).
+// TestRoutesWebhookTest checks the sending of a test event (HMAC signature).
 func TestRoutesWebhookTest(t *testing.T) {
 	b := nouveauBanc(t)
 
@@ -563,20 +563,20 @@ func TestRoutesWebhookTest(t *testing.T) {
 		t.Errorf("charge = %v", charge)
 	}
 
-	// Événement non souscrit : 422.
+	// Event not subscribed to: 422.
 	enregistreur = b.appeler(t, http.MethodPost, "/api/v1/webhooks/"+identifiant+"/test",
 		`{"event":"user.created"}`)
 	if enregistreur.Code != http.StatusUnprocessableEntity {
 		t.Errorf("statut = %d", enregistreur.Code)
 	}
-	// Webhook inconnu : 404.
+	// Unknown webhook: 404.
 	enregistreur = b.appeler(t, http.MethodPost, "/api/v1/webhooks/inconnu/test", `{}`)
 	if enregistreur.Code != http.StatusNotFound {
 		t.Errorf("statut = %d", enregistreur.Code)
 	}
 }
 
-// TestRoutesSansWebhooks vérifie le message quand aucun magasin n'existe.
+// TestRoutesSansWebhooks checks the message when no store exists.
 func TestRoutesSansWebhooks(t *testing.T) {
 	b := nouveauBanc(t)
 	deps := b.deps
@@ -598,11 +598,11 @@ func TestRoutesSansWebhooks(t *testing.T) {
 	}
 }
 
-// TestRoutesAudit vérifie la lecture du journal d'actions.
+// TestRoutesAudit checks the reading of the action log.
 func TestRoutesAudit(t *testing.T) {
 	b := nouveauBanc(t)
 
-	// Sans journal configuré : 503.
+	// Without a configured log: 503.
 	enregistreur := b.appeler(t, http.MethodGet, "/api/v1/audit", "")
 	if enregistreur.Code != http.StatusServiceUnavailable {
 		t.Fatalf("statut = %d (%s)", enregistreur.Code, enregistreur.Body.String())
@@ -611,7 +611,7 @@ func TestRoutesAudit(t *testing.T) {
 		t.Errorf("code = %q", code)
 	}
 
-	// Avec un journal : les entrées sont listées et les filtres transmis.
+	// With a log: the entries are listed and the filters passed on.
 	journal := &journalFactice{}
 	deps := b.deps
 	deps.Journal = journal
@@ -645,7 +645,7 @@ func TestRoutesAudit(t *testing.T) {
 	}
 }
 
-// TestRoutesInfo vérifie la route `/info` et ses points d'entrée.
+// TestRoutesInfo checks the `/info` route and its endpoints.
 func TestRoutesInfo(t *testing.T) {
 	b := nouveauBanc(t)
 	enregistreur := b.appeler(t, http.MethodGet, "/api/v1/info", "")
@@ -662,7 +662,7 @@ func TestRoutesInfo(t *testing.T) {
 	}
 }
 
-// listeDonnees retourne le champ `data` d'une réponse de type liste.
+// listeDonnees returns the `data` field of a list response.
 func listeDonnees(t *testing.T, enregistreur *httptest.ResponseRecorder) []any {
 	t.Helper()
 	valeur, ok := charge(t, enregistreur)["data"].([]any)
@@ -672,12 +672,12 @@ func listeDonnees(t *testing.T, enregistreur *httptest.ResponseRecorder) []any {
 	return valeur
 }
 
-// journalFactice est une doublure de lecture du journal d'actions.
+// journalFactice is a test double for reading the action log.
 type journalFactice struct {
 	filtre audit.Filter
 }
 
-// List retourne une entrée et mémorise le filtre reçu.
+// List returns one entry and remembers the filter received.
 func (j *journalFactice) List(filtre audit.Filter) ([]audit.Entry, error) {
 	j.filtre = filtre
 	return []audit.Entry{{

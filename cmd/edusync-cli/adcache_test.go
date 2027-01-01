@@ -9,7 +9,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/ad"
 )
 
-// peuplerCache insère quelques lignes dans un cache de test.
+// peuplerCache inserts a few rows into a test cache.
 func peuplerCache(t *testing.T, chemin string) {
 	t.Helper()
 	cache, err := ad.NewADCache(chemin, 0)

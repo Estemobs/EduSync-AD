@@ -1,10 +1,10 @@
-// Package assistant fournit les fonctions d'assistance de M29 : détection
-// d'anomalies dans l'annuaire, suggestions de nettoyage de fin d'année,
-// génération « intelligente » d'identifiants et analyse de sécurité/journal.
+// Package assistant provides the assistance features of M29: detection of
+// anomalies in the directory, end-of-year cleanup suggestions, "smart"
+// generation of identifiers and security/log analysis.
 //
-// Les analyses travaillent sur un `Inventaire` — un instantané de l'annuaire —
-// et non directement sur une connexion LDAP : elles sont donc testables sans
-// Active Directory, et la collecte réelle est isolée dans `adapter.go`.
+// The analyses work on an `Inventaire`, a snapshot of the directory,
+// and not directly on an LDAP connection: they can thus be tested without
+// Active Directory, and the real collection is isolated in `adapter.go`.
 package assistant
 
 import (
@@ -17,17 +17,17 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/models"
 )
 
-// Niveaux de gravité des anomalies, suggestions et recommandations.
+// Severity levels of the anomalies, suggestions and recommendations.
 const (
-	// GraviteInfo signale une observation sans urgence.
+	// GraviteInfo marks an observation without urgency.
 	GraviteInfo = "info"
-	// GraviteAvertissement signale un point à corriger.
+	// GraviteAvertissement marks a point to fix.
 	GraviteAvertissement = "avertissement"
-	// GraviteCritique signale un problème à traiter sans délai.
+	// GraviteCritique marks a problem to handle without delay.
 	GraviteCritique = "critique"
 )
 
-// Types d'anomalies (mêmes clés que la version Python).
+// Types of anomalies (same keys as the Python version).
 const (
 	AnomalieIdentifiantsDoubles = "identifiants_en_double"
 	AnomalieComptesOrphelins    = "comptes_orphelins"
@@ -35,27 +35,27 @@ const (
 	AnomalieGroupesSansMembres  = "groupes_sans_membres"
 )
 
-// Compte est un compte utilisateur vu par l'assistant.
+// Compte is a user account as seen by the assistant.
 type Compte struct {
-	// DN est le DN complet du compte.
+	// DN is the full DN of the account.
 	DN string
-	// Identifiant est le sAMAccountName.
+	// Identifiant is the sAMAccountName.
 	Identifiant string
-	// NomComplet est le displayName (repli : CN).
+	// NomComplet is the displayName (fallback: CN).
 	NomComplet string
-	// Mail est l'adresse de messagerie (peut être vide).
+	// Mail is the e-mail address (may be empty).
 	Mail string
-	// Actif indique si le compte est activé (userAccountControl).
+	// Actif tells whether the account is enabled (userAccountControl).
 	Actif bool
-	// OU est le DN de l'OU parente (déduit du DN si absent).
+	// OU is the DN of the parent OU (derived from the DN if missing).
 	OU string
-	// Groupes est la liste des DN des groupes dont le compte est membre.
+	// Groupes is the list of the DNs of the groups the account belongs to.
 	Groupes []string
-	// CreeLe est la date de création (zéro si inconnue).
+	// CreeLe is the creation date (zero if unknown).
 	CreeLe time.Time
 }
 
-// CreeLeISO retourne la date de création en ISO 8601, vide si inconnue.
+// CreeLeISO returns the creation date in ISO 8601, empty if unknown.
 func (c Compte) CreeLeISO() string {
 	if c.CreeLe.IsZero() {
 		return ""
@@ -63,80 +63,80 @@ func (c Compte) CreeLeISO() string {
 	return c.CreeLe.Format(time.RFC3339)
 }
 
-// Groupe est un groupe de sécurité ou de distribution vu par l'assistant.
+// Groupe is a security or distribution group as seen by the assistant.
 type Groupe struct {
-	// DN est le DN complet du groupe.
+	// DN is the full DN of the group.
 	DN string
-	// Nom est le nom commun (CN) du groupe.
+	// Nom is the common name (CN) of the group.
 	Nom string
-	// Identifiant est le sAMAccountName.
+	// Identifiant is the sAMAccountName.
 	Identifiant string
-	// Description est la description du groupe (peut être vide).
+	// Description is the description of the group (may be empty).
 	Description string
-	// Membres est la liste des DN des membres directs.
+	// Membres is the list of the DNs of the direct members.
 	Membres []string
-	// OU est le DN de l'OU parente.
+	// OU is the DN of the parent OU.
 	OU string
 }
 
-// Unite est une unité d'organisation (OU) vue par l'assistant.
+// Unite is an organizational unit (OU) as seen by the assistant.
 type Unite struct {
-	// DN est le DN complet de l'OU.
+	// DN is the full DN of the OU.
 	DN string
-	// Nom est le nom de l'OU (attribut `ou`, repli sur le RDN).
+	// Nom is the name of the OU (`ou` attribute, fallback on the RDN).
 	Nom string
-	// ParentDN est le DN de l'OU parente.
+	// ParentDN is the DN of the parent OU.
 	ParentDN string
 }
 
-// Inventaire est l'instantané de l'annuaire sur lequel travaillent les
-// analyses.
+// Inventaire is the snapshot of the directory the analyses
+// work on.
 type Inventaire struct {
-	// BaseDN est la racine du domaine interrogé.
+	// BaseDN is the root of the queried domain.
 	BaseDN string
-	// Comptes liste les comptes utilisateurs.
+	// Comptes lists the user accounts.
 	Comptes []Compte
-	// Groupes liste les groupes.
+	// Groupes lists the groups.
 	Groupes []Groupe
-	// Unites liste les unités d'organisation.
+	// Unites lists the organizational units.
 	Unites []Unite
-	// Occupees liste les DN (minuscules) qui contiennent un objet quelconque,
-	// y compris ceux que l'inventaire ne détaille pas (postes, imprimantes…).
+	// Occupees lists the DNs (lowercase) that hold any object,
+	// including those the inventory does not detail (computers, printers…).
 	Occupees map[string]bool
 }
 
-// dansUneOU indique si l'objet est rangé dans une OU. Les comptes et groupes
-// système (krbtgt, Administrators…) vivent dans des conteneurs CN=Users et
-// CN=Builtin : il ne faut jamais proposer de les déplacer ou de les supprimer.
+// dansUneOU tells whether the object sits in an OU. System accounts and
+// groups (krbtgt, Administrators…) live in the CN=Users and CN=Builtin
+// containers: moving or deleting them must never be suggested.
 func dansUneOU(parent string) bool {
 	return strings.HasPrefix(strings.ToUpper(parent), "OU=")
 }
 
-// Anomalie décrit un problème détecté dans l'annuaire.
+// Anomalie describes a problem detected in the directory.
 type Anomalie struct {
-	// Type est l'une des constantes `Anomalie…`.
+	// Type is one of the `Anomalie…` constants.
 	Type string `json:"type"`
-	// Gravite est l'une des constantes `Gravite…`.
+	// Gravite is one of the `Gravite…` constants.
 	Gravite string `json:"gravite"`
-	// Message est un texte lisible décrivant le problème.
+	// Message is a readable text describing the problem.
 	Message string `json:"message"`
-	// Objets liste les DN concernés.
+	// Objets lists the DNs concerned.
 	Objets []string `json:"objets"`
 }
 
-// OptionsAnomalies sélectionne les vérifications à exécuter.
+// OptionsAnomalies selects the checks to run.
 type OptionsAnomalies struct {
-	// Doublons vérifie les identifiants attribués plusieurs fois.
+	// Doublons checks the identifiers assigned several times.
 	Doublons bool
-	// ComptesOrphelins vérifie les comptes dont l'OU parente a disparu.
+	// ComptesOrphelins checks the accounts whose parent OU is gone.
 	ComptesOrphelins bool
-	// OUsVides vérifie les OU sans utilisateur, groupe ni sous-OU.
+	// OUsVides checks the OUs without a user, a group or a sub-OU.
 	OUsVides bool
-	// GroupesSansMembres vérifie les groupes sans membre.
+	// GroupesSansMembres checks the groups without members.
 	GroupesSansMembres bool
 }
 
-// OptionsAnomaliesToutes active les quatre vérifications.
+// OptionsAnomaliesToutes enables the four checks.
 func OptionsAnomaliesToutes() OptionsAnomalies {
 	return OptionsAnomalies{
 		Doublons:           true,
@@ -146,9 +146,9 @@ func OptionsAnomaliesToutes() OptionsAnomalies {
 	}
 }
 
-// DetecterAnomalies analyse l'inventaire et retourne les anomalies trouvées.
-// Le résultat est trié (type, gravité, premier objet) pour rester stable d'un
-// appel à l'autre — les tests et la sortie JSON s'appuient dessus.
+// DetecterAnomalies analyzes the inventory and returns the anomalies found.
+// The result is sorted (type, severity, first object) to stay stable from one
+// call to the next: the tests and the JSON output rely on it.
 func DetecterAnomalies(inventaire Inventaire, options OptionsAnomalies) []Anomalie {
 	var anomalies []Anomalie
 
@@ -169,9 +169,9 @@ func DetecterAnomalies(inventaire Inventaire, options OptionsAnomalies) []Anomal
 	return anomalies
 }
 
-// detecterIdentifiantsDoubles cherche les sAMAccountName attribués plusieurs
-// fois (comparaison insensible à la casse, comme Active Directory qui refuse
-// un doublon exact mais pas une simple différence de casse selon les versions).
+// detecterIdentifiantsDoubles looks for the sAMAccountNames assigned several
+// times (case-insensitive comparison, like Active Directory, which refuses an
+// exact duplicate but not a mere case difference depending on the version).
 func detecterIdentifiantsDoubles(inventaire Inventaire) []Anomalie {
 	parIdentifiant := map[string][]string{}
 	for _, compte := range inventaire.Comptes {
@@ -199,13 +199,13 @@ func detecterIdentifiantsDoubles(inventaire Inventaire) []Anomalie {
 	return anomalies
 }
 
-// detecterComptesOrphelins cherche les comptes dont l'OU parente n'existe plus.
+// detecterComptesOrphelins looks for the accounts whose parent OU is gone.
 //
-// Seules les parentes qui ressemblent à une OU (`OU=…`) sont examinées : un
-// compte placé dans un conteneur par défaut (`CN=Users`, `CN=Computers`) est
-// parfaitement valide. La vérification est ignorée si l'inventaire ne contient
-// aucune OU, pour ne pas signaler tout l'annuaire lorsqu'une collecte partielle
-// a échoué.
+// Only the parents that look like an OU (`OU=…`) are examined: an
+// account placed in a default container (`CN=Users`, `CN=Computers`) is
+// perfectly valid. The check is skipped if the inventory holds no
+// OU, so as not to flag the whole directory when a partial collection
+// has failed.
 func detecterComptesOrphelins(inventaire Inventaire) []Anomalie {
 	if len(inventaire.Unites) == 0 {
 		return nil
@@ -240,8 +240,8 @@ func detecterComptesOrphelins(inventaire Inventaire) []Anomalie {
 	}}
 }
 
-// detecterOUsVides cherche les OU qui ne contiennent ni compte, ni groupe, ni
-// sous-OU.
+// detecterOUsVides looks for the OUs that hold no account, no group and no
+// sub-OU.
 func detecterOUsVides(inventaire Inventaire) []Anomalie {
 	occupees := map[string]bool{}
 	for _, compte := range inventaire.Comptes {
@@ -277,7 +277,7 @@ func detecterOUsVides(inventaire Inventaire) []Anomalie {
 	}}
 }
 
-// detecterGroupesSansMembres cherche les groupes sans membre direct.
+// detecterGroupesSansMembres looks for the groups without a direct member.
 func detecterGroupesSansMembres(inventaire Inventaire) []Anomalie {
 	dns := []string{}
 	for _, groupe := range inventaire.Groupes {
@@ -297,17 +297,17 @@ func detecterGroupesSansMembres(inventaire Inventaire) []Anomalie {
 	}}
 }
 
-// Suggestion décrit une action de nettoyage de fin d'année.
+// Suggestion describes an end-of-year cleanup action.
 type Suggestion struct {
-	// Type est la famille de la suggestion.
+	// Type is the family of the suggestion.
 	Type string `json:"type"`
-	// Action est l'action proposée (`archiver`, `supprimer`, `deplacer`, `verifier`).
+	// Action is the suggested action (`archiver`, `supprimer`, `deplacer`, `verifier`).
 	Action string `json:"action"`
-	// Gravite est l'une des constantes `Gravite…`.
+	// Gravite is one of the `Gravite…` constants.
 	Gravite string `json:"gravite"`
-	// Message est un texte lisible.
+	// Message is a readable text.
 	Message string `json:"message"`
-	// Objets liste les DN concernés.
+	// Objets lists the DNs concerned.
 	Objets []string `json:"objets"`
 }
 
@@ -319,19 +319,19 @@ const (
 	SuggestionComptesOrphelins  = "comptes_orphelins"
 )
 
-// OptionsNettoyage sélectionne les familles de suggestions à produire.
+// OptionsNettoyage selects the families of suggestions to produce.
 type OptionsNettoyage struct {
-	// ComptesDesactives propose l'archivage des comptes désactivés.
+	// ComptesDesactives suggests archiving the disabled accounts.
 	ComptesDesactives bool
-	// GroupesVides propose la suppression des groupes sans membre.
+	// GroupesVides suggests deleting the groups without members.
 	GroupesVides bool
-	// OUsVides propose la suppression des OU vides.
+	// OUsVides suggests deleting the empty OUs.
 	OUsVides bool
-	// ComptesOrphelins propose de replacer les comptes orphelins.
+	// ComptesOrphelins suggests moving the orphan accounts back in place.
 	ComptesOrphelins bool
 }
 
-// OptionsNettoyageToutes active les quatre familles de suggestions.
+// OptionsNettoyageToutes enables the four families of suggestions.
 func OptionsNettoyageToutes() OptionsNettoyage {
 	return OptionsNettoyage{
 		ComptesDesactives: true,
@@ -341,11 +341,11 @@ func OptionsNettoyageToutes() OptionsNettoyage {
 	}
 }
 
-// SuggererNettoyage produit les suggestions de nettoyage de fin d'année.
+// SuggererNettoyage produces the end-of-year cleanup suggestions.
 //
-// Une suggestion n'est jamais une suppression automatique : elle est proposée à
-// l'opérateur, qui la valide dans l'interface (même principe que la simulation
-// avant exécution du reste de l'application).
+// A suggestion is never an automatic deletion: it is offered to the
+// operator, who approves it in the interface (same principle as the
+// simulation before execution in the rest of the application).
 func SuggererNettoyage(inventaire Inventaire, options OptionsNettoyage) []Suggestion {
 	suggestions := []Suggestion{}
 
@@ -414,12 +414,12 @@ func SuggererNettoyage(inventaire Inventaire, options OptionsNettoyage) []Sugges
 	return suggestions
 }
 
-// GenererIdentifiantIntelligent génère un identifiant unique selon la charte de
-// l'établissement. Si `format` est vide, le format configuré pour un élève est
-// utilisé ; sinon il remplace ce format (préréglage ou modèle libre).
+// GenererIdentifiantIntelligent generates a unique identifier following the
+// school's naming rules. If `format` is empty, the format configured for a
+// student is used; otherwise it replaces that format (preset or free pattern).
 //
-// Le second retour indique qu'un doublon a été résolu (l'identifiant de base
-// était déjà pris).
+// The second return value tells that a duplicate was resolved (the base
+// identifier was already taken).
 func GenererIdentifiantIntelligent(cfg config.AppConfig, prenom, nom, format string,
 	existants map[string]bool) (string, bool, error) {
 	moteur := cfg.MoteurIdentifiants(models.AccountEleve)
@@ -429,8 +429,8 @@ func GenererIdentifiantIntelligent(cfg config.AppConfig, prenom, nom, format str
 	return moteur.GenererUnique(prenom, nom, existants)
 }
 
-// parentDN retourne le DN parent (le DN privé de son premier RDN), en
-// respectant les virgules échappées (`\,`) d'un RDN.
+// parentDN returns the parent DN (the DN without its first RDN), and
+// respects the escaped commas (`\,`) of an RDN.
 func parentDN(dn string) string {
 	for i := 0; i < len(dn); i++ {
 		if dn[i] != ',' {
@@ -444,8 +444,8 @@ func parentDN(dn string) string {
 	return ""
 }
 
-// ouDuCompte retourne l'OU d'un compte : le champ explicite s'il est renseigné,
-// sinon la parente déduite du DN.
+// ouDuCompte returns the OU of an account: the explicit field if it is set,
+// otherwise the parent derived from the DN.
 func ouDuCompte(compte Compte) string {
 	if compte.OU != "" {
 		return compte.OU
@@ -453,7 +453,7 @@ func ouDuCompte(compte Compte) string {
 	return parentDN(compte.DN)
 }
 
-// ouDuGroupe retourne l'OU d'un groupe.
+// ouDuGroupe returns the OU of a group.
 func ouDuGroupe(groupe Groupe) string {
 	if groupe.OU != "" {
 		return groupe.OU
@@ -461,7 +461,7 @@ func ouDuGroupe(groupe Groupe) string {
 	return parentDN(groupe.DN)
 }
 
-// trierAnomalies ordonne les anomalies pour une sortie stable.
+// trierAnomalies sorts the anomalies for a stable output.
 func trierAnomalies(anomalies []Anomalie) {
 	sort.SliceStable(anomalies, func(i, j int) bool {
 		if anomalies[i].Type != anomalies[j].Type {
@@ -481,7 +481,7 @@ func trierAnomalies(anomalies []Anomalie) {
 	})
 }
 
-// rangGravite retourne un rang numérique (plus grand = plus grave).
+// rangGravite returns a numeric rank (higher = more severe).
 func rangGravite(gravite string) int {
 	switch gravite {
 	case GraviteCritique:

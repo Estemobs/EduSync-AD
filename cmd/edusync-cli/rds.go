@@ -10,7 +10,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/rds"
 )
 
-// cmdRDS gère les commandes RDS / Bureau à distance (M21).
+// cmdRDS handles the RDS / Remote Desktop commands (M21).
 func cmdRDS(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « config », « collection-script », « remoteapp-script », « fslogix-script » ou « plans »")}
@@ -31,8 +31,8 @@ func cmdRDS(args []string, stdout, _ io.Writer) error {
 	}
 }
 
-// optionsRDS regroupe les options de configuration communes à toutes les
-// sous-commandes RDS.
+// optionsRDS groups the configuration options common to all the
+// RDS subcommands.
 type optionsRDS struct {
 	broker     *string
 	domain     *string
@@ -46,8 +46,8 @@ type optionsRDS struct {
 	fsFlipFlop *bool
 }
 
-// enregistrerOptionsRDS déclare les options de configuration sur l'ensemble de
-// drapeaux.
+// enregistrerOptionsRDS declares the configuration options on the flag
+// set.
 func enregistrerOptionsRDS(fs *flag.FlagSet) *optionsRDS {
 	return &optionsRDS{
 		broker:     fs.String("broker", "", "Connection Broker (FQDN)"),
@@ -63,7 +63,7 @@ func enregistrerOptionsRDS(fs *flag.FlagSet) *optionsRDS {
 	}
 }
 
-// appliquer fusionne les options fournies avec la configuration chargée.
+// appliquer merges the options given with the loaded configuration.
 func (o *optionsRDS) appliquer(cfg rds.Config, visites map[string]bool) rds.Config {
 	if visites["broker"] {
 		cfg.Broker = *o.broker
@@ -98,22 +98,22 @@ func (o *optionsRDS) appliquer(cfg rds.Config, visites map[string]bool) rds.Conf
 	return cfg
 }
 
-// visitesOptions retourne l'ensemble des drapeaux réellement passés.
+// visitesOptions returns the set of flags actually passed.
 func visitesOptions(fs *flag.FlagSet) map[string]bool {
 	visites := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { visites[f.Name] = true })
 	return visites
 }
 
-// chargerConfigRDS charge la configuration partagée puis applique les options.
+// chargerConfigRDS loads the shared configuration then applies the options.
 func chargerConfigRDS(fs *flag.FlagSet, opts *optionsRDS) rds.Config {
 	return opts.appliquer(rds.ChargerConfig(""), visitesOptions(fs))
 }
 
-// dirPath renvoie le chemin d'un fichier de configuration dans un dossier.
+// dirPath returns the path of a configuration file in a folder.
 func dirPath(dir string) string { return dir + "/" + rds.FichierConfig }
 
-// ecrireScriptRDS écrit le script sur disque (avec BOM) ou sur la sortie.
+// ecrireScriptRDS writes the script to disk (with a BOM) or to the output.
 func ecrireScriptRDS(dest, script string, stdout io.Writer) error {
 	if dest == "" {
 		fmt.Fprint(stdout, script)
@@ -268,7 +268,7 @@ func cmdRDSPlans(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// aliasOu retourne l'alias fourni, sinon un alias déduit du nom affiché.
+// aliasOu returns the alias given, or else an alias derived from the displayed name.
 func aliasOu(alias, displayName string) string {
 	if strings.TrimSpace(alias) != "" {
 		return strings.TrimSpace(alias)
@@ -276,7 +276,7 @@ func aliasOu(alias, displayName string) string {
 	return rds.CreerAlias(displayName)
 }
 
-// normaliserGroupes applique le préfixe DOMAINE aux groupes sans domaine.
+// normaliserGroupes applies the DOMAINE prefix to the groups without a domain.
 func normaliserGroupes(groupes []string, domaine string) []string {
 	var resultat []string
 	for _, groupe := range groupes {
@@ -291,7 +291,7 @@ func normaliserGroupes(groupes []string, domaine string) []string {
 	return resultat
 }
 
-// contientChaine indique si un slice de chaînes contient une valeur.
+// contientChaine tells whether a slice of strings holds a value.
 func contientChaine(valeurs []string, cible string) bool {
 	for _, v := range valeurs {
 		if v == cible {

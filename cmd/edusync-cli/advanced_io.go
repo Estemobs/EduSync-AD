@@ -14,7 +14,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/ad"
 )
 
-// cmdAdvancedIO gère l'import/export avancés (M22).
+// cmdAdvancedIO handles the advanced import/export (M22).
 func cmdAdvancedIO(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « validate-filter », « source », « import », « export », « merge-html », « gep », « config » ou « run-tool »")}
@@ -41,7 +41,7 @@ func cmdAdvancedIO(args []string, stdout, _ io.Writer) error {
 	}
 }
 
-// enveloppeValiderFiltre porte la réponse JSON de validate-filter.
+// enveloppeValiderFiltre holds the JSON response of validate-filter.
 type enveloppeValiderFiltre struct {
 	Filtre  string   `json:"filter"`
 	Valide  bool     `json:"valid"`
@@ -73,7 +73,7 @@ func cmdAdvIOValidateFilter(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// cmdAdvIOSource construit et valide une source LDAP.
+// cmdAdvIOSource builds and validates an LDAP source.
 func cmdAdvIOSource(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("advanced-io source", flag.ContinueOnError)
 	ou := fs.String("ou", "", "DN de l'OU (mode ou)")
@@ -120,7 +120,7 @@ func cmdAdvIOSource(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// SourceLDAPJSON est la représentation JSON d'une source LDAP.
+// SourceLDAPJSON is the JSON representation of an LDAP source.
 type SourceLDAPJSON struct {
 	Mode      string   `json:"mode"`
 	BaseDN    string   `json:"base_dn"`
@@ -131,7 +131,7 @@ type SourceLDAPJSON struct {
 	Limite    int      `json:"size_limit"`
 }
 
-// versJSON convertit une SourceLDAP pour la sortie JSON.
+// versJSON converts a SourceLDAP for the JSON output.
 func versJSON(s ad.SourceLDAP) SourceLDAPJSON {
 	return SourceLDAPJSON{Mode: s.Mode, BaseDN: s.BaseDN, OUDN: s.OUDN, GroupDN: s.GroupDN, Filtre: s.Filtre, Attributs: s.Attributs, Limite: s.Limite}
 }
@@ -371,7 +371,7 @@ func cmdAdvIORunTool(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// lireEntreesJSON lit un tableau JSON d'objets et le normalise en EntreeLDAP.
+// lireEntreesJSON reads a JSON array of objects and normalizes it to EntreeLDAP.
 func lireEntreesJSON(chemin string) ([]ad.EntreeLDAP, error) {
 	donnees, err := os.ReadFile(chemin)
 	if err != nil {
@@ -392,8 +392,8 @@ func lireEntreesJSON(chemin string) ([]ad.EntreeLDAP, error) {
 	return entrees, nil
 }
 
-// normaliserValeur convertit une valeur JSON en type exploitable (string,
-// []string) : les nombres deviennent des chaînes, les listes de chaînes.
+// normaliserValeur converts a JSON value to a usable type (string,
+// []string): the numbers become strings, the lists become lists of strings.
 func normaliserValeur(v any) any {
 	switch t := v.(type) {
 	case nil:
@@ -418,7 +418,7 @@ func normaliserValeur(v any) any {
 	}
 }
 
-// valeurChaine rend une chaîne d'une valeur normalisée.
+// valeurChaine returns a normalized value as a string.
 func valeurChaine(v any) string {
 	switch t := v.(type) {
 	case nil:

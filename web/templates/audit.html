@@ -5,7 +5,7 @@
     <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{tr .Langue "audit.sous_titre"}}</p>
   </div>
 
-  <!-- Filtres -->
+  <!-- Filters -->
   <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
     <h2 class="text-lg font-semibold">{{tr .Langue "audit.filtres"}}</h2>
 
@@ -63,7 +63,7 @@
     </form>
   </div>
 
-  <!-- Résultat (50 dernières entrées par défaut ; même fragment que le POST) -->
+  <!-- Result (last 50 entries by default; same fragment as the POST) -->
   <div id="audit-resultat" class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
     {{template "audit_results" .}}
   </div>

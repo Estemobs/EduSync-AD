@@ -11,11 +11,11 @@ import (
 	"time"
 )
 
-// TestAuthentificationObligatoire vérifie qu'une clé valide est exigée.
+// TestAuthentificationObligatoire checks that a valid key is required.
 func TestAuthentificationObligatoire(t *testing.T) {
 	b := nouveauBanc(t)
 
-	// Sans clé : 401.
+	// Without a key: 401.
 	sansCle := httptest.NewRecorder()
 	requete := httptest.NewRequest(http.MethodGet, "/api/v1/health", nil)
 	b.serveur.servir(sansCle, requete)
@@ -26,7 +26,7 @@ func TestAuthentificationObligatoire(t *testing.T) {
 		t.Errorf("code = %q", code)
 	}
 
-	// Clé inconnue : 401.
+	// Unknown key: 401.
 	inconnue := httptest.NewRecorder()
 	requete = httptest.NewRequest(http.MethodGet, "/api/v1/health", nil)
 	requete.Header.Set("X-API-Key", "edusync_inexistante")
@@ -35,7 +35,7 @@ func TestAuthentificationObligatoire(t *testing.T) {
 		t.Fatalf("statut clé inconnue = %d", inconnue.Code)
 	}
 
-	// Clé valide par `Authorization: Bearer`.
+	// Valid key through `Authorization: Bearer`.
 	valide := httptest.NewRecorder()
 	requete = httptest.NewRequest(http.MethodGet, "/api/v1/health", nil)
 	requete.Header.Set("Authorization", "Bearer "+b.cle)
@@ -48,7 +48,7 @@ func TestAuthentificationObligatoire(t *testing.T) {
 		t.Errorf("données = %v", bloc)
 	}
 
-	// Le document OpenAPI est public.
+	// The OpenAPI document is public.
 	publique := httptest.NewRecorder()
 	b.serveur.servir(publique, httptest.NewRequest(http.MethodGet, "/openapi.json", nil))
 	if publique.Code != http.StatusOK {
@@ -56,7 +56,7 @@ func TestAuthentificationObligatoire(t *testing.T) {
 	}
 }
 
-// TestPermissionsRefusees vérifie le contrôle de permission par clé.
+// TestPermissionsRefusees checks the permission control per key.
 func TestPermissionsRefusees(t *testing.T) {
 	b := nouveauBanc(t)
 	cle, _, err := b.magasin.Creer("Lecture seule", []string{"users:read"}, 0, time.Now().UTC())
@@ -65,11 +65,11 @@ func TestPermissionsRefusees(t *testing.T) {
 	}
 	b.cle = cle
 
-	// Lecture autorisée.
+	// Reading allowed.
 	if enregistreur := b.appeler(t, http.MethodGet, "/api/v1/users", ""); enregistreur.Code != http.StatusOK {
 		t.Fatalf("statut GET = %d (%s)", enregistreur.Code, enregistreur.Body.String())
 	}
-	// Écriture refusée : 403 avec la permission attendue.
+	// Writing refused: 403 with the expected permission.
 	enregistreur := b.appeler(t, http.MethodPost, "/api/v1/users",
 		`{"sam":"x.y","mail":"x@y.fr"}`)
 	if enregistreur.Code != http.StatusForbidden {
@@ -82,28 +82,28 @@ func TestPermissionsRefusees(t *testing.T) {
 	}
 }
 
-// TestRoutageInconnu vérifie les réponses 404 et 405.
+// TestRoutageInconnu checks the 404 and 405 responses.
 func TestRoutageInconnu(t *testing.T) {
 	b := nouveauBanc(t)
 
 	if enregistreur := b.appeler(t, http.MethodGet, "/api/v1/inconnu", ""); enregistreur.Code != http.StatusNotFound {
 		t.Errorf("statut 404 = %d", enregistreur.Code)
 	}
-	// `/api/v1/users` existe en GET et POST : DELETE doit répondre 405.
+	// `/api/v1/users` exists for GET and POST: DELETE must answer 405.
 	if enregistreur := b.appeler(t, http.MethodDelete, "/api/v1/users", ""); enregistreur.Code != http.StatusMethodNotAllowed {
 		t.Errorf("statut 405 = %d (%s)", enregistreur.Code, enregistreur.Body.String())
 	}
-	// La barre oblique finale est ignorée.
+	// The trailing slash is ignored.
 	if enregistreur := b.appeler(t, http.MethodGet, "/api/v1/users/", ""); enregistreur.Code != http.StatusOK {
 		t.Errorf("statut avec « / » final = %d", enregistreur.Code)
 	}
-	// Les routes sont aussi exposées sans préfixe (`api_routes.py`).
+	// The routes are also exposed without a prefix (`api_routes.py`).
 	if enregistreur := b.appeler(t, http.MethodGet, "/users", ""); enregistreur.Code != http.StatusOK {
 		t.Errorf("statut sans préfixe = %d", enregistreur.Code)
 	}
 }
 
-// TestEnTetesSecuriteEtCORS vérifie les en-têtes de sécurité et le CORS.
+// TestEnTetesSecuriteEtCORS checks the security headers and CORS.
 func TestEnTetesSecuriteEtCORS(t *testing.T) {
 	b := nouveauBanc(t)
 
@@ -115,7 +115,7 @@ func TestEnTetesSecuriteEtCORS(t *testing.T) {
 		t.Errorf("en-têtes = %v", enregistreur.Header())
 	}
 
-	// Origine autorisée (`*` par défaut).
+	// Allowed origin (`*` by default).
 	avecOrigine := httptest.NewRecorder()
 	requete := httptest.NewRequest(http.MethodGet, "/api/v1/health", nil)
 	requete.Header.Set("X-API-Key", b.cle)
@@ -125,7 +125,7 @@ func TestEnTetesSecuriteEtCORS(t *testing.T) {
 		t.Errorf("Access-Control-Allow-Origin = %q", obtenu)
 	}
 
-	// Origine refusée.
+	// Refused origin.
 	b.serveur.Config.CORSOrigines = []string{"https://autre.local"}
 	refusee := httptest.NewRecorder()
 	requete = httptest.NewRequest(http.MethodGet, "/api/v1/health", nil)
@@ -136,7 +136,7 @@ func TestEnTetesSecuriteEtCORS(t *testing.T) {
 		t.Errorf("origine refusée = %q", obtenu)
 	}
 
-	// Préflight.
+	// Preflight.
 	preflight := httptest.NewRecorder()
 	requete = httptest.NewRequest(http.MethodOptions, "/api/v1/users", nil)
 	requete.Header.Set("Origin", "https://autre.local")
@@ -147,7 +147,7 @@ func TestEnTetesSecuriteEtCORS(t *testing.T) {
 	}
 }
 
-// TestLimitationDebit vérifie le plafond par minute et par clé.
+// TestLimitationDebit checks the limit per minute and per key.
 func TestLimitationDebit(t *testing.T) {
 	b := nouveauBanc(t)
 	b.serveur.Config.LimiteRPM = 2
@@ -171,14 +171,14 @@ func TestLimitationDebit(t *testing.T) {
 	if code := codeErreur(t, refuse); code != "rate_limited" {
 		t.Errorf("code = %q", code)
 	}
-	// Une limite nulle désactive le plafond.
+	// A limit of zero disables the cap.
 	b.serveur.Config.LimiteRPM = 0
 	if enregistreur := b.appeler(t, http.MethodGet, "/api/v1/health", ""); enregistreur.Code != http.StatusOK {
 		t.Errorf("sans limite = %d", enregistreur.Code)
 	}
 }
 
-// TestCorpsTropVolumineux vérifie le refus au-delà de `CorpsMax`.
+// TestCorpsTropVolumineux checks the refusal above `CorpsMax`.
 func TestCorpsTropVolumineux(t *testing.T) {
 	b := nouveauBanc(t)
 	enorme := `{"sam":"` + strings.Repeat("x", CorpsMax) + `"}`
@@ -191,7 +191,7 @@ func TestCorpsTropVolumineux(t *testing.T) {
 	}
 }
 
-// TestCorpsIllisible vérifie qu'un corps non JSON produit une erreur 422.
+// TestCorpsIllisible checks that a non-JSON body gives a 422 error.
 func TestCorpsIllisible(t *testing.T) {
 	b := nouveauBanc(t)
 	enregistreur := b.appeler(t, http.MethodPost, "/api/v1/users", "pas du json")
@@ -203,7 +203,7 @@ func TestCorpsIllisible(t *testing.T) {
 	}
 }
 
-// TestSansAnnuaire vérifie le message explicite quand l'annuaire est absent.
+// TestSansAnnuaire checks the explicit message when the directory is missing.
 func TestSansAnnuaire(t *testing.T) {
 	b := nouveauBanc(t)
 	deps := b.deps
@@ -224,7 +224,7 @@ func TestSansAnnuaire(t *testing.T) {
 	}
 }
 
-// TestCycleDeVieServeur démarre le serveur sur un port réel et l'arrête.
+// TestCycleDeVieServeur starts the server on a real port and stops it.
 func TestCycleDeVieServeur(t *testing.T) {
 	b := nouveauBanc(t)
 	b.serveur.Config.Port = portLibre(t)
@@ -242,7 +242,7 @@ func TestCycleDeVieServeur(t *testing.T) {
 	if !b.serveur.EnEcoute() || b.serveur.Config.Port == 0 {
 		t.Fatalf("état = %v, port = %d", b.serveur.EnEcoute(), b.serveur.Config.Port)
 	}
-	// Un second démarrage est sans effet (idempotent).
+	// A second start has no effect (idempotent).
 	if err := b.serveur.Demarrer(); err != nil {
 		t.Fatalf("second démarrage: %v", err)
 	}
@@ -263,7 +263,7 @@ func TestCycleDeVieServeur(t *testing.T) {
 		t.Fatalf("réponse = %d %s", reponse.StatusCode, corps)
 	}
 
-	// Sans clé, le serveur refuse.
+	// Without a key, the server refuses.
 	reponse, err = http.Get(b.serveur.URL() + PrefixeAPI + "/health")
 	if err != nil {
 		t.Fatalf("appel sans clé: %v", err)
@@ -284,7 +284,7 @@ func TestCycleDeVieServeur(t *testing.T) {
 	}
 }
 
-// TestDemarrageConfigurationInvalide vérifie le refus de démarrer.
+// TestDemarrageConfigurationInvalide checks the refusal to start.
 func TestDemarrageConfigurationInvalide(t *testing.T) {
 	b := nouveauBanc(t)
 	b.serveur.Config.Port = 0
@@ -294,7 +294,7 @@ func TestDemarrageConfigurationInvalide(t *testing.T) {
 	}
 }
 
-// TestClientTest vérifie que le client en mémoire partage la même chaîne.
+// TestClientTest checks that the in-memory client shares the same chain.
 func TestClientTest(t *testing.T) {
 	b := nouveauBanc(t)
 	client := b.serveur.ClientTest(b.cle)
@@ -314,7 +314,7 @@ func TestClientTest(t *testing.T) {
 		t.Errorf("charge = %v", charge)
 	}
 
-	// Sans clé : refus.
+	// Without a key: refused.
 	anonyme := b.serveur.ClientTest("")
 	reponse, err = anonyme.Get("http://api.test" + PrefixeAPI + "/health")
 	if err != nil {
@@ -326,7 +326,7 @@ func TestClientTest(t *testing.T) {
 	}
 }
 
-// TestSansMagasinCles vérifie le refus quand aucune clé ne peut être validée.
+// TestSansMagasinCles checks the refusal when no key can be validated.
 func TestSansMagasinCles(t *testing.T) {
 	b := nouveauBanc(t)
 	b.serveur.Magasin = nil
@@ -336,7 +336,7 @@ func TestSansMagasinCles(t *testing.T) {
 	}
 }
 
-// TestRecuperationPanique vérifie qu'un panique devient un 500 JSON.
+// TestRecuperationPanique checks that a panic becomes a JSON 500.
 func TestRecuperationPanique(t *testing.T) {
 	routeur := NouveauRouteur()
 	routeur.AjouterPublique(http.MethodGet, "/boum", func(*Requete) (int, any) {
@@ -351,12 +351,12 @@ func TestRecuperationPanique(t *testing.T) {
 	if code := codeErreur(t, enregistreur); code != "internal_error" {
 		t.Errorf("code = %q", code)
 	}
-	// La réponse reste du JSON valide.
+	// The response is still valid JSON.
 	charge(t, enregistreur)
 }
 
-// portLibre réserve puis libère un port TCP local : le serveur de test écoute
-// ainsi sur un port réel sans risquer de collision avec une autre exécution.
+// portLibre reserves then releases a local TCP port: the test server thus
+// listens on a real port without risking a clash with another run.
 func portLibre(t *testing.T) int {
 	t.Helper()
 	ecouteur, err := net.Listen("tcp", "127.0.0.1:0")
@@ -370,7 +370,7 @@ func portLibre(t *testing.T) int {
 	return port
 }
 
-// codeErreur extrait le code d'erreur d'une réponse.
+// codeErreur extracts the error code of a response.
 func codeErreur(t *testing.T, enregistreur *httptest.ResponseRecorder) string {
 	t.Helper()
 	bloc, ok := charge(t, enregistreur)["error"].(map[string]any)
@@ -381,7 +381,7 @@ func codeErreur(t *testing.T, enregistreur *httptest.ResponseRecorder) string {
 	return code
 }
 
-// httptestGet exécute une requête GET sans clé d'API.
+// httptestGet runs a GET request without an API key.
 func httptestGet(t *testing.T, b *banc, chemin string) *httptest.ResponseRecorder {
 	t.Helper()
 	enregistreur := httptest.NewRecorder()

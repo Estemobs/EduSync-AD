@@ -5,10 +5,10 @@ import (
 	"testing"
 )
 
-// TestLogonHoursFromBytesEtRetour vérifie la conversion bidirectionnelle
-// entre 21 octets LDAP et la grille 7×24.
+// TestLogonHoursFromBytesEtRetour checks the two-way conversion
+// between 21 LDAP bytes and the 7×24 grid.
 func TestLogonHoursFromBytesEtRetour(t *testing.T) {
-	// Tous les bits à 1 (toujours autorisé).
+	// All bits at 1 (always allowed).
 	tousUn := make([]byte, 21)
 	for i := range tousUn {
 		tousUn[i] = 0xFF
@@ -28,7 +28,7 @@ func TestLogonHoursFromBytesEtRetour(t *testing.T) {
 		}
 	}
 
-	// Tous les bits à 0 (jamais autorisé).
+	// All bits at 0 (never allowed).
 	tousZeros := make([]byte, 21)
 	h = logonHoursFromBytes(tousZeros)
 	for j := 0; j < 7; j++ {
@@ -46,7 +46,7 @@ func TestLogonHoursFromBytesEtRetour(t *testing.T) {
 	}
 }
 
-// TestLogonHoursBitUnique vérifie qu'un seul bit est correctement placé.
+// TestLogonHoursBitUnique checks that a single bit is placed correctly.
 func TestLogonHoursBitUnique(t *testing.T) {
 	// Bit 0 = dimanche 00h-01h (premier octet, bit de poids faible).
 	h := LogonHours{}
@@ -77,7 +77,7 @@ func TestLogonHoursBitUnique(t *testing.T) {
 	}
 }
 
-// TestLogonHoursHeuresCours vérifie le préréglage "Heures cours".
+// TestLogonHoursHeuresCours checks the "class hours" preset.
 func TestLogonHoursHeuresCours(t *testing.T) {
 	h := HeuresCours()
 	// Lundi-vendredi (jours 1-5), 8h-17h (heures 8-16).
@@ -103,7 +103,7 @@ func TestLogonHoursHeuresCours(t *testing.T) {
 	}
 }
 
-// TestLogonHoursHeuresAdmin vérifie le préréglage "Heures admin" (toujours).
+// TestLogonHoursHeuresAdmin checks the "admin hours" preset (always).
 func TestLogonHoursHeuresAdmin(t *testing.T) {
 	h := HeuresAdmin()
 	for j := 0; j < 7; j++ {
@@ -115,7 +115,7 @@ func TestLogonHoursHeuresAdmin(t *testing.T) {
 	}
 }
 
-// TestLogonHoursParamsValidate vérifie la validation des paramètres.
+// TestLogonHoursParamsValidate checks the validation of the parameters.
 func TestLogonHoursParamsValidate(t *testing.T) {
 	// DN manquant.
 	p := &LogonHoursParams{}
@@ -123,20 +123,20 @@ func TestLogonHoursParamsValidate(t *testing.T) {
 		t.Errorf("Validate sans DN: err=%v, attendu ErrUserDNManquant", err)
 	}
 
-	// Heures nil (pas de modification) = valide.
+	// Nil hours (no change) = valid.
 	p = &LogonHoursParams{UserDN: "CN=Test,OU=Users,DC=X"}
 	if err := p.Validate(); err != nil {
 		t.Errorf("Validate heures nil: err=%v, attendu nil", err)
 	}
 
-	// Heures définies = valide.
+	// Hours set = valid.
 	p = &LogonHoursParams{UserDN: "CN=Test,OU=Users,DC=X", Heures: &LogonHours{}}
 	if err := p.Validate(); err != nil {
 		t.Errorf("Validate heures définies: err=%v, attendu nil", err)
 	}
 }
 
-// TestResoudreIndexBit vérifie le calcul de l'index de bit.
+// TestResoudreIndexBit checks the computation of the bit index.
 func TestResoudreIndexBit(t *testing.T) {
 	cas := []struct {
 		jour, heure int
@@ -154,21 +154,21 @@ func TestResoudreIndexBit(t *testing.T) {
 	}
 }
 
-// TestLogonHoursBulkParamsValidate vérifie la validation en masse.
+// TestLogonHoursBulkParamsValidate checks the bulk validation.
 func TestLogonHoursBulkParamsValidate(t *testing.T) {
-	// Aucun DN ni OU.
+	// Neither DN nor OU.
 	p := &LogonHoursBulkParams{}
 	if err := p.Validate(); err == nil {
 		t.Error("Validate sans DN ni OU devrait échouer")
 	}
 
-	// Avec OU seulement.
+	// With an OU only.
 	p = &LogonHoursBulkParams{OU: "OU=Users,DC=X"}
 	if err := p.Validate(); err != nil {
 		t.Errorf("Validate avec OU: err=%v, attendu nil", err)
 	}
 
-	// Avec UserDNs seulement.
+	// With UserDNs only.
 	p = &LogonHoursBulkParams{UserDNs: []string{"CN=Test,OU=Users,DC=X"}}
 	if err := p.Validate(); err != nil {
 		t.Errorf("Validate avec UserDNs: err=%v, attendu nil", err)

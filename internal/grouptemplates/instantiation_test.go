@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// fauxAnnuaire conserve en mémoire les OU et groupes créés.
+// fauxAnnuaire keeps the OUs and groups created in memory.
 type fauxAnnuaire struct {
 	ous             []string
 	groupes         []GroupeExistant
@@ -374,7 +374,7 @@ func TestInstancierEchecsAvantEcriture(t *testing.T) {
 		t.Fatal("aucune écriture AD ne doit précéder la validation du script")
 	}
 
-	// OU parente absente.
+	// Missing parent OU.
 	opts := optionsTest(t.TempDir())
 	opts.OUParente = chaine("")
 	_, err = Instancier(context.Background(), annuaire,
@@ -401,7 +401,7 @@ func TestResultatToDictSerialisable(t *testing.T) {
 	}
 }
 
-// lireSansBOM lit un fichier en retirant l'éventuel BOM UTF-8.
+// lireSansBOM reads a file and removes the UTF-8 BOM if there is one.
 func lireSansBOM(t *testing.T, chemin string) string {
 	t.Helper()
 	contenu, err := os.ReadFile(chemin)

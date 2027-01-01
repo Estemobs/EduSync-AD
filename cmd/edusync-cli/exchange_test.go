@@ -10,7 +10,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/exchange"
 )
 
-// comptesJSON écrit un fichier de comptes de test et retourne son chemin.
+// comptesJSON writes a test accounts file and returns its path.
 func comptesJSON(t *testing.T, dir string) string {
 	t.Helper()
 	chemin := filepath.Join(dir, "users.json")

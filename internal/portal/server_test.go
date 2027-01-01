@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// demander envoie une requête au serveur du portail et retourne la réponse.
+// demander sends a request to the portal server and returns the response.
 func demander(t *testing.T, b *bouchonTest, methode, chemin string, corps url.Values) *http.Response {
 	t.Helper()
 	serveur := NouveauServeur(b.service, "127.0.0.1", 0)
@@ -27,7 +27,7 @@ func demander(t *testing.T, b *bouchonTest, methode, chemin string, corps url.Va
 	return recorder.Result()
 }
 
-// lireCorps lit le corps d'une réponse et la referme.
+// lireCorps reads the body of a response and closes it.
 func lireCorps(t *testing.T, reponse *http.Response) string {
 	t.Helper()
 	defer reponse.Body.Close()
@@ -38,7 +38,7 @@ func lireCorps(t *testing.T, reponse *http.Response) string {
 	return string(brut)
 }
 
-// TestServeurAccueil vérifie la page d'accueil et les en-têtes de sécurité.
+// TestServeurAccueil checks the home page and the security headers.
 func TestServeurAccueil(t *testing.T) {
 	b := nouveauBouchonTest(t)
 	reponse := demander(t, b, http.MethodGet, "/", nil)
@@ -65,8 +65,8 @@ func TestServeurAccueil(t *testing.T) {
 	}
 }
 
-// TestServeurCodeParcours couvre l'affichage et le traitement du formulaire de
-// demande de code.
+// TestServeurCodeParcours covers the display and the processing of the form
+// that requests a code.
 func TestServeurCodeParcours(t *testing.T) {
 	b := nouveauBouchonTest(t)
 
@@ -89,12 +89,12 @@ func TestServeurCodeParcours(t *testing.T) {
 		!strings.Contains(corps, "Saisir le code reçu") {
 		t.Fatalf("statut = %d, corps = %s", reponse.StatusCode, corps)
 	}
-	ticket := b.dernierCode(t) // le code a bien été envoyé
+	ticket := b.dernierCode(t) // the code was actually sent
 	if !strings.Contains(corps, "Saisir le code reçu") || ticket == "" {
 		t.Fatalf("corps = %s", corps)
 	}
 
-	// Une portée inconnue retombe sur la réinitialisation.
+	// An unknown scope falls back to the reset.
 	reponse = demander(t, b, http.MethodGet, "/code?portee=n-importe-quoi", nil)
 	corps = lireCorps(t, reponse)
 	if !strings.Contains(corps, "Réinitialiser mon mot de passe") {
@@ -102,14 +102,14 @@ func TestServeurCodeParcours(t *testing.T) {
 	}
 }
 
-// TestServeurVerificationReinitialisation couvre la vérification d'un code et
-// la réinitialisation du mot de passe depuis le portail web.
+// TestServeurVerificationReinitialisation covers the verification of a code and
+// the password reset from the web portal.
 func TestServeurVerificationReinitialisation(t *testing.T) {
 	b := nouveauBouchonTest(t)
 	_, ticket := b.service.DemanderCode("l.martin", ScopeReinitialisation)
 	code := b.dernierCode(t)
 
-	// Affichage du formulaire.
+	// Display of the form.
 	reponse := demander(t, b, http.MethodGet,
 		"/verifier?ticket="+ticket+"&portee="+ScopeReinitialisation, nil)
 	corps := lireCorps(t, reponse)
@@ -122,14 +122,14 @@ func TestServeurVerificationReinitialisation(t *testing.T) {
 		t.Fatalf("indice de politique absent : %s", corps)
 	}
 
-	// Sans ticket : erreur explicite.
+	// Without a ticket: explicit error.
 	reponse = demander(t, b, http.MethodGet, "/verifier", nil)
 	if reponse.StatusCode != http.StatusBadRequest {
 		t.Fatalf("statut sans ticket = %d", reponse.StatusCode)
 	}
 	lireCorps(t, reponse)
 
-	// Confirmations différentes.
+	// Different confirmations.
 	reponse = demander(t, b, http.MethodPost, "/verifier", url.Values{
 		"ticket": {ticket}, "portee": {ScopeReinitialisation}, "code": {code},
 		"mot_de_passe": {"Voyage2026!"}, "confirmation": {"Autre2026!"},
@@ -141,7 +141,7 @@ func TestServeurVerificationReinitialisation(t *testing.T) {
 		t.Fatalf("corps = %s", corps)
 	}
 
-	// Mot de passe trop faible.
+	// Password too weak.
 	reponse = demander(t, b, http.MethodPost, "/verifier", url.Values{
 		"ticket": {ticket}, "portee": {ScopeReinitialisation}, "code": {code},
 		"mot_de_passe": {"court"}, "confirmation": {"court"},
@@ -150,7 +150,7 @@ func TestServeurVerificationReinitialisation(t *testing.T) {
 		t.Fatalf("corps = %s", corps)
 	}
 
-	// Succès.
+	// Success.
 	reponse = demander(t, b, http.MethodPost, "/verifier", url.Values{
 		"ticket": {ticket}, "portee": {ScopeReinitialisation}, "code": {code},
 		"mot_de_passe": {"Voyage2026!"}, "confirmation": {"Voyage2026!"},
@@ -166,7 +166,7 @@ func TestServeurVerificationReinitialisation(t *testing.T) {
 	}
 }
 
-// TestServeurVerificationConsultation vérifie l'affichage des identifiants.
+// TestServeurVerificationConsultation checks the display of the identifiers.
 func TestServeurVerificationConsultation(t *testing.T) {
 	b := nouveauBouchonTest(t)
 	_, ticket := b.service.DemanderCode("l.martin", ScopeConsultation)
@@ -186,7 +186,7 @@ func TestServeurVerificationConsultation(t *testing.T) {
 		}
 	}
 
-	// Mauvais code : 400 et message d'erreur.
+	// Wrong code: 400 and an error message.
 	reponse = demander(t, b, http.MethodPost, "/verifier", url.Values{
 		"ticket": {ticket}, "portee": {ScopeConsultation}, "code": {"000000"},
 	})
@@ -196,7 +196,7 @@ func TestServeurVerificationConsultation(t *testing.T) {
 	lireCorps(t, reponse)
 }
 
-// TestServeurDemande couvre le formulaire de pré-inscription.
+// TestServeurDemande covers the pre-registration form.
 func TestServeurDemande(t *testing.T) {
 	b := nouveauBouchonTest(t)
 
@@ -207,7 +207,7 @@ func TestServeurDemande(t *testing.T) {
 		t.Fatalf("statut = %d, corps = %s", reponse.StatusCode, corps)
 	}
 
-	// Saisie invalide : formulaire renvoyé avec l'erreur.
+	// Invalid input: form sent back with the error.
 	reponse = demander(t, b, http.MethodPost, "/demande", url.Values{
 		"profil": {ProfilEleve}, "prenom": {""}, "nom": {"Martin"},
 	})
@@ -236,7 +236,7 @@ func TestServeurDemande(t *testing.T) {
 	}
 }
 
-// TestServeurEtat vérifie la publication JSON de l'état du service.
+// TestServeurEtat checks the JSON publication of the state of the service.
 func TestServeurEtat(t *testing.T) {
 	b := nouveauBouchonTest(t)
 	if _, err := b.store.CreerDemande(ProfilEleve, "Léa", "Martin", "", "", "",
@@ -264,8 +264,8 @@ func TestServeurEtat(t *testing.T) {
 	}
 }
 
-// TestServeurLimites vérifie le refus des corps trop volumineux et des formats
-// non pris en charge, ainsi que la page 404.
+// TestServeurLimites checks the rejection of oversized bodies and of unsupported
+// formats, as well as the 404 page.
 func TestServeurLimites(t *testing.T) {
 	b := nouveauBouchonTest(t)
 
@@ -293,8 +293,8 @@ func TestServeurLimites(t *testing.T) {
 	}
 }
 
-// TestServeurEchappementHTML vérifie qu'aucune valeur (titre du portail,
-// identifiant de l'annuaire) n'est écrite brute dans la page.
+// TestServeurEchappementHTML checks that no value (portal title,
+// directory identifier) is written raw in the page.
 func TestServeurEchappementHTML(t *testing.T) {
 	b := nouveauBouchonTest(t)
 	b.service.Config.Titre = `Edu<script>alert(1)</script>`
@@ -325,7 +325,7 @@ func TestServeurEchappementHTML(t *testing.T) {
 	}
 }
 
-// TestServeurCycleDeVie vérifie le démarrage (port éphémère) et l'arrêt.
+// TestServeurCycleDeVie checks the start (ephemeral port) and the stop.
 func TestServeurCycleDeVie(t *testing.T) {
 	b := nouveauBouchonTest(t)
 	serveur := NouveauServeur(b.service, "127.0.0.1", 0)
@@ -345,7 +345,7 @@ func TestServeurCycleDeVie(t *testing.T) {
 		t.Fatalf("adresse = %q", adresse)
 	}
 
-	// Le serveur répond réellement.
+	// The server really answers.
 	reponse, err := http.Get(adresse + "/etat")
 	if err != nil {
 		t.Fatalf("appel HTTP: %v", err)
@@ -355,7 +355,7 @@ func TestServeurCycleDeVie(t *testing.T) {
 	}
 	_ = reponse.Body.Close()
 
-	// Un second appel est idempotent.
+	// A second call is idempotent.
 	if seconde, err := serveur.Demarrer(); err != nil || seconde != adresse {
 		t.Fatalf("second démarrage = %q (%v)", seconde, err)
 	}

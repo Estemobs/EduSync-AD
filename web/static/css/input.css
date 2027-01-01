@@ -1,21 +1,21 @@
 /*
- * EduSync AD — feuille de style source (Tailwind CSS v4).
+ * EduSync AD: source style sheet (Tailwind CSS v4).
  *
- * Compilation (une seule fois, le résultat est versionné) :
+ * Compilation (only once, the result is versioned):
  *     task web:css
- * soit :
+ * that is:
  *     npx @tailwindcss/cli -i web/static/css/input.css -o web/static/css/tailwind.css --minify
  *
- * `source(none)` désactive la détection automatique : on ne scanne que les
- * templates et le JS du projet, jamais .venv/ ni les sources Python.
+ * `source(none)` disables the automatic detection: only the templates and
+ * the JS of the project are scanned, never .venv/ or the Python sources.
  */
 @import "tailwindcss" source(none);
 
 @source "../../templates/**/*.html";
 @source "../js/*.js";
 
-/* Thème sombre piloté par la classe « sombre » posée sur <html>
-   (voyant la préférence de l'utilisateur, pas celle du système). */
+/* Dark theme driven by the "sombre" class set on <html>
+   (reflects the preference of the user, not the one of the system). */
 @custom-variant dark (&:where(.sombre, .sombre *));
 
 @theme {

@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// TestConfigDefaut vérifie les réglages par défaut (identiques à PortalConfig).
+// TestConfigDefaut checks the default settings (identical to PortalConfig).
 func TestConfigDefaut(t *testing.T) {
 	cfg := ConfigDefaut()
 	if cfg.Hote != "127.0.0.1" || cfg.Port != 8787 || cfg.CodeMinutes != 10 ||
@@ -23,7 +23,7 @@ func TestConfigDefaut(t *testing.T) {
 	}
 }
 
-// TestConfigValider vérifie que chaque incohérence est signalée.
+// TestConfigValider checks that each inconsistency is reported.
 func TestConfigValider(t *testing.T) {
 	cas := []struct {
 		modifier func(*Config)
@@ -54,7 +54,7 @@ func TestConfigValider(t *testing.T) {
 		}
 	}
 
-	// Un DN ressemblant à une OU passe.
+	// A DN that looks like an OU passes.
 	cfg := ConfigDefaut()
 	cfg.OUAccueil = "OU=Eleves,DC=college,DC=fr"
 	if erreurs := cfg.Valider(); len(erreurs) != 0 {
@@ -62,7 +62,7 @@ func TestConfigValider(t *testing.T) {
 	}
 }
 
-// TestConfigBaseURL vérifie la réécriture des adresses d'écoute génériques.
+// TestConfigBaseURL checks the rewriting of the generic listening addresses.
 func TestConfigBaseURL(t *testing.T) {
 	cfg := ConfigDefaut()
 	if got := cfg.BaseURL(); got != "http://127.0.0.1:8787" {
@@ -79,9 +79,9 @@ func TestConfigBaseURL(t *testing.T) {
 	}
 }
 
-// TestConfigJSONClesPython vérifie que les clés écrites sont exactement celles
-// du dataclass Python (dans le même ordre), condition d'un aller-retour sans
-// perte entre les deux implémentations.
+// TestConfigJSONClesPython checks that the keys written are exactly those
+// of the Python dataclass (in the same order), a condition for a lossless
+// round trip between the two implementations.
 func TestConfigJSONClesPython(t *testing.T) {
 	brut, err := json.MarshalIndent(ConfigDefaut(), "", "  ")
 	if err != nil {
@@ -104,8 +104,8 @@ func TestConfigJSONClesPython(t *testing.T) {
 	}
 }
 
-// TestChargerConfigTolerant vérifie qu'un fichier absent, tronqué ou enrichi
-// de clés inconnues ne bloque jamais.
+// TestChargerConfigTolerant checks that a file that is missing, truncated or
+// extended with unknown keys is never blocking.
 func TestChargerConfigTolerant(t *testing.T) {
 	dossier := t.TempDir()
 
@@ -131,8 +131,8 @@ func TestChargerConfigTolerant(t *testing.T) {
 	}
 }
 
-// TestSauvegarderConfigAllerRetour vérifie l'écriture puis la relecture, et le
-// refus des réglages invalides.
+// TestSauvegarderConfigAllerRetour checks the write then the read back, and the
+// rejection of invalid settings.
 func TestSauvegarderConfigAllerRetour(t *testing.T) {
 	chemin := filepath.Join(t.TempDir(), "sous", "portail.json")
 	cfg := ConfigDefaut()
@@ -151,7 +151,7 @@ func TestSauvegarderConfigAllerRetour(t *testing.T) {
 		t.Errorf("relecture = %+v, attendu %+v", relu, cfg)
 	}
 
-	// Aucun caractère accentué n'est échappé (ensure_ascii=False côté Python).
+	// No accented character is escaped (ensure_ascii=False on the Python side).
 	brut, err := os.ReadFile(chemin)
 	if err != nil {
 		t.Fatal(err)
@@ -167,15 +167,15 @@ func TestSauvegarderConfigAllerRetour(t *testing.T) {
 	}
 }
 
-// TestHorodatageISOFormatPython vérifie le format « isoformat(timespec=
-// seconds) » sur un instant UTC, condition de la comparaison lexicographique
-// des dates en base.
+// TestHorodatageISOFormatPython checks the "isoformat(timespec=
+// seconds)" format on a UTC instant, a condition for the lexicographic comparison
+// of the dates in the database.
 func TestHorodatageISOFormatPython(t *testing.T) {
 	moment := time.Date(2026, 10, 17, 12, 34, 56, 0, time.UTC)
 	if got := horodatageISO(moment); got != "2026-10-17T12:34:56+00:00" {
 		t.Fatalf("horodatage = %q", got)
 	}
-	// Un instant exprimé dans un autre fuseau est ramené en UTC.
+	// An instant expressed in another time zone is converted to UTC.
 	paris, err := time.LoadLocation("Europe/Paris")
 	if err != nil {
 		t.Skipf("fuseau indisponible : %v", err)
@@ -188,14 +188,14 @@ func TestHorodatageISOFormatPython(t *testing.T) {
 	if err != nil || !relu.Equal(moment) {
 		t.Fatalf("relecture = %v, %v", relu, err)
 	}
-	// Les dates écrites par Python peuvent aussi porter « Z ».
+	// The dates written by Python may also carry "Z".
 	if _, err := analyserISO("2026-10-17T12:34:56Z"); err != nil {
 		t.Fatalf("relecture « Z » : %v", err)
 	}
 }
 
-// TestUtilisateurNomAffichage et TestDemandeNomComplet couvrent les petits
-// accesseurs utilisés par l'affichage et la validation des mots de passe.
+// TestUtilisateurNomAffichage and TestDemandeNomComplet cover the small
+// accessors used by the display and the validation of the passwords.
 func TestUtilisateurNomAffichage(t *testing.T) {
 	if got := (Utilisateur{SAM: "l.martin"}).NomAffichage(); got != "l.martin" {
 		t.Errorf("NomAffichage = %q", got)

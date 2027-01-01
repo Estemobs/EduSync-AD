@@ -20,11 +20,11 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/webhooks"
 )
 
-// cmdAPI gère l'API REST et les webhooks (M28) : réglages, clés d'accès,
-// document OpenAPI, abonnements et journal des livraisons.
+// cmdAPI handles the REST API and the webhooks (M28): settings, access keys,
+// OpenAPI document, subscriptions and delivery log.
 //
-// Toutes les sous-commandes sont hors ligne, sauf « serve » (mise en écoute)
-// et « webhooks test » (envoi réel vers l'URL déclarée).
+// All the subcommands are offline, except "serve" (starts listening)
+// and "webhooks test" (real sending to the declared URL).
 func cmdAPI(args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New(
@@ -48,9 +48,9 @@ func cmdAPI(args []string, stdout, stderr io.Writer) error {
 	}
 }
 
-// ─── Réglages ──────────────────────────────────────────────────────────────
+// ─── Settings ──────────────────────────────────────────────────────────────
 
-// cmdAPIConfig affiche et/ou enregistre les réglages de l'API.
+// cmdAPIConfig displays and/or saves the settings of the API.
 func cmdAPIConfig(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("api config", flag.ContinueOnError)
 	fichier := fs.String("file", "", "chemin de api.json (défaut : partagé)")
@@ -133,9 +133,9 @@ func cmdAPIConfig(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// ─── Clés d'accès ──────────────────────────────────────────────────────────
+// ─── Access keys ───────────────────────────────────────────────────────────
 
-// cmdAPICles gère les clés d'API (liste, création, révocation, suppression).
+// cmdAPICles handles the API keys (list, creation, revocation, deletion).
 func cmdAPICles(args []string, stdout io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New(
@@ -243,7 +243,7 @@ func cmdAPICles(args []string, stdout io.Writer) error {
 	}
 }
 
-// statutCle rend l'état d'une clé (« active », « expirée », « révoquée »).
+// statutCle returns the state of a key ("active", "expirée", "révoquée").
 func statutCle(cle api.CleAPIInfo, moment time.Time) string {
 	switch {
 	case !cle.Active:
@@ -255,10 +255,10 @@ func statutCle(cle api.CleAPIInfo, moment time.Time) string {
 	}
 }
 
-// sortieBooleen affiche le résultat d'une opération booléenne.
+// sortieBooleen displays the result of a boolean operation.
 //
-// Une opération sans effet (identifiant inconnu) reste une erreur : le code de
-// sortie doit permettre à un script de la détecter, même en sortie JSON.
+// An operation without effect (unknown identifier) stays an error: the exit
+// code must let a script detect it, even with JSON output.
 func sortieBooleen(stdout io.Writer, jsonOut bool, champ string, valeur bool,
 	identifiant string) error {
 	if jsonOut {
@@ -276,7 +276,7 @@ func sortieBooleen(stdout io.Writer, jsonOut bool, champ string, valeur bool,
 	return &codeSortie{code: 1, err: fmt.Errorf("identifiant inconnu : %s", identifiant)}
 }
 
-// separerListe découpe une liste « a,b,c » en nettoyant les espaces.
+// separerListe splits an "a,b,c" list and trims the spaces.
 func separerListe(liste string) []string {
 	resultat := []string{}
 	for _, morceau := range strings.Split(liste, ",") {
@@ -287,16 +287,16 @@ func separerListe(liste string) []string {
 	return resultat
 }
 
-// ─── Routes et document ────────────────────────────────────────────────────
+// ─── Routes and document ───────────────────────────────────────────────────
 
-// routeurAPI construit le routeur complet (utilisé par routes et spec).
+// routeurAPI builds the complete router (used by routes and spec).
 func routeurAPI() *api.Routeur {
 	routeur := api.NouveauRouteur()
 	api.EnregistrerRoutes(routeur, api.Dependances{})
 	return routeur
 }
 
-// cmdAPIRoutes liste les routes de l'API.
+// cmdAPIRoutes lists the routes of the API.
 func cmdAPIRoutes(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("api routes", flag.ContinueOnError)
 	jsonOut := fs.Bool("json", false, "sortie JSON")
@@ -336,7 +336,7 @@ func cmdAPIRoutes(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// cmdAPISpec écrit le document OpenAPI.
+// cmdAPISpec writes the OpenAPI document.
 func cmdAPISpec(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("api spec", flag.ContinueOnError)
 	sortie := fs.String("out", "", "fichier de sortie (défaut : api-spec.json)")
@@ -373,7 +373,7 @@ func cmdAPISpec(args []string, stdout io.Writer) error {
 
 // ─── Webhooks ──────────────────────────────────────────────────────────────
 
-// cmdAPIWebhooks gère les abonnements et le journal des livraisons.
+// cmdAPIWebhooks handles the subscriptions and the delivery log.
 func cmdAPIWebhooks(args []string, stdout io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New(
@@ -528,7 +528,7 @@ func cmdAPIWebhooks(args []string, stdout io.Writer) error {
 	}
 }
 
-// statutLivraison rend l'issue d'une livraison en texte lisible.
+// statutLivraison returns the outcome of a delivery as readable text.
 func statutLivraison(livraison webhooks.Livraison) string {
 	switch {
 	case livraison.Statut == nil:
@@ -540,9 +540,9 @@ func statutLivraison(livraison webhooks.Livraison) string {
 	}
 }
 
-// ─── Mise en écoute ────────────────────────────────────────────────────────
+// ─── Listening ─────────────────────────────────────────────────────────────
 
-// cmdAPIServe démarre le serveur de l'API et attend l'interruption.
+// cmdAPIServe starts the API server and waits for the interruption.
 func cmdAPIServe(args []string, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("api serve", flag.ContinueOnError)
 	fichier := fs.String("file", "", "chemin de api.json (défaut : partagé)")
@@ -598,14 +598,14 @@ func cmdAPIServe(args []string, stdout, stderr io.Writer) error {
 	return serveur.Arreter()
 }
 
-// dependancesAPI assemble les dépendances du serveur : journal d'actions,
-// webhooks et portail.
+// dependancesAPI assembles the dependencies of the server: action log,
+// webhooks and portal.
 //
-// L'annuaire n'est volontairement pas ouvert ici : la connexion AD est une
-// action interactive (M9/M25). Les routes AD répondent donc « annuaire
-// indisponible » tant que le serveur n'est pas embarqué dans l'application
-// desktop qui, elle, dispose d'une session ; les routes de portail, webhooks,
-// journal et métadonnées restent pleinement utilisables.
+// The directory is deliberately not opened here: the AD connection is an
+// interactive action (M9/M25). The AD routes therefore answer "annuaire
+// indisponible" as long as the server is not embedded in the desktop
+// application which does have a session; the portal, webhooks,
+// log and metadata routes stay fully usable.
 func dependancesAPI() (api.Dependances, func(), error) {
 	deps := api.Dependances{Version: version}
 	echec := func() {}
@@ -635,8 +635,8 @@ func dependancesAPI() (api.Dependances, func(), error) {
 	deps.Dispatcher = dispatcher
 	deps.Config = appConfig
 
-	// Le portail n'est branché que si sa base existe déjà : le serveur ne crée
-	// aucun fichier au démarrage.
+	// The portal is only plugged in if its database already exists: the server
+	// creates no file at startup.
 	var storePortail *portal.Store
 	if chemin, err := portal.CheminBaseDefaut(); err == nil {
 		if _, statErr := os.Stat(chemin); statErr == nil {

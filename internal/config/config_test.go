@@ -11,8 +11,8 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/models"
 )
 
-// TestDefaultAppConfigMatchPython verifie que les valeurs par defaut sont
-// exactement celles du dataclass Python AppConfig().
+// TestDefaultAppConfigMatchPython checks that the default values are
+// exactly those of the Python dataclass AppConfig().
 func TestDefaultAppConfigMatchPython(t *testing.T) {
 	cfg := DefaultAppConfig()
 
@@ -55,8 +55,8 @@ func TestDefaultAppConfigMatchPython(t *testing.T) {
 	}
 }
 
-// TestLoadFixturePython garantit qu'un config.json ecrit par la version
-// Python se charge tel quel en Go (criteres de migration sans perte).
+// TestLoadFixturePython guarantees that a config.json written by the Python
+// version loads as is in Go (lossless migration criteria).
 func TestLoadFixturePython(t *testing.T) {
 	cfg, err := Load(filepath.Join("testdata", "config_python.json"))
 	if err != nil {
@@ -99,20 +99,20 @@ func TestLoadFixturePython(t *testing.T) {
 	if cfg.LDAPSCheminCertificatCA != "/etc/ssl/certs/adcs-root.pem" {
 		t.Errorf("ldaps_chemin_certificat_ca = %q", cfg.LDAPSCheminCertificatCA)
 	}
-	// « pattern_fixe » vaut null côté Python : Go doit le lire comme vide.
+	// "pattern_fixe" is null on the Python side: Go must read it as empty.
 	if cfg.PolitiqueMDPEleve.PatternFixe != "" {
 		t.Errorf("pattern_fixe = %q, attendu vide (null Python)", cfg.PolitiqueMDPEleve.PatternFixe)
 	}
 }
 
-// TestSaveLoadRoundTrip verifie que la configuration ecrite par Go est
-// relisible (par Go, puis par Python : meme structure de clés).
+// TestSaveLoadRoundTrip checks that the configuration written by Go can be
+// read back (by Go, then by Python: same key structure).
 func TestSaveLoadRoundTrip(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
 
 	want := DefaultAppConfig()
 	want.IdentifiantFormatEleve = "prenom.nom.annee"
-	want.DomaineMail = "école-example.fr" // accents UTF-8 non échappés
+	want.DomaineMail = "école-example.fr" // unescaped UTF-8 accents
 	want.RegleDoublons = models.DoublonAnneeSuffixe
 	want.PolitiqueMDPEleve.PatternFixe = "Edu$ync2026"
 	want.Theme = "sombre"
@@ -188,7 +188,7 @@ func TestSaveEcritureAtomique(t *testing.T) {
 	if err := Save(DefaultAppConfig(), path); err != nil {
 		t.Fatal(err)
 	}
-	// Aucun fichier temporaire ne doit survivre à une sauvegarde réussie.
+	// No temporary file must survive a successful save.
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -200,11 +200,11 @@ func TestSaveEcritureAtomique(t *testing.T) {
 	}
 }
 
-// TestDossiersPlatformdirs controle que les chemins systemes reproduisent
-// ceux de « platformdirs » utilises par la version Python.
+// TestDossiersPlatformdirs checks that the system paths reproduce
+// those of "platformdirs" used by the Python version.
 func TestDossiersPlatformdirs(t *testing.T) {
-	// Redirige XDG vers un dossier temporaire : le test ne doit jamais
-	// toucher au profil de l'utilisateur qui lance les tests.
+	// Redirects XDG to a temporary folder: the test must never touch
+	// the profile of the user who runs the tests.
 	racine := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(racine, "config"))
 	t.Setenv("XDG_DATA_HOME", filepath.Join(racine, "data"))
@@ -232,8 +232,8 @@ func TestDossiersPlatformdirs(t *testing.T) {
 	}
 }
 
-// TestLoadIgnoreLeMauvaisTypeDeChamp : une valeur de type inattendu ne doit
-// pas corrompre la configuration entière.
+// TestLoadIgnoreLeMauvaisTypeDeChamp: a value of an unexpected type must
+// not corrupt the whole configuration.
 func TestLoadIgnoreLeMauvaisTypeDeChamp(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
 	if err := os.WriteFile(path, []byte(`{"delai_suppression_jours":"trente"}`), 0o600); err != nil {
@@ -248,8 +248,8 @@ func TestLoadIgnoreLeMauvaisTypeDeChamp(t *testing.T) {
 	}
 }
 
-// TestJSONProduitParGoEstCompatiblePython : on vérifie que toutes les clés
-// attendues par le dataclass Python sont présentes.
+// TestJSONProduitParGoEstCompatiblePython: checks that all the keys
+// expected by the Python dataclass are present.
 func TestJSONProduitParGoEstCompatiblePython(t *testing.T) {
 	raw, err := marshal(DefaultAppConfig())
 	if err != nil {

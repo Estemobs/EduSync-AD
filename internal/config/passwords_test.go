@@ -8,8 +8,8 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/models"
 )
 
-// TestCleanToken vérifie le nettoyage des prénoms/noms, aligné sur
-// `clean_token` de la version Python (accents, apostrophes, espaces, casse).
+// TestCleanToken checks the cleaning of first/last names, aligned with
+// `clean_token` of the Python version (accents, apostrophes, spaces, case).
 func TestCleanToken(t *testing.T) {
 	cas := map[string]string{
 		"Léa":         "lea",
@@ -31,8 +31,8 @@ func TestCleanToken(t *testing.T) {
 	}
 }
 
-// TestRendreMotifMotDePasse vérifie la substitution des variables dans un
-// motif fixe (casse et caractères littéraux conservés).
+// TestRendreMotifMotDePasse checks the substitution of the variables in a
+// fixed pattern (case and literal characters kept).
 func TestRendreMotifMotDePasse(t *testing.T) {
 	cas := []struct {
 		motif, prenom, nom string
@@ -54,8 +54,8 @@ func TestRendreMotifMotDePasse(t *testing.T) {
 	}
 }
 
-// TestGenererMotDePasseMotifFixe vérifie que le motif fixe court-circuite la
-// génération aléatoire.
+// TestGenererMotDePasseMotifFixe checks that the fixed pattern bypasses the
+// random generation.
 func TestGenererMotDePasseMotifFixe(t *testing.T) {
 	cfg := DefaultAppConfig()
 	policy := models.PasswordPolicy{Longueur: 8, PatternFixe: "Ecole{N}!"}
@@ -68,8 +68,8 @@ func TestGenererMotDePasseMotifFixe(t *testing.T) {
 	}
 }
 
-// TestGenererMotDePasseAleatoire vérifie que la génération aléatoire respecte
-// la longueur de la politique.
+// TestGenererMotDePasseAleatoire checks that the random generation respects
+// the length of the policy.
 func TestGenererMotDePasseAleatoire(t *testing.T) {
 	cfg := DefaultAppConfig()
 	policy := models.PasswordPolicy{Longueur: 12, Majuscules: true, Chiffres: true}
@@ -82,8 +82,8 @@ func TestGenererMotDePasseAleatoire(t *testing.T) {
 	}
 }
 
-// TestValiderMotDePasse vérifie les exigences signalées, dans l'ordre exact de
-// la version Python.
+// TestValiderMotDePasse checks the requirements reported, in the exact order
+// of the Python version.
 func TestValiderMotDePasse(t *testing.T) {
 	policy := models.PasswordPolicy{Longueur: 8, Majuscules: true, Chiffres: true}
 
@@ -106,14 +106,14 @@ func TestValiderMotDePasse(t *testing.T) {
 		t.Errorf("mot de passe valide rejeté : %v", got)
 	}
 
-	// Caractère spécial exigé
+	// Special character required
 	speciaux := models.PasswordPolicy{Longueur: 8, CaracteresSpeciaux: true}
 	got = ValiderMotDePasse(speciaux, "abcdefgh")
 	if len(got) != 1 || got[0] != "Le mot de passe doit contenir au moins un caractère spécial." {
 		t.Errorf("erreurs = %v", got)
 	}
 
-	// Interdits (comparaison sans casse)
+	// Forbidden values (comparison ignoring case)
 	got = ValiderMotDePasse(models.PasswordPolicy{Longueur: 8}, "Léa.Martin", "léa.martin")
 	if len(got) != 1 || got[0] != "Le mot de passe ne doit pas être identique à votre identifiant." {
 		t.Errorf("interdit = %v", got)
@@ -136,8 +136,8 @@ func TestValiderMotDePasse(t *testing.T) {
 		t.Errorf("dépassement de longueur non signalé : %v", got)
 	}
 
-	// Le prédicat « caractère spécial » ne doit pas compter les lettres
-	// accentuées comme spéciales.
+	// The "special character" predicate must not count accented letters
+	// as special.
 	if !contientRune("é", unicode.IsLetter) {
 		t.Error("é doit être une lettre")
 	}

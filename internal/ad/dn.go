@@ -2,15 +2,15 @@ package ad
 
 import "strings"
 
-// EchapperRDN échappe une valeur destinée à composer un RDN (nom relatif de
-// DN), en reproduisant exactement `ldap3.utils.dn.escape_rdn` utilisé par la
-// version Python : les caractères « , + " \ ; < > = » et l'octet nul sont
-// précédés d'un antislash, « # » ne l'est qu'en tête, l'espace qu'en tête ou
-// en fin de valeur.
+// EchapperRDN escapes a value meant to build an RDN (relative name of a
+// DN), exactly as the `ldap3.utils.dn.escape_rdn` used by the Python
+// version: the characters , + " \ ; < > = and the null byte are
+// preceded by a backslash, "#" only at the start, a space only at the start or
+// at the end of the value.
 //
-// Cette fonction est volontairement distincte de `ldap.EscapeDN` (go-ldap) :
-// celle-ci suit la RFC 4514 et n'échappe pas « = », ce qui produirait un DN
-// différent de celui écrit par Python pour un nom contenant ce caractère.
+// This function is different from `ldap.EscapeDN` (go-ldap) on purpose:
+// that one follows RFC 4514 and does not escape "=", which would give a DN
+// different from the one written by Python for a name with this character.
 func EchapperRDN(valeur string) string {
 	if valeur == "" {
 		return valeur

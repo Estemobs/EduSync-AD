@@ -1,13 +1,13 @@
-// Commande edusync-ad — application desktop EduSync AD (Wails v3).
+// Command edusync-ad is the EduSync AD desktop application (Wails v3).
 //
-// L'interface est intégralement servie par internal/ui (HTML + HTMX) et
-// embarquée dans le binaire : aucun fichier externe, aucune dépendance
-// JavaScript à installer (ROADMAP_GO_MIGRATION.md §3).
+// The interface is entirely served by internal/ui (HTML + HTMX) and
+// embedded in the binary: no external file, no JavaScript dependency
+// to install (ROADMAP_GO_MIGRATION.md §3).
 //
-// Les appels Go ⇄ JS (services Wails) sont volontairement absents du starter
-// kit : le rendu serveur couvre le périmètre Phase 0. Ils seront ajoutés
-// avec « wails3 generate bindings » dès que les modules de la Phase 1 en
-// auront besoin.
+// The Go ⇄ JS calls (Wails services) are deliberately missing from the starter
+// kit: server rendering covers the scope of Phase 0. They will be added
+// with "wails3 generate bindings" as soon as the modules of Phase 1
+// need them.
 package main
 
 import (
@@ -21,7 +21,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/ui"
 )
 
-// version est renseignée au build :
+// version is set at build time:
 //
 //	go build -ldflags "-X main.version=0.1.0" ./cmd/edusync-ad
 var version = "dev"

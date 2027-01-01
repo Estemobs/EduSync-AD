@@ -11,7 +11,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/crypto"
 )
 
-// echantillon retourne un profil complet de test.
+// echantillon returns a complete test profile.
 func echantillon() ProfilDomaine {
 	return ProfilDomaine{
 		ID:                "aaaa1111",
@@ -86,7 +86,7 @@ func TestValidateExigeMotDePasseSiMemorise(t *testing.T) {
 	}
 }
 
-// ─── Persistance chiffrée ────────────────────────────────────────────────
+// ─── Encrypted persistence ───────────────────────────────────────────────
 
 func TestSitesRoundTrip(t *testing.T) {
 	dir := t.TempDir()
@@ -240,7 +240,7 @@ func TestTrouverProfilEtProfilPourDomaine(t *testing.T) {
 
 // ─── Migration connection.local.json (M9 → M25) ──────────────────────────
 
-// ecrireConnexionHeritee écrit connection.local.json (champs chiffrés un par un).
+// ecrireConnexionHeritee writes connection.local.json (fields encrypted one by one).
 func ecrireConnexionHeritee(t *testing.T, chemin, clePath, domaine, controleur, utilisateur string, motDePasse *string) {
 	t.Helper()
 	cle, err := crypto.LoadOrCreateKey(clePath)
@@ -347,7 +347,7 @@ func TestAssurerSitesVideSansSource(t *testing.T) {
 	}
 }
 
-// contientSousChaine indique si une des chaînes contient « cible ».
+// contientSousChaine tells whether one of the strings holds cible.
 func contientSousChaine(valeurs []string, cible string) bool {
 	for _, v := range valeurs {
 		if strings.Contains(v, cible) {
@@ -357,7 +357,7 @@ func contientSousChaine(valeurs []string, cible string) bool {
 	return false
 }
 
-// contientOctets indique si « aiguille » apparaît dans « botte ».
+// contientOctets tells whether aiguille appears in botte.
 func contientOctets(botte, aiguille []byte) bool {
 	return bytes.Contains(botte, aiguille)
 }

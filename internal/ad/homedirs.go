@@ -1,11 +1,11 @@
-// Package ad fournit la gestion des dossiers personnels (Home Directory)
-// selon M17 de la roadmap.
+// Package ad handles the home directories (M17 of the
+// roadmap).
 //
-// Chaque operation suit le pattern : Validate() → Simulate() → Execute() → Audit()
-// (ROADMAP_GO_MIGRATION.md §3). Le mode simulation est le chemin par défaut.
+// Every operation follows the pattern: Validate() → Simulate() → Execute() → Audit()
+// (ROADMAP_GO_MIGRATION.md §3). The simulation mode is the default path.
 //
-// Le dossier personnel est stocke dans les attributs LDAP homeDirectory
-// (chemin UNC) et homeDrive (lettre de lecteur).
+// The home directory is stored in the LDAP attributes homeDirectory
+// (UNC path) and homeDrive (drive letter).
 package ad
 
 import (
@@ -17,7 +17,7 @@ import (
 	"github.com/go-ldap/ldap/v3"
 )
 
-// HomeDirType definit le type de dossier personnel.
+// HomeDirType is the type of home directory.
 type HomeDirType string
 
 const (
@@ -27,7 +27,7 @@ const (
 	HomeDirTypePersonnalise HomeDirType = "personnalise"
 )
 
-// Valide verifie que le type de dossier personnel est connu.
+// Valide checks that the type of home directory is known.
 func (t HomeDirType) Valide() bool {
 	switch t {
 	case HomeDirTypeStandard, HomeDirTypePersonnalise:
@@ -36,26 +36,26 @@ func (t HomeDirType) Valide() bool {
 	return false
 }
 
-// Sentinelles d'erreur pour les dossiers personnels.
-// ErrUserDNManquant est definie dans profiles.go (meme paquet).
+// Sentinel errors for the home directories.
+// ErrUserDNManquant is defined in profiles.go (same package).
 var (
-	// ErrHomeDirTypeInvalide est retournee quand le type de dossier est inconnu.
+	// ErrHomeDirTypeInvalide is returned when the directory type is unknown.
 	ErrHomeDirTypeInvalide = errors.New("ad: type de dossier personnel invalide")
-	// ErrCheminHomeDirManquant est retournee quand le chemin est obligatoire mais absent.
+	// ErrCheminHomeDirManquant is returned when the path is required but missing.
 	ErrCheminHomeDirManquant = errors.New("ad: chemin de dossier personnel obligatoire")
-	// ErrLettreLecteurInvalide est retournee quand la lettre de lecteur est invalide.
+	// ErrLettreLecteurInvalide is returned when the drive letter is invalid.
 	ErrLettreLecteurInvalide = errors.New("ad: lettre de lecteur invalide")
 )
 
-// HomeDirParams decrit les parametres de definition d'un dossier personnel.
+// HomeDirParams describes the parameters that set a home directory.
 type HomeDirParams struct {
-	UserDN        string      // DN de l'utilisateur cible
+	UserDN        string      // DN of the target user
 	Type          HomeDirType // type de dossier (standard, personnalise)
 	Chemin        string      // chemin UNC (ex: \\srv\homes\%USERNAME%)
 	LettreLecteur string      // lettre de lecteur (ex: H)
 }
 
-// Validate verifie la cohérence des parametres.
+// Validate checks that the parameters are consistent.
 func (p *HomeDirParams) Validate() error {
 	if p.UserDN == "" {
 		return ErrUserDNManquant
@@ -72,19 +72,19 @@ func (p *HomeDirParams) Validate() error {
 	return nil
 }
 
-// HomeDirResult decrit le resultat d'une operation de dossier personnel.
+// HomeDirResult describes the result of a home directory operation.
 type HomeDirResult struct {
-	UserDN         string      // DN de l'utilisateur
-	SAMAccountName string      // identifiant de l'utilisateur
+	UserDN         string      // DN of the user
+	SAMAccountName string      // identifier of the user
 	Type           HomeDirType // type applique
 	Chemin         string      // chemin resolu
 	LettreLecteur  string      // lettre de lecteur
 	Statut         string      // "succes" | "echec" | "skip"
-	Detaille       string      // detail / message d'erreur
+	Detaille       string      // detail / error message
 }
 
-// resoudreVariablesHomeDir remplace les variables %USERNAME%, %SAM%, %FULLNAME%
-// par leurs valeurs.
+// resoudreVariablesHomeDir replaces the variables %USERNAME%, %SAM%, %FULLNAME%
+// with their values.
 func resoudreVariablesHomeDir(chemin string, u *User) string {
 	chemin = strings.ReplaceAll(chemin, "%USERNAME%", u.SAMAccountName)
 	chemin = strings.ReplaceAll(chemin, "%SAM%", u.SAMAccountName)
@@ -92,8 +92,8 @@ func resoudreVariablesHomeDir(chemin string, u *User) string {
 	return chemin
 }
 
-// HomeDirSimulate simule l'application d'un dossier personnel (verifie
-// l'existence, resout les variables, ne modifie pas l'AD).
+// HomeDirSimulate simulates the change of a home directory (checks that the
+// user exists, resolves the variables, does not change the AD).
 func (p *Pool) HomeDirSimulate(ctx context.Context, params HomeDirParams) (*HomeDirResult, error) {
 	if err := params.Validate(); err != nil {
 		return nil, err
@@ -122,8 +122,8 @@ func (p *Pool) HomeDirSimulate(ctx context.Context, params HomeDirParams) (*Home
 	}, nil
 }
 
-// HomeDirExecute applique vraiment le dossier personnel (ecrit homeDirectory
-// et homeDrive sur l'utilisateur).
+// HomeDirExecute really applies the home directory (writes homeDirectory
+// and homeDrive on the user).
 func (p *Pool) HomeDirExecute(ctx context.Context, params HomeDirParams) (*HomeDirResult, error) {
 	if err := params.Validate(); err != nil {
 		return nil, err
@@ -157,7 +157,7 @@ func (p *Pool) HomeDirExecute(ctx context.Context, params HomeDirParams) (*HomeD
 		}, nil
 	}
 
-	// Lettre de lecteur (homeDrive) si fournie.
+	// Drive letter (homeDrive) if given.
 	if params.LettreLecteur != "" {
 		modReq = ldap.NewModifyRequest(params.UserDN, nil)
 		modReq.Replace("homeDrive", []string{params.LettreLecteur + ":"})
@@ -180,16 +180,16 @@ func (p *Pool) HomeDirExecute(ctx context.Context, params HomeDirParams) (*HomeD
 	return sim, nil
 }
 
-// HomeDirBulkParams decrit une operation de dossiers personnels en masse.
+// HomeDirBulkParams describes a bulk home directory operation.
 type HomeDirBulkParams struct {
-	UserDNs       []string    // DN des utilisateurs (vide = tous de l'OU)
-	OU            string      // OU pour selectionner tous les utilisateurs
+	UserDNs       []string    // DNs of the users (empty = everyone in the OU)
+	OU            string      // OU used to select all its users
 	Type          HomeDirType // type de dossier
 	Chemin        string      // chemin UNC
 	LettreLecteur string      // lettre de lecteur
 }
 
-// Validate verifie les parametres en masse.
+// Validate checks the bulk parameters.
 func (p *HomeDirBulkParams) Validate() error {
 	if len(p.UserDNs) == 0 && p.OU == "" {
 		return errors.New("ad: au moins un user DN ou une OU est obligatoire")
@@ -203,7 +203,7 @@ func (p *HomeDirBulkParams) Validate() error {
 	return nil
 }
 
-// HomeDirBulkExecute applique le dossier personnel a plusieurs utilisateurs.
+// HomeDirBulkExecute applies the home directory to several users.
 func (p *Pool) HomeDirBulkExecute(ctx context.Context, params HomeDirBulkParams) ([]HomeDirResult, error) {
 	if err := params.Validate(); err != nil {
 		return nil, err
@@ -254,4 +254,4 @@ func (p *Pool) HomeDirBulkExecute(ctx context.Context, params HomeDirBulkParams)
 	return results, nil
 }
 
-var _ = ldap.EscapeFilter // conserve pour cohérence avec les autres fichiers du paquet
+var _ = ldap.EscapeFilter // kept for consistency with the other files of the package

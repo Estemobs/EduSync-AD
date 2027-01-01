@@ -17,10 +17,10 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/webhooks"
 )
 
-// ─── API REST et webhooks (M28) ───────────────────────────────────────────
+// ─── REST API and webhooks (M28) ──────────────────────────────────────────
 
-// CleAPIVue est la vue d'une clé d'API pour le gabarit : les champs optionnels
-// sont rendus sous forme de chaînes (un pointeur afficherait une adresse).
+// CleAPIVue is the view of an API key for the template: the optional fields
+// are rendered as strings (a pointer would display an address).
 type CleAPIVue struct {
 	ID           string
 	Nom          string
@@ -31,7 +31,7 @@ type CleAPIVue struct {
 	DernierUsage string
 }
 
-// WebhookVue est la vue d'un webhook pour le gabarit.
+// WebhookVue is the view of a webhook for the template.
 type WebhookVue struct {
 	ID              string
 	Nom             string
@@ -42,7 +42,7 @@ type WebhookVue struct {
 	RetraitsMax     int
 }
 
-// LivraisonVue est la vue d'une livraison pour le gabarit.
+// LivraisonVue is the view of a delivery for the template.
 type LivraisonVue struct {
 	CommenceLe string
 	WebhookID  string
@@ -51,7 +51,7 @@ type LivraisonVue struct {
 	Statut     string
 }
 
-// vueCles convertit les clés pour l'affichage.
+// vueCles converts the keys for display.
 func vueCles(cles []api.CleAPIInfo, langue string) []CleAPIVue {
 	vues := make([]CleAPIVue, 0, len(cles))
 	for _, cle := range cles {
@@ -71,7 +71,7 @@ func vueCles(cles []api.CleAPIInfo, langue string) []CleAPIVue {
 	return vues
 }
 
-// vueWebhooks convertit les webhooks pour l'affichage.
+// vueWebhooks converts the webhooks for display.
 func vueWebhooks(liste []webhooks.WebhookConfig) []WebhookVue {
 	vues := make([]WebhookVue, 0, len(liste))
 	for _, webhook := range liste {
@@ -84,7 +84,7 @@ func vueWebhooks(liste []webhooks.WebhookConfig) []WebhookVue {
 	return vues
 }
 
-// vueLivraisons convertit les livraisons pour l'affichage.
+// vueLivraisons converts the deliveries for display.
 func vueLivraisons(liste []webhooks.Livraison) []LivraisonVue {
 	vues := make([]LivraisonVue, 0, len(liste))
 	for _, livraison := range liste {
@@ -103,9 +103,9 @@ func vueLivraisons(liste []webhooks.Livraison) []LivraisonVue {
 	return vues
 }
 
-// apiEnCours regroupe le serveur de l'API et les ressources qu'il utilise : le
-// magasin des webhooks et la base du portail doivent rester ouverts tant que
-// le serveur écoute.
+// apiEnCours groups the API server and the resources it uses: the
+// webhook store and the portal database must stay open as long as
+// the server is listening.
 type apiEnCours struct {
 	serveur    *api.Serveur
 	webhooks   *webhooks.Store
@@ -113,7 +113,7 @@ type apiEnCours struct {
 	dispatcher *webhooks.Dispatcher
 }
 
-// cheminConfigAPI retourne le chemin de api.json.
+// cheminConfigAPI returns the path of api.json.
 func (s *Server) cheminConfigAPI() string {
 	if s.opts.ConfigPath != "" {
 		return filepath.Join(s.dossierConfig(), api.NomFichier)
@@ -124,7 +124,7 @@ func (s *Server) cheminConfigAPI() string {
 	return filepath.Join(s.dossierConfig(), api.NomFichier)
 }
 
-// cheminClesAPI retourne le chemin de api_keys.json.
+// cheminClesAPI returns the path of api_keys.json.
 func (s *Server) cheminClesAPI() string {
 	if s.opts.ConfigPath != "" {
 		return filepath.Join(s.dossierConfig(), api.NomFichierCles)
@@ -135,7 +135,7 @@ func (s *Server) cheminClesAPI() string {
 	return filepath.Join(s.dossierConfig(), api.NomFichierCles)
 }
 
-// cheminWebhooks retourne le chemin de webhooks.json.
+// cheminWebhooks returns the path of webhooks.json.
 func (s *Server) cheminWebhooks() string {
 	if s.opts.ConfigPath != "" {
 		return filepath.Join(s.dossierConfig(), webhooks.NomFichier)
@@ -146,7 +146,7 @@ func (s *Server) cheminWebhooks() string {
 	return filepath.Join(s.dossierConfig(), webhooks.NomFichier)
 }
 
-// cheminLivraisons retourne le chemin de webhook_deliveries.db.
+// cheminLivraisons returns the path of webhook_deliveries.db.
 func (s *Server) cheminLivraisons() string {
 	if s.opts.ConfigPath != "" {
 		return filepath.Join(s.dossierConfig(), webhooks.NomFichierLivraisons)
@@ -157,7 +157,7 @@ func (s *Server) cheminLivraisons() string {
 	return filepath.Join(s.dossierConfig(), webhooks.NomFichierLivraisons)
 }
 
-// etatAPI retourne l'état du serveur de l'API (écoute et adresse).
+// etatAPI returns the state of the API server (listening and address).
 func (s *Server) etatAPI() (bool, string) {
 	s.apiMu.Lock()
 	defer s.apiMu.Unlock()
@@ -167,7 +167,7 @@ func (s *Server) etatAPI() (bool, string) {
 	return s.api.serveur.EnEcoute(), s.api.serveur.URL()
 }
 
-// fermerAPI arrête le serveur de l'API et libère ses ressources.
+// fermerAPI stops the API server and releases its resources.
 func (s *Server) fermerAPI() {
 	s.apiMu.Lock()
 	defer s.apiMu.Unlock()
@@ -187,11 +187,11 @@ func (s *Server) fermerAPI() {
 	s.api = nil
 }
 
-// dependancesAPI assemble les dépendances du serveur de l'API.
+// dependancesAPI assembles the dependencies of the API server.
 //
-// L'annuaire n'est branché que si une connexion AD est disponible pour la
-// session : sans elle, les routes AD répondent « annuaire indisponible » et
-// les autres (portail, webhooks, journal, métadonnées) restent utilisables.
+// The directory is only plugged in if an AD connection is available for the
+// session: without it, the AD routes answer "annuaire indisponible" and
+// the others (portal, webhooks, log, metadata) stay usable.
 func (s *Server) dependancesAPI(sess *session, langue string, magasinWebhooks *webhooks.Store,
 	storePortail *portal.Store) (api.Dependances, string) {
 	appConfig, err := config.Load(s.opts.ConfigPath)
@@ -275,7 +275,7 @@ func (s *Server) pageAPI(w http.ResponseWriter, r *http.Request, sess *session) 
 	s.rendre(w, http.StatusOK, "api.html", d)
 }
 
-// routesAffichees retourne les routes de l'API sans doublon de préfixe.
+// routesAffichees returns the routes of the API without duplicate prefixes.
 func routesAffichees() []api.Route {
 	toutes := api.NouveauRouteur()
 	api.EnregistrerRoutes(toutes, api.Dependances{})
@@ -288,8 +288,8 @@ func routesAffichees() []api.Route {
 	return retenues
 }
 
-// apiConfigForm enregistre les réglages ; en cas d'erreur, la page est
-// réaffichée avec les messages et les valeurs saisies.
+// apiConfigForm saves the settings; on error, the page is
+// displayed again with the messages and the values typed.
 func (s *Server) apiConfigForm(w http.ResponseWriter, r *http.Request, sess *session) {
 	langue := s.langue(r)
 	if err := r.ParseForm(); err != nil {
@@ -419,14 +419,14 @@ func (s *Server) apiArreter(w http.ResponseWriter, r *http.Request, _ *session) 
 	s.apiMessage(w, Tr(s.langue(r), "api.arrete"), false)
 }
 
-// apiEtat publie l'état courant du serveur (fragment HTMX).
+// apiEtat publishes the current state of the server (HTMX fragment).
 func (s *Server) apiEtat(w http.ResponseWriter, _ *http.Request, _ *session) {
 	enEcoute, adresse := s.etatAPI()
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	fmt.Fprintf(w, `<span id="api-etat" class="text-sm">%s</span>`, apiEtatTexte(enEcoute, adresse))
 }
 
-// apiEtatTexte rend l'état du serveur en HTML échappé.
+// apiEtatTexte renders the state of the server as escaped HTML.
 func apiEtatTexte(enEcoute bool, adresse string) string {
 	if !enEcoute {
 		return `<span class="text-rose-600 dark:text-rose-400">arrêté</span>`
@@ -436,7 +436,7 @@ func apiEtatTexte(enEcoute bool, adresse string) string {
 		html.EscapeString(documentation) + `">` + html.EscapeString(adresse) + `</a>`
 }
 
-// apiCreerCle crée une clé d'API et l'affiche une seule fois.
+// apiCreerCle creates an API key and displays it only once.
 func (s *Server) apiCreerCle(w http.ResponseWriter, r *http.Request, _ *session) {
 	if err := r.ParseForm(); err != nil {
 		s.apiMessage(w, Tr(s.langue(r), "erreur.formulaire"), true)
@@ -473,7 +473,7 @@ func (s *Server) apiCreerCle(w http.ResponseWriter, r *http.Request, _ *session)
 	s.apiCleFragment(w, langue, cle, info)
 }
 
-// apiRevoquerCle révoque une clé (elle reste listée, marquée inactive).
+// apiRevoquerCle revokes a key (it stays listed, marked as inactive).
 func (s *Server) apiRevoquerCle(w http.ResponseWriter, r *http.Request, _ *session) {
 	if err := r.ParseForm(); err != nil {
 		s.apiMessage(w, Tr(s.langue(r), "erreur.formulaire"), true)
@@ -498,7 +498,7 @@ func (s *Server) apiRevoquerCle(w http.ResponseWriter, r *http.Request, _ *sessi
 	s.apiMessage(w, fmt.Sprintf(Tr(langue, "api.cle_revoquee"), identifiant), false)
 }
 
-// apiSupprimerCle supprime définitivement une clé.
+// apiSupprimerCle deletes a key for good.
 func (s *Server) apiSupprimerCle(w http.ResponseWriter, r *http.Request, _ *session) {
 	if err := r.ParseForm(); err != nil {
 		s.apiMessage(w, Tr(s.langue(r), "erreur.formulaire"), true)
@@ -523,7 +523,7 @@ func (s *Server) apiSupprimerCle(w http.ResponseWriter, r *http.Request, _ *sess
 	s.apiMessage(w, fmt.Sprintf(Tr(langue, "api.cle_supprimee"), identifiant), false)
 }
 
-// apiAjouterWebhook crée un abonnement (secret chiffré au stockage).
+// apiAjouterWebhook creates a subscription (secret encrypted in storage).
 func (s *Server) apiAjouterWebhook(w http.ResponseWriter, r *http.Request, _ *session) {
 	if err := r.ParseForm(); err != nil {
 		s.apiMessage(w, Tr(s.langue(r), "erreur.formulaire"), true)
@@ -567,7 +567,7 @@ func (s *Server) apiAjouterWebhook(w http.ResponseWriter, r *http.Request, _ *se
 	s.apiMessage(w, fmt.Sprintf(Tr(langue, "api.webhook_ajoute"), cree.ID, cree.Nom), false)
 }
 
-// apiSupprimerWebhook supprime un abonnement.
+// apiSupprimerWebhook deletes a subscription.
 func (s *Server) apiSupprimerWebhook(w http.ResponseWriter, r *http.Request, _ *session) {
 	if err := r.ParseForm(); err != nil {
 		s.apiMessage(w, Tr(s.langue(r), "erreur.formulaire"), true)
@@ -594,7 +594,7 @@ func (s *Server) apiSupprimerWebhook(w http.ResponseWriter, r *http.Request, _ *
 	s.apiMessage(w, fmt.Sprintf(Tr(langue, "api.webhook_supprime"), identifiant), false)
 }
 
-// apiTesterWebhook envoie un événement réel à un abonnement.
+// apiTesterWebhook sends a real event to a subscription.
 func (s *Server) apiTesterWebhook(w http.ResponseWriter, r *http.Request, _ *session) {
 	if err := r.ParseForm(); err != nil {
 		s.apiMessage(w, Tr(s.langue(r), "erreur.formulaire"), true)
@@ -634,7 +634,7 @@ func (s *Server) apiTesterWebhook(w http.ResponseWriter, r *http.Request, _ *ses
 		livraisonTexte(livraison)), false)
 }
 
-// livraisonTexte résume l'issue d'une livraison.
+// livraisonTexte sums up the outcome of a delivery.
 func livraisonTexte(livraison *webhooks.Livraison) string {
 	if livraison == nil || livraison.Statut == nil {
 		if livraison != nil && livraison.Erreur != nil {
@@ -648,7 +648,7 @@ func livraisonTexte(livraison *webhooks.Livraison) string {
 	return fmt.Sprintf("échec (HTTP %d)", *livraison.Statut)
 }
 
-// apiCleFragment rend la clé nouvellement créée (affichée une seule fois).
+// apiCleFragment renders the newly created key (displayed only once).
 func (s *Server) apiCleFragment(w http.ResponseWriter, langue, cle string, info api.CleAPIInfo) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	var b strings.Builder
@@ -669,7 +669,7 @@ func (s *Server) apiCleFragment(w http.ResponseWriter, langue, cle string, info 
 	_, _ = w.Write([]byte(b.String()))
 }
 
-// apiMessage rend un message d'erreur ou d'information (fragment HTMX).
+// apiMessage renders an error or information message (HTMX fragment).
 func (s *Server) apiMessage(w http.ResponseWriter, message string, erreur bool) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	classe := "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200"

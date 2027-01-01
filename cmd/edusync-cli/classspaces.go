@@ -9,7 +9,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/classspaces"
 )
 
-// cmdClassSpaces gère les commandes des espaces partagés par classe (M18).
+// cmdClassSpaces handles the commands of the shared class spaces (M18).
 func cmdClassSpaces(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « plan », « creation-script », « sync-script », « notify » ou « config »")}
@@ -30,8 +30,8 @@ func cmdClassSpaces(args []string, stdout, _ io.Writer) error {
 	}
 }
 
-// chargerConfigClassSpaces charge la configuration partagée, avec surcharge
-// éventuelle du partage racine et du modèle de dossier.
+// chargerConfigClassSpaces loads the shared configuration, with an optional
+// override of the root share and of the folder template.
 func chargerConfigClassSpaces(racine, modele string) classspaces.Config {
 	cfg := classspaces.ConfigParDefaut()
 	if dir, err := classspaces.DossierConfig(); err == nil {
@@ -46,7 +46,7 @@ func chargerConfigClassSpaces(racine, modele string) classspaces.Config {
 	return cfg
 }
 
-// cmdClassSpacesPlan simule la construction d'un plan d'espace de classe.
+// cmdClassSpacesPlan simulates building a class space plan.
 func cmdClassSpacesPlan(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("class-spaces plan", flag.ContinueOnError)
 	groupDN := fs.String("group-dn", "", "DN du groupe de classe (obligatoire)")
@@ -97,8 +97,8 @@ func cmdClassSpacesPlan(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// cmdClassSpacesCreationScript génère le script PowerShell de création
-// (dossier + partage SMB + droits NTFS).
+// cmdClassSpacesCreationScript generates the PowerShell creation script
+// (folder + SMB share + NTFS permissions).
 func cmdClassSpacesCreationScript(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("class-spaces creation-script", flag.ContinueOnError)
 	groupDN := fs.String("group-dn", "", "DN du groupe de classe (optionnel)")
@@ -126,8 +126,8 @@ func cmdClassSpacesCreationScript(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// cmdClassSpacesSyncScript génère le script PowerShell de synchronisation
-// membres AD ↔ droits NTFS.
+// cmdClassSpacesSyncScript generates the PowerShell script that synchronizes
+// AD members ↔ NTFS permissions.
 func cmdClassSpacesSyncScript(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("class-spaces sync-script", flag.ContinueOnError)
 	groupDN := fs.String("group-dn", "", "DN du groupe de classe (obligatoire)")
@@ -153,8 +153,8 @@ func cmdClassSpacesSyncScript(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// cmdClassSpacesNotify enregistre un espace comme en attente à la création d'un
-// groupe de classe (hook « création auto »).
+// cmdClassSpacesNotify records a space as pending when a class group
+// is created ("automatic creation" hook).
 func cmdClassSpacesNotify(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("class-spaces notify", flag.ContinueOnError)
 	groupDN := fs.String("group-dn", "", "DN du groupe de classe (obligatoire)")
@@ -190,7 +190,7 @@ func cmdClassSpacesNotify(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// cmdClassSpacesConfig affiche la configuration des espaces de classe.
+// cmdClassSpacesConfig displays the configuration of the class spaces.
 func cmdClassSpacesConfig(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("class-spaces config", flag.ContinueOnError)
 	jsonOut := fs.Bool("json", false, "sortie JSON")

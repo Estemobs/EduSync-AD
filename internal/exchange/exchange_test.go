@@ -185,7 +185,7 @@ func TestConstructionPlans(t *testing.T) {
 }
 
 func TestPlansMotifsEtDoublons(t *testing.T) {
-	// sam identique au motif → pas d'alias doublon
+	// sam identical to the pattern → no duplicate alias
 	users := []UtilisateurBal{{SAM: "jean.dupont", CN: "Jean Dupont", DN: "CN=x,DC=l,DC=local"}}
 	plans := ConstruirePlansBals(users, configSurSite(), "lycee.local")
 	if plans[0].Primaire != "jean.dupont@lycee.fr" || len(plans[0].Alias) != 0 {
@@ -300,7 +300,7 @@ func TestScriptEnLigne(t *testing.T) {
 		"-ProhibitSendReceiveQuota '5GB'",
 	} {
 		if a == "-ProhibitSendReceiveQuota '5GB'" {
-			continue // quota 5GB testé séparément
+			continue // 5GB quota tested separately
 		}
 		if !strings.Contains(script, a) {
 			t.Errorf("script en ligne sans %q", a)
@@ -425,7 +425,7 @@ func TestResultatAliasOK(t *testing.T) {
 	}
 }
 
-// contientContient indique si une chaîne attendue apparaît dans un slice.
+// contientContient tells whether an expected string appears in a slice.
 func contientContient(valeurs []string, cible string) bool {
 	for _, v := range valeurs {
 		if strings.Contains(v, cible) {

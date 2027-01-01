@@ -1,4 +1,4 @@
-// Package ad fournit les opérations sur les OU (Unités d'Organisation) Active Directory.
+// Package ad provides the operations on Active Directory OUs (organisational units).
 package ad
 
 import (
@@ -10,7 +10,7 @@ import (
 	"github.com/go-ldap/ldap/v3"
 )
 
-// OU représente une unité d'organisation.
+// OU is an organisational unit.
 type OU struct {
 	DN          string
 	Name        string
@@ -19,15 +19,15 @@ type OU struct {
 	GPOLinks    []string
 }
 
-// OUCreateParams décrit les paramètres de création d'une OU.
+// OUCreateParams describes the parameters of an OU creation.
 type OUCreateParams struct {
 	Name        string
 	Description string
 	ParentDN    string
-	GPOLinks    []string // DN des GPO à lier
+	GPOLinks    []string // DNs of the GPOs to link
 }
 
-// Validate vérifie la cohérence.
+// Validate checks the consistency.
 func (p *OUCreateParams) Validate() error {
 	if p.Name == "" {
 		return errors.New("ad: nom de l'OU obligatoire")
@@ -38,7 +38,7 @@ func (p *OUCreateParams) Validate() error {
 	return nil
 }
 
-// OUCreateSimulate simule la création d'une OU.
+// OUCreateSimulate simulates the creation of an OU.
 func (p *Pool) OUCreateSimulate(ctx context.Context, params OUCreateParams) (*SimulateResult, error) {
 	if err := params.Validate(); err != nil {
 		return nil, err
@@ -88,7 +88,7 @@ func (p *Pool) OUCreateSimulate(ctx context.Context, params OUCreateParams) (*Si
 	}, nil
 }
 
-// OUCreate crée réellement l'OU.
+// OUCreate really creates the OU.
 func (p *Pool) OUCreate(ctx context.Context, params OUCreateParams) (*OU, error) {
 	if err := params.Validate(); err != nil {
 		return nil, err
@@ -130,7 +130,7 @@ func (p *Pool) OUCreate(ctx context.Context, params OUCreateParams) (*OU, error)
 		return nil, fmt.Errorf("ad: création OU %s: %w", dn, err)
 	}
 
-	// Lier les GPO si fournis
+	// Link the GPOs if given
 	for _, gpoDN := range params.GPOLinks {
 		modReq := ldap.NewModifyRequest(dn, nil)
 		modReq.Add("gPLink", []string{gpoDN})
@@ -142,7 +142,7 @@ func (p *Pool) OUCreate(ctx context.Context, params OUCreateParams) (*OU, error)
 	return p.OUGet(ctx, dn)
 }
 
-// OUGet récupère une OU par son DN.
+// OUGet gets an OU by its DN.
 func (p *Pool) OUGet(ctx context.Context, dn string) (*OU, error) {
 	conn, err := p.Get(ctx)
 	if err != nil {
@@ -164,7 +164,7 @@ func (p *Pool) OUGet(ctx context.Context, dn string) (*OU, error) {
 	return entryToOU(res.Entries[0])
 }
 
-// entryToOU convertit une entrée LDAP en OU.
+// entryToOU converts an LDAP entry to an OU.
 func entryToOU(e *ldap.Entry) (*OU, error) {
 	return &OU{
 		DN:          e.DN,
@@ -175,7 +175,7 @@ func entryToOU(e *ldap.Entry) (*OU, error) {
 	}, nil
 }
 
-// OUDelete supprime une OU (doit être vide).
+// OUDelete deletes an OU (it must be empty).
 func (p *Pool) OUDelete(ctx context.Context, dn string) error {
 	if err := p.verifier("delete_ou", dn); err != nil {
 		return err
@@ -193,7 +193,7 @@ func (p *Pool) OUDelete(ctx context.Context, dn string) error {
 	return nil
 }
 
-// OUSearch liste les OU sous un parent.
+// OUSearch lists the OUs under a parent.
 func (p *Pool) OUSearch(ctx context.Context, parentDN, filter string) ([]*OU, error) {
 	conn, err := p.Get(ctx)
 	if err != nil {
@@ -245,7 +245,7 @@ func (p *Pool) OccupiedParents(ctx context.Context, base string) (map[string]boo
 	return occupied, nil
 }
 
-// OUMove déplace une OU vers un autre parent.
+// OUMove moves an OU to another parent.
 func (p *Pool) OUMove(ctx context.Context, dn, newParentDN string) error {
 	if err := p.verifier("create_ou", dn, newParentDN); err != nil {
 		return err

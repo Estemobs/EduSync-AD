@@ -18,11 +18,11 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/webhooks"
 )
 
-// ─── Doublure d'annuaire ───────────────────────────────────────────────────
+// ─── Directory test double ─────────────────────────────────────────────────
 
-// annuaireFactice implémente à la fois `api.Annuaire` et `portal.Annuaire` :
-// les routes AD et la validation d'une demande de portail peuvent ainsi être
-// exercées sans contrôleur de domaine.
+// annuaireFactice implements both `api.Annuaire` and `portal.Annuaire`:
+// the AD routes and the approval of a portal request can thus be
+// exercised without a domain controller.
 type annuaireFactice struct {
 	mu           sync.Mutex
 	base         string
@@ -34,7 +34,7 @@ type annuaireFactice struct {
 	comptesCrees []portal.CompteCreation
 }
 
-// nouvelAnnuaireFactice construit un annuaire peuplé de deux comptes.
+// nouvelAnnuaireFactice builds a directory holding two accounts.
 func nouvelAnnuaireFactice() *annuaireFactice {
 	faux := &annuaireFactice{
 		base:        "DC=edusync,DC=local",
@@ -64,10 +64,10 @@ func nouvelAnnuaireFactice() *annuaireFactice {
 	return faux
 }
 
-// BaseDN retourne la racine du domaine.
+// BaseDN returns the domain root.
 func (a *annuaireFactice) BaseDN() string { return a.base }
 
-// ChercherUtilisateurs filtre les comptes sur le SAM, le CN ou l'adresse.
+// ChercherUtilisateurs filters the accounts on the SAM, the CN or the address.
 func (a *annuaireFactice) ChercherUtilisateurs(_ context.Context,
 	requete string, limite int) ([]Utilisateur, error) {
 	a.mu.Lock()
@@ -165,8 +165,8 @@ func (a *annuaireFactice) ChercherGroupes(_ context.Context, requete string, lim
 		if requete != "" && !strings.Contains(strings.ToLower(groupe.CN), strings.ToLower(requete)) {
 			continue
 		}
-		// La liste est allégée : les membres ne sont résolus qu'au détail,
-		// comme le fait l'adaptateur de `*ad.Pool`.
+		// The list is light: the members are only resolved in the detail view,
+		// as the `*ad.Pool` adapter does.
 		groupe.Membres = nil
 		resultats = append(resultats, groupe)
 	}
@@ -242,7 +242,7 @@ func (a *annuaireFactice) CreerOU(_ context.Context, nom, description, parentDN 
 
 // ─── Portal.Annuaire ───────────────────────────────────────────────────────
 
-// TrouverUtilisateur résout un identifiant ou une adresse (portail).
+// TrouverUtilisateur resolves an identifier or an address (portal).
 func (a *annuaireFactice) TrouverUtilisateur(requete string) (*portal.Utilisateur, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -255,7 +255,7 @@ func (a *annuaireFactice) TrouverUtilisateur(requete string) (*portal.Utilisateu
 	return nil, nil
 }
 
-// DefinirMotDePasse enregistre le mot de passe (portail).
+// DefinirMotDePasse records the password (portal).
 func (a *annuaireFactice) DefinirMotDePasse(dn, motDePasse string) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -263,7 +263,7 @@ func (a *annuaireFactice) DefinirMotDePasse(dn, motDePasse string) error {
 	return nil
 }
 
-// IdentifiantsExistants retourne les SAM déjà pris (portail).
+// IdentifiantsExistants returns the SAMs already taken (portal).
 func (a *annuaireFactice) IdentifiantsExistants() (map[string]bool, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -274,7 +274,7 @@ func (a *annuaireFactice) IdentifiantsExistants() (map[string]bool, error) {
 	return existants, nil
 }
 
-// CreerCompte crée le compte demandé par une pré-inscription validée.
+// CreerCompte creates the account asked for by an approved pre-registration.
 func (a *annuaireFactice) CreerCompte(compte portal.CompteCreation, motDePasse string) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -289,7 +289,7 @@ func (a *annuaireFactice) CreerCompte(compte portal.CompteCreation, motDePasse s
 
 // ─── Montage ───────────────────────────────────────────────────────────────
 
-// banc regroupe un serveur prêt à l'emploi et ses dépendances.
+// banc groups a ready-to-use server and its dependencies.
 type banc struct {
 	serveur  *Serveur
 	deps     Dependances
@@ -300,7 +300,7 @@ type banc struct {
 	webhooks *webhooks.Store
 }
 
-// nouveauBanc monte un serveur complet (routes, clés, portail, webhooks).
+// nouveauBanc sets up a full server (routes, keys, portal, webhooks).
 func nouveauBanc(t *testing.T) *banc {
 	t.Helper()
 	dossier := t.TempDir()
@@ -332,8 +332,8 @@ func nouveauBanc(t *testing.T) *banc {
 	t.Cleanup(func() { _ = storePortail.Fermer() })
 	configPortail := portal.ConfigDefaut()
 	configPortail.OUAccueil = "OU=Eleves,DC=edusync,DC=local"
-	// L'envoi de la notification d'identifiants est délégué : aucun serveur
-	// SMTP n'est requis dans un test.
+	// Sending the credentials notification is delegated: no SMTP server
+	// is needed in a test.
 	service := portal.NouveauService(configPortail, config.DefaultAppConfig(),
 		faux, storePortail, "edusync.local", filepath.Join(dossier, "journal.db"))
 	service.EnvoiDirect = func(_, _, _ string) error { return nil }
@@ -354,7 +354,7 @@ func nouveauBanc(t *testing.T) *banc {
 		cle: cle, dossier: dossier, webhooks: storeWebhooks}
 }
 
-// requete construit une requête HTTP avec la clé de test.
+// requete builds an HTTP request with the test key.
 func (b *banc) requete(t *testing.T, methode, chemin, corps string) *http.Request {
 	t.Helper()
 	var lecteur *strings.Reader
@@ -371,7 +371,7 @@ func (b *banc) requete(t *testing.T, methode, chemin, corps string) *http.Reques
 	return requete
 }
 
-// appeler exécute une requête et retourne la réponse.
+// appeler runs a request and returns the response.
 func (b *banc) appeler(t *testing.T, methode, chemin, corps string) *httptest.ResponseRecorder {
 	t.Helper()
 	enregistreur := httptest.NewRecorder()
@@ -379,7 +379,7 @@ func (b *banc) appeler(t *testing.T, methode, chemin, corps string) *httptest.Re
 	return enregistreur
 }
 
-// charge décode le corps JSON d'une réponse.
+// charge decodes the JSON body of a response.
 func charge(t *testing.T, enregistreur *httptest.ResponseRecorder) map[string]any {
 	t.Helper()
 	var valeur map[string]any
@@ -389,7 +389,7 @@ func charge(t *testing.T, enregistreur *httptest.ResponseRecorder) map[string]an
 	return valeur
 }
 
-// donnees retourne le champ `data` d'une réponse.
+// donnees returns the `data` field of a response.
 func donnees(t *testing.T, enregistreur *httptest.ResponseRecorder) map[string]any {
 	t.Helper()
 	charge := charge(t, enregistreur)
@@ -402,7 +402,7 @@ func donnees(t *testing.T, enregistreur *httptest.ResponseRecorder) map[string]a
 
 // ─── Configuration ─────────────────────────────────────────────────────────
 
-// TestConfigValider vérifie les messages de validation, identiques à Python.
+// TestConfigValider checks the validation messages, identical to Python.
 func TestConfigValider(t *testing.T) {
 	cfg := ConfigDefaut()
 	if erreurs := cfg.Valider(); len(erreurs) != 0 {
@@ -434,7 +434,7 @@ func TestConfigValider(t *testing.T) {
 	}
 }
 
-// TestConfigAllerRetour vérifie que `api.json` est relu avec les clés Python.
+// TestConfigAllerRetour checks that `api.json` is read back with the Python keys.
 func TestConfigAllerRetour(t *testing.T) {
 	chemin := filepath.Join(t.TempDir(), NomFichier)
 	cfg := ConfigDefaut()

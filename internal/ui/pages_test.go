@@ -21,10 +21,10 @@ import (
 	"github.com/estemobs/EduSync-AD/web"
 )
 
-// TestGabaritsModulesEnregistres vérifie que chaque gabarit de page module
-// (fichier définissant « content ») est chargé par New() et se rend sans
-// erreur « page inconnue ». La liste est découverte dans web.FS : tout
-// nouveau gabarit de page est couvert automatiquement.
+// TestGabaritsModulesEnregistres checks that each module page template
+// (file that defines "content") is loaded by New() and renders without
+// an "unknown page" error. The list is discovered in web.FS: any
+// new page template is covered automatically.
 func TestGabaritsModulesEnregistres(t *testing.T) {
 	s := newTestServer(t)
 	d := donneesTestCompletes()
@@ -42,11 +42,11 @@ func TestGabaritsModulesEnregistres(t *testing.T) {
 	}
 }
 
-// TestGabaritsExécutionSansErreur exécute chaque page (layout complet) et
-// chaque fragment (racine seule) avec des données riches. Contrairement à
-// rendre(), qui trace l'erreur d'exécution sur stderr, ce test échoue
-// explicitement : c'est lui qui attrape les bugs du type « tr .Langue dans un
-// range » (le dot y est l'élément de la liste, pas PageData).
+// TestGabaritsExécutionSansErreur executes each page (complete layout) and
+// each fragment (root alone) with rich data. Unlike
+// rendre(), which traces the execution error on stderr, this test fails
+// explicitly: it is the one that catches bugs such as "tr .Langue inside a
+// range" (there the dot is the element of the list, not PageData).
 func TestGabaritsExécutionSansErreur(t *testing.T) {
 	s := newTestServer(t)
 	d := donneesTestCompletes()
@@ -76,8 +76,8 @@ func TestGabaritsExécutionSansErreur(t *testing.T) {
 	}
 }
 
-// donneesTestCompletes construit un PageData rempli pour que chaque branche
-// conditionnelle et chaque {{range}} des gabarits s'exécute réellement.
+// donneesTestCompletes builds a filled PageData so that each conditional
+// branch and each {{range}} of the templates really executes.
 func donneesTestCompletes() PageData {
 	maintenant := time.Now().UTC().Format(time.RFC3339)
 	ligneExec := MigrationExecLine{
@@ -220,8 +220,8 @@ func donneesTestCompletes() PageData {
 	}
 }
 
-// TestGabaritsRacinesConnues vérifie que les entrées principales ont bien la
-// racine attendue (le rendu fragment en dépend).
+// TestGabaritsRacinesConnues checks that the main entries do have the
+// expected root (the fragment rendering depends on it).
 func TestGabaritsRacinesConnues(t *testing.T) {
 	s := newTestServer(t)
 	cas := map[string]string{
@@ -238,9 +238,9 @@ func TestGabaritsRacinesConnues(t *testing.T) {
 	}
 }
 
-// TestGabaritsFragmentsRendus vérifie que les fragments HTMX sont rendus seuls,
-// sans layout (document complet non attendu dans une cible innerHTML), avec
-// des données réalistes pour déclencher les branches conditionnelles.
+// TestGabaritsFragmentsRendus checks that the HTMX fragments are rendered alone,
+// without a layout (no complete document expected in an innerHTML target), with
+// realistic data to trigger the conditional branches.
 func TestGabaritsFragmentsRendus(t *testing.T) {
 	s := newTestServer(t)
 	d := PageData{Langue: "fr", Theme: "clair", Version: "test"}
@@ -252,7 +252,7 @@ func TestGabaritsFragmentsRendus(t *testing.T) {
 		Cookie: "cookie-demo",
 		Total:  1,
 	}
-	// Nœud avec enfant déjà chargé + nœud en attente de lazy loading.
+	// Node with a child already loaded + node waiting for lazy loading.
 	d.ExplorerTree = &ad.ExplorerNode{
 		DN: "DC=X", Name: "Racine", Type: "container", Expanded: true,
 		Children: []*ad.ExplorerNode{{
@@ -286,8 +286,8 @@ func TestGabaritsFragmentsRendus(t *testing.T) {
 	}
 }
 
-// fichiersGabarits retourne les noms de fichiers de templates/*.html,
-// filtrés selon qu'ils définissent « content » (pages) ou non (fragments).
+// fichiersGabarits returns the file names of templates/*.html,
+// filtered on whether they define "content" (pages) or not (fragments).
 func fichiersGabarits(t *testing.T, pagesSeulement bool) []string {
 	t.Helper()
 	chemins, err := fs.Glob(web.FS, "templates/*.html")
@@ -312,7 +312,7 @@ func fichiersGabarits(t *testing.T, pagesSeulement bool) []string {
 	return noms
 }
 
-// newTestServer construit un serveur de test (chemins temporaires).
+// newTestServer builds a test server (temporary paths).
 func newTestServer(t *testing.T) *Server {
 	t.Helper()
 	srv, err := New(Options{

@@ -1,5 +1,5 @@
-// Package testutil fournit des helpers pour les tests d'intégration contre
-// un vrai Active Directory Samba (container Docker).
+// Package testutil provides helpers for the integration tests against a
+// real Samba Active Directory (Docker container).
 package testutil
 
 import (
@@ -18,7 +18,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/ad"
 )
 
-// ADConfig contient la configuration pour se connecter à l'AD de test.
+// ADConfig holds the configuration to connect to the test AD.
 type ADConfig struct {
 	Domain        string
 	Controller    string
@@ -28,23 +28,23 @@ type ADConfig struct {
 	BindDN        string
 	BindPassword  string
 	BaseDN        string
-	TLSCAPath     string // fichier PEM temporaire (CA du container)
+	TLSCAPath     string // temporary PEM file (CA of the container)
 	TLSSkipVerify bool
 	Timeout       time.Duration
 	MaxConns      int
 }
 
-// NewSambaADContainer démarre un container Samba AD DC provisionné pour les tests.
-// Retourne le container (à nettoyer via t.Cleanup) et une config AD prête à l'emploi.
+// NewSambaADContainer starts a Samba AD DC container provisioned for the tests.
+// Returns the container (cleaned up through t.Cleanup) and a ready-to-use AD config.
 func NewSambaADContainer(ctx context.Context, t TB) (testcontainers.Container, *ADConfig) {
 	t.Helper()
 
-	// S'assurer que l'image est construite
-	// Le contexte de build est la racine du projet (où se trouve Dockerfile.samba-ad)
-	// On utilise le répertoire de travail courant pour trouver la racine du projet
+	// Make sure the image is built
+	// The build context is the project root (where Dockerfile.samba-ad lives)
+	// The current working directory is used to find the project root
 	workDir, _ := os.Getwd()
 	projectRoot := workDir
-	// Si on est dans tests/integration, remonter de 2 niveaux
+	// In tests/integration, go up 2 levels
 	if strings.HasSuffix(workDir, "tests/integration") {
 		projectRoot = filepath.Join(workDir, "..", "..")
 	} else if strings.HasSuffix(workDir, "internal/testutil") {
@@ -73,7 +73,7 @@ func NewSambaADContainer(ctx context.Context, t TB) (testcontainers.Container, *
 		t.Fatalf("testutil: démarrage container Samba AD: %v", err)
 	}
 
-	// Récupérer les ports publiés
+	// Get the published ports
 	ldapPort, err := container.MappedPort(ctx, "389/tcp")
 	if err != nil {
 		t.Fatalf("testutil: port LDAP non publié: %v", err)
@@ -83,13 +83,13 @@ func NewSambaADContainer(ctx context.Context, t TB) (testcontainers.Container, *
 		t.Fatalf("testutil: port LDAPS non publié: %v", err)
 	}
 
-	// Récupérer le CA auto-signé du container
+	// Get the self-signed CA of the container
 	caData, err := copyCAFromContainer(ctx, container)
 	if err != nil {
 		t.Fatalf("testutil: copie CA: %v", err)
 	}
 
-	// Écrire le CA dans un fichier temporaire
+	// Write the CA to a temporary file
 	caFile := filepath.Join(t.TempDir(), "edusync-ad-ca.pem")
 	if err := os.WriteFile(caFile, caData, 0o600); err != nil {
 		t.Fatalf("testutil: écriture CA: %v", err)
@@ -110,7 +110,7 @@ func NewSambaADContainer(ctx context.Context, t TB) (testcontainers.Container, *
 		MaxConns:      5,
 	}
 
-	// Nettoyage automatique à la fin du test
+	// Automatic cleanup at the end of the test
 	t.Cleanup(func() {
 		if err := container.Terminate(ctx); err != nil {
 			t.Logf("testutil: arrêt container: %v", err)
@@ -120,18 +120,18 @@ func NewSambaADContainer(ctx context.Context, t TB) (testcontainers.Container, *
 	return container, cfg
 }
 
-// NewSambaADContainerWithLDAP démarre un container et retourne une config pour LDAP+StartTLS (port 389).
+// NewSambaADContainerWithLDAP starts a container and returns a config for LDAP+StartTLS (port 389).
 func NewSambaADContainerWithLDAP(ctx context.Context, t TB) (testcontainers.Container, *ADConfig) {
 	t.Helper()
 
 	container, cfg := NewSambaADContainer(ctx, t)
 	cfg.UseLDAPS = false
 	cfg.PortLDAPS = 0
-	cfg.TLSSkipVerify = true // StartTLS sans CA pour tests simples
+	cfg.TLSSkipVerify = true // StartTLS without a CA for simple tests
 	return container, cfg
 }
 
-// NewPoolFromConfig crée un pool AD à partir d'une config de test.
+// NewPoolFromConfig creates an AD pool from a test config.
 func NewPoolFromConfig(cfg *ADConfig) (*ad.Pool, error) {
 	adCfg := ad.Config{
 		Domain:        cfg.Domain,
@@ -152,7 +152,7 @@ func NewPoolFromConfig(cfg *ADConfig) (*ad.Pool, error) {
 	return ad.NewPool(adCfg)
 }
 
-// NewPoolFromConfigLDAP crée un pool pour LDAP+StartTLS.
+// NewPoolFromConfigLDAP creates a pool for LDAP+StartTLS.
 func NewPoolFromConfigLDAP(cfg *ADConfig) (*ad.Pool, error) {
 	adCfg := ad.Config{
 		Domain:        cfg.Domain,
@@ -170,16 +170,16 @@ func NewPoolFromConfigLDAP(cfg *ADConfig) (*ad.Pool, error) {
 	return ad.NewPool(adCfg)
 }
 
-// copyCAFromContainer récupère le certificat CA du container Samba.
+// copyCAFromContainer gets the CA certificate of the Samba container.
 func copyCAFromContainer(ctx context.Context, container testcontainers.Container) ([]byte, error) {
-	// Le CA est dans /var/lib/samba/private/tls/ca.pem
+	// The CA is in /var/lib/samba/private/tls/ca.pem
 	reader, err := container.CopyFileFromContainer(ctx, "/var/lib/samba/private/tls/ca.pem")
 	if err != nil {
 		return nil, fmt.Errorf("copie CA: %w", err)
 	}
 	defer reader.Close()
 
-	// Lire le contenu
+	// Read the content
 	caData := make([]byte, 0, 4096)
 	buf := make([]byte, 1024)
 	for {
@@ -192,7 +192,7 @@ func copyCAFromContainer(ctx context.Context, container testcontainers.Container
 		}
 	}
 
-	// Valider que c'est bien un PEM
+	// Check that it really is a PEM
 	block, _ := pem.Decode(caData)
 	if block == nil || block.Type != "CERTIFICATE" {
 		return nil, fmt.Errorf("CA récupéré invalide (pas de certificat PEM)")
@@ -204,17 +204,17 @@ func copyCAFromContainer(ctx context.Context, container testcontainers.Container
 	return caData, nil
 }
 
-// WithSambaAD est un helper pour les tests d'intégration qui évite le boilerplate.
-// Usage :
+// WithSambaAD is a helper for the integration tests that avoids the boilerplate.
+// Usage:
 //
 //	func TestSomething(t *testing.T) {
 //	    testutil.WithSambaAD(t, func(ctx context.Context, pool *ad.Pool) {
-//	        // test avec pool connecté
+//	        // test with a connected pool
 //	    })
 //	}
 func WithSambaAD(t TB, f func(ctx context.Context, pool *ad.Pool)) {
 	ctx := context.Background()
-	// Configurer la lecture de fichiers pour les tests (CA, keytab, etc.)
+	// Set up file reading for the tests (CA, keytab, etc.)
 	ad.SetReadFile(os.ReadFile)
 
 	t.Log("Starting Samba AD container...")
@@ -230,7 +230,7 @@ func WithSambaAD(t TB, f func(ctx context.Context, pool *ad.Pool)) {
 	t.Log("Test function completed")
 }
 
-// WithSambaADSimple version qui crée le pool sans pré-validation (pour debug).
+// WithSambaADSimple is a version that creates the pool without pre-validation (for debugging).
 func WithSambaADSimple(t TB, f func(ctx context.Context, pool *ad.Pool)) {
 	ctx := context.Background()
 	ad.SetReadFile(os.ReadFile)
@@ -239,8 +239,8 @@ func WithSambaADSimple(t TB, f func(ctx context.Context, pool *ad.Pool)) {
 	_, cfg := NewSambaADContainer(ctx, t)
 	t.Log("Container started, creating pool without pre-validation...")
 
-	// Créer le pool sans pré-validation, sur le port qui correspond au mode
-	// (StartTLS sur le port LDAP, TLS direct sur le port LDAPS).
+	// Create the pool without pre-validation, on the port matching the mode
+	// (StartTLS on the LDAP port, direct TLS on the LDAPS port).
 	port := cfg.PortLDAP
 	if cfg.UseLDAPS {
 		port = cfg.PortLDAPS
@@ -271,7 +271,7 @@ func WithSambaADSimple(t TB, f func(ctx context.Context, pool *ad.Pool)) {
 // WithSambaADLDAP version LDAP+StartTLS.
 func WithSambaADLDAP(t TB, f func(ctx context.Context, pool *ad.Pool)) {
 	ctx := context.Background()
-	// Configurer la lecture de fichiers pour les tests (CA, keytab, etc.)
+	// Set up file reading for the tests (CA, keytab, etc.)
 	ad.SetReadFile(os.ReadFile)
 
 	_, cfg := NewSambaADContainerWithLDAP(ctx, t)
@@ -283,7 +283,7 @@ func WithSambaADLDAP(t TB, f func(ctx context.Context, pool *ad.Pool)) {
 	f(ctx, pool)
 }
 
-// TB est l'interface testing.TB (testing.T, testing.B) pour les helpers.
+// TB is the testing.TB interface (testing.T, testing.B) for the helpers.
 type TB interface {
 	Helper()
 	Fatalf(format string, args ...any)
@@ -293,7 +293,7 @@ type TB interface {
 	TempDir() string
 }
 
-// GetTestUsers retourne une liste de sAMAccountName de test prévisibles.
+// GetTestUsers returns a list of predictable test sAMAccountNames.
 func GetTestUsers() map[string]string {
 	return map[string]string{
 		"eleve01": "CN=eleve01,OU=Eleves,DC=EDUSYNC,DC=LOCAL",
@@ -303,7 +303,7 @@ func GetTestUsers() map[string]string {
 	}
 }
 
-// GetTestGroups retourne les noms de groupes de test prévisibles.
+// GetTestGroups returns the names of predictable test groups.
 func GetTestGroups() []string {
 	return []string{
 		"Classe_6e_A", "Classe_6e_B", "Classe_5e_A", "Classe_4e_A", "Classe_3e_A",
@@ -312,7 +312,7 @@ func GetTestGroups() []string {
 	}
 }
 
-// GetTestOUs retourne les OUs de test.
+// GetTestOUs returns the test OUs.
 func GetTestOUs() []string {
 	return []string{
 		"OU=Eleves,DC=EDUSYNC,DC=LOCAL",

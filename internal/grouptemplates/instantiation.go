@@ -16,28 +16,28 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/config"
 )
 
-// GroupeExistant décrit un groupe présent dans l'annuaire.
+// GroupeExistant describes a group present in the directory.
 type GroupeExistant struct {
 	DN  string
 	SAM string
 }
 
-// Annuaire expose les opérations AD nécessaires à l'instanciation d'un modèle.
-// L'interface permet de tester l'orchestration sans contrôleur de domaine ;
-// `PoolAnnuaire` relie l'implémentation à `internal/ad`.
+// Annuaire exposes the AD operations needed to instantiate a template.
+// The interface allows testing the orchestration without a domain controller;
+// `PoolAnnuaire` connects the implementation to `internal/ad`.
 type Annuaire interface {
-	// ListerOUEnfants retourne les DN des OU filles de parentDN.
+	// ListerOUEnfants returns the DNs of the child OUs of parentDN.
 	ListerOUEnfants(ctx context.Context, parentDN string) ([]string, error)
-	// CreerOU crée l'OU nommée rdn sous parentDN.
+	// CreerOU creates the OU named rdn under parentDN.
 	CreerOU(ctx context.Context, parentDN, rdn string) error
-	// ListerGroupes retourne les groupes présents dans un conteneur.
+	// ListerGroupes returns the groups present in a container.
 	ListerGroupes(ctx context.Context, conteneur string) ([]GroupeExistant, error)
-	// CreerGroupe crée un groupe de sécurité avec la portée demandée
-	// (« global », « domainlocal » ou « universal »).
+	// CreerGroupe creates a security group with the requested scope
+	// ("global", "domainlocal" or "universal").
 	CreerGroupe(ctx context.Context, dn, sam, portee string) error
 }
 
-// ActionGroupe consigne la création (ou l'existence) d'un groupe.
+// ActionGroupe records the creation (or the existence) of a group.
 type ActionGroupe struct {
 	Nom    string
 	DN     string
@@ -46,7 +46,7 @@ type ActionGroupe struct {
 	Cree   bool
 }
 
-// ToDict sérialise l'action au format Python (`asdict`).
+// ToDict serializes the action to the Python format (`asdict`).
 func (a ActionGroupe) ToDict() map[string]any {
 	return map[string]any{
 		"name":    a.Nom,
@@ -57,7 +57,7 @@ func (a ActionGroupe) ToDict() map[string]any {
 	}
 }
 
-// ResultatInstantiation consigne le résultat complet d'une instanciation.
+// ResultatInstantiation records the full result of an instantiation.
 type ResultatInstantiation struct {
 	IDModele      string
 	NomModele     string
@@ -71,7 +71,7 @@ type ResultatInstantiation struct {
 	CheminRapport string
 }
 
-// GroupesCrees retourne les groupes effectivement créés.
+// GroupesCrees returns the groups really created.
 func (r *ResultatInstantiation) GroupesCrees() []ActionGroupe {
 	var crees []ActionGroupe
 	for _, groupe := range r.Groupes {
@@ -82,7 +82,7 @@ func (r *ResultatInstantiation) GroupesCrees() []ActionGroupe {
 	return crees
 }
 
-// Resume retourne un compte rendu lisible de l'instanciation.
+// Resume returns a readable report of the instantiation.
 func (r *ResultatInstantiation) Resume() string {
 	lignes := []string{fmt.Sprintf("Modèle « %s » instancié.", r.NomModele)}
 	if r.OUDN != "" {
@@ -111,7 +111,7 @@ func (r *ResultatInstantiation) Resume() string {
 	return strings.Join(lignes, "\n")
 }
 
-// ToDict sérialise le résultat au format Python.
+// ToDict serializes the result to the Python format.
 func (r *ResultatInstantiation) ToDict() map[string]any {
 	valeurs := map[string]any{}
 	for cle, valeur := range r.Valeurs {
@@ -147,32 +147,32 @@ func (r *ResultatInstantiation) ToDict() map[string]any {
 	}
 }
 
-// OptionsInstantiation pilote l'instanciation. La valeur zéro reproduit les
-// valeurs par défaut de Python (`register_scoped=True`, `apply_home_globally=False`,
-// aucun artefact, OU parente du modèle).
+// OptionsInstantiation drives the instantiation. The zero value reproduces the
+// Python defaults (`register_scoped=True`, `apply_home_globally=False`,
+// no artifact, parent OU of the template).
 type OptionsInstantiation struct {
-	// OUParente remplace l'OU parente du modèle (nil = celle du modèle).
+	// OUParente replaces the parent OU of the template (nil = that of the template).
 	OUParente *string
-	// DossierArtefacts est le répertoire de génération ("" = aucun artefact).
+	// DossierArtefacts is the generation folder ("" = no artifact).
 	DossierArtefacts string
-	// SansScope désactive l'enregistrement du profil et du dossier personnel de l'OU.
+	// SansScope disables recording the profile and home folder of the OU.
 	SansScope bool
-	// DossierPersoGlobal remplace la configuration générale des dossiers perso.
+	// DossierPersoGlobal replaces the general configuration of the home folders.
 	DossierPersoGlobal bool
 	// Apercu lists the settings that would be saved, without saving them.
 	Apercu bool
-	// Domaine préfixe les identifiants des ACE du script d'espaces.
+	// Domaine prefixes the identifiers of the ACEs in the spaces script.
 	Domaine string
-	// DossierConfig est le répertoire des configs partagées ("" = config).
+	// DossierConfig is the folder of the shared configs ("" = config).
 	DossierConfig string
 }
 
-// Instancier crée l'OU et les groupes du modèle puis génère les artefacts
-// (script de connexion, script d'espaces, rapport JSON).
+// Instancier creates the OU and the groups of the template then generates the
+// artifacts (logon script, spaces script, JSON report).
 //
-// L'opération est idempotente : une OU ou un groupe déjà présent n'est pas
-// recréé. La validation et le calcul des cibles interviennent avant toute
-// écriture AD.
+// The operation is idempotent: an OU or a group already present is not
+// recreated. The validation and the computation of the targets come before any
+// write to the AD.
 func Instancier(
 	ctx context.Context,
 	annuaire Annuaire,
@@ -203,7 +203,7 @@ func Instancier(
 		resultat.Valeurs[cle] = valeur
 	}
 
-	// 0. Cible calculée + script re-scopé validé AVANT toute écriture AD.
+	// 0. Target computed + re-scoped script validated BEFORE any write to the AD.
 	conteneur := parent
 	ouDN := ""
 	rdn := ""
@@ -229,7 +229,7 @@ func Instancier(
 		}
 	}
 
-	// 1. OU dédiée (si motif) — idempotente.
+	// 1. Dedicated OU (if there is a pattern), idempotent.
 	if ouDN != "" {
 		enfants, err := annuaire.ListerOUEnfants(ctx, parent)
 		if err != nil {
@@ -281,7 +281,7 @@ func Instancier(
 		})
 	}
 
-	// 3. Configs scopées OU (M13 profil, M17 dossier personnel).
+	// 3. OU-scoped configs (M13 profile, M17 home folder).
 	dossierConfig := opts.DossierConfig
 	if dossierConfig == "" {
 		resolu, err := config.ConfigDir()
@@ -352,7 +352,7 @@ func Instancier(
 		resultat.CheminRapport = cheminRapport
 	}
 
-	// 5. Notes d'application différée (champs consignés, non appliqués ici).
+	// 5. Notes about deferred application (fields recorded, not applied here).
 	if modele.Politique != nil {
 		resultat.Notes = append(resultat.Notes,
 			"Politique de mot de passe : appliquée à la génération lors de la "+
@@ -391,14 +391,14 @@ func Instancier(
 	return resultat, nil
 }
 
-// EchapperRDN échappe un nom relatif de DN comme `ldap3.utils.dn.escape_rdn`.
-// L'implémentation vit dans le paquet ad (partagée avec le portail M27).
+// EchapperRDN escapes a relative DN name like `ldap3.utils.dn.escape_rdn`.
+// The implementation lives in the ad package (shared with the M27 portal).
 func EchapperRDN(valeur string) string {
 	return ad.EchapperRDN(valeur)
 }
 
-// deployerScript écrit un script de connexion dans un répertoire (convention
-// M15 : `.bat`/`.vbs` sans BOM, `.ps1` avec BOM) et retourne son chemin.
+// deployerScript writes a logon script to a folder (M15
+// convention: `.bat`/`.vbs` without BOM, `.ps1` with BOM) and returns its path.
 func deployerScript(script ScriptLogon, dossier string) (string, error) {
 	chemin := filepath.Join(dossier, script.NomFichierScript())
 	if script.Type == "ps1" {
@@ -413,7 +413,7 @@ func deployerScript(script ScriptLogon, dossier string) (string, error) {
 	return chemin, nil
 }
 
-// ecrireScriptPS écrit un script PowerShell en UTF-8 avec BOM.
+// ecrireScriptPS writes a PowerShell script in UTF-8 with BOM.
 func ecrireScriptPS(chemin, contenu string) error {
 	donnees := append([]byte{0xEF, 0xBB, 0xBF}, []byte(contenu)...)
 	if err := os.WriteFile(chemin, donnees, 0o600); err != nil {
@@ -422,26 +422,26 @@ func ecrireScriptPS(chemin, contenu string) error {
 	return nil
 }
 
-// -- Heures de connexion (résumé du rapport) --------------------------------
+// -- Logon hours (summary for the report) -----------------------------------
 
-// joursAffichage liste les jours dans l'ordre d'affichage (lundi → dimanche).
+// joursAffichage lists the days in display order (Monday → Sunday).
 var joursAffichage = []string{"Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"}
 
-// PrereglageHeures décrit un préréglage d'heures de connexion.
+// PrereglageHeures describes a logon hours preset.
 type PrereglageHeures struct {
 	Nom         string
 	Description string
 	Plages      []PlageHeures
 }
 
-// PlageHeures décrit une plage (jours affichés, heure début, heure fin exclue).
+// PlageHeures describes a range (days displayed, start hour, end hour excluded).
 type PlageHeures struct {
 	Jours []int
 	Debut int
 	Fin   int
 }
 
-// prereglagesHeures retourne les préréglages intégrés (miroir de
+// prereglagesHeures returns the built-in presets (mirror of
 // `LogonHoursPreset.builtin()`).
 func prereglagesHeures() []PrereglageHeures {
 	semaine := []int{0, 1, 2, 3, 4}
@@ -470,7 +470,7 @@ func prereglagesHeures() []PrereglageHeures {
 	}
 }
 
-// nomsPrereglages retourne les noms des préréglages intégrés.
+// nomsPrereglages returns the names of the built-in presets.
 func nomsPrereglages() []string {
 	noms := make([]string, 0, 3)
 	for _, prereglage := range prereglagesHeures() {
@@ -479,7 +479,7 @@ func nomsPrereglages() []string {
 	return noms
 }
 
-// construireGrille construit une grille 7×24 en ordre d'affichage.
+// construireGrille builds a 7×24 grid in display order.
 func construireGrille(prereglage PrereglageHeures) [7][24]bool {
 	var grille [7][24]bool
 	for _, plage := range prereglage.Plages {
@@ -497,7 +497,7 @@ func construireGrille(prereglage PrereglageHeures) [7][24]bool {
 	return grille
 }
 
-// resumeGrille produit un résumé compact d'une grille (miroir de `grid_summary`).
+// resumeGrille produces a compact summary of a grid (mirror of `grid_summary`).
 func resumeGrille(grille [7][24]bool) string {
 	sansRestriction := true
 	vide := true
@@ -554,7 +554,7 @@ func resumeGrille(grille [7][24]bool) string {
 	return strings.Join(parties, " ; ")
 }
 
-// plagesHoraire formate des heures autorisées en plages « 08:00-12:00 ».
+// plagesHoraire formats allowed hours as "08:00-12:00" ranges.
 func plagesHoraire(heures []int) string {
 	if len(heures) == 0 {
 		return "fermé"
@@ -591,7 +591,7 @@ func egalHoraire(a, b []int) bool {
 	return true
 }
 
-// rapportHeures construit la section « heures_connexion » du rapport.
+// rapportHeures builds the "heures_connexion" section of the report.
 func rapportHeures(modele ModeleGroupe) map[string]any {
 	if modele.PrereglageHeure == "" {
 		return nil
@@ -607,7 +607,7 @@ func rapportHeures(modele ModeleGroupe) map[string]any {
 	return nil
 }
 
-// nomSûr calcule le nom du rapport d'instanciation.
+// nomSûr computes the name of the instantiation report.
 func nomSûr(idModele string, valeurs map[string]string) string {
 	cles := make([]string, 0, len(valeurs))
 	for cle := range valeurs {

@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// TestRouteurResoudre vérifie la compilation des motifs et les paramètres.
+// TestRouteurResoudre checks the compilation of the patterns and the parameters.
 func TestRouteurResoudre(t *testing.T) {
 	routeur := NouveauRouteur()
 	appele := ""
@@ -37,11 +37,11 @@ func TestRouteurResoudre(t *testing.T) {
 		t.Errorf("appel = %q", appele)
 	}
 
-	// La casse de la méthode est normalisée.
+	// The case of the method is normalized.
 	if route, _ := routeur.Resoudre("get", "/users/x/groupes/y"); route == nil {
 		t.Error("la méthode doit être insensible à la casse")
 	}
-	// Un segment vide ne correspond pas à un paramètre.
+	// An empty segment does not match a parameter.
 	if route, _ := routeur.Resoudre("GET", "/users//groupes/Eleves"); route != nil {
 		t.Error("un paramètre vide ne doit pas correspondre")
 	}
@@ -52,7 +52,7 @@ func TestRouteurResoudre(t *testing.T) {
 	if route, _ := routeur.Resoudre("GET", "/openapi.json"); route == nil || !route.Publique {
 		t.Error("la route OpenAPI doit être publique")
 	}
-	// Existe : le chemin est connu, même avec une autre méthode.
+	// Existe: the path is known, even with another method.
 	if !routeur.Existe("/users/x/groupes/y") {
 		t.Error("le chemin doit exister")
 	}
@@ -64,7 +64,7 @@ func TestRouteurResoudre(t *testing.T) {
 	}
 }
 
-// TestDocumentOpenAPI vérifie la structure du document et sa couverture.
+// TestDocumentOpenAPI checks the structure of the document and its coverage.
 func TestDocumentOpenAPI(t *testing.T) {
 	b := nouveauBanc(t)
 	document := DocumentOpenAPI("4.0.0", b.serveur.Routeur)
@@ -82,7 +82,7 @@ func TestDocumentOpenAPI(t *testing.T) {
 	}
 
 	chemins := document["paths"].(map[string]any)
-	// Les chemins sont décrits sans le préfixe `/api/v1` et sans doublon.
+	// The paths are described without the `/api/v1` prefix and without duplicates.
 	for chemin := range chemins {
 		if strings.HasPrefix(chemin, PrefixeAPI) {
 			t.Errorf("chemin préfixé : %q", chemin)
@@ -91,7 +91,7 @@ func TestDocumentOpenAPI(t *testing.T) {
 			t.Errorf("chemin invalide : %q", chemin)
 		}
 	}
-	// La documentation ne se documente pas elle-même.
+	// The documentation does not document itself.
 	if _, present := chemins["/openapi.json"]; present {
 		t.Error("la route OpenAPI ne doit pas figurer dans le document")
 	}
@@ -107,7 +107,7 @@ func TestDocumentOpenAPI(t *testing.T) {
 		}
 	}
 
-	// `/webhooks/events` ne doit pas être confondu avec un paramètre.
+	// `/webhooks/events` must not be mistaken for a parameter.
 	operations := chemins["/users/{sam}"].(map[string]any)
 	detail, ok := operations["get"].(map[string]any)
 	if !ok {
@@ -128,7 +128,7 @@ func TestDocumentOpenAPI(t *testing.T) {
 		t.Errorf("POST ne doit pas exister sur /users/{sam} : %v", operations["post"])
 	}
 
-	// Une opération d'écriture déclare un corps et une réponse 422.
+	// A write operation declares a body and a 422 response.
 	creation := chemins["/users"].(map[string]any)["post"].(map[string]any)
 	if creation["requestBody"] == nil {
 		t.Error("le corps de requête doit être décrit")
@@ -140,7 +140,7 @@ func TestDocumentOpenAPI(t *testing.T) {
 		t.Errorf("étiquettes = %v", creation["tags"])
 	}
 
-	// Les schémas et les schémas de sécurité sont présents.
+	// The schemas and the security schemes are present.
 	composants := document["components"].(map[string]any)
 	if composants["securitySchemes"].(map[string]any)["ApiKeyHeader"] == nil {
 		t.Error("le schéma de sécurité ApiKeyHeader est absent")
@@ -150,7 +150,7 @@ func TestDocumentOpenAPI(t *testing.T) {
 	}
 }
 
-// TestOpenAPIRoute vérifie que la route sert un document valide.
+// TestOpenAPIRoute checks that the route serves a valid document.
 func TestOpenAPIRoute(t *testing.T) {
 	b := nouveauBanc(t)
 	enregistreur := b.appeler(t, "GET", "/api/v1/openapi.json", "")
@@ -161,14 +161,14 @@ func TestOpenAPIRoute(t *testing.T) {
 	if document["openapi"] != "3.0.3" {
 		t.Errorf("document = %v", document["openapi"])
 	}
-	// Sans clé également (documentation publique).
+	// Without a key too (public documentation).
 	anonyme := httptestGet(t, b, "/openapi.json")
 	if anonyme.Code != 200 {
 		t.Errorf("statut sans clé = %d", anonyme.Code)
 	}
 }
 
-// TestEcrireDocumentOpenAPI vérifie l'écriture du document sur disque.
+// TestEcrireDocumentOpenAPI checks that the document is written to disk.
 func TestEcrireDocumentOpenAPI(t *testing.T) {
 	b := nouveauBanc(t)
 	chemin := filepath.Join(t.TempDir(), NomFichierOpenAPI)
@@ -199,7 +199,7 @@ func TestEcrireDocumentOpenAPI(t *testing.T) {
 	}
 }
 
-// TestDocumentOpenAPISansRouteur vérifie la tolérance à un routeur absent.
+// TestDocumentOpenAPISansRouteur checks the tolerance to a missing router.
 func TestDocumentOpenAPISansRouteur(t *testing.T) {
 	document := DocumentOpenAPI("", nil)
 	if document["openapi"] != "3.0.3" {

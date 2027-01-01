@@ -18,23 +18,23 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/config"
 )
 
-// NomFichierCles est le fichier des clés d'API (dossier de configuration).
+// NomFichierCles is the API key file (configuration folder).
 const NomFichierCles = "api_keys.json"
 
-// PrefixeCle est le préfixe commun des clés d'API.
+// PrefixeCle is the common prefix of the API keys.
 const PrefixeCle = "edusync_"
 
-// formatISO reproduit `datetime.isoformat(timespec="seconds")` côté Python.
+// formatISO reproduces Python's `datetime.isoformat(timespec="seconds")`.
 const formatISO = "2006-01-02T15:04:05-07:00"
 
-// PermissionLookup associe chaque permission à son libellé humain. L'ordre de
-// la tranche est celui de `STANDARD_PERMISSIONS` côté Python.
+// PermissionLookup ties each permission to its human-readable label. The order
+// of the slice is that of `STANDARD_PERMISSIONS` on the Python side.
 type PermissionLookup struct {
 	Code    string
 	Libelle string
 }
 
-// PermissionsStandards liste les permissions reconnues.
+// PermissionsStandards lists the recognized permissions.
 var PermissionsStandards = []PermissionLookup{
 	{"*", "Accès complet (admin API)"},
 	{"users:read", "Lister/voir les utilisateurs"},
@@ -53,7 +53,7 @@ var PermissionsStandards = []PermissionLookup{
 	{"webhooks:write", "Créer/modifier/supprimer des webhooks"},
 }
 
-// permissionsConnues indexe les permissions valides.
+// permissionsConnues indexes the valid permissions.
 var permissionsConnues = func() map[string]bool {
 	index := make(map[string]bool, len(PermissionsStandards))
 	for _, permission := range PermissionsStandards {
@@ -62,11 +62,11 @@ var permissionsConnues = func() map[string]bool {
 	return index
 }()
 
-// CleAPIInfo décrit une clé d'API. Les noms JSON sont ceux du dataclass
-// Python : un `api_keys.json` écrit par l'un se relit par l'autre.
+// CleAPIInfo describes an API key. The JSON names are those of the Python
+// dataclass: an `api_keys.json` written by one is read back by the other.
 //
-// Seule l'empreinte SHA-256 de la clé est stockée : la clé complète n'existe
-// qu'au moment de sa création.
+// Only the SHA-256 digest of the key is stored: the full key only exists
+// at the time it is created.
 type CleAPIInfo struct {
 	ID           string   `json:"id"`
 	Nom          string   `json:"name"`
@@ -79,7 +79,7 @@ type CleAPIInfo struct {
 	Active       bool     `json:"active"`
 }
 
-// Expiree indique si la clé est hors validité.
+// Expiree tells whether the key is past its validity.
 func (c CleAPIInfo) Expiree(maintenant time.Time) bool {
 	if c.ExpireLe == nil || *c.ExpireLe == "" {
 		return false
@@ -91,7 +91,7 @@ func (c CleAPIInfo) Expiree(maintenant time.Time) bool {
 	return !moment.After(maintenant)
 }
 
-// Autorise indique si la clé porte au moins une des permissions demandées.
+// Autorise tells whether the key carries at least one of the requested permissions.
 func (c CleAPIInfo) Autorise(permissions ...string) bool {
 	if len(permissions) == 0 {
 		return true
@@ -109,7 +109,7 @@ func (c CleAPIInfo) Autorise(permissions ...string) bool {
 	return false
 }
 
-// MagasinCles charge, valide et persiste les clés d'API.
+// MagasinCles loads, validates and persists the API keys.
 type MagasinCles struct {
 	chemin string
 
@@ -118,7 +118,7 @@ type MagasinCles struct {
 	prefixes map[string]string
 }
 
-// CheminClesDefaut retourne `api_keys.json` dans le dossier de configuration.
+// CheminClesDefaut returns `api_keys.json` in the configuration folder.
 func CheminClesDefaut() (string, error) {
 	dir, err := config.ConfigDir()
 	if err != nil {
@@ -127,7 +127,7 @@ func CheminClesDefaut() (string, error) {
 	return filepath.Join(dir, NomFichierCles), nil
 }
 
-// OuvrirMagasinCles ouvre (et crée au besoin) le magasin des clés.
+// OuvrirMagasinCles opens (and creates if needed) the key store.
 func OuvrirMagasinCles(chemin string) (*MagasinCles, error) {
 	if chemin == "" {
 		defaut, err := CheminClesDefaut()
@@ -148,7 +148,7 @@ func OuvrirMagasinCles(chemin string) (*MagasinCles, error) {
 	return magasin, nil
 }
 
-// Chemin retourne le chemin du fichier des clés.
+// Chemin returns the path of the key file.
 func (m *MagasinCles) Chemin() string { return m.chemin }
 
 // charger relit `api_keys.json` (jamais bloquant).
@@ -175,7 +175,7 @@ func (m *MagasinCles) charger() {
 	}
 }
 
-// enregistrer réécrit le fichier (l'appelant doit détenir le verrou).
+// enregistrer rewrites the file (the caller must hold the lock).
 func (m *MagasinCles) enregistrer() error {
 	liste := make([]CleAPIInfo, 0, len(m.cles))
 	for _, cle := range m.cles {
@@ -197,15 +197,15 @@ func (m *MagasinCles) enregistrer() error {
 	return nil
 }
 
-// Enregistrer force la réécriture du fichier.
+// Enregistrer forces the file to be rewritten.
 func (m *MagasinCles) Enregistrer() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.enregistrer()
 }
 
-// Creer génère une clé et retourne (clé complète, métadonnées). La clé complète
-// n'est jamais écrite sur disque.
+// Creer generates a key and returns (full key, metadata). The full key
+// is never written to disk.
 func (m *MagasinCles) Creer(nom string, permissions []string, joursValidite int,
 	maintenant time.Time) (string, CleAPIInfo, error) {
 	if strings.TrimSpace(nom) == "" {
@@ -255,7 +255,7 @@ func (m *MagasinCles) Creer(nom string, permissions []string, joursValidite int,
 	return complet, info, nil
 }
 
-// Valider vérifie une clé complète et met à jour sa date de dernier usage.
+// Valider checks a full key and updates its last-used date.
 func (m *MagasinCles) Valider(cle string, maintenant time.Time) *CleAPIInfo {
 	if !strings.HasPrefix(cle, PrefixeCle) || len(cle) < 12 {
 		return nil
@@ -285,7 +285,7 @@ func (m *MagasinCles) Valider(cle string, maintenant time.Time) *CleAPIInfo {
 	return &copie
 }
 
-// Lister retourne les clés triées de la plus récente à la plus ancienne.
+// Lister returns the keys sorted from the newest to the oldest.
 func (m *MagasinCles) Lister(inclureInactives bool, maintenant time.Time) []CleAPIInfo {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -300,7 +300,7 @@ func (m *MagasinCles) Lister(inclureInactives bool, maintenant time.Time) []CleA
 	return liste
 }
 
-// Obtenir retourne une clé par identifiant.
+// Obtenir returns a key by identifier.
 func (m *MagasinCles) Obtenir(identifiant string) *CleAPIInfo {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -312,7 +312,7 @@ func (m *MagasinCles) Obtenir(identifiant string) *CleAPIInfo {
 	return &copie
 }
 
-// Revoquer désactive une clé sans l'effacer.
+// Revoquer disables a key without deleting it.
 func (m *MagasinCles) Revoquer(identifiant string) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -329,7 +329,7 @@ func (m *MagasinCles) Revoquer(identifiant string) (bool, error) {
 	return true, nil
 }
 
-// Supprimer efface définitivement une clé.
+// Supprimer deletes a key for good.
 func (m *MagasinCles) Supprimer(identifiant string) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -345,7 +345,7 @@ func (m *MagasinCles) Supprimer(identifiant string) (bool, error) {
 	return true, nil
 }
 
-// DefinirPermissions remplace les permissions d'une clé (jamais « aucune »).
+// DefinirPermissions replaces the permissions of a key (never "none").
 func (m *MagasinCles) DefinirPermissions(identifiant string, permissions []string) (*CleAPIInfo, error) {
 	valides := []string{}
 	for _, permission := range permissions {
@@ -367,10 +367,10 @@ func (m *MagasinCles) DefinirPermissions(identifiant string, permissions []strin
 	return &cle, nil
 }
 
-// genererCle produit une clé `edusync_<32 caractères>` et son préfixe (12).
+// genererCle produces a key `edusync_<32 characters>` and its prefix (12).
 //
-// L'encodage est `base64.RawURLEncoding` : même alphabet et même absence de
-// remplissage que `secrets.token_urlsafe(24)` côté Python.
+// The encoding is `base64.RawURLEncoding`: same alphabet and same lack of
+// padding as `secrets.token_urlsafe(24)` on the Python side.
 func genererCle() (string, string, error) {
 	octets := make([]byte, 24)
 	if _, err := rand.Read(octets); err != nil {
@@ -380,7 +380,7 @@ func genererCle() (string, string, error) {
 	return complet, complet[:12], nil
 }
 
-// identifiantAleatoire produit un identifiant préfixé (`ak_<12 hex>`).
+// identifiantAleatoire produces a prefixed identifier (`ak_<12 hex>`).
 func identifiantAleatoire(prefixe string, octets int) (string, error) {
 	tampon := make([]byte, octets)
 	if _, err := rand.Read(tampon); err != nil {
@@ -389,7 +389,7 @@ func identifiantAleatoire(prefixe string, octets int) (string, error) {
 	return prefixe + hex.EncodeToString(tampon), nil
 }
 
-// empreinteCle retourne le SHA-256 hexadécimal d'une clé.
+// empreinteCle returns the hexadecimal SHA-256 of a key.
 func empreinteCle(cle string) string {
 	somme := sha256.Sum256([]byte(cle))
 	return hex.EncodeToString(somme[:])

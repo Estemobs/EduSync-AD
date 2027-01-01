@@ -16,8 +16,8 @@ import (
 	"time"
 )
 
-// resultatConnect est le rapport structuré de la commande « connect ».
-// Les clés JSON sont en français, comme le reste des fichiers du projet.
+// resultatConnect is the structured report of the "connect" command.
+// The JSON keys are in French, like the other files of the project.
 type resultatConnect struct {
 	OK            bool   `json:"ok"`
 	Serveur       string `json:"serveur"`
@@ -31,20 +31,20 @@ type resultatConnect struct {
 	JoursRestants int    `json:"jours_restants,omitempty"`
 	EmpreinteSHA  string `json:"empreinte_sha256,omitempty"`
 	ChaineValide  bool   `json:"chaine_valide"`
-	LDAPBind      string `json:"ldap_bind"` // statut honnête : pas encore branché
+	LDAPBind      string `json:"ldap_bind"` // honest status: not plugged in yet
 	Adresse       string `json:"adresse_resolue,omitempty"`
 	DureeMS       int64  `json:"duree_ms"`
 	Erreur        string `json:"erreur,omitempty"`
 }
 
-// cmdConnect vérifie qu'un contrôleur de domaine est joignable et son
-// certificat LDAPS exploitable.
+// cmdConnect checks that a domain controller is reachable and that its
+// LDAPS certificate is usable.
 //
-// Portée actuelle (Phase 0) : résolution DNS + TCP + poignée de main TLS,
-// chaîne de certificats et date d'expiration. Le bind LDAP/GSSAPI est ajouté
-// avec le pool de connexions (jours 5-6 de la roadmap) ; il est signalé
-// explicitement dans la sortie JSON pour ne jamais faire croire à tort
-// qu'une authentification a eu lieu.
+// Current scope (Phase 0): DNS resolution + TCP + TLS handshake,
+// certificate chain and expiry date. The LDAP/GSSAPI bind is added
+// with the connection pool (days 5-6 of the roadmap); it is reported
+// explicitly in the JSON output so as never to wrongly suggest
+// that an authentication took place.
 func cmdConnect(args []string, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("connect", flag.ContinueOnError)
 	serveur := fs.String("server", "", "contrôleur de domaine (FQDN ou IP) — obligatoire")
@@ -87,7 +87,7 @@ func cmdConnect(args []string, stdout, stderr io.Writer) error {
 	addr := net.JoinHostPort(*serveur, fmt.Sprint(*port))
 	dialer := &net.Dialer{Timeout: *timeout}
 
-	// 1. Résolution + TCP : on distingue « introuvable » de « filtré ».
+	// 1. Resolution + TCP: "not found" is told apart from "filtered".
 	adresse, err := net.DefaultResolver.LookupIPAddr(context.Background(), *serveur)
 	if err != nil {
 		return terminer(fmt.Errorf("résolution DNS de %s: %w", *serveur, err))
@@ -109,7 +109,7 @@ func cmdConnect(args []string, stdout, stderr io.Writer) error {
 		return terminer(nil)
 	}
 
-	// 2. Poignée de main TLS (LDAPS).
+	// 2. TLS handshake (LDAPS).
 	pool, err := chargerCA(*cheminCA)
 	if err != nil {
 		_ = conn.Close()
@@ -118,7 +118,7 @@ func cmdConnect(args []string, stdout, stderr io.Writer) error {
 	cfg := &tls.Config{
 		ServerName:         *serveur,
 		MinVersion:         tls.VersionTLS12,
-		InsecureSkipVerify: !*verifier, //nolint:gosec // explicite : option --verify=false
+		InsecureSkipVerify: !*verifier, //nolint:gosec // explicit: --verify=false option
 	}
 	if pool != nil {
 		cfg.RootCAs = pool
@@ -149,8 +149,8 @@ func cmdConnect(args []string, stdout, stderr io.Writer) error {
 	res.Sujet = cert.Subject.String()
 	res.Emetteur = cert.Issuer.String()
 	res.ExpireLe = cert.NotAfter.Format(time.RFC3339)
-	// Arrondi au supérieur : un certificat valable encore 23 h affiche
-	// « 1 jour », pas « 0 jour » (et surtout pas « expiré »).
+	// Rounded up: a certificate still valid for 23 h shows
+	// "1 jour", not "0 jour" (and above all not "expiré").
 	res.JoursRestants = int(math.Ceil(restant.Hours() / 24))
 	res.EmpreinteSHA = empreinte(cert.Raw)
 	res.ChaineValide = *verifier || *cheminCA != ""
@@ -164,7 +164,7 @@ func cmdConnect(args []string, stdout, stderr io.Writer) error {
 	return terminer(nil)
 }
 
-// protocole nomme le mode d'attente attendu sur le port donné.
+// protocole names the mode expected on the given port.
 func protocole(port int, tlsForce bool) string {
 	if port == 636 || tlsForce {
 		return "ldaps"
@@ -172,8 +172,8 @@ func protocole(port int, tlsForce bool) string {
 	return "ldap"
 }
 
-// chargerCA charge un certificat racine additionnel (CA interne d'un AD),
-// souvent absent du magasin système du poste administrateur.
+// chargerCA loads an additional root certificate (internal CA of an AD),
+// often missing from the system store of the administrator's computer.
 func chargerCA(chemin string) (*x509.CertPool, error) {
 	if chemin == "" {
 		return nil, nil
@@ -189,7 +189,7 @@ func chargerCA(chemin string) (*x509.CertPool, error) {
 	return pool, nil
 }
 
-// empreinte calcule l'empreinte SHA-256 (hexa) d'un certificat.
+// empreinte computes the SHA-256 fingerprint (hex) of a certificate.
 func empreinte(der []byte) string {
 	somme := sha256.Sum256(der)
 	return hex.EncodeToString(somme[:])

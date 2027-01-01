@@ -1,16 +1,16 @@
 /**
- * EduSync AD — état client minimal (Alpine.js).
+ * EduSync AD: minimal client state (Alpine.js).
  *
- * Règle du projet : le serveur fait tout le travail. Ce fichier ne gère que
- * deux préférences d'affichage (thème, langue) qu'il persiste aussitôt dans
- * config.json — les mêmes préférences que la version Python.
+ * Project rule: the server does all the work. This file only handles
+ * two display preferences (theme, language), which it immediately persists in
+ * config.json: the same preferences as the Python version.
  */
 function edusync() {
   return {
     theme: document.documentElement.classList.contains('sombre') ? 'sombre' : 'clair',
     langue: document.documentElement.lang || 'fr',
 
-    /** Bascule clair/sombre et enregistre le choix côté serveur. */
+    /** Switches light/dark and saves the choice on the server side. */
     basculerTheme() {
       this.theme = this.theme === 'sombre' ? 'clair' : 'sombre';
       document.documentElement.classList.toggle('sombre', this.theme === 'sombre');
@@ -19,7 +19,7 @@ function edusync() {
   };
 }
 
-/** Envoie une préférence au serveur sans recharger la page. */
+/** Sends a preference to the server without reloading the page. */
 function enregistrer(url, donnees) {
   var corps = new URLSearchParams(donnees).toString();
   return fetch(url, {
@@ -33,16 +33,16 @@ function enregistrer(url, donnees) {
   });
 }
 
-/* ── Explorateur AD ─────────────────────────────────────────────────── */
+/* ── AD explorer ─────────────────────────────────────────────────────── */
 
-// État partagé de l'explorateur (sélection de nœud dans l'arbre).
+// Shared state of the explorer (node selection in the tree).
 document.addEventListener('alpine:init', function () {
   Alpine.store('explorer', { selection: '' });
 });
 
-// Chargement paresseux des enfants d'un nœud de l'arbre : déclenché par
-// l'événement « arbre-noeud-developpe » émis au dépliage. La réponse est un
-// fragment explorer_tree.html ; on n'en injecte que les <li> enfants.
+// Lazy loading of the children of a tree node: triggered by
+// the "arbre-noeud-developpe" event emitted on expansion. The response is an
+// explorer_tree.html fragment; only its child <li> elements are injected.
 document.addEventListener('arbre-noeud-developpe', function (evenement) {
   var dn = evenement.detail && evenement.detail.dn;
   if (!dn) return;
@@ -50,7 +50,7 @@ document.addEventListener('arbre-noeud-developpe', function (evenement) {
   var noeud = document.querySelector('li[data-dn="' + CSS.escape(dn) + '"]');
   if (!noeud) return;
   var lazy = noeud.querySelector(':scope > ul > li[data-lazy-dn]');
-  // Inexistant (déjà chargé) ou requête en cours : on n'y va qu'une fois.
+  // Missing (already loaded) or request in progress: only go once.
   if (!lazy || lazy.dataset.charge === 'encours' || lazy.dataset.charge === 'fait') return;
 
   lazy.dataset.charge = 'encours';
@@ -73,7 +73,7 @@ document.addEventListener('arbre-noeud-developpe', function (evenement) {
           })
         : [];
       if (enfants.length === 0) {
-        // Aucun enfant : on remplace le spinner par le message traduit.
+        // No child: replace the spinner with the translated message.
         var vide = lazy.querySelector('[data-lazy-vide]');
         lazy.textContent = '';
         if (vide) {
@@ -89,8 +89,8 @@ document.addEventListener('arbre-noeud-developpe', function (evenement) {
       lazy.remove();
     })
     .catch(function () {
-      // Repli silencieux : le spinner part au repos, le prochain dépliage
-      // relancera la requête.
+      // Silent fallback: the spinner goes idle, the next expansion
+      // will send the request again.
       lazy.dataset.charge = '';
     });
 });

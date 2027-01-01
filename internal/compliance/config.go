@@ -1,13 +1,13 @@
-// Package compliance implémente le module M30 « Conformité & sécurité » :
-// rapport RGPD et droit à l'oubli, double authentification de
-// l'administrateur (MFA/TOTP), politique de session unique, granularité des
-// politiques de mots de passe (PSO Active Directory) et signature des exports.
+// Package compliance implements module M30, "Compliance & security":
+// GDPR report and right to erasure, two-factor authentication of the
+// administrator (MFA/TOTP), single session policy, granularity of the
+// password policies (Active Directory PSOs) and signature of the exports.
 //
-// La version Python (`core/compliance/`) est une ébauche : imports cassés
-// (`PortalUser`, `Path` non importé, paramètre accentué) et fonctions qui
-// retournent des valeurs en dur. Go fournit ici une implémentation réelle tout
-// en conservant les mêmes noms de sorties (`mfa_status`, `details`,
-// `recommandations`, `inventaire`, `droit_oubli`) là où c'est utile.
+// The Python version (`core/compliance/`) is a draft: broken imports
+// (`PortalUser`, `Path` not imported, accented parameter) and functions that
+// return hard-coded values. Go provides a real implementation here while
+// keeping the same output names (`mfa_status`, `details`,
+// `recommandations`, `inventaire`, `droit_oubli`) where it is useful.
 package compliance
 
 import (
@@ -21,59 +21,59 @@ import (
 )
 
 const (
-	// NomFichier est le fichier de configuration du module.
+	// NomFichier is the configuration file of the module.
 	NomFichier = "conformite.json"
-	// NomFichierCle est la clé AES locale partagée (secret.key).
+	// NomFichierCle is the shared local AES key (secret.key).
 	NomFichierCle = "secret.key"
 )
 
-// Méthodes de double authentification acceptées.
+// Accepted two-factor authentication methods.
 const (
-	// MethodeTOTP est un code à usage unique dérivé du temps (RFC 6238).
+	// MethodeTOTP is a one-time code derived from the time (RFC 6238).
 	MethodeTOTP = "totp"
-	// MethodeCleLog est une clé matérielle de connexion (WebAuthn/clé de
-	// sécurité) : l'application ne fait que vérifier que la méthode est
-	// déclarée, la cérémonie est assurée par le poste de l'administrateur.
+	// MethodeCleLog is a hardware login key (WebAuthn/security key):
+	// the application only checks that the method is declared, the
+	// ceremony is handled by the administrator's computer.
 	MethodeCleLog = "cle_log"
 )
 
-// Config rassemble les réglages de conformité et de sécurité administrateur.
+// Config gathers the compliance and administrator security settings.
 //
-// Le fichier `conformite.json` n'a **pas** d'équivalent Python (le module
-// Python lit un attribut `mfa_config` jamais alimenté) : il est propre à Go et
-// ne modifie donc aucun fichier partagé.
+// The `conformite.json` file has **no** Python equivalent (the Python
+// module reads an `mfa_config` attribute that is never filled): it is specific
+// to Go and thus modifies no shared file.
 type Config struct {
-	// MFAActif indique que la double authentification est exigée pour
-	// l'administration.
+	// MFAActif tells that two-factor authentication is required for
+	// administration.
 	MFAActif bool `json:"mfa_actif"`
-	// MFAMethode est la méthode de double authentification (`totp` ou
+	// MFAMethode is the two-factor authentication method (`totp` or
 	// `cle_log`).
 	MFAMethode string `json:"mfa_methode"`
-	// MFASecret est le secret TOTP, chiffré en AES-256-GCM (base64).
+	// MFASecret is the TOTP secret, encrypted with AES-256-GCM (base64).
 	MFASecret string `json:"mfa_secret"`
-	// MFACodesSecours contient les empreintes SHA-256 des codes de secours.
-	// Les codes en clair ne sont affichés qu'une fois, à leur création.
+	// MFACodesSecours holds the SHA-256 digests of the recovery codes.
+	// The codes in clear text are shown only once, when they are created.
 	MFACodesSecours []string `json:"codes_secours"`
-	// SessionUnique interdit plusieurs sessions simultanées par opérateur.
+	// SessionUnique forbids several simultaneous sessions per operator.
 	SessionUnique bool `json:"session_unique"`
-	// MFARequisPourAdmin exige le MFA pour les accès administrateur.
+	// MFARequisPourAdmin requires MFA for administrator access.
 	MFARequisPourAdmin bool `json:"mfa_requis_admin"`
-	// SignatureExports active la signature des exports de données.
+	// SignatureExports enables the signature of the data exports.
 	SignatureExports bool `json:"signature_exports"`
-	// DureeSessionMinutes borne la durée d'une session administrateur.
+	// DureeSessionMinutes bounds the duration of an administrator session.
 	DureeSessionMinutes int `json:"duree_session_minutes"`
-	// ConservationJours est la durée de conservation des données
-	// personnelles (utilisée par le rapport RGPD).
+	// ConservationJours is the retention period of the personal data
+	// (used by the GDPR report).
 	ConservationJours int `json:"conservation_jours"`
 }
 
-// Sauvegarder écrit la configuration dans le fichier spécifié.
+// Sauvegarder writes the configuration to the given file.
 func (cfg Config) Sauvegarder(chemin string) (string, error) {
 	return SauvegarderConfig(cfg, chemin)
 }
 
-// ConfigDefaut retourne la configuration par défaut : MFA désactivé (pour ne
-// pas verrouiller une installation existante), session unique exigée.
+// ConfigDefaut returns the default configuration: MFA off (so as not to
+// lock an existing installation), single session required.
 func ConfigDefaut() Config {
 	return Config{
 		MFAActif:            false,
@@ -88,7 +88,7 @@ func ConfigDefaut() Config {
 	}
 }
 
-// Valider vérifie la cohérence des réglages et retourne les messages d'erreur.
+// Valider checks the consistency of the settings and returns the error messages.
 func (c Config) Valider() []string {
 	erreurs := []string{}
 	if c.MFAMethode != MethodeTOTP && c.MFAMethode != MethodeCleLog {
@@ -106,8 +106,8 @@ func (c Config) Valider() []string {
 	return erreurs
 }
 
-// CheminConfigDefaut retourne `conformite.json` dans le dossier de
-// configuration utilisateur.
+// CheminConfigDefaut returns `conformite.json` in the user's configuration
+// folder.
 func CheminConfigDefaut() (string, error) {
 	dir, err := config.ConfigDir()
 	if err != nil {
@@ -116,7 +116,7 @@ func CheminConfigDefaut() (string, error) {
 	return filepath.Join(dir, NomFichier), nil
 }
 
-// CheminCleDefaut retourne le chemin de la clé AES locale (secret.key).
+// CheminCleDefaut returns the path of the local AES key (secret.key).
 func CheminCleDefaut() (string, error) {
 	dir, err := config.ConfigDir()
 	if err != nil {
@@ -125,9 +125,9 @@ func CheminCleDefaut() (string, error) {
 	return filepath.Join(dir, NomFichierCle), nil
 }
 
-// ChargerConfig lit `conformite.json`. Un fichier absent ou illisible ne
-// bloque jamais : les valeurs manquantes prennent leur défaut (même tolérance
-// que les autres modules).
+// ChargerConfig reads `conformite.json`. A missing or unreadable file is
+// never blocking: the missing values take their default (same tolerance
+// as the other modules).
 func ChargerConfig(chemin string) Config {
 	cfg := ConfigDefaut()
 	if chemin == "" {
@@ -141,8 +141,8 @@ func ChargerConfig(chemin string) Config {
 	if err != nil {
 		return cfg
 	}
-	// Les champs absents conservent la valeur par défaut : on décode donc
-	// par-dessus la configuration par défaut.
+	// The missing fields keep the default value: the file is therefore decoded
+	// on top of the default configuration.
 	if err := json.Unmarshal(donnees, &cfg); err != nil {
 		return ConfigDefaut()
 	}
@@ -152,8 +152,8 @@ func ChargerConfig(chemin string) Config {
 	return cfg
 }
 
-// SauvegarderConfig écrit `conformite.json` avec des permissions restrictives
-// (0600) et retourne le chemin utilisé.
+// SauvegarderConfig writes `conformite.json` with restrictive permissions
+// (0600) and returns the path used.
 func SauvegarderConfig(cfg Config, chemin string) (string, error) {
 	if erreurs := cfg.Valider(); len(erreurs) > 0 {
 		return "", fmt.Errorf("compliance: configuration invalide : %s", strings.Join(erreurs, "; "))

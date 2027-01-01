@@ -1,18 +1,18 @@
-// Package graph fournit un client Microsoft Graph / Microsoft Entra ID (M19).
+// Package graph provides a Microsoft Graph / Microsoft Entra ID client (M19).
 //
-// Connexion via « app registration » (identifiant client) en OAuth2
-// client_credentials, avec deux modes d'authentification :
+// Connection through an app registration (client identifier) with OAuth2
+// client_credentials, with two authentication modes:
 //
-//   - « secret » — client_secret classique ;
-//   - « certificate » — client_assertion JWT signé RS256 (clé + certificat PEM).
+//   - "secret": classic client_secret;
+//   - "certificate": RS256-signed JWT client_assertion (PEM key + certificate).
 //
-// Le secret est chiffré sur disque (AES-GCM, clé locale via crypto), jamais
-// stocké en clair. Toutes les requêtes passent par Client.Request qui
-// centralise le jeton d'accès (mis en cache), la pagination @odata.nextLink et
-// la traduction des erreurs Graph en GraphError (dont les limites de débit 429).
+// The secret is encrypted on disk (AES-GCM, local key through crypto), never
+// stored in clear text. Every request goes through Client.Request, which
+// centralizes the access token (cached), the @odata.nextLink pagination and
+// the translation of Graph errors into GraphError (429 rate limits included).
 //
-// Le format du fichier m365.json et la logique reprennent
-// src/edusync_ad/core/graph.py pour rester compatibles avec Python.
+// The format of the m365.json file and the logic follow
+// src/edusync_ad/core/graph.py to stay compatible with Python.
 package graph
 
 import (
@@ -41,44 +41,44 @@ import (
 )
 
 const (
-	// GraphBaseURL est la racine de l'API Microsoft Graph v1.0.
+	// GraphBaseURL is the root of the Microsoft Graph v1.0 API.
 	GraphBaseURL = "https://graph.microsoft.com/v1.0"
-	// LoginBaseURL est la racine du point de connexion OAuth2.
+	// LoginBaseURL is the root of the OAuth2 endpoint.
 	LoginBaseURL = "https://login.microsoftonline.com"
-	// GraphScope est la portée demandée (permissions d'application).
+	// GraphScope is the requested scope (application permissions).
 	GraphScope = "https://graph.microsoft.com/.default"
-	// ClientAssertionType est le type d'assertion JWT pour l'authentification par certificat.
+	// ClientAssertionType is the JWT assertion type for certificate authentication.
 	ClientAssertionType = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
 
-	// FichierConfig est le nom du fichier de configuration Microsoft 365.
+	// FichierConfig is the name of the Microsoft 365 configuration file.
 	FichierConfig = "m365.json"
-	// FichierCle est le nom du fichier de clé locale (chiffrement du secret).
+	// FichierCle is the name of the local key file (encryption of the secret).
 	FichierCle = "secret.key"
 
-	// DefaultTimeout est le délai par requête HTTP (secondes).
+	// DefaultTimeout is the timeout per HTTP request (seconds).
 	DefaultTimeout = 25
-	// TokenMargin est la marge (secondes) avant expiration pour rafraîchir le jeton.
+	// TokenMargin is the margin (seconds) before expiry to refresh the token.
 	TokenMargin = 60
 )
 
-// UserFields est la liste des champs utilisateur demandés à Graph.
+// UserFields is the list of user fields requested from Graph.
 const UserFields = "id,userPrincipalName,displayName,givenName,surname,mail,accountEnabled,usageLocation"
 
-// GroupFields est la liste des champs de groupe demandés à Graph.
+// GroupFields is the list of group fields requested from Graph.
 const GroupFields = "id,displayName,mailNickname,mail,groupTypes,securityEnabled"
 
-// GraphError est une erreur renvoyée par Microsoft Graph ou par le point de
-// connexion OAuth2.
+// GraphError is an error returned by Microsoft Graph or by the OAuth2
+// endpoint.
 type GraphError struct {
 	Message string
 	Status  int
 	Code    string
 }
 
-// Error implémente error.
+// Error implements error.
 func (e *GraphError) Error() string { return e.Message }
 
-// Config décrit les paramètres de connexion à Microsoft Entra ID.
+// Config describes the connection settings for Microsoft Entra ID.
 type Config struct {
 	TenantID        string `json:"tenant_id"`
 	ClientID        string `json:"client_id"`
@@ -88,17 +88,17 @@ type Config struct {
 	UsageLocation   string `json:"usage_location"`
 }
 
-// ConfigParDefaut retourne une configuration avec les valeurs par défaut.
+// ConfigParDefaut returns a configuration with the default values.
 func ConfigParDefaut() Config {
 	return Config{AuthMode: "secret", UsageLocation: "FR"}
 }
 
-// TokenURL construit l'URL du point de connexion OAuth2 du locataire.
+// TokenURL builds the URL of the tenant's OAuth2 endpoint.
 func (c Config) TokenURL() string {
 	return fmt.Sprintf("%s/%s/oauth2/v2.0/token", LoginBaseURL, c.TenantID)
 }
 
-// Validate vérifie la cohérence de la configuration.
+// Validate checks the consistency of the configuration.
 func (c Config) Validate() []string {
 	var erreurs []string
 	locataire := strings.TrimSpace(c.TenantID)
@@ -125,7 +125,7 @@ func (c Config) Validate() []string {
 	return erreurs
 }
 
-// expandHome développe un chemin commençant par « ~ ».
+// expandHome expands a path starting with "~".
 func expandHome(chemin string) string {
 	if chemin == "~" || strings.HasPrefix(chemin, "~/") {
 		if home, err := os.UserHomeDir(); err == nil {
@@ -135,8 +135,8 @@ func expandHome(chemin string) string {
 	return chemin
 }
 
-// ToDict retourne la représentation JSON de la configuration. Le secret n'est
-// inclus (chiffré) que si includeSecret est vrai.
+// ToDict returns the JSON representation of the configuration. The secret is
+// only included (encrypted) if includeSecret is true.
 func (c Config) ToDict(includeSecret bool) map[string]any {
 	donnees := map[string]any{
 		"tenant_id":        c.TenantID,
@@ -151,7 +151,7 @@ func (c Config) ToDict(includeSecret bool) map[string]any {
 	return donnees
 }
 
-// ConfigDepuisDict construit une configuration depuis une représentation JSON.
+// ConfigDepuisDict builds a configuration from a JSON representation.
 func ConfigDepuisDict(donnees map[string]any) Config {
 	cfg := ConfigParDefaut()
 	cfg.TenantID = Chaine(donnees["tenant_id"])
@@ -167,7 +167,7 @@ func ConfigDepuisDict(donnees map[string]any) Config {
 	return cfg
 }
 
-// Chaine retourne la valeur comme chaîne (vide si absente).
+// Chaine returns the value as a string (empty if missing).
 func Chaine(valeur any) string {
 	if valeur == nil {
 		return ""
@@ -178,9 +178,9 @@ func Chaine(valeur any) string {
 	return fmt.Sprint(valeur)
 }
 
-// ─── Chiffrement du secret client ─────────────────────────────────────────
+// ─── Encryption of the client secret ──────────────────────────────────────
 
-// cheminCle retourne le chemin du fichier secret.key partagé avec Python.
+// cheminCle returns the path of the secret.key file shared with Python.
 func cheminCle() string {
 	if dir, err := config.ConfigDir(); err == nil {
 		return filepath.Join(dir, FichierCle)
@@ -188,8 +188,8 @@ func cheminCle() string {
 	return FichierCle
 }
 
-// scellerSecret chiffre le secret (chaîne vide si la clé est indisponible —
-// jamais bloquant, cohérent avec Python).
+// scellerSecret encrypts the secret (empty string if the key is unavailable:
+// never blocking, consistent with Python).
 func scellerSecret(secret string) string {
 	if secret == "" {
 		return ""
@@ -205,7 +205,7 @@ func scellerSecret(secret string) string {
 	return jeton
 }
 
-// descellerSecret déchiffre le secret (chaîne vide si la clé a changé).
+// descellerSecret decrypts the secret (empty string if the key has changed).
 func descellerSecret(jeton string) string {
 	if jeton == "" {
 		return ""
@@ -221,12 +221,12 @@ func descellerSecret(jeton string) string {
 	return secret
 }
 
-// DossierConfig retourne le dossier de configuration partagé avec Python.
+// DossierConfig returns the configuration folder shared with Python.
 func DossierConfig() (string, error) {
 	return config.ConfigDir()
 }
 
-// ChargerConfig lit la configuration M365 (défaut si absente ou illisible).
+// ChargerConfig reads the M365 configuration (default if missing or unreadable).
 func ChargerConfig(chemin string) Config {
 	if chemin == "" {
 		dir, err := DossierConfig()
@@ -246,7 +246,7 @@ func ChargerConfig(chemin string) Config {
 	return ConfigDepuisDict(brut)
 }
 
-// SauvegarderConfig écrit la configuration M365 (secret chiffré, JSON indenté).
+// SauvegarderConfig writes the M365 configuration (encrypted secret, indented JSON).
 func SauvegarderConfig(chemin string, cfg Config) error {
 	if chemin == "" {
 		dir, err := DossierConfig()
@@ -274,10 +274,10 @@ func SauvegarderConfig(chemin string, cfg Config) error {
 
 // ─── Client ───────────────────────────────────────────────────────────────
 
-// Doer exécute une requête HTTP (injectable pour les tests).
+// Doer runs an HTTP request (can be injected for the tests).
 type Doer func(req *http.Request) (*http.Response, error)
 
-// Client accède à Microsoft Graph avec un jeton mis en cache.
+// Client accesses Microsoft Graph with a cached token.
 type Client struct {
 	Config  Config
 	doer    Doer
@@ -289,7 +289,7 @@ type Client struct {
 	tokenExpiresAt float64
 }
 
-// NewClient construit un client Graph utilisant le transport HTTP par défaut.
+// NewClient builds a Graph client using the default HTTP transport.
 func NewClient(cfg Config) *Client {
 	client := &http.Client{Timeout: DefaultTimeout * time.Second}
 	return &Client{
@@ -300,8 +300,8 @@ func NewClient(cfg Config) *Client {
 	}
 }
 
-// NewClientAvecDoer construit un client Graph avec un transport injecté
-// (utilisé par les tests).
+// NewClientAvecDoer builds a Graph client with an injected transport
+// (used by the tests).
 func NewClientAvecDoer(cfg Config, doer Doer, now func() float64, timeout time.Duration) *Client {
 	if now == nil {
 		now = func() float64 { return float64(time.Now().UnixNano()) / 1e9 }
@@ -312,12 +312,12 @@ func NewClientAvecDoer(cfg Config, doer Doer, now func() float64, timeout time.D
 	return &Client{Config: cfg, doer: doer, timeout: timeout, now: now}
 }
 
-// b64url encode en base64url sans remplissage.
+// b64url encodes to base64url without padding.
 func b64url(donnees []byte) string {
 	return base64.RawURLEncoding.EncodeToString(donnees)
 }
 
-// errorFromPayload traduit une erreur Graph/OAuth2 en GraphError.
+// errorFromPayload translates a Graph/OAuth2 error into a GraphError.
 func errorFromPayload(payload []byte, status int) *GraphError {
 	message, code := "", ""
 	var donnees map[string]any
@@ -347,7 +347,7 @@ func errorFromPayload(payload []byte, status int) *GraphError {
 	return &GraphError{Message: strings.TrimSpace(message), Status: status, Code: code}
 }
 
-// tronquer retourne les n premiers octets.
+// tronquer returns the first n bytes.
 func tronquer(donnees []byte, n int) []byte {
 	if len(donnees) <= n {
 		return donnees
@@ -355,7 +355,7 @@ func tronquer(donnees []byte, n int) []byte {
 	return donnees[:n]
 }
 
-// assertClient construit le JWT client_assertion (RS256).
+// assertClient builds the JWT client_assertion (RS256).
 func (c *Client) assertClient() (string, error) {
 	raw, err := os.ReadFile(expandHome(c.Config.CertificatePath))
 	if err != nil {
@@ -399,7 +399,7 @@ func (c *Client) assertClient() (string, error) {
 	return signInput + "." + b64url(signature), nil
 }
 
-// chargerClePrivee décode une clé privée PEM (PKCS#8, PKCS#1 ou EC).
+// chargerClePrivee decodes a PEM private key (PKCS#8, PKCS#1 or EC).
 func chargerClePrivee(raw []byte) (crypto.Signer, error) {
 	block, _ := pem.Decode(raw)
 	if block == nil {
@@ -419,7 +419,7 @@ func chargerClePrivee(raw []byte) (crypto.Signer, error) {
 	return nil, errors.New("clé privée PEM illisible")
 }
 
-// chargerCertificat décode le premier certificat PEM du fichier.
+// chargerCertificat decodes the first PEM certificate of the file.
 func chargerCertificat(raw []byte) (*x509.Certificate, error) {
 	for bloque, reste := pem.Decode(raw); bloque != nil; bloque, reste = pem.Decode(reste) {
 		if bloque.Type != "CERTIFICATE" {
@@ -430,7 +430,7 @@ func chargerCertificat(raw []byte) (*x509.Certificate, error) {
 	return nil, errors.New("certificat PEM introuvable")
 }
 
-// jetonAleatoire retourne un identifiant de jeton unique (hexadécimal).
+// jetonAleatoire returns a unique token identifier (hexadecimal).
 func jetonAleatoire() string {
 	buf := make([]byte, 16)
 	if _, err := rand.Read(buf); err != nil {
@@ -439,7 +439,7 @@ func jetonAleatoire() string {
 	return fmt.Sprintf("%x", buf)
 }
 
-// tokenData construit le corps de la requête de jeton.
+// tokenData builds the body of the token request.
 func (c *Client) tokenData() (url.Values, error) {
 	donnees := url.Values{
 		"grant_type": {"client_credentials"},
@@ -459,7 +459,7 @@ func (c *Client) tokenData() (url.Values, error) {
 	return donnees, nil
 }
 
-// GetToken retourne un jeton d'accès (mis en cache, rafraîchi si expiré).
+// GetToken returns an access token (cached, refreshed if expired).
 func (c *Client) GetToken(force bool) (string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -505,7 +505,7 @@ func (c *Client) GetToken(force bool) (string, error) {
 	return c.token, nil
 }
 
-// call exécute une requête HTTP et retourne (statut, corps).
+// call runs an HTTP request and returns (status, body).
 func (c *Client) call(req *http.Request) (int, []byte, error) {
 	resp, err := c.doer(req)
 	if err != nil {
@@ -526,7 +526,7 @@ func (c *Client) call(req *http.Request) (int, []byte, error) {
 	return status, payload, nil
 }
 
-// OptionsRequest décrit les options d'une requête Graph.
+// OptionsRequest describes the options of a Graph request.
 type OptionsRequest struct {
 	Data        any
 	Raw         []byte
@@ -534,7 +534,7 @@ type OptionsRequest struct {
 	Absolute    bool
 }
 
-// Request exécute une requête authentifiée vers Graph et retourne le JSON décodé.
+// Request runs an authenticated request to Graph and returns the decoded JSON.
 func (c *Client) Request(method, path string, opts OptionsRequest) (any, error) {
 	urlCible := path
 	if !opts.Absolute {
@@ -592,7 +592,7 @@ func (c *Client) Request(method, path string, opts OptionsRequest) (any, error) 
 	return reponse, nil
 }
 
-// getAll suit la pagination @odata.nextLink et retourne tous les éléments.
+// getAll follows the @odata.nextLink pagination and returns all the items.
 func (c *Client) getAll(path string) ([]map[string]any, error) {
 	resultats := []map[string]any{}
 	urlCourante := GraphBaseURL + path
@@ -617,7 +617,7 @@ func (c *Client) getAll(path string) ([]map[string]any, error) {
 	return resultats, nil
 }
 
-// mapObjet convertit une réponse JSON en map (vide si autre type).
+// mapObjet converts a JSON response to a map (empty if another type).
 func mapObjet(reponse any) map[string]any {
 	if objet, ok := reponse.(map[string]any); ok {
 		return objet
@@ -627,7 +627,7 @@ func mapObjet(reponse any) map[string]any {
 
 // ─── Organisation / utilisateurs ──────────────────────────────────────────
 
-// Organization retourne les informations du locataire.
+// Organization returns the tenant information.
 func (c *Client) Organization() (map[string]any, error) {
 	reponse, err := c.Request(http.MethodGet, "/organization", OptionsRequest{})
 	if err != nil {
@@ -642,12 +642,12 @@ func (c *Client) Organization() (map[string]any, error) {
 	return map[string]any{}, nil
 }
 
-// ListUsers retourne les comptes du locataire (toutes pages).
+// ListUsers returns the accounts of the tenant (all pages).
 func (c *Client) ListUsers() ([]map[string]any, error) {
 	return c.getAll(fmt.Sprintf("/users?$select=%s&$top=999", UserFields))
 }
 
-// GetUser retourne un compte par identifiant ou UPN.
+// GetUser returns an account by identifier or UPN.
 func (c *Client) GetUser(idOuUPN string) (map[string]any, error) {
 	reponse, err := c.Request(http.MethodGet, fmt.Sprintf("/users/%s?$select=%s", idOuUPN, UserFields), OptionsRequest{})
 	if err != nil {
@@ -656,7 +656,7 @@ func (c *Client) GetUser(idOuUPN string) (map[string]any, error) {
 	return mapObjet(reponse), nil
 }
 
-// ParamsCreationUtilisateur décrit les paramètres de création d'un compte cloud.
+// ParamsCreationUtilisateur describes the parameters to create a cloud account.
 type ParamsCreationUtilisateur struct {
 	UserPrincipalName   string
 	DisplayName         string
@@ -669,7 +669,7 @@ type ParamsCreationUtilisateur struct {
 	ForceChangePassword bool
 }
 
-// CreateUser crée un compte dans Entra ID.
+// CreateUser creates an account in Entra ID.
 func (c *Client) CreateUser(params ParamsCreationUtilisateur) (map[string]any, error) {
 	lieu := params.UsageLocation
 	if lieu == "" {
@@ -699,7 +699,7 @@ func (c *Client) CreateUser(params ParamsCreationUtilisateur) (map[string]any, e
 	return mapObjet(reponse), nil
 }
 
-// DeleteUser supprime un compte.
+// DeleteUser deletes an account.
 func (c *Client) DeleteUser(id string) error {
 	_, err := c.Request(http.MethodDelete, "/users/"+id, OptionsRequest{})
 	return err
@@ -707,12 +707,12 @@ func (c *Client) DeleteUser(id string) error {
 
 // ─── Groupes ──────────────────────────────────────────────────────────────
 
-// ListGroups retourne les groupes du locataire (toutes pages).
+// ListGroups returns the groups of the tenant (all pages).
 func (c *Client) ListGroups() ([]map[string]any, error) {
 	return c.getAll(fmt.Sprintf("/groups?$select=%s&$top=999", GroupFields))
 }
 
-// ParamsCreationGroupe décrit les paramètres de création d'un groupe.
+// ParamsCreationGroupe describes the parameters to create a group.
 type ParamsCreationGroupe struct {
 	DisplayName  string
 	MailNickname string
@@ -720,7 +720,7 @@ type ParamsCreationGroupe struct {
 	Kind         string // "m365" | "distribution" | "security"
 }
 
-// CreateGroup crée un groupe Entra.
+// CreateGroup creates an Entra group.
 func (c *Client) CreateGroup(params ParamsCreationGroupe) (map[string]any, error) {
 	typesGroupe := []string{}
 	if params.Kind == "m365" {
@@ -743,25 +743,25 @@ func (c *Client) CreateGroup(params ParamsCreationGroupe) (map[string]any, error
 	return mapObjet(reponse), nil
 }
 
-// ListGroupMembers retourne les membres d'un groupe.
+// ListGroupMembers returns the members of a group.
 func (c *Client) ListGroupMembers(groupID string) ([]map[string]any, error) {
 	return c.getAll(fmt.Sprintf("/groups/%s/members?$select=id,userPrincipalName,displayName&$top=999", groupID))
 }
 
-// AddGroupMember ajoute un membre à un groupe.
+// AddGroupMember adds a member to a group.
 func (c *Client) AddGroupMember(groupID, memberID string) error {
 	payload := map[string]any{"@odata.id": fmt.Sprintf("%s/users/%s", GraphBaseURL, memberID)}
 	_, err := c.Request(http.MethodPost, fmt.Sprintf("/groups/%s/members/$ref", groupID), OptionsRequest{Data: payload})
 	return err
 }
 
-// RemoveGroupMember retire un membre d'un groupe.
+// RemoveGroupMember removes a member from a group.
 func (c *Client) RemoveGroupMember(groupID, memberID string) error {
 	_, err := c.Request(http.MethodDelete, fmt.Sprintf("/groups/%s/members/%s/$ref", groupID, memberID), OptionsRequest{})
 	return err
 }
 
-// CreateTeam crée l'équipe Teams rattachée à un groupe Microsoft 365.
+// CreateTeam creates the Teams team attached to a Microsoft 365 group.
 func (c *Client) CreateTeam(groupID string) error {
 	payload := map[string]any{"memberSettings": map[string]any{"allowCreateUpdateChannels": true}}
 	_, err := c.Request(http.MethodPut, fmt.Sprintf("/groups/%s/team", groupID), OptionsRequest{Data: payload})
@@ -770,7 +770,7 @@ func (c *Client) CreateTeam(groupID string) error {
 
 // ─── Licences ─────────────────────────────────────────────────────────────
 
-// SubscribedSkus retourne la correspondance skuPartNumber → skuId.
+// SubscribedSkus returns the skuPartNumber → skuId mapping.
 func (c *Client) SubscribedSkus() (map[string]string, error) {
 	resultat := map[string]string{}
 	skus, err := c.getAll("/subscribedSkus")
@@ -787,7 +787,7 @@ func (c *Client) SubscribedSkus() (map[string]string, error) {
 	return resultat, nil
 }
 
-// AssignLicense attribue une licence à un compte.
+// AssignLicense assigns a license to an account.
 func (c *Client) AssignLicense(userID, skuID string) (map[string]any, error) {
 	payload := map[string]any{
 		"addLicenses":    []map[string]any{{"skuId": skuID}},
@@ -800,7 +800,7 @@ func (c *Client) AssignLicense(userID, skuID string) (map[string]any, error) {
 	return mapObjet(reponse), nil
 }
 
-// RemoveLicense retire une licence à un compte.
+// RemoveLicense removes a license from an account.
 func (c *Client) RemoveLicense(userID, skuID string) (map[string]any, error) {
 	payload := map[string]any{
 		"addLicenses":    []map[string]any{},
@@ -815,7 +815,7 @@ func (c *Client) RemoveLicense(userID, skuID string) (map[string]any, error) {
 
 // ─── Photos ───────────────────────────────────────────────────────────────
 
-// UploadUserPhoto dépose la photo de profil (JPEG, ≤ 4 Mo).
+// UploadUserPhoto uploads the profile photo (JPEG, ≤ 4 MB).
 func (c *Client) UploadUserPhoto(userID string, jpeg []byte) error {
 	_, err := c.Request(http.MethodPut, fmt.Sprintf("/users/%s/photo/$content", userID), OptionsRequest{
 		Raw:         jpeg,

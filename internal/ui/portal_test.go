@@ -15,13 +15,13 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/portal"
 )
 
-// entetesSession construit l'en-tête Cookie d'une session ouverte.
+// entetesSession builds the Cookie header of an open session.
 func entetesSession(cookie *http.Cookie) map[string]string {
 	return map[string]string{"Cookie": cookie.Name + "=" + cookie.Value}
 }
 
-// portLibre réserve puis libère un port TCP local pour éviter les collisions
-// entre tests (le portail écoute réellement pendant le test de démarrage).
+// portLibre reserves then releases a local TCP port to avoid collisions
+// between tests (the portal really listens during the start test).
 func portLibre(t *testing.T) int {
 	t.Helper()
 	ecoute, err := net.Listen("tcp", "127.0.0.1:0")
@@ -32,9 +32,9 @@ func portLibre(t *testing.T) int {
 	return ecoute.Addr().(*net.TCPAddr).Port
 }
 
-// ouvrirSessionLocale ouvre une session dont le contrôleur est local : sans
-// annuaire joignable, les tentatives de connexion échouent immédiatement
-// (connexion refusée) au lieu d'attendre une résolution DNS.
+// ouvrirSessionLocale opens a session whose controller is local: without a
+// reachable directory, the connection attempts fail immediately
+// (connection refused) instead of waiting for a DNS resolution.
 func ouvrirSessionLocale(t *testing.T, s *Server) *http.Cookie {
 	t.Helper()
 	w := demander(t, s, "POST", "/login", url.Values{
@@ -55,9 +55,9 @@ func ouvrirSessionLocale(t *testing.T, s *Server) *http.Cookie {
 	return nil
 }
 
-// preparerPortail ouvre un serveur d'interface, une session et une demande de
-// création de compte. `avecPool` installe un pool AD sans validation, seul
-// moyen de démarrer le portail sans contrôleur de domaine réel.
+// preparerPortail opens a UI server, a session and an account creation
+// request. `avecPool` installs an AD pool without validation, the only
+// way to start the portal without a real domain controller.
 func preparerPortail(t *testing.T, avecPool bool) (*Server, string, map[string]string, portal.Demande) {
 	t.Helper()
 	s, dir := nouveauServeur(t)
@@ -95,7 +95,7 @@ func preparerPortail(t *testing.T, avecPool bool) (*Server, string, map[string]s
 	return s, dir, entetesSession(cookie), *demande
 }
 
-// reglagesPortail écrit un fichier de réglages valide dans le dossier de test.
+// reglagesPortail writes a valid settings file to the test folder.
 func reglagesPortail(t *testing.T, dir string, port int, politique string) {
 	t.Helper()
 	if _, err := portal.SauvegarderConfig(portal.Config{
@@ -107,8 +107,8 @@ func reglagesPortail(t *testing.T, dir string, port int, politique string) {
 	}
 }
 
-// TestPortailPageEtConfig vérifie le rendu de la page et l'enregistrement des
-// réglages, y compris le refus des valeurs invalides.
+// TestPortailPageEtConfig checks the rendering of the page and the saving of the
+// settings, including the rejection of invalid values.
 func TestPortailPageEtConfig(t *testing.T) {
 	s, dir, entetes, demande := preparerPortail(t, false)
 
@@ -125,12 +125,12 @@ func TestPortailPageEtConfig(t *testing.T) {
 			t.Errorf("page sans %q", attendu)
 		}
 	}
-	// La demande ne doit jamais être traitée à la simple consultation.
+	// The request must never be processed by simply viewing it.
 	if strings.Contains(body, "Compte créé") {
 		t.Error("aucun compte ne doit être créé à l'affichage de la page")
 	}
 
-	// Les réglages enregistrés par le formulaire sont relus depuis le disque.
+	// The settings saved by the form are read back from the disk.
 	w = demander(t, s, "POST", "/app/portal/config", url.Values{
 		"hote":              {"127.0.0.1"},
 		"port":              {"18787"},
@@ -153,7 +153,7 @@ func TestPortailPageEtConfig(t *testing.T) {
 		t.Fatalf("réglages enregistrés = %+v", cfg)
 	}
 
-	// Un réglage invalide est refusé et n'écrase pas le fichier.
+	// An invalid setting is refused and does not overwrite the file.
 	w = demander(t, s, "POST", "/app/portal/config", url.Values{
 		"hote": {"127.0.0.1"}, "port": {"0"}, "code_minutes": {"8"},
 		"tentatives_max": {"3"}, "envois_max": {"2"}, "politique": {"eleve"},
@@ -169,15 +169,15 @@ func TestPortailPageEtConfig(t *testing.T) {
 		t.Fatalf("le fichier ne doit pas être écrasé : port = %d", relu.Port)
 	}
 
-	// Sans session, la page est protégée.
+	// Without a session, the page is protected.
 	w = demander(t, s, "GET", "/app/portal", nil, nil)
 	if w.Code != http.StatusSeeOther {
 		t.Fatalf("code = %d, attendu 303 vers /login", w.Code)
 	}
 }
 
-// TestPortailSansAnnuaire vérifie que les actions qui écrivent dans l'annuaire
-// échouent proprement quand aucun contrôleur n'est joignable.
+// TestPortailSansAnnuaire checks that the actions that write to the directory
+// fail cleanly when no controller is reachable.
 func TestPortailSansAnnuaire(t *testing.T) {
 	s, dir, entetes, demande := preparerPortail(t, false)
 	reglagesPortail(t, dir, 18787, portal.ProfilEleve)
@@ -201,7 +201,7 @@ func TestPortailSansAnnuaire(t *testing.T) {
 		t.Fatalf("corps = %.300s", body)
 	}
 
-	// La demande reste en attente : rien n'est traité à moitié.
+	// The request stays pending: nothing is half processed.
 	store, err := portal.OuvrirStore(filepath.Join(dir, portal.FichierBase))
 	if err != nil {
 		t.Fatalf("ouverture: %v", err)
@@ -213,8 +213,8 @@ func TestPortailSansAnnuaire(t *testing.T) {
 	}
 }
 
-// TestPortailCycleDeVieServeur vérifie le démarrage et l'arrêt réels du
-// serveur du portail depuis l'interface.
+// TestPortailCycleDeVieServeur checks the real start and stop of the
+// portal server from the interface.
 func TestPortailCycleDeVieServeur(t *testing.T) {
 	s, dir, entetes, _ := preparerPortail(t, true)
 	port := portLibre(t)
@@ -235,7 +235,7 @@ func TestPortailCycleDeVieServeur(t *testing.T) {
 		t.Fatalf("adresse = %q, port attendu %d", adresse, port)
 	}
 
-	// Le serveur répond réellement.
+	// The server really answers.
 	reponse, err := http.Get(adresse + "/etat")
 	if err != nil {
 		t.Fatalf("appel du portail: %v", err)
@@ -247,14 +247,14 @@ func TestPortailCycleDeVieServeur(t *testing.T) {
 		t.Fatalf("réponse du portail = %d %.200s", reponse.StatusCode, corps[:n])
 	}
 
-	// La page reflète l'écoute en cours.
+	// The page reflects that the server is listening.
 	w = demander(t, s, "GET", "/app/portal", nil, entetes)
 	if body := w.Body.String(); !strings.Contains(body, "en écoute") ||
 		!strings.Contains(body, adresse) {
 		t.Fatalf("la page doit refléter l'écoute : %.300s", body)
 	}
 
-	// Un second démarrage ne crée pas de second serveur.
+	// A second start does not create a second server.
 	w = demander(t, s, "POST", "/app/portal/demarrer", url.Values{}, entetes)
 	if body := w.Body.String(); !strings.Contains(body, "déjà en écoute") {
 		t.Fatalf("second démarrage : %.300s", body)
@@ -267,15 +267,15 @@ func TestPortailCycleDeVieServeur(t *testing.T) {
 	if enEcoute, _ := s.etatPortail(); enEcoute {
 		t.Fatal("le portail doit être arrêté")
 	}
-	// Le port libéré est réutilisable : la base a bien été refermée.
+	// The released port can be reused: the database was properly closed.
 	ecoute, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(port))
 	if err != nil {
 		t.Fatalf("le port devrait être libéré : %v", err)
 	}
 	_ = ecoute.Close()
 
-	// Une configuration invalide bloque le démarrage (écrite directement : le
-	// module refuse d'enregistrer une telle configuration).
+	// An invalid configuration blocks the start (written directly: the
+	// module refuses to save such a configuration).
 	if err := os.WriteFile(filepath.Join(dir, portal.FichierConfig),
 		[]byte(`{"hote":"127.0.0.1","port":18787,"politique":"inconnue"}`), 0o600); err != nil {
 		t.Fatalf("écriture des réglages: %v", err)
@@ -289,7 +289,7 @@ func TestPortailCycleDeVieServeur(t *testing.T) {
 	}
 }
 
-// TestPortailRefuserDemande vérifie le refus hors ligne depuis l'interface.
+// TestPortailRefuserDemande checks the offline refusal from the interface.
 func TestPortailRefuserDemande(t *testing.T) {
 	s, dir, entetes, demande := preparerPortail(t, false)
 
@@ -313,7 +313,7 @@ func TestPortailRefuserDemande(t *testing.T) {
 		t.Fatalf("demande = %+v (%v)", relue, err)
 	}
 
-	// Un refus de demande inconnue remonte un message affichable.
+	// Refusing an unknown request returns a displayable message.
 	w = demander(t, s, "POST", "/app/portal/refuser", url.Values{"id": {"inconnue"}}, entetes)
 	if w.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("code = %d, attendu 422", w.Code)
@@ -323,7 +323,7 @@ func TestPortailRefuserDemande(t *testing.T) {
 	}
 }
 
-// TestPortailEtatFragment vérifie le fragment d'état.
+// TestPortailEtatFragment checks the state fragment.
 func TestPortailEtatFragment(t *testing.T) {
 	s, _, entetes, _ := preparerPortail(t, false)
 

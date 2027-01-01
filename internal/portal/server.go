@@ -13,16 +13,16 @@ import (
 	"time"
 )
 
-// CorpsMax est la taille maximale acceptée pour un corps de formulaire.
+// CorpsMax is the maximum size accepted for a form body.
 const CorpsMax = 16 * 1024
 
-// LabelsScope associe chaque portée à son libellé.
+// LabelsScope ties each scope to its label.
 var LabelsScope = map[string]string{
 	ScopeReinitialisation: "Réinitialiser mon mot de passe",
 	ScopeConsultation:     "Consulter mon identifiant",
 }
 
-// LibellesProfil sont les libellés des profils d'une demande.
+// LibellesProfil holds the labels of the profiles of a request.
 var LibellesProfil = map[string]string{
 	ProfilEleve:     "Élève",
 	ProfilPersonnel: "Personnel",
@@ -70,11 +70,11 @@ dt { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em;
 dd { margin: .1rem 0 0; font-weight: 600; word-break: break-all; }
 `
 
-// Serveur gère le cycle de vie du serveur HTTP du portail.
+// Serveur handles the life cycle of the portal HTTP server.
 //
-// Toutes les valeurs affichées passent par html.EscapeString (équivalent de
-// `html.escape` côté Python) : aucune donnée de l'annuaire ou de la requête
-// n'est écrite brute dans la page.
+// All the displayed values go through html.EscapeString (equivalent of
+// `html.escape` on the Python side): no data from the directory or the request
+// is written raw in the page.
 type Serveur struct {
 	Service *Service
 	Hote    string
@@ -85,7 +85,7 @@ type Serveur struct {
 	ecoute  net.Listener
 }
 
-// NouveauServeur construit le serveur (le port 0 demande un port éphémère).
+// NouveauServeur builds the server (port 0 asks for an ephemeral port).
 func NouveauServeur(service *Service, hote string, port int) *Serveur {
 	if hote == "" {
 		hote = "127.0.0.1"
@@ -93,21 +93,21 @@ func NouveauServeur(service *Service, hote string, port int) *Serveur {
 	return &Serveur{Service: service, Hote: hote, Port: port}
 }
 
-// EnEcoute indique si le serveur tourne.
+// EnEcoute tells whether the server is running.
 func (s *Serveur) EnEcoute() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.ecoute != nil
 }
 
-// URL retourne l'adresse du portail (port réellement attribué si en écoute).
+// URL returns the address of the portal (port actually assigned if listening).
 func (s *Serveur) URL() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.urlSansVerrou()
 }
 
-// urlSansVerrou calcule l'URL ; l'appelant doit détenir le verrou.
+// urlSansVerrou computes the URL; the caller must hold the lock.
 func (s *Serveur) urlSansVerrou() string {
 	if s.ecoute == nil {
 		return s.Service.Config.BaseURL()
@@ -125,8 +125,8 @@ func (s *Serveur) urlSansVerrou() string {
 	return fmt.Sprintf("http://%s:%s", hote, port)
 }
 
-// Demarrer met le serveur en écoute dans une goroutine détachée et retourne
-// l'URL. Idempotent.
+// Demarrer starts listening in a detached goroutine and returns
+// the URL. Idempotent.
 func (s *Serveur) Demarrer() (string, error) {
 	s.mu.Lock()
 	if s.ecoute != nil {
@@ -149,14 +149,14 @@ func (s *Serveur) Demarrer() (string, error) {
 	s.mu.Unlock()
 
 	go func() {
-		// ErrServerClosed est attendu à l'arrêt : toute autre erreur met fin à
-		// la boucle sans planter l'application.
+		// ErrServerClosed is expected on shutdown: any other error ends
+		// the loop without crashing the application.
 		_ = serveur.Serve(ecoute)
 	}()
 	return s.URL(), nil
 }
 
-// Arreter arrête le serveur (idempotent).
+// Arreter stops the server (idempotent).
 func (s *Serveur) Arreter() {
 	s.mu.Lock()
 	serveur, ecoute := s.serveur, s.ecoute
@@ -169,14 +169,14 @@ func (s *Serveur) Arreter() {
 	_ = ecoute.Close()
 }
 
-// routeur assemble le routeur minimal (les 5 routes du portail).
+// routeur assembles the minimal router (the 5 routes of the portal).
 func (s *Serveur) routeur() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.diffuser(w, r)
 	})
 }
 
-// diffuser aiguille la requête vers la page correspondante.
+// diffuser dispatches the request to the matching page.
 func (s *Serveur) diffuser(w http.ResponseWriter, r *http.Request) {
 	chemin := strings.TrimRight(r.URL.Path, "/")
 	if chemin == "" {
@@ -204,7 +204,7 @@ func (s *Serveur) diffuser(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		gerer = s.pageIntrouvable
 	}
-	// Rien ne doit fuir vers le client en cas d'erreur imprévue.
+	// Nothing must leak to the client on an unexpected error.
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			s.pageErreur(w, http.StatusInternalServerError, "Erreur interne",
@@ -216,15 +216,15 @@ func (s *Serveur) diffuser(w http.ResponseWriter, r *http.Request) {
 
 // ─── Utilitaires ──────────────────────────────────────────────────────────
 
-// entetesAppliques pose les en-têtes communs à toutes les réponses.
+// entetesAppliques sets the headers common to all the responses.
 func entetesAppliques(w http.ResponseWriter) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "no-store")
-	// Banner figé : ne révèle ni le langage ni la version de l'application.
+	// Fixed banner: reveals neither the language nor the version of the application.
 	w.Header().Set("Server", "EduSyncPortail")
 }
 
-// envoyerTexte écrit une réponse texte.
+// envoyerTexte writes a text response.
 func envoyerTexte(w http.ResponseWriter, code int, contentType string, corps []byte) {
 	entetesAppliques(w)
 	w.Header().Set("Content-Type", contentType)
@@ -233,12 +233,12 @@ func envoyerTexte(w http.ResponseWriter, code int, contentType string, corps []b
 	_, _ = w.Write(corps)
 }
 
-// htmlPage envoie une page HTML.
+// htmlPage sends an HTML page.
 func (s *Serveur) htmlPage(w http.ResponseWriter, code int, corps string) {
 	envoyerTexte(w, code, "text/html; charset=utf-8", []byte(corps))
 }
 
-// jsonPage envoie un document JSON (sans échappement HTML, comme Python).
+// jsonPage sends a JSON document (without HTML escaping, like Python).
 func (s *Serveur) jsonPage(w http.ResponseWriter, code int, charge any) {
 	var buf strings.Builder
 	encodeur := json.NewEncoder(&buf)
@@ -252,7 +252,7 @@ func (s *Serveur) jsonPage(w http.ResponseWriter, code int, charge any) {
 		[]byte(strings.TrimRight(buf.String(), "\n")))
 }
 
-// mise EnPage assemble la coquille commune à toutes les pages.
+// miseEnPage assembles the shell common to all the pages.
 func (s *Serveur) miseEnPage(titre, corps string) string {
 	site := html.EscapeString(s.Service.Config.Titre)
 	return "<!DOCTYPE html>\n" +
@@ -265,12 +265,12 @@ func (s *Serveur) miseEnPage(titre, corps string) string {
 		"</body>\n</html>\n"
 }
 
-// message rend un bandeau d'information, d'avertissement ou d'erreur.
+// message renders an information, warning or error banner.
 func message(kind, texte string) string {
 	return fmt.Sprintf(`<p class="msg %s">%s</p>`, kind, html.EscapeString(texte))
 }
 
-// pageErreur rend une page d'erreur générique.
+// pageErreur renders a generic error page.
 func (s *Serveur) pageErreur(w http.ResponseWriter, code int, titre, texte string, indice ...string) {
 	corps := "<h2>" + html.EscapeString(titre) + "</h2>" + message("err", texte)
 	if len(indice) > 0 && indice[0] != "" {
@@ -279,7 +279,7 @@ func (s *Serveur) pageErreur(w http.ResponseWriter, code int, titre, texte strin
 	s.htmlPage(w, code, s.miseEnPage(titre, corps))
 }
 
-// champ lit la première valeur d'un champ de formulaire (chaîne vide si absent).
+// champ reads the first value of a form field (empty string if missing).
 func champ(valeurs url.Values, nom string) string {
 	if valeurs == nil {
 		return ""
@@ -287,7 +287,7 @@ func champ(valeurs url.Values, nom string) string {
 	return strings.TrimSpace(valeurs.Get(nom))
 }
 
-// lireFormulaire lit un corps « application/x-www-form-urlencoded » borné.
+// lireFormulaire reads a bounded "application/x-www-form-urlencoded" body.
 func (s *Serveur) lireFormulaire(w http.ResponseWriter, r *http.Request) (url.Values, bool) {
 	longueur := r.ContentLength
 	if longueur < 0 || longueur > CorpsMax {
@@ -324,7 +324,7 @@ func (s *Serveur) lireFormulaire(w http.ResponseWriter, r *http.Request) (url.Va
 	return valeurs, true
 }
 
-// scopeDe détermine la portée demandée (formulaire ou chaîne de requête).
+// scopeDe determines the requested scope (form or query string).
 func (s *Serveur) scopeDe(formulaire url.Values, r *http.Request) string {
 	valeur := ""
 	if formulaire != nil {
@@ -337,14 +337,14 @@ func (s *Serveur) scopeDe(formulaire url.Values, r *http.Request) string {
 
 // ─── Pages ────────────────────────────────────────────────────────────────
 
-// pageIntrouvable rend la page 404.
+// pageIntrouvable renders the 404 page.
 func (s *Serveur) pageIntrouvable(w http.ResponseWriter, _ *http.Request, _ url.Values) {
 	s.pageErreur(w, http.StatusNotFound, "Page introuvable",
 		"Cette adresse n'existe pas sur le portail.",
 		`<a href="/">Retour à l'accueil</a>`)
 }
 
-// pageAccueil présente les trois opérations.
+// pageAccueil presents the three operations.
 func (s *Serveur) pageAccueil(w http.ResponseWriter, _ *http.Request, _ url.Values) {
 	cfg := s.Service.Config
 	corps := `<p class="lead">` + html.EscapeString(
@@ -368,7 +368,7 @@ func (s *Serveur) pageAccueil(w http.ResponseWriter, _ *http.Request, _ url.Valu
 	s.htmlPage(w, http.StatusOK, s.miseEnPage("Accueil", corps))
 }
 
-// corpsFormulaireCode rend le formulaire de demande de code.
+// corpsFormulaireCode renders the form that requests a code.
 func (s *Serveur) corpsFormulaireCode(scope, msg, ticket string) string {
 	libelle := LabelsScope[scope]
 	if libelle == "" {
@@ -400,7 +400,7 @@ func (s *Serveur) corpsFormulaireCode(scope, msg, ticket string) string {
 	return strings.Join(parties, "\n")
 }
 
-// pageCode affiche (GET) ou traite (POST) la demande d'un code.
+// pageCode displays (GET) or processes (POST) the request for a code.
 func (s *Serveur) pageCode(w http.ResponseWriter, r *http.Request, formulaire url.Values) {
 	scope := s.scopeDe(formulaire, r)
 	if formulaire == nil {
@@ -413,7 +413,7 @@ func (s *Serveur) pageCode(w http.ResponseWriter, r *http.Request, formulaire ur
 		s.corpsFormulaireCode(scope, msgRecu, ticket)))
 }
 
-// corpsFormulaireVerifier rend le formulaire de saisie du code.
+// corpsFormulaireVerifier renders the form where the code is typed.
 func (s *Serveur) corpsFormulaireVerifier(scope, ticket string) string {
 	libelle := LabelsScope[scope]
 	if libelle == "" {
@@ -447,14 +447,14 @@ func (s *Serveur) corpsFormulaireVerifier(scope, ticket string) string {
 	return strings.Join(parties, "\n")
 }
 
-// indicePolitique décrit la politique appliquée aux réinitialisations.
+// indicePolitique describes the policy applied to the resets.
 func (s *Serveur) indicePolitique() string {
 	return fmt.Sprintf(
 		"Politique appliquée : %s. Le code reste valable si le mot de passe "+
 			"proposé ne convient pas.", s.Service.Config.Politique)
 }
 
-// pageVerifier affiche (GET) ou traite (POST) la vérification d'un code.
+// pageVerifier displays (GET) or processes (POST) the verification of a code.
 func (s *Serveur) pageVerifier(w http.ResponseWriter, r *http.Request, formulaire url.Values) {
 	scope := s.scopeDe(formulaire, r)
 	source := formulaire
@@ -526,7 +526,7 @@ func (s *Serveur) pageVerifier(w http.ResponseWriter, r *http.Request, formulair
 	s.htmlPage(w, codeStatut, s.miseEnPage("Vérification", corps))
 }
 
-// corpsFormulaireDemande rend le formulaire de demande de création de compte.
+// corpsFormulaireDemande renders the account creation request form.
 func (s *Serveur) corpsFormulaireDemande() string {
 	return "<h2>Demande de création de compte</h2>" +
 		`<form method="post" action="/demande">` +
@@ -552,7 +552,7 @@ func (s *Serveur) corpsFormulaireDemande() string {
 		"l'administrateur valide chaque demande depuis l'application.</p>"
 }
 
-// pageDemande affiche (GET) ou traite (POST) une demande de compte.
+// pageDemande displays (GET) or processes (POST) an account request.
 func (s *Serveur) pageDemande(w http.ResponseWriter, r *http.Request, formulaire url.Values) {
 	if formulaire == nil {
 		s.htmlPage(w, http.StatusOK,
@@ -581,7 +581,7 @@ func (s *Serveur) pageDemande(w http.ResponseWriter, r *http.Request, formulaire
 	s.htmlPage(w, statut, s.miseEnPage("Demande de compte", corps))
 }
 
-// pageEtat publie l'état du service (diagnostic JSON).
+// pageEtat publishes the state of the service (JSON diagnostics).
 func (s *Serveur) pageEtat(w http.ResponseWriter, _ *http.Request, _ url.Values) {
 	cfg := s.Service.Config
 	attentes := -1

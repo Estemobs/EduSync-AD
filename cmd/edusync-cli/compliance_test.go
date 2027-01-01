@@ -15,7 +15,7 @@ func TestComplianceMFA(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "config"))
 	t.Setenv("XDG_DATA_HOME", filepath.Join(dir, "data"))
 
-	// Sans configuration, le MFA doit être "none"
+	// Without a configuration, the MFA must be "none"
 	out, err := execution(t, "compliance", "mfa")
 	if err != nil {
 		t.Fatalf("compliance mfa: %v", err)
@@ -67,7 +67,7 @@ func TestComplianceSignVerify(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "config"))
 	t.Setenv("XDG_DATA_HOME", filepath.Join(dir, "data"))
 
-	// Créer un fichier JSON de test
+	// Create a test JSON file
 	fichier := filepath.Join(dir, "test.json")
 	donnees := map[string]string{"cle": "valeur", "autre": "test"}
 	brut, _ := json.MarshalIndent(donnees, "", "  ")
@@ -90,7 +90,7 @@ func TestComplianceSignVerify(t *testing.T) {
 		t.Errorf("signature incomplète: %+v", sig)
 	}
 
-	// Vérifier
+	// Verify
 	out, err = execution(t, "compliance", "verify", "-fichier", fichier, "-signature", sigFile)
 	if err != nil {
 		t.Fatalf("compliance verify: %v\n%s", err, out)
@@ -99,7 +99,7 @@ func TestComplianceSignVerify(t *testing.T) {
 		t.Errorf("vérification échouée: %s", out)
 	}
 
-	// Modifier le fichier -> la vérification doit échouer
+	// Modify the file -> the verification must fail
 	donneesMod := map[string]string{"cle": "valeur_modifiee", "autre": "test"}
 	brut2, _ := json.MarshalIndent(donneesMod, "", "  ")
 	if err := os.WriteFile(fichier, brut2, 0o600); err != nil {
@@ -149,7 +149,7 @@ func TestComplianceSession(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "config"))
 	t.Setenv("XDG_DATA_HOME", filepath.Join(dir, "data"))
 
-	// Sans journal ou sessions, le rapport doit être compliant (0 sessions)
+	// Without a log or sessions, the report must be compliant (0 sessions)
 	out, err := execution(t, "compliance", "session", "--json")
 	if err != nil {
 		t.Fatalf("compliance session: %v", err)

@@ -13,9 +13,9 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/webhooks"
 )
 
-// ─── Types exposés ─────────────────────────────────────────────────────────
+// ─── Exposed types ─────────────────────────────────────────────────────────
 
-// Utilisateur est la vue API d'un compte AD.
+// Utilisateur is the API view of an AD account.
 type Utilisateur struct {
 	SAM   string `json:"sam"`
 	CN    string `json:"cn"`
@@ -26,7 +26,7 @@ type Utilisateur struct {
 	Actif bool   `json:"actif"`
 }
 
-// Groupe est la vue API d'un groupe AD.
+// Groupe is the API view of an AD group.
 type Groupe struct {
 	CN          string   `json:"cn"`
 	SAM         string   `json:"sam"`
@@ -37,14 +37,14 @@ type Groupe struct {
 	Membres     []string `json:"members,omitempty"`
 }
 
-// Unite est la vue API d'une unité d'organisation.
+// Unite is the API view of an organizational unit.
 type Unite struct {
 	DN          string `json:"dn"`
 	Nom         string `json:"name"`
 	Description string `json:"description"`
 }
 
-// CreationUtilisateur décrit la création d'un compte depuis l'API.
+// CreationUtilisateur describes the creation of an account through the API.
 type CreationUtilisateur struct {
 	SAM         string
 	CN          string
@@ -56,7 +56,7 @@ type CreationUtilisateur struct {
 	Description string
 }
 
-// CreationGroupe décrit la création d'un groupe depuis l'API.
+// CreationGroupe describes the creation of a group through the API.
 type CreationGroupe struct {
 	CN          string
 	SAM         string
@@ -66,9 +66,9 @@ type CreationGroupe struct {
 	Portee      string
 }
 
-// Annuaire regroupe les opérations exposées par l'API. L'interface découple
-// les routes de `internal/ad` : les tests utilisent une doublure, le serveur
-// un adaptateur de `*ad.Pool`.
+// Annuaire groups the operations exposed by the API. The interface decouples
+// the routes from `internal/ad`: the tests use a test double, the server
+// an adapter of `*ad.Pool`.
 type Annuaire interface {
 	ChercherUtilisateurs(ctx context.Context, requete string, limite int) ([]Utilisateur, error)
 	ObtenirUtilisateur(ctx context.Context, sam string) (*Utilisateur, error)
@@ -85,32 +85,32 @@ type Annuaire interface {
 	BaseDN() string
 }
 
-// LecteurJournal lit le journal d'actions (interface : `*audit.Log`).
+// LecteurJournal reads the action log (interface: `*audit.Log`).
 type LecteurJournal interface {
 	List(filtre audit.Filter) ([]audit.Entry, error)
 }
 
-// Dependances regroupe ce dont les routes ont besoin.
+// Dependances groups what the routes need.
 type Dependances struct {
-	// Routeur est renseigné par `EnregistrerRoutes` (document OpenAPI).
+	// Routeur is filled in by `EnregistrerRoutes` (OpenAPI document).
 	Routeur *Routeur
-	// Annuaire expose l'annuaire (nil = routes AD en erreur explicite).
+	// Annuaire exposes the directory (nil = the AD routes return an explicit error).
 	Annuaire Annuaire
-	// Portail expose les demandes de pré-inscription (nil = routes désactivées).
+	// Portail exposes the pre-registration requests (nil = routes disabled).
 	Portail Portail
-	// Webhooks persiste les abonnements et les livraisons.
+	// Webhooks persists the subscriptions and the deliveries.
 	Webhooks *webhooks.Store
-	// Dispatcher livre les événements (nil = test de webhook indisponible).
+	// Dispatcher delivers the events (nil = webhook test unavailable).
 	Dispatcher *webhooks.Dispatcher
-	// Journal expose le journal d'actions (nil = route d'audit désactivée).
+	// Journal exposes the action log (nil = audit route disabled).
 	Journal LecteurJournal
-	// Config fournit les politiques de mot de passe (création de compte).
+	// Config provides the password policies (account creation).
 	Config config.AppConfig
-	// Version est la version de l'application renvoyée par /health et /info.
+	// Version is the application version returned by /health and /info.
 	Version string
 }
 
-// Portail expose les demandes de pré-inscription (interface : `*portal.Service`).
+// Portail exposes the pre-registration requests (interface: `*portal.Service`).
 type Portail interface {
 	ListerDemandes(statut string) ([]portal.Demande, error)
 	ApprouverDemande(demandeID string) (map[string]string, error)
@@ -119,11 +119,11 @@ type Portail interface {
 
 // ─── Enregistrement ────────────────────────────────────────────────────────
 
-// EnregistrerRoutes déclare toutes les routes de l'API sur le routeur, avec et
-// sans le préfixe `/api/v1` (comme `api_routes.py`).
+// EnregistrerRoutes declares all the API routes on the router, with and
+// without the `/api/v1` prefix (like `api_routes.py`).
 func EnregistrerRoutes(routeur *Routeur, deps Dependances) {
-	// Le document OpenAPI est généré à partir du routeur : il doit être
-	// accessible depuis les handlers.
+	// The OpenAPI document is generated from the router: it must be
+	// reachable from the handlers.
 	deps.Routeur = routeur
 	prefixes := []string{"", PrefixeAPI}
 
@@ -147,7 +147,7 @@ func EnregistrerRoutes(routeur *Routeur, deps Dependances) {
 	enregistrer(http.MethodPost, "/groups", proteger(deps.creerGroupe, "groups:write"))
 	enregistrer(http.MethodGet, "/groups/{cn}", proteger(deps.obtenirGroupe, "groups:read"))
 
-	// ── Unités d'organisation ─────────────────────────────────────────────
+	// ── Organizational units ──────────────────────────────────────────────
 	enregistrer(http.MethodGet, "/ous", proteger(deps.listerOUs, "ous:read"))
 	enregistrer(http.MethodPost, "/ous", proteger(deps.creerOU, "ous:write"))
 	enregistrer(http.MethodGet, "/ous/{dn}", proteger(deps.obtenirOU, "ous:read"))
@@ -160,8 +160,8 @@ func EnregistrerRoutes(routeur *Routeur, deps Dependances) {
 		proteger(deps.refuserDemande, "portal:write"))
 
 	// ── Webhooks ──────────────────────────────────────────────────────────
-	// `/webhooks/events` est déclaré **avant** `/webhooks/{webhook_id}` :
-	// sinon « events » serait interprété comme un identifiant de webhook.
+	// `/webhooks/events` is declared **before** `/webhooks/{webhook_id}`:
+	// otherwise "events" would be read as a webhook identifier.
 	enregistrer(http.MethodGet, "/webhooks/events", proteger(deps.evenements, "webhooks:read"))
 	enregistrer(http.MethodGet, "/webhooks", proteger(deps.listerWebhooks, "webhooks:read"))
 	enregistrer(http.MethodPost, "/webhooks", proteger(deps.creerWebhook, "webhooks:write"))
@@ -174,20 +174,20 @@ func EnregistrerRoutes(routeur *Routeur, deps Dependances) {
 	enregistrer(http.MethodPost, "/webhooks/{webhook_id}/test",
 		proteger(deps.testerWebhook, "webhooks:write"))
 
-	// ── Journal d'actions ─────────────────────────────────────────────────
+	// ── Action log ────────────────────────────────────────────────────────
 	enregistrer(http.MethodGet, "/audit", proteger(deps.listerAudit, "audit:read"))
 
-	// ── Métadonnées ───────────────────────────────────────────────────────
+	// ── Metadata ──────────────────────────────────────────────────────────
 	enregistrer(http.MethodGet, "/health", proteger(deps.sante, ""))
 	enregistrer(http.MethodGet, "/info", proteger(deps.informations, ""))
 
-	// OpenAPI : documentation publique (aucun secret n'y figure).
+	// OpenAPI: public documentation (it holds no secret).
 	for _, chemin := range []string{"/openapi.json", PrefixeAPI + "/openapi.json"} {
 		routeur.AjouterPublique(http.MethodGet, chemin, deps.openapi)
 	}
 }
 
-// proteger exige une clé valide portant l'une des permissions.
+// proteger requires a valid key carrying one of the permissions.
 func proteger(handler HandlerAPI, permissions ...string) HandlerAPI {
 	return func(requete *Requete) (int, any) {
 		if requete.InfoCle == nil {
@@ -201,14 +201,14 @@ func proteger(handler HandlerAPI, permissions ...string) HandlerAPI {
 	}
 }
 
-// repondreErreur traduit une erreur en réponse JSON (500 par défaut).
+// repondreErreur translates an error into a JSON response (500 by default).
 func repondreErreur(err error) (int, any) {
 	var apiErr *ErreurAPI
 	if errors.As(err, &apiErr) {
 		return apiErr.Statut, ReponseErreur(apiErr.Code, apiErr.Message, apiErr.Details)
 	}
-	// Erreurs métier des modules appelés : leur message est déjà rédigé pour
-	// l'utilisateur, on le transmet en 422 plutôt qu'en 500 générique.
+	// Business errors of the called modules: their message is already written
+	// for the user, it is passed on as a 422 rather than a generic 500.
 	var errPortail *portal.ErreurPortail
 	if errors.As(err, &errPortail) {
 		return http.StatusUnprocessableEntity,
@@ -223,7 +223,7 @@ func repondreErreur(err error) (int, any) {
 		ReponseErreur("internal_error", "Erreur interne du serveur", nil)
 }
 
-// annuaireOuErreur refuse la route si l'annuaire n'est pas configuré.
+// annuaireOuErreur refuses the route if the directory is not configured.
 func (d Dependances) annuaireOuErreur() (Annuaire, error) {
 	if d.Annuaire == nil {
 		return nil, nouvelleErreurAPI(http.StatusServiceUnavailable, "annuaire_indisponible",
@@ -312,8 +312,8 @@ func (d Dependances) creerUtilisateur(requete *Requete) (int, any) {
 
 	motDePasseGenere := false
 	if params.MotDePasse == "" {
-		// Politique « personnel » : les comptes créés par l'API sont des
-		// comptes d'administration ou de service.
+		// "personnel" (staff) policy: the accounts created by the API are
+		// administration or service accounts.
 		genere, err := d.Config.GenererMotDePasse(d.Config.PolitiqueMDPPersonnel,
 			params.Prenom, params.Nom)
 		if err != nil {
@@ -330,7 +330,7 @@ func (d Dependances) creerUtilisateur(requete *Requete) (int, any) {
 	}
 	donnees := map[string]any{"utilisateur": utilisateur}
 	if motDePasseGenere {
-		// Le mot de passe n'est renvoyé qu'une fois, à la création.
+		// The password is returned only once, at creation.
 		donnees["mot_de_passe"] = params.MotDePasse
 	}
 	return ReponseCree(donnees, PrefixeAPI+"/users/"+params.SAM)
@@ -505,7 +505,7 @@ func (d Dependances) creerGroupe(requete *Requete) (int, any) {
 	return ReponseCree(groupe, PrefixeAPI+"/groups/"+params.CN)
 }
 
-// ─── Unités d'organisation ─────────────────────────────────────────────────
+// ─── Organizational units ──────────────────────────────────────────────────
 
 func (d Dependances) listerOUs(requete *Requete) (int, any) {
 	annuaire, err := d.annuaireOuErreur()
@@ -546,7 +546,7 @@ func (d Dependances) obtenirOU(requete *Requete) (int, any) {
 	return ReponseOK(unite)
 }
 
-// creerOU ajoute une unité d'organisation sous une OU parente.
+// creerOU adds an organizational unit under a parent OU.
 func (d Dependances) creerOU(requete *Requete) (int, any) {
 	annuaire, err := d.annuaireOuErreur()
 	if err != nil {
@@ -813,7 +813,7 @@ func (d Dependances) supprimerWebhook(requete *Requete) (int, any) {
 	return ReponseOK(map[string]any{"id": identifiant, "deleted": true})
 }
 
-// testerWebhook envoie un événement de test au webhook.
+// testerWebhook sends a test event to the webhook.
 func (d Dependances) testerWebhook(requete *Requete) (int, any) {
 	store, err := d.webhooksOuErreur()
 	if err != nil {
@@ -849,12 +849,12 @@ func (d Dependances) testerWebhook(requete *Requete) (int, any) {
 	return ReponseOK(livraison)
 }
 
-// evenements liste les événements de webhook disponibles.
+// evenements lists the available webhook events.
 func (d Dependances) evenements(_ *Requete) (int, any) {
 	return ReponseOK(map[string]any{"items": webhooks.EvenementsTries()})
 }
 
-// ─── Journal d'actions ─────────────────────────────────────────────────────
+// ─── Action log ────────────────────────────────────────────────────────────
 
 func (d Dependances) listerAudit(requete *Requete) (int, any) {
 	if d.Journal == nil {
@@ -908,7 +908,7 @@ func (d Dependances) listerAudit(requete *Requete) (int, any) {
 	})
 }
 
-// ─── Métadonnées ───────────────────────────────────────────────────────────
+// ─── Metadata ──────────────────────────────────────────────────────────────
 
 func (d Dependances) sante(_ *Requete) (int, any) {
 	version := d.Version
@@ -936,7 +936,7 @@ func (d Dependances) informations(_ *Requete) (int, any) {
 	})
 }
 
-// PointsEntree décrit les points d'entrée (route `/info`).
+// PointsEntree describes the endpoints (route `/info`).
 func PointsEntree() map[string]string {
 	return map[string]string{
 		"users":           PrefixeAPI + "/users",
@@ -959,7 +959,7 @@ func PointsEntree() map[string]string {
 	}
 }
 
-// chainesJSON lit une liste de chaînes dans un objet JSON.
+// chainesJSON reads a list of strings in a JSON object.
 func chainesJSON(objet map[string]any, cle string) []string {
 	brut, ok := objet[cle].([]any)
 	if !ok {
@@ -974,7 +974,7 @@ func chainesJSON(objet map[string]any, cle string) []string {
 	return resultat
 }
 
-// contientEvenement indique si la liste contient l'événement (ou le joker).
+// contientEvenement tells whether the list holds the event (or the wildcard).
 func contientEvenement(evenements []string, evenement string) bool {
 	for _, abonnement := range evenements {
 		if abonnement == webhooks.Joker || abonnement == evenement {
@@ -984,7 +984,7 @@ func contientEvenement(evenements []string, evenement string) bool {
 	return false
 }
 
-// identifiantWebhook génère un identifiant de webhook (`w<12 hex>`).
+// identifiantWebhook generates a webhook identifier (`w<12 hex>`).
 func identifiantWebhook() (string, error) {
 	return webhooks.NouvelIdentifiantWebhook(), nil
 }
