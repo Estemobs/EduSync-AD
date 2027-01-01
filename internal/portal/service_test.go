@@ -121,7 +121,7 @@ func (b *bouchonTest) dernierCode(t *testing.T) string {
 		t.Fatal("aucun courriel envoyé")
 	}
 	corps := b.envois[len(b.envois)-1].corps
-	const marqueur = "Votre code de vérification est : "
+	const marqueur = "Your verification code is: "
 	index := strings.Index(corps, marqueur)
 	if index < 0 {
 		t.Fatalf("code absent du courriel : %s", corps)
@@ -170,7 +170,7 @@ func TestDemanderCodeCompteInconnu(t *testing.T) {
 
 	// Empty request: specific message.
 	if message, ticket := b.service.DemanderCode("   ", ScopeReinitialisation); ticket != "" ||
-		!strings.Contains(message, "Saisissez votre identifiant") {
+		!strings.Contains(message, "Enter your identifier") {
 		t.Fatalf("requête vide : %q %q", message, ticket)
 	}
 
@@ -197,14 +197,14 @@ func TestDemanderCodePuisVerificationConsultation(t *testing.T) {
 	if len(b.envois) != 1 || b.envois[0].dest != "lea.martin@college.fr" {
 		t.Fatalf("envois = %+v", b.envois)
 	}
-	if !strings.Contains(b.envois[0].sujet, "code de vérification") {
+	if !strings.Contains(b.envois[0].sujet, "verification code") {
 		t.Fatalf("sujet = %q", b.envois[0].sujet)
 	}
 	code := b.dernierCode(t)
 
 	// Mauvais code.
 	resultat := b.service.VerifierCode(ticket, "000000", ScopeConsultation, "")
-	if resultat.Succes || !strings.Contains(resultat.Message, "Code incorrect") {
+	if resultat.Succes || !strings.Contains(resultat.Message, "Incorrect or expired code") {
 		t.Fatalf("mauvais code : %+v", resultat)
 	}
 
@@ -221,7 +221,7 @@ func TestDemanderCodePuisVerificationConsultation(t *testing.T) {
 
 	// The code can only be used once.
 	resultat = b.service.VerifierCode(ticket, code, ScopeConsultation, "")
-	if resultat.Succes || !strings.Contains(resultat.Message, "déjà été utilisé") {
+	if resultat.Succes || !strings.Contains(resultat.Message, "already been used") {
 		t.Fatalf("rejeu : %+v", resultat)
 	}
 
@@ -283,7 +283,7 @@ func TestVerifierCodeCompteDesactive(t *testing.T) {
 	code := b.dernierCode(t)
 
 	resultat := b.service.VerifierCode(ticket, code, ScopeReinitialisation, "Voyage2026!")
-	if resultat.Succes || !strings.Contains(resultat.Message, "désactivé") {
+	if resultat.Succes || !strings.Contains(resultat.Message, "account is disabled") {
 		t.Fatalf("compte désactivé : %+v", resultat)
 	}
 	if len(b.annuaire.mdpDefinis) != 0 {
@@ -306,7 +306,7 @@ func TestDemanderCodeLimitation(t *testing.T) {
 		}
 	}
 	message, ticket := b.service.DemanderCode("l.martin", ScopeConsultation)
-	if ticket != "" || !strings.Contains(message, "Trop de demandes") {
+	if ticket != "" || !strings.Contains(message, "Too many requests") {
 		t.Fatalf("limitation : %q %q", message, ticket)
 	}
 }
@@ -318,7 +318,7 @@ func TestDemanderCodeEchecEnvoi(t *testing.T) {
 	b.erreur = errors.New("smtp indisponible")
 
 	message, ticket := b.service.DemanderCode("l.martin", ScopeReinitialisation)
-	if ticket != "" || !strings.Contains(message, "L'envoi du code a échoué") {
+	if ticket != "" || !strings.Contains(message, "could not be sent") {
 		t.Fatalf("échec d'envoi : %q %q", message, ticket)
 	}
 }
@@ -332,11 +332,11 @@ func TestSoumettreDemande(t *testing.T) {
 		attendu string
 	}{
 		{map[string]string{"profil": "autre", "prenom": "Léa", "nom": "Martin"},
-			"Choisissez un profil"},
+			"Choose a profile"},
 		{map[string]string{"profil": ProfilEleve, "prenom": "", "nom": "Martin"},
-			"prénom et le nom sont obligatoires"},
+			"first name and the last name are required"},
 		{map[string]string{"profil": ProfilEleve, "prenom": "Léa", "nom": "Martin",
-			"mail": "pas-une-adresse"}, "invalide"},
+			"mail": "pas-une-adresse"}, "email address entered is invalid"},
 	}
 	for _, c := range cas {
 		accepte, msg := b.service.SoumettreDemande(c.champs)
@@ -349,7 +349,7 @@ func TestSoumettreDemande(t *testing.T) {
 		"profil": ProfilEleve, "prenom": " Léa ", "nom": " Martin ",
 		"mail": "lea.martin@college.fr", "classe": "6e A", "motif": "arrivée",
 	})
-	if !accepte || !strings.Contains(msg, "transmise à l'administrateur") {
+	if !accepte || !strings.Contains(msg, "sent to the administrator") {
 		t.Fatalf("demande : %v %q", accepte, msg)
 	}
 	demandes, err := b.service.ListerDemandes(StatutEnAttente)

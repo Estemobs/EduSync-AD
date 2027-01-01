@@ -15,7 +15,7 @@ func TestConfigDefaut(t *testing.T) {
 	if cfg.Hote != "127.0.0.1" || cfg.Port != 8787 || cfg.CodeMinutes != 10 ||
 		cfg.TentativesMax != 5 || cfg.EnvoisMax != 3 || cfg.Politique != ProfilEleve ||
 		cfg.OUAccueil != "" || !cfg.NotificationMail ||
-		cfg.Titre != "Portail auto-service" || cfg.Actif {
+		cfg.Titre != "Self-service portal" || cfg.Actif {
 		t.Fatalf("réglages par défaut inattendus : %+v", cfg)
 	}
 	if err := cfg.Valider(); len(err) != 0 {
@@ -97,7 +97,7 @@ func TestConfigJSONClesPython(t *testing.T) {
   "politique": "eleve",
   "ou_accueil": "",
   "notification_mail": true,
-  "titre": "Portail auto-service"
+  "titre": "Self-service portal"
 }`
 	if string(brut) != attendu {
 		t.Fatalf("JSON inattendu :\n%s\nattendu :\n%s", brut, attendu)

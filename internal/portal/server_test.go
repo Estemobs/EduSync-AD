@@ -56,8 +56,8 @@ func TestServeurAccueil(t *testing.T) {
 	}
 	corps := lireCorps(t, reponse)
 	for _, attendu := range []string{
-		"Réinitialiser mon mot de passe", "Consulter mon identifiant",
-		"Demander la création d'un compte", "Portail auto-service",
+		"Reset my password", "Find my identifier",
+		"Request an account", "Self-service portal",
 	} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page d'accueil sans %q", attendu)
@@ -73,7 +73,7 @@ func TestServeurCodeParcours(t *testing.T) {
 	reponse := demander(t, b, http.MethodGet, "/code?portee="+ScopeConsultation, nil)
 	corps := lireCorps(t, reponse)
 	if reponse.StatusCode != http.StatusOK ||
-		!strings.Contains(corps, "Consulter mon identifiant") {
+		!strings.Contains(corps, "Find my identifier") {
 		t.Fatalf("statut = %d, corps = %s", reponse.StatusCode, corps)
 	}
 	if !strings.Contains(corps, `name="portee" value="consultation"`) {
@@ -86,18 +86,18 @@ func TestServeurCodeParcours(t *testing.T) {
 	})
 	corps = lireCorps(t, reponse)
 	if reponse.StatusCode != http.StatusOK ||
-		!strings.Contains(corps, "Saisir le code reçu") {
+		!strings.Contains(corps, "Enter the code received") {
 		t.Fatalf("statut = %d, corps = %s", reponse.StatusCode, corps)
 	}
 	ticket := b.dernierCode(t) // the code was actually sent
-	if !strings.Contains(corps, "Saisir le code reçu") || ticket == "" {
+	if !strings.Contains(corps, "Enter the code received") || ticket == "" {
 		t.Fatalf("corps = %s", corps)
 	}
 
 	// An unknown scope falls back to the reset.
 	reponse = demander(t, b, http.MethodGet, "/code?portee=n-importe-quoi", nil)
 	corps = lireCorps(t, reponse)
-	if !strings.Contains(corps, "Réinitialiser mon mot de passe") {
+	if !strings.Contains(corps, "Reset my password") {
 		t.Fatalf("portée par défaut : %s", corps)
 	}
 }
@@ -118,7 +118,7 @@ func TestServeurVerificationReinitialisation(t *testing.T) {
 		!strings.Contains(corps, `name="ticket" value="`+ticket+`"`) {
 		t.Fatalf("statut = %d, corps = %s", reponse.StatusCode, corps)
 	}
-	if !strings.Contains(corps, "Politique appliquée") {
+	if !strings.Contains(corps, "Policy applied: Students") {
 		t.Fatalf("indice de politique absent : %s", corps)
 	}
 
@@ -137,7 +137,7 @@ func TestServeurVerificationReinitialisation(t *testing.T) {
 	if reponse.StatusCode != http.StatusBadRequest {
 		t.Fatalf("statut = %d", reponse.StatusCode)
 	}
-	if corps := lireCorps(t, reponse); !strings.Contains(corps, "diffèrent") {
+	if corps := lireCorps(t, reponse); !strings.Contains(corps, "are different") {
 		t.Fatalf("corps = %s", corps)
 	}
 
@@ -158,7 +158,7 @@ func TestServeurVerificationReinitialisation(t *testing.T) {
 	if reponse.StatusCode != http.StatusOK {
 		t.Fatalf("statut = %d", reponse.StatusCode)
 	}
-	if corps := lireCorps(t, reponse); !strings.Contains(corps, "Mot de passe modifié") {
+	if corps := lireCorps(t, reponse); !strings.Contains(corps, "Password changed") {
 		t.Fatalf("corps = %s", corps)
 	}
 	if b.annuaire.mdpDefinis[utilisateurTest().DN] != "Voyage2026!" {
@@ -179,7 +179,7 @@ func TestServeurVerificationConsultation(t *testing.T) {
 	if reponse.StatusCode != http.StatusOK {
 		t.Fatalf("statut = %d", reponse.StatusCode)
 	}
-	for _, attendu := range []string{"Vos identifiants", "l.martin",
+	for _, attendu := range []string{"Your login details", "l.martin",
 		"lea.martin@college.fr", "Léa Martin"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("corps sans %q : %s", attendu, corps)
@@ -203,7 +203,7 @@ func TestServeurDemande(t *testing.T) {
 	reponse := demander(t, b, http.MethodGet, "/demande", nil)
 	corps := lireCorps(t, reponse)
 	if reponse.StatusCode != http.StatusOK ||
-		!strings.Contains(corps, "Demande de création de compte") {
+		!strings.Contains(corps, "Account creation request") {
 		t.Fatalf("statut = %d, corps = %s", reponse.StatusCode, corps)
 	}
 
@@ -214,7 +214,7 @@ func TestServeurDemande(t *testing.T) {
 	if reponse.StatusCode != http.StatusBadRequest {
 		t.Fatalf("statut = %d", reponse.StatusCode)
 	}
-	if corps := lireCorps(t, reponse); !strings.Contains(corps, "prénom et le nom") {
+	if corps := lireCorps(t, reponse); !strings.Contains(corps, "first name and the last name") {
 		t.Fatalf("corps = %s", corps)
 	}
 
@@ -226,8 +226,8 @@ func TestServeurDemande(t *testing.T) {
 	if reponse.StatusCode != http.StatusOK {
 		t.Fatalf("statut = %d", reponse.StatusCode)
 	}
-	if corps := lireCorps(t, reponse); !strings.Contains(corps, "transmise à l") ||
-		!strings.Contains(corps, "administrateur") {
+	if corps := lireCorps(t, reponse); !strings.Contains(corps, "sent to the administrator") ||
+		!strings.Contains(corps, "login details") {
 		t.Fatalf("corps = %s", corps)
 	}
 	demandes, _ := b.store.ListerDemandes(StatutEnAttente)
@@ -255,7 +255,7 @@ func TestServeurEtat(t *testing.T) {
 	if err := json.Unmarshal([]byte(lireCorps(t, reponse)), &charge); err != nil {
 		t.Fatalf("JSON invalide : %v", err)
 	}
-	if charge["service"] != "portail" || charge["titre"] != "Portail auto-service" ||
+	if charge["service"] != "portail" || charge["titre"] != "Self-service portal" ||
 		charge["code_minutes"].(float64) != 10 ||
 		charge["tentatives_max"].(float64) != 5 ||
 		charge["demandes_en_attente"].(float64) != 1 ||

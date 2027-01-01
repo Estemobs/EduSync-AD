@@ -19,9 +19,9 @@ type CompteCreation struct {
 	OU string
 	// Nom is the full name ("First Last") used as cn and displayName.
 	Nom string
-	// Famille alimente sn (nom de famille).
+	// Famille feeds sn (family name).
 	Famille string
-	// Prenom alimente givenName.
+	// Prenom feeds givenName.
 	Prenom string
 	// Identifiant is the sAMAccountName chosen (unique).
 	Identifiant string
@@ -186,13 +186,13 @@ func (s *Service) DemanderCode(requete, scope string) (string, string) {
 	scope = scopeValide(scope)
 	cible := strings.ToLower(strings.TrimSpace(requete))
 	if cible == "" {
-		return "Saisissez votre identifiant ou votre adresse de messagerie.", ""
+		return "Enter your identifier or your email address.", ""
 	}
 
 	if recents, err := s.Store.CompterCodesRecents(cible, s.maintenant()); err == nil &&
 		recents >= s.Config.EnvoisMax {
 		s.journaliser("portail_code", "-", "echec", "rate limit")
-		return "Trop de demandes successives : réessayez dans quelques minutes.", ""
+		return "Too many requests in a row: try again in a few minutes.", ""
 	}
 
 	utilisateur, err := s.Annuaire.TrouverUtilisateur(requete)
@@ -215,28 +215,28 @@ func (s *Service) DemanderCode(requete, scope string) (string, string) {
 	if err != nil {
 		s.journaliser("portail_code", utilisateur.SAM, "echec",
 			"cannot generate the code: "+err.Error())
-		return "L'envoi du code a échoué : contactez votre administrateur.", ""
+		return "The code could not be sent: contact your administrator.", ""
 	}
 	ticket, err := s.Store.CreerCode(scope, cible, *utilisateur, code,
 		s.Config.CodeMinutes, s.maintenant())
 	if err != nil {
 		s.journaliser("portail_code", utilisateur.SAM, "echec",
 			"cannot save the code: "+err.Error())
-		return "L'envoi du code a échoué : contactez votre administrateur.", ""
+		return "The code could not be sent: contact your administrator.", ""
 	}
 
-	sujet := s.Config.Titre + " — code de vérification"
-	corps := "Bonjour,\n\n" +
-		"Votre code de vérification est : " + code + "\n\n" +
-		fmt.Sprintf("Ce code expire dans %d minutes et ne peut ", s.Config.CodeMinutes) +
-		"être utilisé qu'une seule fois.\n" +
-		"Si vous n'êtes pas à l'origine de cette demande, ignorez ce courriel " +
-		"et prévenez votre administrateur.\n\n" +
+	sujet := s.Config.Titre + " — verification code"
+	corps := "Hello,\n\n" +
+		"Your verification code is: " + code + "\n\n" +
+		fmt.Sprintf("This code expires in %d minutes and can ", s.Config.CodeMinutes) +
+		"only be used once.\n" +
+		"If you did not make this request, ignore this email " +
+		"and tell your administrator.\n\n" +
 		"— " + s.Config.Titre
 	if err := s.envoyer(utilisateur.Mail, sujet, corps); err != nil {
 		s.journaliser("portail_code", utilisateur.SAM, "echec",
 			"cannot send: "+err.Error())
-		return "L'envoi du code a échoué : contactez votre administrateur.", ""
+		return "The code could not be sent: contact your administrator.", ""
 	}
 
 	s.journaliser("portail_code", utilisateur.SAM, "succes",
@@ -254,7 +254,7 @@ func (s *Service) VerifierCode(ticket, code, scope, nouveauMotDePasse string) Re
 		s.Config.TentativesMax, s.maintenant())
 	if err != nil {
 		return ResultatVerification{
-			Message: "Le service a rencontré une erreur : réessayez dans un instant.",
+			Message: "The service encountered an error: try again in a moment.",
 		}
 	}
 	if !valide || utilisateur == nil {
@@ -262,12 +262,12 @@ func (s *Service) VerifierCode(ticket, code, scope, nouveauMotDePasse string) Re
 			// The ticket is exhausted: a new one must be requested.
 			_, _ = s.Store.ConsommerCode(ticket)
 		}
-		message := "Code incorrect ou expiré : demandez un nouveau code."
+		message := "Incorrect or expired code: request a new code."
 		switch raison {
 		case raisonTropDeTentatives:
-			message = "Trop de tentatives : demandez un nouveau code."
+			message = "Too many attempts: request a new code."
 		case raisonConsomme:
-			message = "Ce code a déjà été utilisé : demandez un nouveau code."
+			message = "This code has already been used: request a new code."
 		}
 		if raison != raisonInconnu {
 			compte := "-"
@@ -282,13 +282,13 @@ func (s *Service) VerifierCode(ticket, code, scope, nouveauMotDePasse string) Re
 	if scope == ScopeConsultation {
 		if consomme, _ := s.Store.ConsommerCode(ticket); !consomme {
 			return ResultatVerification{
-				Message: "Ce code a déjà été utilisé : demandez un nouveau code."}
+				Message: "This code has already been used: request a new code."}
 		}
 		s.journaliser("portail_consultation", utilisateur.SAM, "succes",
 			masquerMail(utilisateur.Mail))
 		return ResultatVerification{
 			Succes:  true,
-			Message: "Identifiants consultés.",
+			Message: "Identifiers found.",
 			Consultation: &InfoConsultation{
 				Identifiant: utilisateur.SAM,
 				Mail:        utilisateur.Mail,
@@ -302,7 +302,7 @@ func (s *Service) VerifierCode(ticket, code, scope, nouveauMotDePasse string) Re
 		_, _ = s.Store.ConsommerCode(ticket)
 		s.journaliser("portail_reinitialisation", utilisateur.SAM, "echec", "account disabled")
 		return ResultatVerification{
-			Message: "Ce compte est désactivé : contactez votre administrateur."}
+			Message: "This account is disabled: contact your administrator."}
 	}
 
 	erreurs := config.ValiderMotDePasse(s.politique(), nouveauMotDePasse,
@@ -317,17 +317,17 @@ func (s *Service) VerifierCode(ticket, code, scope, nouveauMotDePasse string) Re
 
 	if consomme, _ := s.Store.ConsommerCode(ticket); !consomme {
 		return ResultatVerification{
-			Message: "Ce code a déjà été utilisé : demandez un nouveau code."}
+			Message: "This code has already been used: request a new code."}
 	}
 	if err := s.Annuaire.DefinirMotDePasse(utilisateur.DN, nouveauMotDePasse); err != nil {
 		s.journaliser("portail_reinitialisation", utilisateur.SAM, "echec", err.Error())
 		return ResultatVerification{
-			Message: "Impossible de modifier le mot de passe pour le moment : " +
-				"contactez votre administrateur.",
+			Message: "The password cannot be changed at the moment: " +
+				"contact your administrator.",
 		}
 	}
 	s.journaliser("portail_reinitialisation", utilisateur.SAM, "succes", "self-service")
-	return ResultatVerification{Succes: true, Message: "Votre mot de passe a été modifié."}
+	return ResultatVerification{Succes: true, Message: "Your password has been changed."}
 }
 
 // ─── Account creation requests ────────────────────────────────────────────
@@ -352,23 +352,23 @@ func (s *Service) SoumettreDemande(champs map[string]string) (bool, string) {
 	motif := strings.TrimSpace(champs["motif"])
 
 	if !estProfil(profil) {
-		return false, "Choisissez un profil (élève ou personnel)."
+		return false, "Choose a profile (student or staff)."
 	}
 	if prenom == "" || nom == "" {
-		return false, "Le prénom et le nom sont obligatoires."
+		return false, "The first name and the last name are required."
 	}
 	if mail != "" && !strings.Contains(mail, "@") {
-		return false, "L'adresse de messagerie saisie est invalide."
+		return false, "The email address entered is invalid."
 	}
 
 	if _, err := s.Store.CreerDemande(profil, prenom, nom, mail, classe, motif,
 		s.maintenant()); err != nil {
-		return false, "L'enregistrement de la demande a échoué : réessayez dans un instant."
+		return false, "The request could not be saved: try again in a moment."
 	}
 	s.journaliser("portail_demande_compte", strings.TrimSpace(prenom+" "+nom),
 		"succes", "profil="+profil)
-	return true, "Votre demande a été transmise à l'administrateur : vous recevrez " +
-		"les identifiants une fois le compte créé."
+	return true, "Your request has been sent to the administrator: you will receive " +
+		"the login details once the account is created."
 }
 
 // ListerDemandes returns the requests with a given status (empty = all).
@@ -480,14 +480,14 @@ func (s *Service) politiqueProfil(profil string) models.PasswordPolicy {
 // of the account into question: it is only logged, since the administrator can
 // pass on the identifiers in another way.
 func (s *Service) notifierIdentifiants(infos map[string]string) {
-	corps := "Bonjour,\n\n" +
-		"Votre compte a été créé.\n\n" +
-		"Identifiant : " + infos["identifiant"] + "\n" +
-		"Mot de passe : " + infos["mot_de_passe"] + "\n" +
-		"Adresse de messagerie : " + infos["mail"] + "\n\n" +
-		"Ce mot de passe devra être changé à la première connexion.\n\n" +
+	corps := "Hello,\n\n" +
+		"Your account has been created.\n\n" +
+		"Identifier: " + infos["identifiant"] + "\n" +
+		"Password: " + infos["mot_de_passe"] + "\n" +
+		"Email address: " + infos["mail"] + "\n\n" +
+		"This password must be changed at the first login.\n\n" +
 		"— " + s.Config.Titre
-	if err := s.envoyer(infos["mail"], s.Config.Titre+" — vos identifiants", corps); err != nil {
+	if err := s.envoyer(infos["mail"], s.Config.Titre+" — your login details", corps); err != nil {
 		s.journaliser("portail_demande_compte", infos["identifiant"], "echec",
 			"cannot notify: "+err.Error())
 		return
