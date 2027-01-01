@@ -458,7 +458,7 @@ func New(opts Options) (*Server, error) {
 
 	base, err := template.New("layout.html").
 		Funcs(template.FuncMap{"tr": Tr, "horodatage": horodatage, "noeud": noeudArbreConstruct,
-			"menu": func() []GroupeMenu { return menuModules }, "menuActif": menuActif, "groupeActif": groupeActif, "libelleMenu": libelleMenu}).
+			"menu": func() []GroupeMenu { return menuModules }, "menuActif": menuActif, "groupeActif": groupeActif, "actionTypes": func() []string { return actionTypes }, "actionLabel": actionLabel, "resultLabel": resultLabel, "libelleMenu": libelleMenu}).
 		ParseFS(web.FS, "templates/layout.html")
 	if err != nil {
 		_ = journal.Close()
