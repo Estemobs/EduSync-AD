@@ -101,7 +101,7 @@ tasks:
       - docker build -f Dockerfile.samba-ad -t edusync-ad-samba .
       - |
         docker rm -f edusync-ad-test >/dev/null 2>&1 || true
-        docker run -d --name edusync-ad-test -p 389:389 -p 636:636 -p 53:53/udp edusync-ad-samba
+        docker run -d --name edusync-ad-test --hostname edusync-dc --cap-add SYS_ADMIN -p 389:389 -p 636:636 -p 53:53/udp edusync-ad-samba
         echo "Test AD started (EDUSYNC.LOCAL / Administrator / TestPass123)"
 
   ad:stop:
