@@ -158,14 +158,26 @@ again. One account at a time.
 
 | Mode | What happens |
 |------|--------------|
-| **Immediate disable** | The account is disabled. It stays in its OU and keeps its groups |
-| **Disable + scheduled purge** | Same, and a planned deletion is recorded on this computer with the delay (30 days by default) |
-| **Reactivate** | The account is enabled again |
+| **Immediate disable** | The account is disabled and removed from its groups. It stays in its OU |
+| **Archive + planned deletion** | Same, then the account is moved to the archive OU and joins the **Planned deletions** list with its delay (30 days by default). Set the archive OU in the [settings](#accounts-tab) first |
+| **Reactivate** | The account is enabled again and leaves the planned deletions. It stays in the archive OU and its groups are not given back: the groups removed are listed in the action log |
 
-> ⚠️ **The planned deletion is never carried out in the directory**, even when the
-> delay is over: delete the account yourself with your usual tool. The planned deletions are
-> a local list: `edusync-cli departs pending list` shows it, and
-> `edusync-cli departs pending purge` only removes the old lines from that list.
+### Planned deletions
+
+Nothing is ever deleted automatically. When the delay is over:
+
+1. Tick the accounts in the **Planned deletions** list.
+2. Click **Check before deletion**: each account must be due, still disabled and still in
+   the same place. An account that was enabled again is refused.
+3. Click **Delete permanently** and confirm. The account is deleted from the directory,
+   and its password from the vault.
+
+**Remove from the list** keeps the accounts, disabled, in the archive OU. Deleting needs a
+role that may delete accounts.
+
+> The list is local to this computer. `edusync-cli departs pending list` shows it, and
+> `edusync-cli departs pending purge` only forgets the old lines: the accounts stay in the
+> directory.
 
 ---
 
@@ -296,7 +308,7 @@ Example: `{p2}.{N}` → `th.martin`
 | Classes parent OU | Where the class OUs are searched and created. Empty: root of the domain |
 | Mail domain, email address format | Used to generate the addresses, with the same variables |
 | Delay before purge | Default delay for [departures](#4-departures) |
-| Archive OU (departures) | Not used yet: accounts are not moved when someone leaves |
+| Archive OU (departures) | Where archived accounts are moved, e.g. `OU=Archive,DC=lycee,DC=local` |
 
 ### Passwords tab
 

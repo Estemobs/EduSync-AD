@@ -5,7 +5,7 @@ package ui
 // Each one has an "action.<code>" text in the dictionary.
 var actionTypes = []string{
 	"connexion", "deconnexion", "refus_rbac",
-	"creation_utilisateur", "reinitialisation_mdp", "migration", "depart",
+	"creation_utilisateur", "reinitialisation_mdp", "migration", "depart", "suppression_compte", "annulation_suppression",
 	"profil_utilisateur", "home_dir", "logon_hours", "script_logon", "photo",
 	"class_spaces_config", "class_spaces_creation_script", "class_spaces_marquer_sync", "class_spaces_sync_script",
 	"export_csv", "export_etiquettes", "export_trombinoscope",

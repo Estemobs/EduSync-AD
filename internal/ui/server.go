@@ -112,6 +112,11 @@ type PageData struct {
 	LDAPFallback  bool // true if the LDAP 389 fallback was used
 	ADOffline     bool // no controller answered at sign-in
 
+	// Departures page: planned deletions, and the step shown ("" for the list,
+	// "check" before the deletion, "done" after it).
+	Deletions    []deletionLine
+	DeletionStep string
+
 	// Settings page: saved values shown in the form.
 	Config config.AppConfig
 
@@ -612,6 +617,9 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /app/departs", s.requireAuth(s.pageDeparts))
 	mux.HandleFunc("POST /app/departs/simulate", s.requireAuth(s.departsSimulate))
 	mux.HandleFunc("POST /app/departs/execute", s.requireAuth(s.departsExecute))
+	mux.HandleFunc("POST /app/departs/pending/simulate", s.requireAuth(s.exigerAD("delete_user", s.deletionsSimulate)))
+	mux.HandleFunc("POST /app/departs/pending/execute", s.requireAuth(s.exigerAD("delete_user", s.deletionsExecute)))
+	mux.HandleFunc("POST /app/departs/pending/cancel", s.requireAuth(s.exigerAD("disable_account", s.deletionsCancel)))
 
 	// Global settings (M8)
 	mux.HandleFunc("GET /app/parametres", s.requireAuth(s.exigerAD("admin", s.pageParametres)))
@@ -2542,6 +2550,16 @@ func (s *Server) pageDeparts(w http.ResponseWriter, r *http.Request, sess *sessi
 	d.Utilisateur = sess.Utilisateur
 	d.Domaine = sess.Domaine
 	d.Controleur = sess.Controleur
+	cfg, err := config.Load(s.opts.ConfigPath)
+	if err != nil {
+		s.erreur(w, Tr(s.langue(r), "erreur.config")+": "+err.Error())
+		return
+	}
+	d.Config = cfg
+	if d.Deletions, err = s.plannedDeletions(cfg); err != nil {
+		s.erreur(w, err.Error())
+		return
+	}
 	s.rendre(w, http.StatusOK, "departs.html", d)
 }
 
@@ -2552,18 +2570,10 @@ func (s *Server) departsSimulate(w http.ResponseWriter, r *http.Request, sess *s
 	}
 
 	langue := s.langue(r)
-	userDN := strings.TrimSpace(r.FormValue("user_dn"))
-	mode := ad.DepartMode(r.FormValue("mode"))
-	delaiJours := 0
-	if v := r.FormValue("delai_jours"); v != "" {
-		fmt.Sscanf(v, "%d", &delaiJours)
-	}
-
-	params := ad.DepartParams{
-		UserDN:     userDN,
-		Mode:       mode,
-		DelaiJours: delaiJours,
-		Motif:      r.FormValue("motif"),
+	params, err := s.departParams(r)
+	if err != nil {
+		s.erreur(w, err.Error())
+		return
 	}
 
 	result, err := pool.DepartSimulate(r.Context(), params)
@@ -2582,18 +2592,10 @@ func (s *Server) departsExecute(w http.ResponseWriter, r *http.Request, sess *se
 	}
 
 	langue := s.langue(r)
-	userDN := strings.TrimSpace(r.FormValue("user_dn"))
-	mode := ad.DepartMode(r.FormValue("mode"))
-	delaiJours := 0
-	if v := r.FormValue("delai_jours"); v != "" {
-		fmt.Sscanf(v, "%d", &delaiJours)
-	}
-
-	params := ad.DepartParams{
-		UserDN:     userDN,
-		Mode:       mode,
-		DelaiJours: delaiJours,
-		Motif:      r.FormValue("motif"),
+	params, err := s.departParams(r)
+	if err != nil {
+		s.erreur(w, err.Error())
+		return
 	}
 
 	result, err := pool.DepartExecute(r.Context(), params)
@@ -2605,17 +2607,15 @@ func (s *Server) departsExecute(w http.ResponseWriter, r *http.Request, sess *se
 	// Log the departure
 	if s.journal != nil {
 		entree := nouvelleEntree("depart", result.SAMAccountName, result.Statut,
-			fmt.Sprintf("Mode: %s, delay: %d days, reason: %s", params.Mode, params.DelaiJours, params.Motif))
+			fmt.Sprintf("Mode: %s, delay: %d days, reason: %s. %s. Groups removed: %s",
+				params.Mode, result.DelaiJours, params.Motif, result.Detail, strings.Join(result.Groups, " | ")))
 		entree.Utilisateur = sess.Utilisateur
 		entree.Domaine = sess.Domaine
 		_ = s.journal.Record(entree)
 	}
 
-	// In deferred mode, record the planned deletion in the log
-	if params.Mode == ad.DepartModeDiffere && result.Statut == "succes" && s.journal != nil {
-		sid := s.getSessionID(r)
-		_ = s.journal.RecordPendingDeletion(result.UserDN, result.SAMAccountName, result.DisplayName, sid, params.DelaiJours)
-	}
+	s.updatePlannedDeletions(s.getSessionID(r), sess, params, result)
+	w.Header().Set("HX-Trigger", "planned-deletions-changed")
 
 	s.rendreDepartResultat(w, langue, result)
 }
