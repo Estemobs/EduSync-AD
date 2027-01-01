@@ -109,7 +109,7 @@ type PageData struct {
 	Theme         string
 	Version       string
 	Connecte      bool
-	LDAPFallback  bool // true si repli LDAP 389 effectué
+	LDAPFallback  bool // true if the LDAP 389 fallback was used
 	ADOffline     bool // no controller answered at sign-in
 
 	// Settings page: saved values shown in the form.
@@ -396,10 +396,10 @@ type session struct {
 	Utilisateur               string
 	Domaine                   string
 	Controleur                string
-	MotDePasse                string // en mémoire seulement, jamais persisté
+	MotDePasse                string // in memory only, never persisted
 	SkipCertCheck             bool   // the controller certificate is not verified
 	CACertPath                string // authority of the controller certificate, empty = the ones the computer trusts
-	LDAPFallback              bool   // true si repli LDAP 389 effectué
+	LDAPFallback              bool   // true if the LDAP 389 fallback was used
 	Offline                   bool   // no controller answered at sign-in: password not checked
 	DerniereSimulation        []models.GeneratedUser
 	DerniereSimPassword       []ad.PasswordResetResult

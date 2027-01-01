@@ -353,7 +353,7 @@ func LoadCA(path string) (*x509.CertPool, error) {
 	return pool, nil
 }
 
-// buildTLSConfig construit la configuration TLS à partir de la Config.
+// buildTLSConfig builds the TLS configuration from the Config.
 func buildTLSConfig(cfg Config) (*tls.Config, error) {
 	tlsCfg := &tls.Config{
 		ServerName:         cfg.Controller,
