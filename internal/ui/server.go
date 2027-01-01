@@ -1482,8 +1482,8 @@ func (s *Server) simulerCreationUsers(sess *session, pool *ad.Pool, rows []impor
 		for _, ident := range usedIdents {
 			existant[ident] = true
 		}
-		identifiant, doublon, err := cfg.MoteurIdentifiants(accountType).
-			GenererUnique(row.Prenom, row.Nom, existant)
+		engine := cfg.MoteurIdentifiants(accountType)
+		identifiant, doublon, err := engine.GenererUnique(row.Prenom, row.Nom, existant)
 		if err != nil {
 			gu.Erreur = err.Error()
 			simulated = append(simulated, gu)
@@ -1492,8 +1492,10 @@ func (s *Server) simulerCreationUsers(sess *session, pool *ad.Pool, rows []impor
 		gu.Identifiant, gu.DoublonResolu = identifiant, doublon
 		usedIdents = append(usedIdents, gu.Identifiant)
 
-		// Check against the existing AD accounts
-		if existingIdents[strings.ToLower(gu.Identifiant)] {
+		// Check against the existing AD accounts, also under the identifier
+		// that version 1.x gave to the same name
+		if existingIdents[strings.ToLower(gu.Identifiant)] ||
+			existingIdents[strings.ToLower(engine.V1Identifier(row.Prenom, row.Nom))] {
 			gu.DoublonAD = true
 			gu.Erreur = Tr(langue, "users.doublon_ad")
 		} else if identsErr != nil {

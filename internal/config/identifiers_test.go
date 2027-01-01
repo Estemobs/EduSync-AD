@@ -303,3 +303,12 @@ func TestGenerateEmailEtIdentifiantDepuisConfig(t *testing.T) {
 		t.Errorf("mail composé : %q", got)
 	}
 }
+
+func TestV1Identifier(t *testing.T) {
+	m := MoteurIdentifiants{Format: "prenom.nom"}
+	for last, want := range map[string]string{"Œuvrard": "jean.uvrard", "Weiß": "jean.wei", "Élan": "", "Martin": ""} {
+		if got := m.V1Identifier("Jean", last); got != want {
+			t.Errorf("V1Identifier(%q) = %q, want %q", last, got, want)
+		}
+	}
+}
