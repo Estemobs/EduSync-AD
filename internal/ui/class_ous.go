@@ -84,6 +84,16 @@ func (k *passwordKeeper) keep(sam, password string) string {
 	return ""
 }
 
+// forgetPassword removes the password of an account from the local vault.
+func (s *Server) forgetPassword(sam string) error {
+	v, err := s.ouvrirCoffreUI()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = v.Close() }()
+	return v.Delete(sam)
+}
+
 func (k *passwordKeeper) close() {
 	if k.vault != nil {
 		_ = k.vault.Close()

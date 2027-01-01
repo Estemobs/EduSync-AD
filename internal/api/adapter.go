@@ -20,6 +20,20 @@ type AnnuaireAD struct {
 	Pool *ad.Pool
 	// ConfigDir holds the settings saved by the group templates; empty = none.
 	ConfigDir string
+	// Forget removes from the local vault the password of an account that the
+	// API has just changed or deleted; nil = no vault.
+	Forget func(sam string) error
+}
+
+// forget drops the vault entry of an account. The directory is already up to
+// date, so a failure is logged instead of failing the request.
+func (a *AnnuaireAD) forget(sam string) {
+	if a.Forget == nil {
+		return
+	}
+	if err := a.Forget(sam); err != nil {
+		log.Printf("api: the vault may hold an old password for %s: %v", sam, err)
+	}
 }
 
 // NewAnnuaireAD builds the adapter of an existing pool.
@@ -101,6 +115,8 @@ func (a *AnnuaireAD) CreerUtilisateur(ctx context.Context,
 	if err != nil {
 		return nil, traduireErreur(err)
 	}
+	// An account deleted outside the application may have left its password.
+	a.forget(params.SAM)
 	if a.ConfigDir != "" {
 		// The account is usable without them: log instead of failing.
 		if _, err := grouptemplates.ApplyToAccount(ctx, a.Pool, a.ConfigDir, cree.DN, params.SAM); err != nil {
@@ -184,7 +200,11 @@ func (a *AnnuaireAD) SupprimerUtilisateur(ctx context.Context, sam string) error
 	if compte == nil {
 		return ErrIntrouvable("User", sam)
 	}
-	return traduireErreur(a.Pool.UserDelete(ctx, compte.DN))
+	if err := a.Pool.UserDelete(ctx, compte.DN); err != nil {
+		return traduireErreur(err)
+	}
+	a.forget(compte.SAMAccountName)
+	return nil
 }
 
 // ReinitialiserMotDePasse applies a new password without requiring
@@ -197,7 +217,11 @@ func (a *AnnuaireAD) ReinitialiserMotDePasse(ctx context.Context, sam, motDePass
 	if compte == nil {
 		return ErrIntrouvable("User", sam)
 	}
-	return traduireErreur(a.Pool.UserResetPassword(ctx, compte.DN, motDePasse))
+	if err := a.Pool.UserResetPassword(ctx, compte.DN, motDePasse); err != nil {
+		return traduireErreur(err)
+	}
+	a.forget(compte.SAMAccountName)
+	return nil
 }
 
 // chercherUtilisateur finds an account by SAM (nil if missing).
