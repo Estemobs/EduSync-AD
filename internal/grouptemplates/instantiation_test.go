@@ -379,7 +379,7 @@ func TestInstancierEchecsAvantEcriture(t *testing.T) {
 	opts.OUParente = chaine("")
 	_, err = Instancier(context.Background(), annuaire,
 		modeleIntegre(t, "classe_eleve"), map[string]string{"classe": "X"}, opts)
-	if err == nil || !strings.Contains(err.Error(), "parente") {
+	if err == nil || !strings.Contains(err.Error(), "No parent OU") {
 		t.Fatalf("OU parente manquante attendue en erreur : %v", err)
 	}
 }

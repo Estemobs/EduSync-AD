@@ -94,7 +94,7 @@ func TestValiderMotDePasse(t *testing.T) {
 
 	got := ValiderMotDePasse(policy, "abc")
 	attendus := []string{
-		"Le mot de passe doit contenir au moins 8 caractères.",
+		"The password must contain at least 8 characters.",
 		"The password must contain at least one uppercase letter.",
 		"The password must contain at least one digit.",
 	}
@@ -128,7 +128,7 @@ func TestValiderMotDePasse(t *testing.T) {
 	got = ValiderMotDePasse(models.PasswordPolicy{}, long.String())
 	trouve := false
 	for _, e := range got {
-		if strings.Contains(e, "ne doit pas dépasser") {
+		if strings.Contains(e, "must not exceed") {
 			trouve = true
 		}
 	}

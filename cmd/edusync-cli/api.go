@@ -243,7 +243,7 @@ func cmdAPICles(args []string, stdout io.Writer) error {
 	}
 }
 
-// statutCle returns the state of a key ("active", "expirée", "révoquée").
+// statutCle returns the state of a key ("active", "expired", "revoked").
 func statutCle(cle api.CleAPIInfo, moment time.Time) string {
 	switch {
 	case !cle.Active:

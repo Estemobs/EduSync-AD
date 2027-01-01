@@ -150,7 +150,7 @@ func TestHorsHoraires(t *testing.T) {
 }
 
 func TestResultatPositif(t *testing.T) {
-	for _, valeur := range []string{"", "succes", "Success", "OK", "SUCCESS"} {
+	for _, valeur := range []string{"", "succes", "Succès", "OK", "SUCCESS"} {
 		if !resultatPositif(valeur) {
 			t.Errorf("resultatPositif(%q) = false", valeur)
 		}

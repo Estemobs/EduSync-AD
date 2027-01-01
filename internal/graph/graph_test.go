@@ -120,15 +120,15 @@ func TestConfigValidate(t *testing.T) {
 			c.CertificatePath = ""
 			c.ClientSecret = ""
 			return c
-		}(), "certificat"},
+		}(), "certificate"},
 		{"certificat introuvable", func() Config {
 			c := configTest()
 			c.AuthMode = "certificate"
 			c.CertificatePath = "/inexistant.pem"
 			c.ClientSecret = ""
 			return c
-		}(), "introuvable"},
-		{"lieu invalide", func() Config { c := configTest(); c.UsageLocation = "Français"; return c }(), "pays"},
+		}(), "File not found"},
+		{"lieu invalide", func() Config { c := configTest(); c.UsageLocation = "Français"; return c }(), "country code"},
 	}
 	for _, c := range cas {
 		if !contientChaine(c.cfg.Validate(), c.attendu) {

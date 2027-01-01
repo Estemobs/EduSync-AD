@@ -87,14 +87,27 @@ var Polices = []string{
 // ChampsExport lists the fields available for the export (CSV and labels).
 // The keys are identical to core/export.py.
 var ChampsExport = map[string]string{
-	"identifiant":  "Identifiant",
-	"nom_complet":  "Nom complet",
-	"prenom":       "Prénom",
-	"nom":          "Nom",
-	"classe":       "Classe / OU",
-	"mail":         "Adresse mail",
-	"etat":         "État (actif/désactivé)",
-	"mot_de_passe": "Mot de passe",
+	"identifiant":  "Identifier",
+	"nom_complet":  "Full name",
+	"prenom":       "First name",
+	"nom":          "Last name",
+	"classe":       "Class / OU",
+	"mail":         "Email address",
+	"etat":         "Status (active/disabled)",
+	"mot_de_passe": "Password",
+}
+
+// EntetesExportHistoriques maps the French headers written by earlier
+// versions to their keys, so that existing exports remain readable.
+var EntetesExportHistoriques = map[string]string{
+	"Identifiant":            "identifiant",
+	"Nom complet":            "nom_complet",
+	"Prénom":                 "prenom",
+	"Nom":                    "nom",
+	"Classe / OU":            "classe",
+	"Adresse mail":           "mail",
+	"État (actif/désactivé)": "etat",
+	"Mot de passe":           "mot_de_passe",
 }
 
 // ThemeCouleur describes a label colour theme.
@@ -105,7 +118,7 @@ type ThemeCouleur struct {
 	TexteHex string
 }
 
-// ThemesCouleur reprend LABEL_COLOR_THEMES de core/export.py.
+// ThemesCouleur mirrors LABEL_COLOR_THEMES of core/export.py.
 var ThemesCouleur = map[string]ThemeCouleur{
 	"bleu":   {Key: "bleu", Nom: "Blue", FondHex: "#DCEBFC", TexteHex: "#1B4F91"},
 	"vert":   {Key: "vert", Nom: "Green", FondHex: "#E1F5E9", TexteHex: "#1E6B3C"},

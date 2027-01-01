@@ -36,19 +36,23 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=admin
 
 [Languages]
-Name: "french"; MessagesFile: "compiler:Languages\French.isl"
+Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
-Name: "desktopicon"; Description: "Créer un raccourci sur le Bureau"; GroupDescription: "Raccourcis additionnels :"; Flags: unchecked
+Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
 
 [Files]
 Source: "..\..\bin\edusync-ad.exe"; DestDir: "{app}"; Flags: ignoreversion
 
+[InstallDelete]
+; Shortcut created by the versions whose installer was in French.
+Type: files; Name: "{group}\D*sinstaller EduSync AD.lnk"
+
 [Icons]
 Name: "{group}\EduSync AD"; Filename: "{app}\{#MyAppExeName}"
-Name: "{group}\Désinstaller EduSync AD"; Filename: "{uninstallexe}"
+Name: "{group}\Uninstall EduSync AD"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\EduSync AD"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
 ; Sans "skipifsilent" : se relance aussi après une mise à jour silencieuse déclenchée par l'appli elle-même.
-Filename: "{app}\{#MyAppExeName}"; Description: "Lancer EduSync AD"; Flags: nowait postinstall
+Filename: "{app}\{#MyAppExeName}"; Description: "Launch EduSync AD"; Flags: nowait postinstall

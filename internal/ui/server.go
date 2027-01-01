@@ -5689,7 +5689,7 @@ func assurerGroupe(ctx context.Context, pool *ad.Pool, groupDN string, vus map[s
 	if _, err := pool.GroupGet(ctx, groupDN); err == nil {
 		vus[strings.ToLower(groupDN)] = true
 		return nil
-	} else if !ldap.IsErrorWithCode(err, ldap.LDAPResultNoSuchObject) && !strings.Contains(err.Error(), "introuvable") {
+	} else if !ldap.IsErrorWithCode(err, ldap.LDAPResultNoSuchObject) && !strings.Contains(err.Error(), "not found") {
 		return err
 	}
 	_, ou := config.CutDN(groupDN)

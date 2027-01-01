@@ -283,7 +283,7 @@ func TestVerifierCodeCompteDesactive(t *testing.T) {
 	code := b.dernierCode(t)
 
 	resultat := b.service.VerifierCode(ticket, code, ScopeReinitialisation, "Voyage2026!")
-	if resultat.Succes || !strings.Contains(resultat.Message, "disabled") {
+	if resultat.Succes || !strings.Contains(resultat.Message, "désactivé") {
 		t.Fatalf("compte désactivé : %+v", resultat)
 	}
 	if len(b.annuaire.mdpDefinis) != 0 {

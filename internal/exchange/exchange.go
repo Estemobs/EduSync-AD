@@ -644,7 +644,7 @@ func ScriptPolitiqueAdresses(cfg Config) string {
 	}
 	note := ""
 	if !ok {
-		note = fmt.Sprintf("# Pattern %s cannot be expressed as an EAP token: suggested template %%g.%%s (prénom.nom), to be adapted by hand.", cfg.AliasPattern)
+		note = fmt.Sprintf("# Pattern %s cannot be expressed as an EAP token: suggested template %%g.%%s (firstname.lastname), to be adapted by hand.", cfg.AliasPattern)
 	}
 	lignes := []string{
 		"#Requires -RunAsAdministrator",

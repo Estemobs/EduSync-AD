@@ -170,7 +170,7 @@ func cmdPortalConfig(args []string, stdout io.Writer) error {
 	fmt.Fprintf(stdout, "Codes      : %d minutes, %d attempts max, %d sendings max\n",
 		cfg.CodeMinutes, cfg.TentativesMax, cfg.EnvoisMax)
 	fmt.Fprintf(stdout, "Policy     : %s\n", cfg.Politique)
-	fmt.Fprintf(stdout, "Target OU : %s\n", ouTexte(cfg.OUAccueil))
+	fmt.Fprintf(stdout, "Target OU  : %s\n", ouTexte(cfg.OUAccueil))
 	fmt.Fprintf(stdout, "Notification: %s\n", actifTexte(cfg.NotificationMail))
 	fmt.Fprintf(stdout, "Title      : %s\n", cfg.Titre)
 	if erreurs := cfg.Valider(); len(erreurs) > 0 {

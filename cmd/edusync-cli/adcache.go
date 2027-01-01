@@ -64,7 +64,7 @@ func cmdADCacheStats(args []string, stdout io.Writer) error {
 		return ecrireJSON(stdout, stats)
 	}
 	fmt.Fprintf(stdout, "Path           : %s\n", cache.Chemin())
-	fmt.Fprintf(stdout, "OUs                : %d\n", stats.OUsCount)
+	fmt.Fprintf(stdout, "OUs            : %d\n", stats.OUsCount)
 	fmt.Fprintf(stdout, "Groups         : %d\n", stats.GroupsCount)
 	fmt.Fprintf(stdout, "Users          : %d\n", stats.UsersCount)
 	fmt.Fprintf(stdout, "Last sync      : %s\n", formaterHorodatage(stats.LastSync))

@@ -29,7 +29,7 @@ function enregistrer(url, donnees) {
     credentials: 'same-origin',
     keepalive: true,
   }).catch(function (erreur) {
-    console.warn('EduSync : préférence non enregistrée', erreur);
+    console.warn('EduSync: preference not saved', erreur);
   });
 }
 

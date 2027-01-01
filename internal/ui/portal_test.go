@@ -118,8 +118,8 @@ func TestPortailPageEtConfig(t *testing.T) {
 	}
 	body := w.Body.String()
 	for _, attendu := range []string{
-		"Self-service portal", "Réglages du portail", "Léa Martin",
-		demande.ID, "6e A", "lea.martin@college.fr", "stopped", "Comment ça marche",
+		"Portail auto-service", "Réglages du portail", "Léa Martin",
+		demande.ID, "6e A", "lea.martin@college.fr", "arrêté", "Comment ça marche",
 	} {
 		if !strings.Contains(body, attendu) {
 			t.Errorf("page sans %q", attendu)
@@ -284,7 +284,7 @@ func TestPortailCycleDeVieServeur(t *testing.T) {
 	if w.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("code = %d, attendu 422", w.Code)
 	}
-	if body := w.Body.String(); !strings.Contains(body, "Politique inconnue") {
+	if body := w.Body.String(); !strings.Contains(body, "Unknown policy") {
 		t.Fatalf("corps = %.200s", body)
 	}
 }

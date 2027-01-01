@@ -83,7 +83,7 @@ func TestConfigValidate(t *testing.T) {
 		{"upd taille nulle", func() Config { c := configUPD(); c.UPDSizeGB = 0; return c }(), "greater than 0"},
 		{"fslogix sans lieu", func() Config { c := configFSLogix(); c.FSLogixLocations = nil; return c }(), "VHDLocations"},
 		{"fslogix non-unc", func() Config { c := configFSLogix(); c.FSLogixLocations = []string{"/srv/x"}; return c }(), "Non-UNC"},
-		{"mode inconnu", Config{Broker: "b", ProfileMode: "citrix"}, "Mode de profil"},
+		{"mode inconnu", Config{Broker: "b", ProfileMode: "citrix"}, "Unknown profile mode"},
 	}
 	for _, c := range cas {
 		errs := c.cfg.Validate()

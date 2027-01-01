@@ -48,7 +48,7 @@ func TestAPIPageEtConfig(t *testing.T) {
 	for _, attendu := range []string{
 		"API REST et webhooks", "Clés d&#39;accès", "Webhooks", "Supervision",
 		"api_keys.json", "webhooks.json", "webhook_deliveries.db",
-		"users:password", "stopped", "Comment ça marche",
+		"users:password", "arrêté", "Comment ça marche",
 		"/api/v1/users", "/openapi.json",
 	} {
 		if !strings.Contains(body, attendu) {
@@ -163,7 +163,7 @@ func TestAPIClesInterface(t *testing.T) {
 
 	// Revocation then deletion.
 	w = demander(t, s, "POST", "/app/api/cles/revoquer", url.Values{"id": {info.ID}}, entetes)
-	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "revoked") {
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "révoquée") {
 		t.Fatalf("révocation = %d (corps: %.200s)", w.Code, w.Body.String())
 	}
 	w = demander(t, s, "POST", "/app/api/cles/supprimer", url.Values{"id": {info.ID}}, entetes)

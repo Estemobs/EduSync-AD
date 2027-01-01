@@ -623,7 +623,7 @@ func (p *Policy) Check(permission string, dns ...string) error {
 	return nil
 }
 
-// operateurOuInconnu returns the operator or "opérateur inconnu".
+// operateurOuInconnu returns the operator or "unknown operator".
 func operateurOuInconnu(operateur string) string {
 	if operateur == "" {
 		return "unknown operator"
@@ -631,7 +631,7 @@ func operateurOuInconnu(operateur string) string {
 	return operateur
 }
 
-// porteesJointes joins the scopes of the policy (or "aucune portée").
+// porteesJointes joins the scopes of the policy (or "no scope").
 func porteesJointes(p *Policy) string {
 	toutes := append(append([]string{}, p.OUs...), p.Groupes...)
 	if len(toutes) == 0 {

@@ -61,7 +61,7 @@ func lireLignesCSV(chemin string) ([]map[string]any, error) {
 	if err != nil {
 		return nil, fmt.Errorf("label: reading the CSV: %w", err)
 	}
-	defer fichier.Close() //nolint:errcheck // lecture seule
+	defer fichier.Close() //nolint:errcheck // read-only
 
 	lecteur := csv.NewReader(fichier)
 	lecteur.Comma = ';'
@@ -76,6 +76,10 @@ func lireLignesCSV(chemin string) ([]map[string]any, error) {
 		entete = strings.TrimSpace(strings.TrimPrefix(entete, "\ufeff"))
 		if _, ok := label.ChampsExport[entete]; ok {
 			cles[i] = entete
+			continue
+		}
+		if cle, ok := label.EntetesExportHistoriques[entete]; ok {
+			cles[i] = cle
 			continue
 		}
 		for cle, libelle := range label.ChampsExport {

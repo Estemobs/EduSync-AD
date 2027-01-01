@@ -184,3 +184,26 @@ func TestLabelArgsObligatoires(t *testing.T) {
 		t.Error("sous-commande inconnue acceptée")
 	}
 }
+
+// TestLireLignesCSVEntetes checks that the keys, the current labels and the
+// French headers of earlier exports are all read as the same fields.
+func TestLireLignesCSVEntetes(t *testing.T) {
+	for nom, entete := range map[string][]string{
+		"keys":   {"identifiant", "prenom", "mail", "mot_de_passe"},
+		"labels": {"Identifier", "First name", "Email address", "Password"},
+		"french": {"Identifiant", "Prénom", "Adresse mail", "Mot de passe"},
+	} {
+		chemin := csvComptesLabel(t, t.TempDir(), [][]string{
+			entete, {"l.martin", "Léa", "lea@college.fr", "Voyage2026!"},
+		})
+		lignes, err := lireLignesCSV(chemin)
+		if err != nil || len(lignes) != 1 {
+			t.Fatalf("%s: rows = %v, err = %v", nom, lignes, err)
+		}
+		l := lignes[0]
+		if l["identifiant"] != "l.martin" || l["prenom"] != "Léa" ||
+			l["mail"] != "lea@college.fr" || l["mot_de_passe"] != "Voyage2026!" {
+			t.Errorf("%s: unexpected row %v", nom, l)
+		}
+	}
+}

@@ -150,7 +150,7 @@ func cmdConnect(args []string, stdout, stderr io.Writer) error {
 	res.Emetteur = cert.Issuer.String()
 	res.ExpireLe = cert.NotAfter.Format(time.RFC3339)
 	// Rounded up: a certificate still valid for 23 h shows
-	// "1 jour", not "0 jour" (and above all not "expiré").
+	// "1 day", not "0 day" (and above all not "expired").
 	res.JoursRestants = int(math.Ceil(restant.Hours() / 24))
 	res.EmpreinteSHA = empreinte(cert.Raw)
 	res.ChaineValide = *verifier || *cheminCA != ""

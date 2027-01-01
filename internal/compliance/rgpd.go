@@ -296,25 +296,25 @@ func sectionsRGPD(conservation int) []SectionDonnees {
 	return []SectionDonnees{
 		{
 			Categorie: "directory accounts", Source: "Active Directory",
-			Champs:            []string{"nom", "prénom", "identifiant", "adresse mail", "OU", "group memberships"},
+			Champs:            []string{"last name", "first name", "identifier", "email address", "OU", "group memberships"},
 			Finalite:          "life cycle management of school accounts",
 			ConservationJours: conservation,
 		},
 		{
 			Categorie: "action log", Source: "journal.db",
-			Champs:            []string{"operator", "target account", "horodatage", "detail"},
+			Champs:            []string{"operator", "target account", "timestamp", "detail"},
 			Finalite:          "traceability of the operations and security (append-only)",
 			ConservationJours: conservation,
 		},
 		{
 			Categorie: "portal pre-registrations", Source: "portail.db",
-			Champs:            []string{"nom", "prénom", "adresse mail", "classe", "motif"},
+			Champs:            []string{"last name", "first name", "email address", "class", "reason"},
 			Finalite:          "account creation request by the user",
 			ConservationJours: conservation,
 		},
 		{
 			Categorie: "password vault", Source: "password_vault.sqlite3",
-			Champs:            []string{"identifiant", "password (AES-256 encrypted)"},
+			Champs:            []string{"identifier", "password (AES-256 encrypted)"},
 			Finalite:          "return of the passwords set by the application",
 			ConservationJours: conservation,
 		},

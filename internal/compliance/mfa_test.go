@@ -166,7 +166,7 @@ func TestAnalyserGranulariteMDP(t *testing.T) {
 		t.Errorf("score = %d, attendu ≥ 90 (%+v)", analyse.Score, analyse.Differences)
 	}
 	for _, difference := range analyse.Differences {
-		if strings.Contains(difference, "Longueurs différentes") {
+		if strings.Contains(difference, "Different lengths") {
 			t.Errorf("écart de longueur inattendu : %q", difference)
 		}
 	}

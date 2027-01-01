@@ -60,7 +60,7 @@ func TestBuildTLSConfigLitLeCA(t *testing.T) {
 	if err == nil {
 		t.Fatal("un CA invalide devrait être refusé")
 	}
-	if strings.Contains(err.Error(), "non implémentée") {
+	if strings.Contains(err.Error(), "not implemented") {
 		t.Fatalf("readFile n'est toujours pas implémenté: %v", err)
 	}
 

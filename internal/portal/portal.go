@@ -140,7 +140,7 @@ func ConfigDefaut() Config {
 		Politique:        ProfilEleve,
 		OUAccueil:        "",
 		NotificationMail: true,
-		Titre:            "Self-service portal",
+		Titre:            "Portail auto-service",
 	}
 }
 
@@ -154,20 +154,20 @@ func (c Config) Valider() []string {
 		erreurs = append(erreurs, "Invalid port (1-65535).")
 	}
 	if c.CodeMinutes < 1 || c.CodeMinutes > 60 {
-		erreurs = append(erreurs, "Durée de validité du code invalide (1-60 minutes).")
+		erreurs = append(erreurs, "Invalid code lifetime (1-60 minutes).")
 	}
 	if c.TentativesMax < 1 || c.TentativesMax > 10 {
-		erreurs = append(erreurs, "Nombre de tentatives invalide (1-10).")
+		erreurs = append(erreurs, "Invalid number of attempts (1-10).")
 	}
 	if c.EnvoisMax < 1 || c.EnvoisMax > 20 {
-		erreurs = append(erreurs, "Nombre d'envois maximal invalide (1-20).")
+		erreurs = append(erreurs, "Invalid maximum number of messages (1-20).")
 	}
 	if _, ok := LabelsPolitique[c.Politique]; !ok {
-		erreurs = append(erreurs, fmt.Sprintf("Politique inconnue : %s", c.Politique))
+		erreurs = append(erreurs, fmt.Sprintf("Unknown policy: %s", c.Politique))
 	}
 	if c.OUAccueil != "" && !strings.Contains(c.OUAccueil, "=") {
 		erreurs = append(erreurs, fmt.Sprintf(
-			"OU d'accueil invalide (DN attendu) : %s", c.OUAccueil))
+			"Invalid target OU (DN expected): %s", c.OUAccueil))
 	}
 	return erreurs
 }

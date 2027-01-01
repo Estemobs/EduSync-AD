@@ -15,7 +15,7 @@ func TestConfigDefaut(t *testing.T) {
 	if cfg.Hote != "127.0.0.1" || cfg.Port != 8787 || cfg.CodeMinutes != 10 ||
 		cfg.TentativesMax != 5 || cfg.EnvoisMax != 3 || cfg.Politique != ProfilEleve ||
 		cfg.OUAccueil != "" || !cfg.NotificationMail ||
-		cfg.Titre != "Self-service portal" || cfg.Actif {
+		cfg.Titre != "Portail auto-service" || cfg.Actif {
 		t.Fatalf("réglages par défaut inattendus : %+v", cfg)
 	}
 	if err := cfg.Valider(); len(err) != 0 {
@@ -29,15 +29,15 @@ func TestConfigValider(t *testing.T) {
 		modifier func(*Config)
 		attendu  string
 	}{
-		{func(c *Config) { c.Hote = " " }, "Interface d'écoute requise"},
-		{func(c *Config) { c.Port = 0 }, "Port invalide"},
-		{func(c *Config) { c.Port = 70000 }, "Port invalide"},
-		{func(c *Config) { c.CodeMinutes = 0 }, "Durée de validité du code invalide"},
-		{func(c *Config) { c.CodeMinutes = 61 }, "Durée de validité du code invalide"},
-		{func(c *Config) { c.TentativesMax = 0 }, "Nombre de tentatives invalide"},
-		{func(c *Config) { c.EnvoisMax = 21 }, "Nombre d'envois maximal invalide"},
-		{func(c *Config) { c.Politique = "autre" }, "Politique inconnue"},
-		{func(c *Config) { c.OUAccueil = "Eleves" }, "OU d'accueil invalide"},
+		{func(c *Config) { c.Hote = " " }, "Listening interface required"},
+		{func(c *Config) { c.Port = 0 }, "Invalid port"},
+		{func(c *Config) { c.Port = 70000 }, "Invalid port"},
+		{func(c *Config) { c.CodeMinutes = 0 }, "Invalid code lifetime"},
+		{func(c *Config) { c.CodeMinutes = 61 }, "Invalid code lifetime"},
+		{func(c *Config) { c.TentativesMax = 0 }, "Invalid number of attempts"},
+		{func(c *Config) { c.EnvoisMax = 21 }, "Invalid maximum number of messages"},
+		{func(c *Config) { c.Politique = "autre" }, "Unknown policy"},
+		{func(c *Config) { c.OUAccueil = "Eleves" }, "Invalid target OU"},
 	}
 	for _, c := range cas {
 		cfg := ConfigDefaut()

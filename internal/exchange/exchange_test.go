@@ -59,12 +59,12 @@ func TestConfigValidate(t *testing.T) {
 		attendu string
 	}{
 		{"domaine vide", func() Config { c := configSurSite(); c.SMTPDomain = ""; return c }(), "SMTP domain"},
-		{"domaine avec @", func() Config { c := configSurSite(); c.SMTPDomain = "x@lycee.fr"; return c }(), "simple domaine"},
-		{"quota invalide", func() Config { c := configSurSite(); c.MailboxQuota = "beaucoup"; return c }(), "Quota invalide"},
-		{"serveur vide", func() Config { c := configSurSite(); c.ExchangeServer = ""; return c }(), "serveur Exchange"},
+		{"domaine avec @", func() Config { c := configSurSite(); c.SMTPDomain = "x@lycee.fr"; return c }(), "plain domain"},
+		{"quota invalide", func() Config { c := configSurSite(); c.MailboxQuota = "beaucoup"; return c }(), "Invalid quota"},
+		{"serveur vide", func() Config { c := configSurSite(); c.ExchangeServer = ""; return c }(), "Exchange server"},
 		{"client id vide", func() Config { c := configEnLigne(); c.ClientID = ""; return c }(), "client ID"},
-		{"empreinte vide", func() Config { c := configEnLigne(); c.CertificateThumbprint = ""; return c }(), "empreinte"},
-		{"mode inconnu", Config{Mode: "lotus"}, "Mode"},
+		{"empreinte vide", func() Config { c := configEnLigne(); c.CertificateThumbprint = ""; return c }(), "thumbprint"},
+		{"mode inconnu", Config{Mode: "lotus"}, "Unknown Exchange mode"},
 	}
 	for _, c := range cas {
 		errs := c.cfg.Validate()
