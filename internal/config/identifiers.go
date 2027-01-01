@@ -310,6 +310,21 @@ func (m MoteurIdentifiants) IdentifiantBase(prenomBrut, nomBrut string) string {
 	return tronquerIdentifiant(rendreTemplate(m.modele(), prenom, nom, m.anneeEffective(), "", 0))
 }
 
+// lettersDroppedByV1 removes the letters that version 1.x left out of the
+// identifiers.
+var lettersDroppedByV1 = strings.NewReplacer("œ", "", "Œ", "", "æ", "", "Æ", "", "ø", "", "Ø", "",
+	"ł", "", "Ł", "", "đ", "", "Đ", "", "ß", "", "ẞ", "")
+
+// V1Identifier returns the identifier that version 1.x gave to a user, or an
+// empty string when it is the same as today.
+func (m MoteurIdentifiants) V1Identifier(firstName, lastName string) string {
+	first, last := lettersDroppedByV1.Replace(firstName), lettersDroppedByV1.Replace(lastName)
+	if first == firstName && last == lastName {
+		return ""
+	}
+	return m.IdentifiantBase(first, last)
+}
+
 // GenererUnique returns (identifier, duplicateResolved) for a user, while
 // avoiding the identifiers already in use (`existants`, compared ignoring case).
 func (m MoteurIdentifiants) GenererUnique(prenomBrut, nomBrut string,
