@@ -147,3 +147,16 @@ func TestValiderMotDePasse(t *testing.T) {
 		t.Error("é must be a letter")
 	}
 }
+
+func TestGeneratedPasswordNeverStartsAFormula(t *testing.T) {
+	cfg := DefaultAppConfig()
+	for range 3000 {
+		pwd, err := cfg.GeneratePassword(models.PasswordPolicy{Longueur: 12, CaracteresSpeciaux: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if pwd[0] == '@' {
+			t.Fatalf("%q would be read as a formula", pwd)
+		}
+	}
+}

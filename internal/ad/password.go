@@ -157,6 +157,11 @@ func (p *PasswordPolicy) Generate() (string, error) {
 	}
 
 	candidate := string(pwd)
+	// A spreadsheet reads a cell that starts like this as a formula: the
+	// exported password would be wrong.
+	if candidate != "" && strings.ContainsRune("=+-@", rune(candidate[0])) {
+		return p.Generate()
+	}
 	if err := p.Validate(candidate, "", "", ""); err != nil {
 		// Rare retry if the validation fails (e.g. ForbidUserInfo not tested here)
 		return p.Generate()

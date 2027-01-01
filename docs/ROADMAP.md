@@ -9,8 +9,7 @@ notes.
 - [ ] Test campaign on a real Windows Server domain (so far: Samba AD only).
 - [ ] Windows update trial: install an alpha, update it from the application to
       the next one, then sign in.
-- [ ] Decide on two gaps found in the user guide: departures (#109) and the
-      export of new passwords (#110).
+- [ ] Finish the departures: scheduled deletion and archive OU (#109).
 - [ ] Publish `v2.0.0`.
 
 ## After v2.0.0
