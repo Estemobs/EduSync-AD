@@ -5,7 +5,7 @@
     <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{tr .Langue "progress.sous_titre"}}</p>
   </div>
 
-  <!-- Liste des opérations -->
+  <!-- List of operations -->
   <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
     <h2 class="text-lg font-semibold mb-4">{{tr .Langue "progress.operations"}}</h2>
 
@@ -53,9 +53,9 @@
     </div>
   </div>
 
-  <!-- Rechargement automatique de la liste via HTMX -->
+  <!-- Automatic reload of the list through HTMX -->
   <div hx-get="/app/progress/list" hx-trigger="every 2s" hx-target="#progress-list" hx-swap="innerHTML">
-    <!-- Le contenu sera remplacé par le fragment de la liste -->
+    <!-- The content will be replaced by the list fragment -->
   </div>
 </div>
 {{end}}

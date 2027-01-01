@@ -6,7 +6,7 @@
   </div>
 
   <div class="grid gap-6 lg:grid-cols-12">
-    <!-- Arborescence (gauche) -->
+    <!-- Tree (left) -->
     <div class="lg:col-span-4 space-y-4">
       <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div class="flex items-center justify-between mb-4">
@@ -26,7 +26,7 @@
         </div>
       </div>
 
-      <!-- Filtres de recherche -->
+      <!-- Search filters -->
       <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <h3 class="font-medium mb-3">{{tr .Langue "explorer.search"}}</h3>
         <form id="form-recherche" hx-post="/app/explorer/search" hx-target="#explorer-results" hx-swap="innerHTML" class="space-y-3">
@@ -78,7 +78,7 @@
       </div>
     </div>
 
-    <!-- Résultats (droite) -->
+    <!-- Results (right) -->
     <div class="lg:col-span-8">
       <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900" id="explorer-results">
         {{if .SearchResult}}
@@ -93,7 +93,7 @@
     </div>
   </div>
 
-  <!-- Modal détails -->
+  <!-- Details modal -->
   <div x-show="detailsOpen" x-cloak class="fixed inset-0 z-50 overflow-y-auto"
        @click.outside="closeDetails()" @close-details.window="closeDetails()">
     <div class="flex min-h-full items-center justify-center p-4">
@@ -114,8 +114,8 @@ function explorerApp() {
     searchDebounce: null,
 
     init() {
-      // L'arbre est rendu côté serveur ; on ne le re-charge que s'il est
-      // absent (échec initial) ou sur demande explicite (rafraîchir).
+      // The tree is rendered on the server side; it is only reloaded if it is
+      // missing (initial failure) or on an explicit request (refresh).
       if (!this.$refs.treeContainer.querySelector('li[data-dn]')) {
         this.loadTree();
       }

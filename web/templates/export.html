@@ -5,11 +5,11 @@
     <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{tr .Langue "export.sous_titre"}}</p>
   </div>
 
-  <!-- Formulaire d'export : POST natif (pas de HTMX) pour que le
-       navigateur télécharge réellement le fichier (Content-Disposition). -->
+  <!-- Export form: native POST (no HTMX) so that the
+       browser really downloads the file (Content-Disposition). -->
   <form method="post" action="/app/export/csv" class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 space-y-6">
 
-    <!-- OU source + format -->
+    <!-- Source OU + format -->
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <div>
         <label for="exp_ou" class="block text-sm font-medium">{{tr .Langue "export.ou"}}</label>
@@ -40,7 +40,7 @@
       </div>
     </div>
 
-    <!-- Champs exportés -->
+    <!-- Exported fields -->
     <div>
       <label class="block text-sm font-medium">{{tr .Langue "export.champs"}}</label>
       <div class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
@@ -99,7 +99,7 @@
       </div>
     </div>
 
-    <!-- Options CSV -->
+    <!-- CSV options -->
     <div x-show="format === 'csv'" x-cloak class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <div>
         <label for="exp_sep" class="block text-sm font-medium">{{tr .Langue "export.separateur"}}</label>
@@ -118,7 +118,7 @@
       </div>
     </div>
 
-    <!-- Options étiquettes PDF -->
+    <!-- PDF label options -->
     <div x-show="format === 'etiquettes'" x-cloak class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <div>
         <label class="block text-sm font-medium">{{tr .Langue "export.modele"}}</label>
@@ -141,7 +141,7 @@
       </div>
     </div>
 
-    <!-- Options trombinoscope -->
+    <!-- Photo directory options -->
     <div x-show="format === 'trombinoscope'" x-cloak>
       <label for="exp_titre" class="block text-sm font-medium">{{tr .Langue "export.titre_trombinoscope"}}</label>
       <input id="exp_titre" name="titre" type="text" placeholder="Trombinoscope 6e"

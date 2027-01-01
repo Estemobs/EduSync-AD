@@ -10,21 +10,21 @@
     </linearGradient>
   </defs>
 
-  <!-- Fond arrondi -->
+  <!-- Rounded background -->
   <rect width="256" height="256" rx="48" ry="48" fill="url(#bg)"/>
   <rect width="256" height="128" rx="48" ry="48" fill="url(#shine)"/>
 
-  <!-- Toque de diplômé -->
+  <!-- Graduation cap -->
   <polygon points="128,60 212,96 128,132 44,96" fill="#ffffff" opacity="0.95"/>
   <ellipse cx="128" cy="132" rx="54" ry="14" fill="#c8dff7"/>
   <rect x="198" y="96" width="8" height="44" rx="4" fill="#ffffff" opacity="0.8"/>
   <circle cx="202" cy="143" r="9" fill="#f0c040"/>
 
-  <!-- Éclair / symbole AD -->
+  <!-- Lightning bolt / AD symbol -->
   <path d="M108 148 L122 148 L114 172 L140 158 L126 158 L134 136 Z"
         fill="#f0c040" opacity="0.95"/>
 
-  <!-- Texte ES -->
+  <!-- ES text -->
   <text x="128" y="220" font-family="Arial,sans-serif" font-size="40" font-weight="800"
         fill="#ffffff" text-anchor="middle" opacity="0.9" letter-spacing="2">AD</text>
 </svg>

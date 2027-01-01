@@ -5,7 +5,7 @@
     <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{tr .Langue "adcache.sous_titre"}}</p>
   </div>
 
-  <!-- 1. Statistiques et synchronisation -->
+  <!-- 1. Statistics and synchronization -->
   <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
     <div class="flex items-center justify-between">
       <h2 class="text-lg font-semibold">{{tr .Langue "adcache.stats_titre"}}</h2>
@@ -51,7 +51,7 @@
     <div id="ac-sync-result" class="mt-4"></div>
   </div>
 
-  <!-- 2. Recherche utilisateurs -->
+  <!-- 2. User search -->
   <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
     <h2 class="text-lg font-semibold">{{tr .Langue "adcache.search_titre"}}</h2>
     <form method="post" action="/app/ad-cache/search"
@@ -67,7 +67,7 @@
     <div id="ac-search-result" class="mt-4"></div>
   </div>
 
-  <!-- 3. Unités d'organisation -->
+  <!-- 3. Organizational units -->
   <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
     <h2 class="text-lg font-semibold">{{tr .Langue "adcache.ous_titre"}}</h2>
     <form method="post" action="/app/ad-cache/ous"

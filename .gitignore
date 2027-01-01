@@ -7,8 +7,8 @@ __pycache__/
 .venv/
 
 # Build / packaging
-# `build/*` plutôt que `build/` : les scripts de cross-build Go (build/*.sh)
-# font partie du dépôt, les artefacts restent ignorés.
+# `build/*` rather than `build/`: the Go cross-build scripts (build/*.sh)
+# are part of the repository, the artifacts stay ignored.
 build/*
 !build/*.sh
 dist/
@@ -19,7 +19,7 @@ bin/
 *.out
 *.prof
 
-# Configuration locale et données utilisateur (jamais commitées)
+# Local configuration and user data (never committed)
 *.local.json
 *.db
 *.key
