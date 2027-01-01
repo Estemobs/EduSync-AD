@@ -73,10 +73,10 @@ func preparerPortail(t *testing.T, avecPool bool) (*Server, string, map[string]s
 		if err != nil {
 			t.Fatalf("pool sans validation: %v", err)
 		}
-		// Même clé que getPool (« Utilisateur@Domaine ») : le pool est ainsi
-		// réutilisé tel quel par le service du portail.
+		// Same key as getPool (the session token), so the portal service
+		// picks this pool up as is.
 		s.mu.Lock()
-		s.adPools["Administrator@EDUSYNC.LOCAL"] = pool
+		s.adPools[cookie.Value] = pool
 		s.mu.Unlock()
 	}
 

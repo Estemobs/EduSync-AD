@@ -22,6 +22,7 @@ import (
 	"html"
 	"html/template"
 	"io/fs"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -107,6 +108,7 @@ type PageData struct {
 	Version       string
 	Connecte      bool
 	LDAPFallback  bool // true si repli LDAP 389 effectué
+	ADOffline     bool // no controller answered at sign-in
 
 	// Settings page: saved values shown in the form.
 	Config config.AppConfig
@@ -384,11 +386,13 @@ type MigrationExecResult struct {
 }
 
 type session struct {
+	ID                        string // session token, also the key of its AD pool
 	Utilisateur               string
 	Domaine                   string
 	Controleur                string
 	MotDePasse                string // en mémoire seulement, jamais persisté
 	LDAPFallback              bool   // true si repli LDAP 389 effectué
+	Offline                   bool   // no controller answered at sign-in: password not checked
 	DerniereSimulation        []models.GeneratedUser
 	DerniereSimPassword       []ad.PasswordResetResult
 	DerniereSimPasswordParams ad.PasswordResetParams
@@ -821,39 +825,37 @@ func (s *Server) connexion(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Tentative de création du pool AD (sans validation immédiate).
-	// La validation réelle aura lieu lors de l'accès aux routes protégées (requireAuth).
-	ldapFallback := false
-	pool, err := s.creerPoolADSansValidation(domaine, controleur, utilisateur, motDePasse, true)
+	sess := &session{
+		ID:          nouveauJeton(),
+		Utilisateur: utilisateur,
+		Domaine:     domaine,
+		Controleur:  controleur,
+		MotDePasse:  motDePasse,
+		CreeLe:      time.Now(),
+	}
+	pool, err := s.signIn(r.Context(), sess)
 	if err != nil {
-		// Repli LDAP 389 + StartTLS
-		ldapFallback = true
-		pool, err = s.creerPoolADSansValidation(domaine, controleur, utilisateur, motDePasse, false)
-		if err != nil {
-			// Impossible de créer le pool même en no-validate : erreur de config
-			msg := formaterErreurConnexion(err, langue)
-			s.erreurs(w, []string{msg})
-			return
+		if s.journal != nil {
+			entree := nouvelleEntree("connexion", utilisateur, "echec",
+				fmt.Sprintf("Domaine %s, contrôleur %s : %v", domaine, controleur, err))
+			entree.Utilisateur = utilisateur
+			entree.Domaine = domaine
+			_ = s.journal.Record(entree)
 		}
+		s.erreurs(w, []string{formaterErreurConnexion(err, langue)})
+		return
 	}
 
-	sid := nouveauJeton()
 	s.mu.Lock()
-	s.sessions[sid] = &session{
-		Utilisateur:  utilisateur,
-		Domaine:      domaine,
-		Controleur:   controleur,
-		MotDePasse:   motDePasse,
-		LDAPFallback: ldapFallback,
-		CreeLe:       time.Now(),
+	s.sessions[sess.ID] = sess
+	if pool != nil {
+		s.adPools[sess.ID] = pool
 	}
-	// Stocker le pool pour cette session (validation différée)
-	s.adPools[sid] = pool
 	s.mu.Unlock()
 
 	http.SetCookie(w, &http.Cookie{
 		Name:     cookieSession,
-		Value:    sid,
+		Value:    sess.ID,
 		Path:     "/",
 		HttpOnly: true,
 		SameSite: http.SameSiteStrictMode,
@@ -863,8 +865,11 @@ func (s *Server) connexion(w http.ResponseWriter, r *http.Request) {
 	// Traçabilité : toute connexion est journalisée (append-only).
 	if s.journal != nil {
 		detail := fmt.Sprintf("Domaine %s, contrôleur %s", domaine, controleur)
-		if ldapFallback {
+		if sess.LDAPFallback {
 			detail += " (repli LDAP 389)"
+		}
+		if sess.Offline {
+			detail += " (contrôleur injoignable, mot de passe non vérifié)"
 		}
 		entree := nouvelleEntree("connexion", utilisateur, "succes", detail)
 		entree.Utilisateur = utilisateur
@@ -875,46 +880,89 @@ func (s *Server) connexion(w http.ResponseWriter, r *http.Request) {
 	rediriger(w, r, "/app")
 }
 
-// creerPoolAD tente de créer un pool de connexions AD (avec validation immédiate).
-// Si useLDAPS est true, essaie sur le port 636 (LDAPS), sinon sur 389 (LDAP + StartTLS).
-func (s *Server) creerPoolAD(domaine, controleur, utilisateur, motDePasse string, useLDAPS bool) (*ad.Pool, error) {
-	port := 636
-	if !useLDAPS {
-		port = 389
+// signInTimeout bounds each attempt to reach the controller at sign-in.
+const signInTimeout = 5 * time.Second
+
+// signIn checks the password of sess against the controller, over LDAPS then
+// over LDAP + StartTLS, and returns the pool it opened.
+//
+// When no controller answers it returns no pool and no error: the modules that
+// do not need the directory stay usable, and getPool checks the password as
+// soon as one of the others is opened. Any other failure refuses the sign-in.
+func (s *Server) signIn(ctx context.Context, sess *session) (*ad.Pool, error) {
+	if sess.MotDePasse == "" {
+		// A directory may accept a bind without password as anonymous.
+		return nil, ldap.NewError(ldap.LDAPResultInvalidCredentials, errors.New("empty password"))
 	}
-	return ad.NewPool(ad.Config{
-		Domain:        domaine,
-		Controller:    controleur,
-		Port:          port,
-		UseLDAPS:      useLDAPS,
-		AuthMethod:    ad.AuthSimple,
-		BindDN:        utilisateur,
-		BindPassword:  motDePasse,
-		TLSSkipVerify: true, // Phase 0 : certificats auto-signés (labo)
-		Timeout:       10 * time.Second,
-		MaxConns:      10,
-	})
+	pool, err := s.openPool(ctx, sess)
+	if err == nil || refusedByDirectory(err) {
+		return pool, err
+	}
+	var dnsErr *net.DNSError
+	if !errors.As(err, &dnsErr) {
+		sess.LDAPFallback = true
+		var errLDAP error
+		if pool, errLDAP = s.openPool(ctx, sess); errLDAP == nil {
+			return pool, nil
+		}
+		sess.LDAPFallback = false
+		if refusedByDirectory(errLDAP) {
+			return nil, errLDAP
+		}
+	}
+	if !unreachable(err) {
+		return nil, err
+	}
+	sess.Offline = true
+	return nil, nil
 }
 
-// creerPoolADSansValidation crée un pool sans pré-validation de la connexion.
-// Utile pour la phase de login : on ne bloque pas l'utilisateur si l'AD est inaccessible.
-func (s *Server) creerPoolADSansValidation(domaine, controleur, utilisateur, motDePasse string, useLDAPS bool) (*ad.Pool, error) {
+// openPool opens the AD pool of a session and checks it with a first bind.
+func (s *Server) openPool(ctx context.Context, sess *session) (*ad.Pool, error) {
 	port := 636
-	if !useLDAPS {
+	if sess.LDAPFallback {
 		port = 389
 	}
-	return ad.NewPoolNoValidate(ad.Config{
-		Domain:        domaine,
-		Controller:    controleur,
+	pool, err := ad.NewPoolNoValidate(ad.Config{
+		Domain:        sess.Domaine,
+		Controller:    sess.Controleur,
 		Port:          port,
-		UseLDAPS:      useLDAPS,
+		UseLDAPS:      !sess.LDAPFallback,
 		AuthMethod:    ad.AuthSimple,
-		BindDN:        utilisateur,
-		BindPassword:  motDePasse,
+		BindDN:        sess.Utilisateur,
+		BindPassword:  sess.MotDePasse,
 		TLSSkipVerify: true, // Phase 0 : certificats auto-signés (labo)
 		Timeout:       10 * time.Second,
 		MaxConns:      10,
 	})
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, signInTimeout)
+	defer cancel()
+	conn, err := pool.Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	pool.Put(conn)
+	utilisateur, domaine := sess.Utilisateur, sess.Domaine
+	pool.SetPolicyProvider(func() ad.Policy { return s.politiquePour(utilisateur, domaine) })
+	return pool, nil
+}
+
+// refusedByDirectory tells whether the controller answered and said no, as
+// opposed to a connection that could not be set up.
+func refusedByDirectory(err error) bool {
+	var e *ldap.Error
+	return errors.As(err, &e) && e.ResultCode != ldap.ErrorNetwork
+}
+
+// unreachable tells whether err comes from the network, not from the
+// controller's answer or its certificate.
+func unreachable(err error) bool {
+	var netErr net.Error
+	return errors.As(err, &netErr) || errors.Is(err, context.DeadlineExceeded) ||
+		ldap.IsErrorWithCode(err, ldap.ErrorNetwork)
 }
 
 // formaterErreurConnexion transforme une erreur AD en message utilisateur localisé.
@@ -951,9 +999,15 @@ func (s *Server) tableauBord(w http.ResponseWriter, r *http.Request) {
 	d.LDAPFallback = sess.LDAPFallback
 
 	// Statut AD avec avertissement si repli LDAP
-	if sess.LDAPFallback {
+	s.mu.Lock()
+	d.ADOffline = sess.Offline
+	s.mu.Unlock()
+	switch {
+	case d.ADOffline:
+		d.StatutAD = Tr(langue, "statut.ad_hors_ligne")
+	case sess.LDAPFallback:
 		d.StatutAD = Tr(langue, "avertissement.ldap_fallback")
-	} else {
+	default:
 		d.StatutAD = Tr(langue, "statut.ad")
 	}
 
@@ -975,14 +1029,9 @@ func (s *Server) deconnexion(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie(cookieSession); err == nil && c.Value != "" {
 		s.mu.Lock()
 		sess := s.sessions[c.Value]
-		// Nettoyer le pool AD associé
-		poolKey := sess.Utilisateur + "@" + sess.Domaine
-		if sess.LDAPFallback {
-			poolKey += ":ldap"
-		}
-		if pool, ok := s.adPools[poolKey]; ok {
+		if pool, ok := s.adPools[c.Value]; ok {
 			_ = pool.Close()
-			delete(s.adPools, poolKey)
+			delete(s.adPools, c.Value)
 		}
 		delete(s.sessions, c.Value)
 		s.mu.Unlock()
@@ -1104,42 +1153,22 @@ func (s *Server) getPool(sess *session) (*ad.Pool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	// Clé unique incluant le fallback LDAP (port différent)
-	poolKey := sess.Utilisateur + "@" + sess.Domaine
-	if sess.LDAPFallback {
-		poolKey += ":ldap"
-	}
-
-	if pool, ok := s.adPools[poolKey]; ok {
+	// One pool per session: sharing it by user name would hand the access of a
+	// signed-in administrator to a session opened with another password.
+	if pool, ok := s.adPools[sess.ID]; ok {
 		return pool, nil
 	}
-
-	port := 636
-	useLDAPS := true
-	if sess.LDAPFallback {
-		port = 389
-		useLDAPS = false
-	}
-
-	pool, err := ad.NewPool(ad.Config{
-		Domain:        sess.Domaine,
-		Controller:    sess.Controleur,
-		Port:          port,
-		UseLDAPS:      useLDAPS,
-		AuthMethod:    ad.AuthSimple,
-		BindDN:        sess.Utilisateur,
-		BindPassword:  sess.MotDePasse,
-		BaseDN:        "",
-		TLSSkipVerify: true, // Phase 0 : certificats auto-signés
-		Timeout:       10 * time.Second,
-		MaxConns:      10,
-	})
+	pool, err := s.openPool(context.Background(), sess)
 	if err != nil {
 		return nil, err
 	}
-	utilisateur, domaine := sess.Utilisateur, sess.Domaine
-	pool.SetPolicyProvider(func() ad.Policy { return s.politiquePour(utilisateur, domaine) })
-	s.adPools[poolKey] = pool
+	// Keep nothing for a session closed in the meantime.
+	if s.sessions[sess.ID] != sess {
+		_ = pool.Close()
+		return nil, errors.New("session closed")
+	}
+	sess.Offline = false
+	s.adPools[sess.ID] = pool
 	return pool, nil
 }
 
@@ -1157,6 +1186,8 @@ func (s *Server) session(r *http.Request) *session {
 	}
 	if time.Since(sess.CreeLe) > dureeSession {
 		delete(s.sessions, c.Value)
+		// Not closed: the portal or the API may still be running on this pool.
+		delete(s.adPools, c.Value)
 		return nil
 	}
 	return sess
