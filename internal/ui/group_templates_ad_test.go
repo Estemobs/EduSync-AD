@@ -97,7 +97,7 @@ func TestGroupTemplateOnRealAD(t *testing.T) {
 	if sim := b.session().DerniereSimulation; len(sim) != 1 || sim[0].Erreur != "" {
 		t.Fatalf("import simulation: %+v", sim)
 	}
-	page := b.post("/app/users/execute", url.Values{"forcer_mdp": {"0"}, "skip_ad": {"0"}, champSelection: {"1"}, champLignes: {"0"}})
+	page := b.post("/app/users/execute", url.Values{"forcer_mdp": {"0"}, champSelection: {"1"}, champLignes: {"0"}})
 	if !strings.Contains(page, "home folder") {
 		t.Errorf("the settings applied are not shown: %.1500s", page)
 	}

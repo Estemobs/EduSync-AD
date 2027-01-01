@@ -82,7 +82,7 @@ func TestUsersExecuteSkipsUntickedRowsOnRealAD(t *testing.T) {
 	garde, ecarte := sim[0].Identifiant, sim[1].Identifiant
 
 	// Only row 0 stays ticked.
-	form := url.Values{"forcer_mdp": {"0"}, "skip_ad": {"0"}, champSelection: {"1"}, champLignes: {"0"}}
+	form := url.Values{"forcer_mdp": {"0"}, champSelection: {"1"}, champLignes: {"0"}}
 	req = httptest.NewRequest("POST", "/app/users/execute", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	if rec := envoyer(req); rec.Code != http.StatusOK {

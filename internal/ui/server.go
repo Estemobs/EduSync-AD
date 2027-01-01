@@ -140,7 +140,6 @@ type PageData struct {
 	// Arrivals: simulation
 	Simulation *SimulationResult
 	ForcerMdp  string
-	SkipAd     string
 
 	// Arrivals: execution
 	Resultat *ExecuteResult
@@ -268,6 +267,8 @@ type SimulationResult struct {
 	Valides int
 	Erreurs int
 	Total   int
+	// MissingOUs are the class OUs that can be created with the accounts.
+	MissingOUs []string
 }
 
 // SimulatedUserLine represents a simulation row for the template
@@ -1453,12 +1454,7 @@ func (s *Server) simulerCreationUsers(sess *session, pool *ad.Pool, rows []impor
 	// Determine the account type (student by default)
 	accountType := models.AccountEleve
 
-	// Load the identifiers existing in the AD unless skip_ad
-	skipAD := false // TODO: read from the config or a parameter
-	var existingIdents map[string]bool
-	if !skipAD {
-		existingIdents = s.getExistingSAMAccountNames(sess, pool)
-	}
+	existingIdents := s.getExistingSAMAccountNames(sess, pool)
 
 	hasOU := ouExists(context.Background(), pool)
 	findGroups := findClassGroups(context.Background(), pool, config.DomaineToBaseDN(sess.Domaine))
@@ -1494,7 +1490,7 @@ func (s *Server) simulerCreationUsers(sess *session, pool *ad.Pool, rows []impor
 		usedIdents = append(usedIdents, gu.Identifiant)
 
 		// Check against the existing AD accounts
-		if existingIdents != nil && existingIdents[strings.ToLower(gu.Identifiant)] {
+		if existingIdents[strings.ToLower(gu.Identifiant)] {
 			gu.DoublonAD = true
 			gu.Erreur = Tr(langue, "users.doublon_ad")
 		}
@@ -1522,6 +1518,7 @@ func (s *Server) simulerCreationUsers(sess *session, pool *ad.Pool, rows []impor
 		gu.OUCible = normaliserOU(row.OU, config.DomaineToBaseDN(sess.Domaine))
 		if gu.OUCible == "" && row.Classe != "" {
 			gu.OUCible = classOU(row.Classe, cfg.OUParenteClasses, config.DomaineToBaseDN(sess.Domaine))
+			gu.ClassOUMissing = !hasOU(gu.OUCible)
 		} else if gu.OUCible == "" {
 			gu.OUCible = "OU=Eleves," + config.DomaineToBaseDN(sess.Domaine)
 		}
@@ -1623,7 +1620,6 @@ func (s *Server) usersExecute(w http.ResponseWriter, r *http.Request, sess *sess
 	}
 
 	forcerMdp := r.FormValue("forcer_mdp") == "1"
-	_ = r.FormValue("skip_ad") // read for future compatibility
 
 	// Only the rows left ticked in the simulation table are executed.
 	sel, err := lignesSelectionnees(r, len(sessionData.DerniereSimulation))
@@ -1646,6 +1642,12 @@ func (s *Server) usersExecute(w http.ResponseWriter, r *http.Request, sess *sess
 
 	var resultLines []MigrationExecLine
 	groupesVus := make(map[string]bool)
+	classOUs := &classOUCreator{create: pool.OUCreate}
+	if r.FormValue("create_ous") == "1" {
+		classOUs.missing = missingClassOUs(sessionData.DerniereSimulation)
+	}
+	passwords := &passwordKeeper{open: s.ouvrirCoffreUI}
+	defer passwords.close()
 	crees, echecs := 0, 0
 	failed := func(gu models.GeneratedUser, detail string) {
 		resultLines = append(resultLines, MigrationExecLine{
@@ -1699,6 +1701,13 @@ func (s *Server) usersExecute(w http.ResponseWriter, r *http.Request, sess *sess
 			Enabled:           true,
 			Groups:            []string{},
 		}
+		// Before the group, which may have to be created in this OU.
+		ouCreated, err := classOUs.ensure(opCtx, gu.OUCible)
+		if err != nil {
+			failed(gu, err.Error())
+			record(gu, "echec", err.Error())
+			continue
+		}
 		if gu.Groupe != "" {
 			// Class groups are created on first use (groupes_classe_auto):
 			// a missing one would otherwise make the account creation fail.
@@ -1734,6 +1743,12 @@ func (s *Server) usersExecute(w http.ResponseWriter, r *http.Request, sess *sess
 
 		// Profile and home folder of the OU: a failure does not undo the account.
 		detail := "Created in " + gu.OUCible
+		if ouCreated {
+			detail += " ; OU created"
+		}
+		if note := passwords.keep(createdUser.SAMAccountName, gu.MotDePasse); note != "" {
+			detail += " ; " + note
+		}
 		if forcerMdp {
 			if err := pool.PasswordExpire(opCtx, createdUser.DN); err != nil {
 				detail += " ; password change at first sign-in not set: " + err.Error()
@@ -2046,6 +2061,8 @@ func (s *Server) passwordExecute(w http.ResponseWriter, r *http.Request, sess *s
 
 	var resultLines []MigrationExecLine
 	crees, echecs := 0, 0
+	passwords := &passwordKeeper{open: s.ouvrirCoffreUI}
+	defer passwords.close()
 
 	for _, res := range results {
 		if res.Error != "" {
@@ -2065,11 +2082,15 @@ func (s *Server) passwordExecute(w http.ResponseWriter, r *http.Request, sess *s
 				entree.Domaine = sess.Domaine
 				_ = s.journal.Record(entree)
 			}
+			detail := "Reset successfully"
+			if note := passwords.keep(res.SAMAccountName, res.NewPassword); note != "" {
+				detail += " ; " + note
+			}
 			resultLines = append(resultLines, MigrationExecLine{
 				Identifiant: res.SAMAccountName,
 				NouveauMDP:  res.NewPassword,
 				Statut:      "succes",
-				Detail:      "Reset successfully",
+				Detail:      detail,
 			})
 			crees++
 		}
@@ -5662,11 +5683,12 @@ func (s *Server) rendreSimulationUsers(w http.ResponseWriter, r *http.Request, s
 		Valides: valides,
 		Erreurs: erreurs,
 		Total:   len(lines),
+
+		MissingOUs: missingClassOUs(users),
 	}
 	d.LDAPFallback = sess.LDAPFallback
 	if err := r.ParseForm(); err == nil {
 		d.ForcerMdp = r.FormValue("forcer_mdp")
-		d.SkipAd = r.FormValue("skip_ad")
 	}
 	s.rendre(w, http.StatusOK, "users_simulate.html", d)
 }
