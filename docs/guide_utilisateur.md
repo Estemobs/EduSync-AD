@@ -115,7 +115,7 @@ the domain when this setting is empty. A row with neither `class` nor `ou` goes 
 > ⚠️ **Write down the passwords before you click Create accounts**: the result page
 > does not show them, and **Export labels** only opens the [export](#7-export--labels)
 > page, which has no password field. Afterwards, read them one by one in the
-> [password vault](#9-password-vault).
+> [password vault](#9-password-vault) (issue #110).
 
 ---
 
@@ -162,8 +162,8 @@ again. One account at a time.
 | **Disable + scheduled purge** | Same, and a planned deletion is recorded on this computer with the delay (30 days by default) |
 | **Reactivate** | The account is enabled again |
 
-> ⚠️ **EduSync AD never deletes the account from the directory**, even when the
-> delay is over: delete it yourself with your usual tool. The planned deletions are
+> ⚠️ **The planned deletion is never carried out in the directory**, even when the
+> delay is over: delete the account yourself with your usual tool. The planned deletions are
 > a local list: `edusync-cli departs pending list` shows it, and
 > `edusync-cli departs pending purge` only removes the old lines from that list.
 
