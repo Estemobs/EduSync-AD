@@ -1,110 +1,107 @@
-# Architecture — EduSync AD (version Go)
+# Architecture — EduSync AD (Go version)
 
-> Cible de la migration décrite dans `ROADMAP_GO_MIGRATION.md`.
-> Ce document décrit **ce qui existe**. Toute divergence avec le code est un
-> bug à corriger ici ou dans le code.
+> Target of the migration described in `ROADMAP_GO_MIGRATION.md`.
+> This document describes **what exists**. Any difference with the code is a
+> bug to fix, here or in the code.
 
-## 1. Principes
+## 1. Principles
 
-1. **Une seule opération AD = `Validate() → Simulate() → Execute() → Audit()`**.
-   Le mode simulation est le chemin par défaut, pas une option ajoutée après
-   coup : aucune écriture AD ne peut contourner la prévisualisation.
-2. **Le cœur est UI-agnostic** : `internal/*` ne dépend d'aucune interface.
-   Le desktop (Wails), la CLI et l'API (à venir) partagent les mêmes paquets.
-3. **Compatibilité avec les données de la 1.x (Python, retirée)** :
-   `config.json`, `secret.key` et `journal.db` gardent leur format, pour que
-   `edusync-cli migrate --from-python` fonctionne. Des tests le garantissent.
-4. **Journal append-only** : traçabilité non réfutable, aucune API de
-   suppression.
-5. **Zéro dépendance inutile** : stdlib d'abord ; `modernc.org/sqlite` (sans
-   CGO) et `wails/v3` sont les seules exceptions actuelles.
+1. **A single AD operation = `Validate() → Simulate() → Execute() → Audit()`**.
+   Simulation mode is the default path, not an option added afterwards: no AD
+   write can bypass the preview.
+2. **The core is UI-agnostic**: `internal/*` depends on no interface. The
+   desktop application (Wails), the CLI and the API share the same packages.
+3. **Compatibility with 1.x data (Python, removed)**: `config.json`,
+   `secret.key` and `journal.db` keep their format, so that
+   `edusync-cli migrate --from-python` works. Tests guarantee it.
+4. **Append-only log**: undeniable traceability, no deletion API.
+5. **No needless dependency**: stdlib first; `modernc.org/sqlite` (without CGO)
+   and `wails/v3` are the main exceptions.
 
-## 2. Flux d'une requête UI
+## 2. Flow of a UI request
 
 ```
-Navigateur (WebView Wails)
+Browser (Wails WebView)
    │  fetch / HTML + HTMX
    ▼
 cmd/edusync-ad  ──►  internal/ui (http.Handler)
-                        │  résout la route, la session, la langue
-                        │  construit PageData
+                        │  resolves the route, the session, the language
+                        │  builds PageData
                         ▼
                    web/templates/*.html  (html/template, //go:embed)
-                        │  {{tr .Langue "clé"}}  → internal/ui/i18n.go
+                        │  {{tr .Langue "key"}}  → internal/ui/i18n.go
                         ▼
-                   HTML (fragments HTMX pour les erreurs 422)
+                   HTML (HTMX fragments for 422 errors)
    │
    ▼
-internal/audit  ←  chaque action significative est journalisée
-internal/config ←  thème / langue persistés dans config.json
+internal/audit  ←  each significant action is logged
+internal/config ←  theme / language persisted in config.json
 ```
 
-Points remarquables :
+Points worth noting:
 
-- **Tout fonctionne sans JavaScript** : les formulaires HTML purs sont
-  utilisables ; HTMX n'apporte que les erreurs en ligne et les redirections
-  `HX-Redirect`.
-- **Deux mécanismes d'état** : la session d'authentification (cookie
-  `edusync_sid`, en mémoire, 12 h) et les préférences d'affichage (cookies +
-  `config.json`, lisibles par Python).
-- **Sécurité** : cookie `HttpOnly` + `SameSite=Strict`, redirections réduites
-  au chemin local (pas d'open redirect), échappement systématique
-  (`html/template`), saisie de formulaire validée côté serveur.
+- **Everything works without JavaScript**: plain HTML forms are usable; HTMX
+  only brings inline errors and `HX-Redirect` redirects.
+- **Two state mechanisms**: the authentication session (`edusync_sid` cookie,
+  in memory, 12 h) and the display preferences (cookies + `config.json`,
+  readable by Python).
+- **Security**: `HttpOnly` + `SameSite=Strict` cookie, redirects reduced to the
+  local path (no open redirect), systematic escaping (`html/template`), form
+  input validated on the server.
 
-## 3. Paquets
+## 3. Packages
 
-| Paquet | Responsabilité | Dépendances |
+| Package | Responsibility | Dependencies |
 |---|---|---|
-| `internal/models` | Types de domaine (User, Group, OU, policies, entrée de journal) | — |
-| `internal/config` | `config.json`, chemins `platformdirs`, écriture atomique | `models` |
-| `internal/crypto` | AES-256-GCM, `secret.key` 0600, format identique à Python | — |
-| `internal/audit` | SQLite append-only, schéma identique à Python, filtres | `models`, `config` |
-| `internal/ui` | Routes, sessions, i18n, rendu des gabarits | `audit`, `config`, `models`, `web` |
-| `web` | Gabarits HTML + assets embarqués (`//go:embed`) | — |
-| `internal/ad` | *à venir* : pool de connexions LDAP/LDAPS/GSSAPI | — |
-| `cmd/edusync-ad` | Fenêtre Wails, montage du serveur d'UI | `internal/ui` |
-| `cmd/edusync-cli` | Scripts, CI, IA — sorties JSON | `audit`, `config` |
+| `internal/models` | Domain types (User, Group, OU, policies, log entry) | — |
+| `internal/config` | `config.json`, `platformdirs` paths, atomic write | `models` |
+| `internal/crypto` | AES-256-GCM, `secret.key` 0600, same format as Python | — |
+| `internal/audit` | Append-only SQLite, same schema as Python, filters | `models`, `config` |
+| `internal/ui` | Routes, sessions, i18n, template rendering | `audit`, `config`, `models`, `web` |
+| `web` | HTML templates + embedded assets (`//go:embed`) | — |
+| `internal/ad` | LDAP/LDAPS/GSSAPI connection pool, reads and writes on the directory | — |
+| `cmd/edusync-ad` | Wails window, mounting of the UI server | `internal/ui` |
+| `cmd/edusync-cli` | Scripts, CI, AI: JSON output | `audit`, `config` |
 
-## 4. Formats de données hérités de Python
+## 4. Data formats inherited from Python
 
-| Donnée | Format | Garantie |
+| Data | Format | Guarantee |
 |---|---|---|
-| `config.json` | JSON UTF-8, clés `snake_case` françaises, indenté 2, `ensure_ascii=False` | `internal/config` : test aller-retour sur un fichier produit par Python |
-| `secret.key` | 32 octets bruts, permissions 0600 | `internal/crypto` : vecteur d'interopérabilité Python → Go |
-| Chiffrement | `base64(nonce(12) ‖ AES-256-GCM)` | idem |
-| `journal.db` | SQLite, tables `actions` + `pending_deletions`, mêmes colonnes et mêmes `ALTER TABLE` | `internal/audit` : test de schéma |
+| `config.json` | UTF-8 JSON, French `snake_case` keys, indent 2, `ensure_ascii=False` | `internal/config`: round-trip test on a file produced by Python |
+| `secret.key` | 32 raw bytes, mode 0600 | `internal/crypto`: Python → Go interoperability vector |
+| Encryption | `base64(nonce(12) ‖ AES-256-GCM)` | same |
+| `journal.db` | SQLite, tables `actions` + `pending_deletions`, same columns and same `ALTER TABLE` | `internal/audit`: schema test |
 
-Chemin (équivalent `platformdirs`) :
+Path (`platformdirs` equivalent):
 
-- Linux : `~/.config/EduSyncAD`, `~/.local/share/EduSyncAD`, `~/.cache/EduSyncAD`
-- macOS : `~/Library/Application Support/EduSyncAD`, `~/Library/Caches/EduSyncAD`
-- Windows : `%APPDATA%\EduSyncAD`, `%LOCALAPPDATA%\EduSyncAD`
+- Linux: `~/.config/EduSyncAD`, `~/.local/share/EduSyncAD`, `~/.cache/EduSyncAD`
+- macOS: `~/Library/Application Support/EduSyncAD`, `~/Library/Caches/EduSyncAD`
+- Windows: `%APPDATA%\EduSyncAD`, `%LOCALAPPDATA%\EduSyncAD`
 
-## 5. Concurrence (état actuel)
+## 5. Concurrency
 
-- Un `http.Handler` par app : les requêtes arrivent en goroutines ; l'accès à
-  la table des sessions est protégé par `sync.Mutex`.
-- SQLite est ouvert sur **une seule connexion** (`SetMaxOpenConns(1)`) avec
-  `busy_timeout(5000)` : identique au modèle `sqlite3.connect` de Python et
-  compatible avec une application Python encore ouverte sur le même fichier.
-- Le pool de connexions AD (LRU, santé, retry/backoff) n'existe pas encore —
-  c'est l'étape des jours 5-6 de la Phase 0.
+- One `http.Handler` per application: requests arrive in goroutines; access to
+  the session table is protected by a `sync.Mutex`.
+- SQLite is opened on a **single connection** (`SetMaxOpenConns(1)`) with
+  `busy_timeout(5000)`: same model as `sqlite3.connect` in Python, and
+  compatible with a Python application still open on the same file.
+- AD connections go through the pool of `internal/ad/pool.go`.
 
-## 6. Points d'extension
+## 6. Extension points
 
-| Besoin | Où intervenir |
+| Need | Where |
 |---|---|
-| Nouvelle page | `web/templates/x.html` + route dans `internal/ui` + clés i18n |
-| Nouvelle commande CLI | `cmd/edusync-cli/<fichier>.go` + `run()` |
-| Nouvelle action AD | `internal/ad` (à venir) avec `Validate → Simulate → Execute → Audit` |
-| Module Phase 1 | paquet dédié + page + commande CLI + tests d'abord |
-| Appels Go ⇄ JS | `wails3 generate bindings` (volontairement absent du starter kit) |
+| New page | `web/templates/x.html` + route in `internal/ui` + i18n keys |
+| New CLI command | `cmd/edusync-cli/<file>.go` + `run()` |
+| New AD action | `internal/ad` with `Validate → Simulate → Execute → Audit` |
+| New module | dedicated package + page + CLI command + tests first |
+| Go ⇄ JS calls | `wails3 generate bindings` (left out of the starter kit on purpose) |
 
 ## 7. Tests
 
-- **Unitaires** (`go test ./...`) : aucune dépendance externe, chemins
-  redirigés vers `t.TempDir()`.
-- **HTTP** (`internal/ui`) : `httptest` sur le vrai `http.Handler`, en
-  navigation normale **et** en requêtes HTMX.
-- **Intégration AD** (à venir) : `//go:build integration` +
-  `internal/testutil` contre le container Samba (`docs/AD_TEST_ENV.md`).
+- **Unit** (`go test ./...`): no external dependency, paths redirected to
+  `t.TempDir()`.
+- **HTTP** (`internal/ui`): `httptest` on the real `http.Handler`, in normal
+  navigation **and** with HTMX requests.
+- **AD integration**: `//go:build integration` + `internal/testutil` against the
+  Samba container (`docs/AD_TEST_ENV.md`).

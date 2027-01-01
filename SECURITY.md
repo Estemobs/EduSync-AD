@@ -1,10 +1,10 @@
-# Sécurité
+# Security
 
-EduSync AD manipule des comptes Active Directory d'un établissement : toute erreur a un impact réel sur l'annuaire.
+EduSync AD handles the Active Directory accounts of an organisation: any mistake has a real impact on the directory.
 
-## Signaler une vulnérabilité
+## Reporting a vulnerability
 
-- Ne publiez **pas** la vulnérabilité dans une issue publique.
-- Utilisez la [signalisation privée de vulnérabilité GitHub](https://github.com/Estemobs/EduSync-AD/security/advisories) (Security tab → Report a vulnerability).
+- Do **not** publish the vulnerability in a public issue.
+- Use [GitHub private vulnerability reporting](https://github.com/Estemobs/EduSync-AD/security/advisories) (Security tab → Report a vulnerability).
 
-Vous recevrez un accusé de réception sous quelques jours. Merci de ne pas exploiter la faille et de donner un délai raisonnable avant toute divulgation.
+You will get an acknowledgement within a few days. Please do not exploit the flaw, and allow a reasonable time before any disclosure.

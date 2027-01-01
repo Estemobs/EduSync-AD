@@ -1,137 +1,140 @@
-# Guide utilisateur — EduSync AD
+# User guide — EduSync AD
 
-**Version 1.1 — Français**
+**Version 1.1**
 
-EduSync AD est un outil de gestion du cycle de vie des comptes utilisateurs
-dans un Active Directory, conçu pour les administrateurs réseau des
-établissements scolaires.
+EduSync AD manages the life cycle of user accounts in an Active Directory. It is
+made for the network administrators of schools.
 
----
-
-## Sommaire
-
-1. [Première connexion](#1-première-connexion)
-2. [Module 1 — Création de comptes / Arrivées en cours d'année](#2-module-1--création-de-comptes--arrivées-en-cours-dannée)
-3. [Module 2 — Migration de classe](#3-module-2--migration-de-classe)
-4. [Module 3 — Gestion des départs](#4-module-3--gestion-des-départs)
-5. [Module 4 — Réinitialisation de mot de passe](#5-module-4--réinitialisation-de-mot-de-passe)
-6. [Module 5 — Explorateur AD](#6-module-5--explorateur-ad)
-7. [Export (CSV / étiquettes)](#7-export-csv--étiquettes)
-8. [Journal d'actions](#8-journal-dactions)
-9. [Paramètres globaux](#9-paramètres-globaux)
-10. [Portail auto-service (M27)](#10-portail-auto-service-m27)
-11. [Dépannage — Erreur de certificat LDAPS](#11-dépannage--erreur-de-certificat-ldaps)
+> This manual was written for version 1.x. The principles are the same in the Go
+> version (2.x), but some screens, labels and CSV formats differ: when in doubt,
+> follow the help shown on the screen itself.
 
 ---
 
-## 1. Première connexion
+## Contents
 
-Au lancement, l'écran de connexion s'affiche.
+1. [First connection](#1-first-connection)
+2. [Module 1 — Account creation / Arrivals during the year](#2-module-1--account-creation--arrivals-during-the-year)
+3. [Module 2 — Class migration](#3-module-2--class-migration)
+4. [Module 3 — Departures](#4-module-3--departures)
+5. [Module 4 — Password reset](#5-module-4--password-reset)
+6. [Module 5 — AD Explorer](#6-module-5--ad-explorer)
+7. [Export (CSV / labels)](#7-export-csv--labels)
+8. [Action log](#8-action-log)
+9. [Global settings](#9-global-settings)
+10. [Self-service portal (M27)](#10-self-service-portal-m27)
+11. [Troubleshooting — LDAPS certificate error](#11-troubleshooting--ldaps-certificate-error)
 
-| Champ | Description | Exemple |
+---
+
+## 1. First connection
+
+The connection screen appears at startup.
+
+| Field | Description | Example |
 |-------|-------------|---------|
-| Nom de domaine | Nom DNS complet du domaine | `lycee-victor-hugo.local` |
-| Contrôleur de domaine | Adresse IP ou nom du serveur AD | `10.0.0.5` |
-| Nom d'utilisateur | Compte administrateur du domaine | `admin` |
-| Mot de passe | Mot de passe du compte (jamais stocké) | — |
+| Domain name | Full DNS name of the domain | `lycee-victor-hugo.local` |
+| Domain controller | IP address or name of the AD server | `10.0.0.5` |
+| Username | Administrator account of the domain | `admin` |
+| Password | Password of the account (never stored) | — |
 
-L'indicateur coloré reflète l'état de la connexion :
-- **Rouge** — Déconnecté
-- **Orange** — Connexion en cours
-- **Vert** — Connecté
+The coloured indicator shows the state of the connection:
+- **Red** — Disconnected
+- **Orange** — Connecting
+- **Green** — Connected
 
-La connexion chiffrée **LDAPS** (port 636) est tentée en priorité. Si elle
-est indisponible, un repli sur LDAP non chiffré est effectué avec un
-avertissement.
+The encrypted **LDAPS** connection (port 636) is tried first. If it is
+unavailable, the application falls back to unencrypted LDAP with a warning.
 
-Cochez **Mémoriser la connexion** pour sauvegarder le domaine et
-l'utilisateur (chiffrés AES-256). Le mot de passe n'est jamais conservé.
+Tick **Remember the connection** to save the domain and the username (encrypted
+with AES-256). The password is never kept.
 
-### Vérification du certificat LDAPS
+### LDAPS certificate verification
 
-Deux champs supplémentaires contrôlent la validation du certificat présenté
-par le contrôleur de domaine en LDAPS :
+Two more fields control how the certificate presented by the domain controller
+over LDAPS is validated:
 
-| Champ | Rôle |
+| Field | Role |
 |-------|------|
-| **Vérifier le certificat du contrôleur en LDAPS** (coché par défaut) | Vérifie que le certificat présenté est valide et correspond bien au contrôleur — protège contre une interception du trafic. |
-| **Certificat CA (optionnel)** | Chemin vers le certificat racine de l'autorité qui a émis le certificat du contrôleur (fichier `.pem`/`.crt`), avec un bouton **Parcourir…**. |
+| **Verify the controller certificate over LDAPS** (ticked by default) | Checks that the certificate is valid and really belongs to the controller — protects against traffic interception. |
+| **CA certificate (optional)** | Path to the root certificate of the authority that issued the controller certificate (`.pem`/`.crt` file), with a **Browse…** button. |
 
-Si la connexion échoue avec un message du type *« Le certificat présenté par
-le contrôleur de domaine en LDAPS n'a pas pu être validé »*, voir la section
-[10. Dépannage — Erreur de certificat LDAPS](#10-dépannage--erreur-de-certificat-ldaps).
+If the connection fails with a message saying that the certificate presented by
+the domain controller over LDAPS could not be validated, see the section
+[11. Troubleshooting — LDAPS certificate error](#11-troubleshooting--ldaps-certificate-error).
 
-### Bandeau supérieur
+### Top bar
 
-Une fois connecté, le bandeau du haut reste visible sur toutes les pages :
+Once connected, the top bar stays visible on every page:
 
-- **Indicateur de connexion** (domaine, protocole LDAPS/LDAP)
-- **🐞 Signaler un problème** : ouvre votre navigateur sur un ticket GitHub
-  prérempli (version, système, dernières lignes du journal applicatif) —
-  rien n'est envoyé automatiquement, vous relisez et cliquez "Submit"
-  vous-même.
-- **⟳ Mises à jour** : vérifie et installe une nouvelle version
-- **Numéro de version** — suffixé `-win` ou `-lin` selon que vous utilisez
-  la version Windows ou Linux, pour les distinguer d'un coup d'œil.
+- **Connection indicator** (domain, LDAPS/LDAP protocol)
+- **🐞 Report a problem**: opens your browser on a pre-filled GitHub issue
+  (version, system, last lines of the application log) — nothing is sent
+  automatically, you read it again and click "Submit" yourself.
+- **⟳ Updates**: checks for a new version and installs it
+- **Version number** — with the suffix `-win` or `-lin` depending on whether you
+  use the Windows or the Linux version, to tell them apart at a glance.
 
 ---
 
-## 2. Module 1 — Création de comptes / Arrivées en cours d'année
+## 2. Module 1 — Account creation / Arrivals during the year
 
-**Usage typique** : créer les comptes élèves ou personnels, en début d'année
-à partir d'un export de votre logiciel de gestion scolaire (PRONOTE, etc.),
-ou ponctuellement pour une arrivée en cours d'année.
+**Typical use**: create the student or staff accounts, at the start of the year
+from an export of your school management software (PRONOTE, etc.), or one by one
+for an arrival during the year.
 
-### Flux de travail
+### Workflow
 
-**Étape 1 — Importer le fichier CSV**
+**Step 1 — Import the CSV file**
 
-Cliquez sur **Choisir un fichier CSV…** et sélectionnez votre fichier.
-Un aperçu des 5 premières lignes s'affiche pour vérification.
+Click **Choose a CSV file…** and select your file. A preview of the first 5 rows
+is shown so that you can check it.
 
-Format attendu (délimiteur `;` ou `,`) — **deux façons de cibler l'OU, ne
-mélangez pas les deux** :
+Expected format (separator `;` or `,`) — **two ways to target the OU, do not mix
+them**:
 
 ```
 prenom;nom;classe
 Thomas;Martin;3emeA
 ```
 
-ou, si vous connaissez déjà le chemin AD complet :
+or, if you already know the full AD path:
 
 ```
 prenom;nom;ou
 Thomas;Martin;OU=3emeA,OU=Eleves,DC=lycee,DC=local
 ```
 
-Colonnes **obligatoires** : `prenom`, `nom`.
-Colonnes **facultatives** : `classe` **ou** `ou` (l'une des deux, pas les
-deux — voir ci-dessous), `email_perso`, `date_naissance`, `numero`.
+The column names are in French, like the exports of French school software:
+`prenom` = first name, `nom` = last name, `classe` = class.
 
-> ⚠️ **Piège fréquent** : dans l'écran de mapping, la colonne `ou` attend un
-> **chemin AD complet** (`OU=...,DC=...`), jamais un simple nom de classe.
-> Si votre fichier n'a qu'une colonne `classe` (le cas le plus courant),
-> associez-la au champ **`classe`**, et laissez **`ou`** sur
-> **« (non utilisé) »**. Si vous associez `ou` à votre colonne `classe` par
-> erreur, la création échouera avec `noSuchObject` — l'appli détecte
-> maintenant ce cas et l'indique clairement dans le tableau plutôt que
-> d'échouer sans explication.
+**Required** columns: `prenom`, `nom`.
+**Optional** columns: `classe` **or** `ou` (one of the two, not both — see
+below), `email_perso`, `date_naissance`, `numero`.
 
-Si vos en-têtes sont différents, utilisez les menus déroulants de mapping
-pour associer chaque colonne.
+> ⚠️ **Common trap**: on the mapping screen, the `ou` column expects a **full AD
+> path** (`OU=...,DC=...`), never a simple class name. If your file only has a
+> `classe` column (the most common case), map it to the **`classe`** field and
+> leave **`ou`** on **"(unused)"**. If you map `ou` to your `classe` column by
+> mistake, the creation would fail with `noSuchObject` — the application now
+> detects this case and says so clearly in the table instead of failing without
+> an explanation.
 
-**Étape 2 — Choisir le type de compte et le format d'identifiant**
+If your headers are different, use the mapping drop-down lists to match each
+column.
 
-- **Type** : Élève ou Personnel (détermine la politique de mot de passe)
-- **Format** : choisissez un format prédéfini ou saisissez un format libre
+**Step 2 — Choose the account type and the identifier format**
 
-Formats prédéfinis disponibles : `prenom.nom`, `p.nom`, `pnom`, `nom.pp`,
-`prenomNom`, `NomPrenom`, etc.
+- **Type**: Student or Staff (decides the password policy)
+- **Format**: choose a predefined format or enter your own
 
-Format personnalisé avec variables :
+Predefined formats: `prenom.nom`, `p.nom`, `pnom`, `nom.pp`, `prenomNom`,
+`NomPrenom`, etc.
 
-| Variable | Résultat (Thomas Martin) |
-|----------|--------------------------|
+Custom format with variables:
+
+| Variable | Result (Thomas Martin) |
+|----------|------------------------|
 | `{P}` | `thomas` |
 | `{N}` | `martin` |
 | `{p1}` | `t` |
@@ -140,544 +143,513 @@ Format personnalisé avec variables :
 | `{AN}` | `25` |
 | `{ANNEE}` | `2025` |
 
-Exemple : `{p1}{p2}.{N}` → `th.martin`
+Example: `{p1}{p2}.{N}` → `th.martin`
 
-L'aperçu en temps réel (Thomas Martin) s'affiche à droite du champ.
+A live preview (Thomas Martin) is shown to the right of the field.
 
-**Étape 3 — Générer la prévisualisation**
+**Step 3 — Generate the preview**
 
-Cliquez sur **Générer la prévisualisation**. Le tableau affiche pour chaque
-ligne : identifiant, nom complet, mot de passe, adresse mail, OU cible,
-groupe de classe, état.
+Click **Generate the preview**. For each row, the table shows: identifier, full
+name, password, email address, target OU, class group, status.
 
-- Les **doublons résolus** sont signalés (⚠ Doublon résolu) — la règle de
-  résolution configurée dans les Paramètres a été appliquée automatiquement.
-- Une vérification automatique dans l'AD détecte si un compte du même
-  prénom+nom existe déjà dans l'OU cible (⚠ Doublon AD) — utile aussi bien
-  en début d'année que pour une arrivée en cours d'année dans une classe qui
-  compte déjà des élèves. La ligne est alors ignorée à la validation.
-- Vous pouvez **modifier individuellement** identifiant et mot de passe en
-  double-cliquant sur la cellule.
+- **Resolved duplicates** are flagged (⚠ Duplicate resolved) — the rule chosen in
+  the settings was applied automatically.
+- An automatic check in the AD detects whether an account with the same first and
+  last name already exists in the target OU (⚠ AD duplicate) — useful both at the
+  start of the year and for an arrival during the year in a class that already
+  has students. The row is then skipped.
+- You can **edit** each identifier and password by double-clicking the cell.
 
-**Étape 4 — Valider**
+**Step 4 — Confirm**
 
-Cliquez sur **Valider**. L'outil crée les comptes dans l'AD et propose
-automatiquement un export CSV contenant : prénom, nom, identifiant, mot de
-passe en clair, adresse mail. Ce fichier est destiné à l'impression et à la
-distribution.
+Click **Confirm**. The tool creates the accounts in the AD and then offers a CSV
+export with: first name, last name, identifier, clear-text password, email
+address. This file is meant to be printed and handed out.
 
 ---
 
-## 3. Module 2 — Migration de classe
+## 3. Module 2 — Class migration
 
-**Usage typique** : passage de 4ème A vers 3ème A en fin d'année scolaire.
+**Typical use**: move from 4ème A to 3ème A at the end of the school year.
 
-Deux modes disponibles (onglets) :
+Two modes are available (tabs):
 
-### Via CSV
+### With a CSV file
 
-Format attendu — **prénom, nom et noms de classe en clair**, jamais de
-chemin AD à connaître ou saisir :
+Expected format — **plain first name, last name and class names**, no AD path to
+know or type:
 ```
 prenom;nom;classe_source;classe_destination
 Thomas;Martin;4emeA;3emeA
 ```
 
-`classe_source` et `classe_destination` sont résolues automatiquement en OU
-complète : réglage **"OU parente pour les classes"** des Paramètres si
-configuré, sinon racine du domaine connecté (voir
-[9. Paramètres globaux](#9-paramètres-globaux)). L'élève est ensuite
-retrouvé par prénom+nom dans l'OU source résolue — aucun identifiant AD à
-connaître.
+`classe_source` and `classe_destination` are resolved automatically to full OUs:
+with the **Classes parent OU** setting if it is set, otherwise from the root of
+the connected domain (see [9. Global settings](#9-global-settings)). The student
+is then found by first and last name in the resolved source OU — no AD identifier
+to know.
 
-D'autres noms de colonnes courants sont reconnus automatiquement pour
-`classe_source`/`classe_destination` : `ancienne_classe`/`nouvelle_classe`,
-`classe_actuelle`/`nouvelle_classe`. Sinon, associez-les manuellement dans
-le mapping.
+Other common column names are recognised for `classe_source`/`classe_destination`:
+`ancienne_classe`/`nouvelle_classe`, `classe_actuelle`/`nouvelle_classe`.
+Otherwise, match them by hand in the mapping.
 
-1. Importez le fichier CSV
-2. Vérifiez le mapping des colonnes
-3. Cliquez **Résoudre dans l'AD** — les utilisateurs non trouvés sont signalés
-4. Cliquez **Valider la migration**
+1. Import the CSV file
+2. Check the column mapping
+3. Click **Resolve in the AD** — users that are not found are flagged
+4. Click **Confirm the migration**
 
-### Via l'interface
+### With the interface
 
-Sans fichier CSV, choisissez directement dans les menus déroulants
-(alimentés depuis l'AD, aucun chemin à taper) :
-- **OU source** : l'OU de départ
-- **OU destination** : l'OU d'arrivée
+Without a CSV file, choose directly in the drop-down lists (filled from the AD, no
+path to type):
+- **Source OU**: where the accounts are now
+- **Target OU**: where they go
 
-Cliquez **Actualiser la liste des OUs** si une OU créée récemment
-n'apparaît pas encore, puis **Charger les utilisateurs de l'OU source**
-pour lister tous les comptes de l'OU, et **Valider la migration**.
+Click **Refresh the OU list** if a new OU does not appear yet, then **Load the
+users of the source OU** to list every account of the OU, and **Confirm the
+migration**.
 
-### Ce que fait la migration
+### What the migration does
 
-- Déplace chaque utilisateur vers l'OU destination
-- Si **Groupes de classe automatiques** est activé dans les Paramètres :
-  retire l'utilisateur du groupe de l'OU source et l'ajoute au groupe de
-  l'OU destination (crée le groupe si nécessaire)
-- Les utilisateurs non trouvés génèrent un avertissement sans bloquer le reste
+- Moves each user to the target OU
+- If the **automatic class groups** are enabled in the settings: removes the user
+  from the group of the source OU and adds them to the group of the target OU
+  (creates the group if needed)
+- Users that are not found give a warning without blocking the others
 
 ---
 
-## 4. Module 3 — Gestion des départs
+## 4. Module 3 — Departures
 
-**Usage typique** : traitement des élèves ou personnels quittant
-l'établissement.
+**Typical use**: process the students or staff who leave the school.
 
-### Modes de traitement
+### Modes
 
-| Mode | Ce qui se passe |
-|------|-----------------|
-| **Désactivation immédiate** | Retire l'utilisateur de tous ses groupes et désactive le compte (reste dans l'AD) |
-| **Suppression différée** | Retire des groupes, déplace vers l'OU d'archivage, programme la suppression après le délai configuré |
+| Mode | What happens |
+|------|--------------|
+| **Immediate disable** | Removes the user from all their groups and disables the account (it stays in the AD) |
+| **Scheduled deletion** | Removes the user from their groups, moves them to the archive OU, and schedules the deletion after the configured delay |
 
-### Flux de travail
+### Workflow
 
-1. Importez un CSV — deux formats possibles :
-   - **`prenom;nom`** (recommandé, aucun identifiant AD à connaître) —
-     recherche par nom dans tout l'annuaire.
-   - **`identifiant`** — si vous disposez déjà des identifiants AD (recherche
-     exacte, prioritaire sur prénom+nom si les deux colonnes sont présentes).
-2. Associez les colonnes si le mapping automatique ne les a pas détectées
-3. Choisissez le mode d'action
-4. Cliquez **Résoudre dans l'AD**
-5. Vérifiez la prévisualisation (groupes détectés, statut)
-6. Cliquez **Valider**
+1. Import a CSV file — two formats are possible:
+   - **`prenom;nom`** (recommended, no AD identifier to know) — search by name in
+     the whole directory.
+   - **`identifiant`** — if you already have the AD identifiers (exact search,
+     used before first name + last name when both are present).
+2. Match the columns if the automatic mapping did not find them
+3. Choose the mode
+4. Click **Resolve in the AD**
+5. Check the preview (groups found, status)
+6. Click **Confirm**
 
-### Suppressions en attente
+### Pending deletions
 
-Le panneau **Suppressions en attente** liste les comptes en cours de délai
-avec leur date d'archivage et leur date d'échéance.
+The **Pending deletions** panel lists the accounts waiting for their deletion,
+with their archive date and their due date.
 
-- **Supprimer les comptes échus** : supprime définitivement tous les comptes
-  dont le délai est écoulé
-- **Annuler la suppression programmée** : sélectionnez une ligne et cliquez
-  ce bouton pour retirer le compte de la file d'attente (le compte reste
-  dans l'OU d'archivage)
+- **Delete the due accounts**: permanently deletes every account whose delay is
+  over
+- **Cancel the scheduled deletion**: select a row and click this button to take
+  the account out of the queue (the account stays in the archive OU)
 
 ---
 
-## 5. Module 4 — Réinitialisation de mot de passe
+## 5. Module 4 — Password reset
 
-**Usage typique** : réinitialiser les mots de passe de toute une classe ou
-d'un groupe en début d'année.
+**Typical use**: reset the passwords of a whole class or group at the start of the
+year.
 
-### Sources disponibles
+### Available sources
 
 | Source | Description |
 |--------|-------------|
-| **OU entière** | Tous les utilisateurs d'une OU (et ses sous-OUs) |
-| **Groupe AD** | Membres d'un groupe (cliquez **Actualiser** pour charger la liste) |
-| **Fichier CSV** | `prenom;nom` (recherche par nom, aucun identifiant AD nécessaire) — ou colonne `identifiant`/`login`/`sam` directe si vous en disposez, prioritaire si présente |
+| **Whole OU** | All the users of an OU (and its sub-OUs) |
+| **AD group** | Members of a group (click **Refresh** to load the list) |
+| **CSV file** | `prenom;nom` (search by name, no AD identifier needed) — or a direct `identifiant`/`login`/`sam` column if you have it, used first when present |
 
-### Flux de travail
+### Workflow
 
-1. Choisissez la source et configurez-la
-2. Cliquez **Charger les utilisateurs**
-3. Ajustez la politique de mot de passe si nécessaire (longueur, complexité)
-4. Cochez **Forcer le changement à la prochaine connexion** si souhaité
-5. Cliquez **Générer les mots de passe** — les nouveaux mots de passe
-   apparaissent dans le tableau
-6. Cliquez **Valider la réinitialisation**
-7. Utilisez **Exporter CSV** pour récupérer le fichier identifiants/mots de passe
+1. Choose the source and set it up
+2. Click **Load the users**
+3. Adjust the password policy if needed (length, complexity)
+4. Tick **Force a password change at next logon** if you want it
+5. Click **Generate the passwords** — the new passwords appear in the table
+6. Click **Confirm the reset**
+7. Use **Export CSV** to get the identifiers/passwords file
 
 ---
 
-## 6. Module 5 — Explorateur AD
+## 6. Module 5 — AD Explorer
 
-L'Explorateur AD permet de naviguer dans l'annuaire et d'agir directement
-sur les comptes sans passer par un import CSV.
+The AD Explorer lets you browse the directory and act on accounts directly,
+without a CSV import.
 
 ### Navigation
 
-**Panneau gauche — Onglet OUs** : arborescence des Unités Organisationnelles.
-Cliquez sur une OU pour afficher **tout son contenu direct** dans le
-panneau central — utilisateurs, groupes et sous-OU, avec une colonne
-**Type** pour les distinguer (rien de caché : un groupe de classe qui vit
-dans la même OU que la classe, par exemple, apparaît au même titre que les
-élèves). Une OU qui contient des sous-OU se **déplie automatiquement** au
-clic, à n'importe quel niveau de profondeur — plus besoin de viser
-précisément la petite flèche.
+**Left panel — OUs tab**: tree of the organisational units. Click an OU to show
+**all its direct content** in the central panel — users, groups and sub-OUs, with
+a **Type** column to tell them apart (nothing is hidden: a class group that lives
+in the same OU as the class, for example, appears just like the students). An OU
+with sub-OUs **unfolds automatically** when you click it, at any depth — no need to
+aim at the small arrow.
 
-**Panneau gauche — Onglet Groupes** : liste de tous les groupes AD (hors
-groupes système). Cliquez sur un groupe pour lister ses membres.
+**Left panel — Groups tab**: list of all AD groups (except the system groups).
+Click a group to list its members.
 
-**Double-clic façon RSAT/ADUC** : sur une sous-OU (arborescence ou panneau
-central), navigue dedans ; sur un groupe (onglet Groupes ou panneau
-central), ouvre directement la gestion des membres ; sur un utilisateur,
-ouvre sa fiche **Propriétés** — tous les attributs modifiables réunis dans
-une seule fenêtre (plutôt qu'un par un), avec la case **Compte activé** et
-des raccourcis directs vers changer d'OU, réinitialiser le mot de passe ou
-gérer les groupes.
+**Double-click, as in RSAT/ADUC**: on a sub-OU (tree or central panel), opens it;
+on a group (Groups tab or central panel), opens its member list; on a user, opens
+their **Properties** — all editable attributes in a single window (instead of one
+by one), with the **Account enabled** checkbox and shortcuts to change OU, reset
+the password or manage the groups.
 
-**Barre de recherche** : filtre le panneau central par nom complet ou
-identifiant (filtre en temps réel, tous types confondus).
+**Search bar**: filters the central panel by full name or identifier (live filter,
+all types).
 
-**Clic droit selon le type d'objet** : sur un utilisateur, le menu complet
-habituel (modifier, changer d'OU, réinitialiser le mot de passe,
-activer/désactiver, gérer les groupes, supprimer) ; sur un groupe, gérer
-les membres ou le supprimer ; une sous-OU se gère depuis l'arborescence à
-gauche. Une sélection multiple (Ctrl/Shift-clic) mélangeant utilisateurs et
-groupes peut être supprimée en une seule fois.
+**Right-click, depending on the object**: on a user, the full menu (edit, change
+OU, reset the password, enable/disable, manage groups, delete); on a group, manage
+its members or delete it; a sub-OU is managed from the tree on the left. A multiple
+selection (Ctrl/Shift-click) that mixes users and groups can be deleted in one go.
 
-### Actions sur un compte sélectionné
+### Actions on a selected account
 
-Sélectionnez un utilisateur dans la liste centrale (clic simple, panneau de
-droite) ou faites **clic droit** dessus pour accéder directement au même
-menu d'actions :
+Select a user in the central list (single click, right panel) or **right-click** it
+to open the same action menu directly:
 
 | Action | Description |
 |--------|-------------|
-| **Modifier un attribut** | Modifie displayName, description, téléphone, département, titre ou adresse mail |
-| **Changer d'OU** | Déplace le compte vers une autre OU (dialogue de sélection arborescente) |
-| **Réinitialiser le mot de passe** | Génère un nouveau mot de passe affiché avant confirmation |
-| **Activer / Désactiver** | Bascule l'état du compte (userAccountControl) |
-| **Gérer les groupes** | Liste tous les groupes avec cases à cocher pour ajouter/retirer |
-| **Supprimer l'utilisateur** (clic droit) | Suppression définitive — irréversible, confirmation Oui/Non |
+| **Edit an attribute** | Edits displayName, description, phone, department, title or email address |
+| **Change OU** | Moves the account to another OU (tree selection dialog) |
+| **Reset the password** | Generates a new password, shown before you confirm |
+| **Enable / Disable** | Switches the state of the account (userAccountControl) |
+| **Manage groups** | Lists all groups with checkboxes to add/remove |
+| **Delete the user** (right-click) | Permanent deletion — cannot be undone, Yes/No confirmation |
 
-Toutes ces actions sont journalisées.
+All these actions are logged.
 
-**Suppression multiple** : sélectionnez plusieurs comptes dans la liste
-centrale (Ctrl/Shift-clic), puis clic droit → **Supprimer les comptes
-sélectionnés…** — une seule confirmation pour tout le lot.
+**Multiple deletion**: select several accounts in the central list
+(Ctrl/Shift-click), then right-click → **Delete the selected accounts…** — a single
+confirmation for the whole batch.
 
-### Voir le mot de passe d'un compte
+### See the password of an account
 
-Quand vous sélectionnez un compte (clic simple, panneau de droite) ou que
-vous ouvrez sa fiche **Propriétés** (double-clic), une ligne **Mot de
-passe** apparaît :
+When you select an account (single click, right panel) or open its **Properties**
+(double-click), a **Password** line appears:
 
-- **S'il a été positionné par EduSync AD** (création de compte,
-  réinitialisation) : affiché masqué par défaut, avec un bouton 👁 pour le
-  révéler et un bouton **Copier**.
-- **Sinon** (compte existant avant l'usage du logiciel, ou mot de passe
-  changé par un autre outil comme ADUC/PowerShell) : « Non enregistré par le
-  logiciel. » avec un bouton **Réinitialiser…** pour en définir un nouveau
-  (qui sera alors, lui, mémorisé).
+- **If EduSync AD set it** (account creation, reset): hidden by default, with a 👁
+  button to reveal it and a **Copy** button.
+- **Otherwise** (account that existed before the application, or password changed by
+  another tool such as ADUC/PowerShell): "Not recorded by the application." with a
+  **Reset…** button to set a new one (which will then be remembered).
 
-Les mots de passe sont chiffrés (AES-256) dans un fichier local à
-l'administrateur, jamais sur le serveur AD. Voir aussi [Export](#7-export-csv--étiquettes)
-pour les inclure dans un CSV/étiquettes, et [Paramètres](#9-paramètres-globaux)
-pour vider ce coffre.
+The passwords are encrypted (AES-256) in a file local to the administrator, never
+on the AD server. See also [Export](#7-export-csv--labels) to include them in a
+CSV/labels, and [Global settings](#9-global-settings) to empty this vault.
 
-### Groupes
+### Groups
 
-Le panneau **Groupes** (et le dialogue "Gérer les groupes", et la source
-"Groupe AD" du Module 4) n'affichent que les groupes créés par
-l'établissement — les groupes système d'Active Directory (Administrateurs,
-Opérateurs de sauvegarde…) sont automatiquement masqués.
+The **Groups** panel (as well as the "Manage groups" dialog and the "AD group"
+source of Module 4) only shows the groups created by the school — the system groups
+of Active Directory (Administrators, Backup Operators…) are hidden automatically.
 
-Clic droit dans le panneau **Groupes** : **Créer un groupe…**, ou sur un
-groupe existant, **Gérer les membres…** et **Supprimer le groupe…**
-(confirmation Oui/Non — ne retire pas les membres au préalable, ils
-perdent simplement cette appartenance).
+Right-click in the **Groups** panel: **Create a group…**, or on an existing group,
+**Manage members…** and **Delete the group…** (Yes/No confirmation — it does not
+remove the members first, they simply lose this membership).
 
 ---
 
-## 7. Export (CSV / étiquettes)
+## 7. Export (CSV / labels)
 
-Un module dédié pour extraire des données de l'AD, sans passer par
-l'Explorateur — pratique pour imprimer des étiquettes de rentrée ou fournir
-une liste à un autre service.
+A dedicated module to extract data from the AD without going through the Explorer —
+handy to print labels for the start of the year or to give a list to another
+department.
 
 ### Source
 
-1. Choisissez une **OU** dans le menu déroulant (alimenté depuis l'AD —
-   "(racine du domaine)" est proposé pour exporter tout l'annuaire).
-2. Cochez **Inclure les sous-OU** pour parcourir toute la hiérarchie sous
-   cette OU (ex. une OU "Classes" contenant plusieurs OU de classe) — décochez
-   pour ne prendre que les comptes directement dans l'OU choisie.
-3. Cliquez **Charger les comptes** pour prévisualiser la liste.
+1. Choose an **OU** in the drop-down list (filled from the AD — "(domain root)" is
+   offered to export the whole directory).
+2. Tick **Include sub-OUs** to go through the whole tree under this OU (e.g. a
+   "Classes" OU with several class OUs) — untick it to only take the accounts
+   directly in the chosen OU.
+3. Click **Load the accounts** to preview the list.
 
-### Champs disponibles
+### Available fields
 
-Identifiant, nom complet, prénom, nom, classe/OU, adresse mail, état
-(actif/désactivé), **mot de passe** — cochez ceux à inclure. Pour les
-étiquettes, les champs cochés s'empilent verticalement sur chaque étiquette.
+Identifier, full name, first name, last name, class/OU, email address, status
+(enabled/disabled), **password** — tick the ones to include. For labels, the ticked
+fields are stacked vertically on each label.
 
-Le champ **Mot de passe** n'est jamais coché par défaut et affiche un
-avertissement dès qu'il est activé : il ne remonte que les mots de passe
-qu'EduSync AD a lui-même positionnés (voir [Explorateur AD](#6-module-5--explorateur-ad))
-— vide pour un compte non enregistré, jamais d'erreur. Un fichier ou une
-planche d'étiquettes contenant des mots de passe en clair est à distribuer
-avec précaution.
+The **Password** field is never ticked by default and shows a warning as soon as it
+is enabled: it only returns the passwords that EduSync AD set itself (see
+[AD Explorer](#6-module-5--ad-explorer)) — empty for an account that is not
+recorded, never an error. Be careful when handing out a file or a label sheet that
+contains clear-text passwords.
 
-### Formats d'export
+### Export formats
 
 | Format | Description |
 |--------|-------------|
-| **CSV** | Une colonne par champ coché, même convention que le reste de l'appli (`;`, UTF-8) |
-| **Étiquettes PDF** | Planche A4 imprimable, formats standards du commerce (Avery L7160 — 21 étiquettes/planche ; Avery L7163 — 14 étiquettes/planche, format large) — plusieurs planches générées automatiquement si nécessaire |
+| **CSV** | One column per ticked field, same convention as the rest of the application (`;`, UTF-8) |
+| **PDF labels** | Printable A4 sheet, standard commercial formats (Avery L7160 — 21 labels/sheet; Avery L7163 — 14 labels/sheet, wide format) — several sheets are generated automatically if needed |
 
-Pour les étiquettes, deux options supplémentaires apparaissent :
+Two more options appear for labels:
 
-- **Couleur** : fond pastel au choix (Bleu, Vert, Jaune, Corail, Gris) au
-  lieu du blanc uni — un coup d'œil suffit pour repérer une planche parmi
-  d'autres.
-- **QR code (identifiant)** : ajoute un QR code encodant l'identifiant sur
-  chaque étiquette (scan rapide en salle informatique, par ex. pour
-  renseigner un identifiant sans le retaper) — omis automatiquement pour un
-  compte sans identifiant disponible.
+- **Colour**: a pastel background of your choice (Blue, Green, Yellow, Coral, Grey)
+  instead of plain white — one glance is enough to spot a sheet among others.
+- **QR code (identifier)**: adds a QR code with the identifier to each label (quick
+  scan in a computer room, for example to enter an identifier without typing it) —
+  left out automatically for an account without an identifier.
 
-Cliquez **Exporter…** et choisissez où enregistrer le fichier.
+Click **Export…** and choose where to save the file.
 
 ---
 
-## 8. Journal d'actions
+## 8. Action log
 
-Le journal enregistre chaque opération : type d'action, compte concerné,
-OU source et destination, résultat (succès/échec), identifiant de session.
+The log records every operation: action type, account, source and target OU, result
+(success/failure), session identifier.
 
-### Filtres
+### Filters
 
-| Filtre | Options |
+| Filter | Options |
 |--------|---------|
-| **Du / Au** | Plage de dates (sélecteur calendrier) |
-| **Type d'action** | Création, migration, désactivation, réinitialisation MDP, etc. |
-| **Résultat** | Tous / Succès / Échec |
+| **From / To** | Date range (calendar) |
+| **Action type** | Creation, migration, disabling, password reset, etc. |
+| **Result** | All / Success / Failure |
 
-Cliquez **Appliquer les filtres** pour rafraîchir, **Réinitialiser** pour
-revenir aux 30 derniers jours.
+Click **Apply the filters** to refresh, **Reset** to go back to the last 30 days.
 
 ### Export
 
-Cliquez **Exporter en CSV** pour télécharger toutes les entrées filtrées.
-Le fichier contient : horodatage, type, compte, OUs, résultat, détail.
+Click **Export as CSV** to download all the filtered entries. The file contains:
+timestamp, type, account, OUs, result, detail.
 
-Le journal est stocké localement sur la machine de l'administrateur
-(base SQLite dans le répertoire de données utilisateur).
+The log is stored locally on the administrator's computer (SQLite database in the
+user data directory).
 
 ---
 
-## 9. Paramètres globaux
+## 9. Global settings
 
-Accessibles via **Paramètres** dans la sidebar, regroupés en 3 onglets :
-**Comptes** (identifiants, mail, groupes de classe, départs), **Mots de
-passe** (politiques élèves/personnels, coffre) et **Apparence**.
+Open them with **Global settings** in the sidebar. They are grouped in 3 tabs:
+**Accounts** (identifiers, mail, class groups, departures), **Passwords**
+(student/staff policies, vault) and **Appearance**.
 
-### Nomenclature des identifiants
+### Identifier naming
 
-- **Format élèves / personnels** : format prédéfini ou personnalisé
-- **Règle de résolution des doublons** : que faire si `thomas.martin` existe déjà
+- **Student / staff format**: predefined or custom format
+- **Duplicate rule**: what to do if `thomas.martin` already exists
 
-| Règle | Exemple |
-|-------|---------|
-| Suffixe numérique direct | `thomas.martin2` |
-| Suffixe numérique avec séparateur | `thomas.martin-2` |
-| Préfixe numérique | `2.thomas.martin` |
-| Lettres supplémentaires du prénom | `tho.martin` → `thor.martin` |
-| Lettres supplémentaires du nom | `thomas.mart` → `thomas.marti` |
-| Année en suffixe | `thomas.martin2025` |
+| Rule | Example |
+|------|---------|
+| Numeric suffix | `thomas.martin2` |
+| Numeric suffix with separator | `thomas.martin-2` |
+| Numeric prefix | `2.thomas.martin` |
+| More letters of the first name | `tho.martin` → `thor.martin` |
+| More letters of the last name | `thomas.mart` → `thomas.marti` |
+| Year as suffix | `thomas.martin2025` |
 
-- **Prénoms composés** : Premier prénom / Concaténation / Troncature au tiret
+- **Compound first names**: First one only / Concatenation / Cut at the hyphen
 
-### Adresses mail
+### Email addresses
 
-- **Domaine mail** : domaine des adresses générées (ex. `lycee-victor-hugo.fr`)
-- **Format** : utilise les mêmes variables que les identifiants (`{P}`, `{N}`, `{p1}`…)
+- **Mail domain**: domain of the generated addresses (e.g. `lycee-victor-hugo.fr`)
+- **Format**: uses the same variables as the identifiers (`{P}`, `{N}`, `{p1}`…)
 
-### Groupes de classe
+### Class groups
 
-Activez **Création automatique des groupes de classe** pour qu'un groupe
-portant le nom de l'OU soit créé automatiquement et que les utilisateurs y
-soient ajoutés lors de la création ou de la migration.
+Enable **Automatically create class groups** so that a group named after the OU is
+created automatically and users are added to it when they are created or migrated.
 
-**OU parente pour les classes** : l'OU sous laquelle les OU de classe
-(colonne `classe` d'un import Module 1) sont recherchées ou créées, ex.
-`OU=eleves,DC=lycee,DC=local`. Ce réglage est mémorisé une fois pour toutes
-— inutile de le ressaisir à chaque import (il peut toujours être remplacé
-ponctuellement via "OU parente pour les classes" dans le Module 1).
-**Laissé vide, la racine du domaine connecté est utilisée automatiquement**
-: une simple colonne `classe` dans le CSV suffit donc à créer/remplir la
-bonne OU sans aucune configuration préalable.
+**Classes parent OU**: the OU under which the class OUs (`classe` column of a
+Module 1 import) are searched or created, e.g. `OU=eleves,DC=lycee,DC=local`. This
+setting is remembered once and for all — no need to enter it for each import (it can
+still be replaced for one import with the same field in Module 1). **When it is
+empty, the root of the connected domain is used automatically**: a simple `classe`
+column in the CSV is enough to create/fill the right OU without any prior setup.
 
-### Gestion des départs
+### Departures
 
-- **OU d'archivage** : DN de l'OU vers laquelle les comptes en suppression
-  différée sont déplacés (ex. `OU=Archives,DC=lycee,DC=local`)
-- **Délai avant suppression** : nombre de jours entre l'archivage et la
-  suppression définitive (valeur libre, 1 à 3650 jours)
+- **Archive OU**: DN of the OU where the accounts waiting for deletion are moved
+  (e.g. `OU=Archives,DC=lycee,DC=local`)
+- **Delay before purge**: number of days between the archiving and the permanent
+  deletion (free value, 1 to 3650 days)
 
-### Politiques de mot de passe
+### Password policies
 
-Configurées séparément pour les élèves et les personnels :
+Set separately for students and staff:
 
 | Option | Description |
 |--------|-------------|
-| Longueur | 6 à 32 caractères |
-| Majuscules | Inclusion obligatoire d'au moins une majuscule |
-| Chiffres | Inclusion obligatoire d'au moins un chiffre |
-| Caractères spéciaux | Inclusion de `!@#$%^&*-_+=?` |
-| Mot de passe identique | Même mot de passe pour tous les comptes du lot |
-| Pattern fixe | Ex. `Ecole{AN}!` → `Ecole25!` |
+| Length | 6 to 32 characters |
+| Uppercase | At least one uppercase letter required |
+| Digits | At least one digit required |
+| Special characters | Includes `!@#$%^&*-_+=?` |
+| Same password | Same password for every account of the batch |
+| Fixed pattern | E.g. `Ecole{AN}!` → `Ecole25!` |
 
-### Apparence
+### Appearance
 
-- **Thème** : Clair / Sombre
-- **Langue** : Français / English
+- **Theme**: Light / Dark
+- **Language**: French / English
 
-### Sécurité — coffre des mots de passe
+### Security — password vault
 
-EduSync AD retient, chiffrés (AES-256), les mots de passe qu'il positionne
-lui-même (création, réinitialisation) — voir [Explorateur AD](#6-module-5--explorateur-ad).
-Cette page affiche le nombre de mots de passe actuellement enregistrés et
-propose **Vider le coffre des mots de passe…** : les supprime tous
-définitivement (confirmation requise). Les comptes concernés restent
-fonctionnels — seule la possibilité de reconsulter leur mot de passe ici est
-perdue ; une réinitialisation le remémorisera.
+EduSync AD remembers, encrypted (AES-256), the passwords it sets itself (creation,
+reset) — see [AD Explorer](#6-module-5--ad-explorer). This page shows the number of
+recorded passwords and offers **Empty the password vault…**: it permanently deletes
+them all (confirmation required). The accounts keep working — you only lose the
+ability to read their password here again; a reset will record it again.
 
 ---
 
-## 10. Portail auto-service (M27)
+## 10. Self-service portal (M27)
 
-L'onglet **Portail auto-service** permet de publier un petit serveur web
-accessible depuis un navigateur (intranet de l'établissement) pour que les
-élèves, parents ou personnels puissent agir en toute autonomie :
+The **Self-service portal** tab publishes a small web server, reachable from a
+browser (school intranet), so that students, parents or staff can act on their own:
 
-### 10.1. Ce que permet le portail
+### 10.1. What the portal allows
 
 | Action | Description |
 |--------|-------------|
-| **Réinitialiser son mot de passe** | L'usager saisit son identifiant ou son adresse mail, reçoit un code à 6 chiffres par courriel, puis choisit un nouveau mot de passe (politique élèves ou personnels). |
-| **Consulter son identifiant / son mail** | Même vérification par code, utile pour un élève qui a oublié son identifiant. |
-| **Demander la création d'un compte** | Pré-inscription (profil, prénom, nom, mail, classe, motif). L'administrateur valide la demande depuis l'onglet « Demandes » : le compte est créé dans l'AD, les identifiants sont générés et (optionnellement) envoyés par mail. |
+| **Reset one's password** | The user enters their identifier or email address, receives a 6-digit code by email, then chooses a new password (student or staff policy). |
+| **Look up one's identifier / email** | Same verification by code, useful for a student who forgot their identifier. |
+| **Request an account** | Pre-registration (profile, first name, last name, email, class, reason). The administrator approves the request from the "Requests" tab: the account is created in the AD, the credentials are generated and (optionally) sent by email. |
 
-### 10.2. Onglet « Serveur » — Configuration
+### 10.2. "Server" tab — Configuration
 
-| Réglage | Effet |
-|---------|-------|
-| **Démarrer le serveur en même temps que la session** | Coché = le portail est publié automatiquement à chaque ouverture d'EduSync AD. |
-| **Interface d'écoute** | `127.0.0.1` = accessible seulement depuis la machine admin (test). `0.0.0.0` = accessible depuis le réseau interne (production). |
-| **Port** | Par défaut 8787. Doit être libre sur la machine. |
-| **Titre affiché** | Texte affiché dans le navigateur (ex. « Portail EduSync — Lycée Victor Hugo »). |
-| **Validité du code** | Durée de vie d'un code (1 à 60 minutes). |
-| **Tentatives par code** | Nombre max d'essais (bons ou mauvais) avant invalidation (1 à 10). |
-| **Envois / 15 min** | Plafonnement anti-spam par identifiant (1 à 20). |
-| **Politique de mot de passe** | Règles appliquées à la réinitialisation (élèves ou personnels). |
-| **OU d'accueil** | DN de l'OU où les comptes validés seront créés (ex. `OU=Eleves,DC=lycee,DC=local`). Bouton « Lister les OUs… » pour la sélectionner visuellement. |
-| **Envoyer les identifiants générés** | Si coché, l'usager reçoit ses identifiants par mail lors de la validation de sa demande. |
+| Setting | Effect |
+|---------|--------|
+| **Start with the application** | Ticked = the portal is published automatically each time EduSync AD opens. |
+| **Listen interface** | `127.0.0.1` = reachable only from the admin computer (test). `0.0.0.0` = reachable from the internal network (production). |
+| **Port** | 8787 by default. Must be free on the computer. |
+| **Title shown to users** | Text shown in the browser (e.g. "EduSync portal — Lycée Victor Hugo"). |
+| **Code validity** | Lifetime of a code (1 to 60 minutes). |
+| **Attempts per code** | Maximum number of tries (right or wrong) before the code is cancelled (1 to 10). |
+| **Sends per identifier (15 min)** | Anti-spam limit per identifier (1 to 20). |
+| **Password policy** | Rules applied to the reset (students or staff). |
+| **Home OU for created accounts** | DN of the OU where approved accounts are created (e.g. `OU=Eleves,DC=lycee,DC=local`). The "List the OUs…" button lets you pick it visually. |
+| **Send credentials by email** | If ticked, the user receives their credentials by email when their request is approved. |
 
-**Prérequis** : un serveur SMTP doit être configuré dans *Étiquettes & trombinoscopes* → onglet *Envoi par mail*. Sans cela, les codes ne peuvent pas être envoyés (un avertissement s'affiche dans l'onglet).
+**Requirement**: an SMTP server must be set up in *Labels & photo sheets* → *Send by
+email* tab. Without it, the codes cannot be sent (a warning is shown in the tab).
 
-### 10.3. Onglet « Demandes » — Validation
+### 10.3. "Requests" tab — Approval
 
-Liste toutes les demandes soumises depuis le portail. Filtres : *En attente* (défaut), *Approuvées*, *Refusées*, *Toutes*.
+Lists all the requests submitted from the portal. Filters: *Pending* (default),
+*Approved*, *Rejected*, *All*.
 
-* **Valider et créer le compte…** : génère un identifiant unique (selon le format configuré), un mot de passe conforme à la politique, crée le compte dans l'OU d'accueil, le mémorise dans le coffre MDP, et (si coché) envoie les identifiants par mail. Une fenêtre affiche les identifiants générés — les copier avant de fermer.
-* **Refuser…** : marque la demande comme refusée, l'usager ne reçoit rien (à l'administrateur de répondre par un autre canal).
+* **Create account**: generates a unique identifier (with the configured format) and
+  a password that follows the policy, creates the account in the home OU, records it
+  in the password vault, and (if ticked) sends the credentials by email. A window
+  shows the generated credentials — copy them before closing it.
+* **Reject**: marks the request as rejected; the user receives nothing (the
+  administrator answers through another channel).
 
-> **Sécurité** : le portail nécessite le rôle `reset_password` ou `create_user` (M26 RBAC). Un opérateur *Lecture seule* ou *Helpdesk* ne verra pas l'onglet, ou s'il y accède, un garde-fou l'empêchera de démarrer le serveur.
+> **Security**: the portal needs the `reset_password` or `create_user` right (M26
+> RBAC). A *Read-only* or *Helpdesk* operator does not see the tab, or, if they reach
+> it, a safeguard prevents them from starting the server.
 
-### 10.4. Onglet « Aide »
+### 10.4. "Help" tab
 
-Texte prêt à imprimer ou afficher pour expliquer le portail aux usagers.
+Text ready to print or display to explain the portal to its users.
 
-### 10.5. Journal d'audit
+### 10.5. Audit log
 
-Chaque action du portail est tracée dans le journal (onglet *Journal d'actions*) avec l'utilisateur `portail` et le domaine AD concerné. Actions filtrantes :
-- `portail_code` — envoi d'un code
-- `portail_reinitialisation` — réinitialisation réussie ou échouée
-- `portail_consultation` — consultation identifiant/mail
-- `portail_demande_compte` — demande, validation ou refus
+Every action of the portal is recorded in the log (*Action log* tab) with the user
+`portail` and the AD domain. Actions to filter on:
+- `portail_code` — a code was sent
+- `portail_reinitialisation` — successful or failed reset
+- `portail_consultation` — identifier/email lookup
+- `portail_demande_compte` — request, approval or rejection
 
-> **Note** : les codes sont stockés sous forme de dérivation PBKDF2-HMAC-SHA256 (60 000 itérations, sel 16 octets), à usage unique, avec expiration. Aucune énumération de comptes n'est possible : le message affiché est identique que le compte existe ou non.
+> **Note**: the codes are stored as a PBKDF2-HMAC-SHA256 derivation (60,000
+> iterations, 16-byte salt), for a single use, with an expiry. Accounts cannot be
+> enumerated: the message is the same whether the account exists or not.
 
 ---
 
-## 11. Dépannage — Erreur de certificat LDAPS
+## 11. Troubleshooting — LDAPS certificate error
 
-### Pourquoi cette erreur apparaît
+### Why this error appears
 
-Un Active Directory interne n'utilise presque jamais un certificat LDAPS
-émis par une autorité publique reconnue (comme le sont les certificats des
-sites web classiques) — il utilise un certificat émis par **sa propre
-autorité de certification** (AD CS), que votre poste ne connaît pas et ne
-peut donc pas valider par défaut. C'est un comportement normal, pas une
-anomalie du contrôleur de domaine.
+An internal Active Directory almost never uses an LDAPS certificate issued by a
+recognised public authority (as usual websites do) — it uses a certificate issued by
+**its own certificate authority** (AD CS), which your computer does not know and
+therefore cannot validate by default. This is normal, not a fault of the domain
+controller.
 
-Le message affiché par EduSync AD :
+The message of EduSync AD says that the certificate presented by the domain
+controller over LDAPS could not be validated (unknown authority or host name that
+does not match), and suggests giving its root certificate (.pem/.crt) in the
+connection settings, or explicitly disabling the verification if you accept the risk.
 
-> *Le certificat présenté par le contrôleur de domaine en LDAPS n'a pas pu
-> être validé (autorité inconnue ou nom d'hôte ne correspondant pas). Un AD
-> interne utilise presque toujours un certificat émis par sa propre autorité
-> (AD CS) : renseignez son certificat racine (.pem/.crt) dans les paramètres
-> de connexion, ou désactivez explicitement la vérification si vous
-> acceptez le risque.*
+Two solutions: fix LDAPS properly (recommended), or bypass the verification (quick
+help / test lab only).
 
-Deux solutions : réparer LDAPS proprement (recommandé), ou contourner la
-vérification (dépannage rapide / labo de test uniquement).
+### Recommended solution — install a certificate authority (AD CS)
 
-### Solution recommandée — installer une autorité de certification (AD CS)
+If LDAPS does not answer at all (port 636 refuses the connection, not only the
+certificate), no LDAPS certificate is installed on the domain controller. Give it one
+first:
 
-Si LDAPS ne répond même pas du tout (le port 636 refuse la connexion, pas
-seulement le certificat), c'est qu'aucun certificat LDAPS n'est installé sur
-le contrôleur de domaine. Il faut d'abord lui en fournir un :
+**On the domain controller**, in Server Manager:
 
-**Sur le contrôleur de domaine**, via le Gestionnaire de serveur :
+1. **Manage** → **Add Roles and Features**.
+2. Go through the screens up to **Server Roles**: tick **Active Directory Certificate
+   Services (AD CS)**. Accept the required features that are offered.
+3. On the **Role Services** screen, tick **Certification Authority**.
+4. Finish the wizard and start the installation.
+5. When it is done, click the link **"Configure Active Directory Certificate Services
+   on the destination server"** (or the ⚑ icon at the top of Server Manager if you
+   closed the window).
+6. In the configuration wizard:
+   - **Role Services**: Certification Authority.
+   - **Setup Type**: Enterprise CA.
+   - **CA Type**: Root CA.
+   - **Private Key**: Create a new private key.
+   - Cryptography, name and validity: keep the default values.
+   - Click **Configure**.
 
-1. **Gérer** → **Ajouter des rôles et fonctionnalités**.
-2. Passer les écrans jusqu'à **Rôles de serveurs** : cocher **Services de
-   certificats Active Directory (AD CS)**. Accepter l'ajout des
-   fonctionnalités requises proposées automatiquement.
-3. À l'écran **Services de rôle**, cocher **Autorité de certification**.
-4. Terminer l'assistant et lancer l'installation.
-5. Une fois l'installation terminée, cliquer sur le lien **« Configurer les
-   services de certificats Active Directory sur ce serveur »** (ou l'icône
-   ⚑ en haut du Gestionnaire de serveur si la fenêtre a été fermée).
-6. Dans l'assistant de configuration :
-   - **Services de rôle** : Autorité de certification.
-   - **Type d'installation** : Autorité de certification d'entreprise.
-   - **Type d'AC** : AC racine.
-   - **Clé privée** : Créer une nouvelle clé privée.
-   - Chiffrement, nom et validité : laisser les valeurs par défaut.
-   - Cliquer **Configurer**.
+The domain controller then receives a certificate suitable for LDAPS automatically
+(autoenrollment). It can take a few minutes; **if LDAPS still does not answer after
+5-10 minutes, restart the domain controller** to force it to pick up the certificate.
 
-Le contrôleur de domaine reçoit alors automatiquement (autoenrollment) un
-certificat adapté à LDAPS. Ça peut prendre quelques minutes à se propager ;
-**si LDAPS ne répond toujours pas après 5-10 minutes, redémarrez le
-contrôleur de domaine** pour forcer la reprise du certificat.
+### Give the certificate of this authority to EduSync AD
 
-### Renseigner le certificat de cette autorité dans EduSync AD
+Once LDAPS works, EduSync AD still refuses to validate the certificate as long as it
+does not know this internal authority — this is expected. Give it the root
+certificate:
 
-Une fois LDAPS actif, EduSync AD refusera quand même de valider le
-certificat tant qu'il ne connaît pas cette autorité interne — c'est
-attendu. Il faut lui fournir le certificat racine :
-
-**Sur le contrôleur de domaine**, ouvrir une invite de commandes en
-administrateur et exécuter :
+**On the domain controller**, open a command prompt as administrator and run:
 
 ```
 certutil -ca.cert C:\ca_root.cer
 certutil -encode C:\ca_root.cer C:\ca_root_pem.cer
 ```
 
-La première commande exporte le certificat de l'autorité en binaire ; la
-seconde produit le fichier texte au format PEM (`-----BEGIN CERTIFICATE-----`)
-qu'il faut réellement utiliser — c'est **`ca_root_pem.cer`**, pas
-`ca_root.cer`.
+The first command exports the certificate of the authority in binary form; the second
+one produces the text file in PEM format (`-----BEGIN CERTIFICATE-----`) that you
+really need — it is **`ca_root_pem.cer`**, not `ca_root.cer`.
 
-Transférez ce fichier vers le poste qui exécute EduSync AD (clé USB,
-partage réseau…), puis dans l'écran de connexion :
+Copy this file to the computer that runs EduSync AD (USB stick, network share…), then
+on the connection screen:
 
-1. Champ **Certificat CA (optionnel)** → **Parcourir…** → sélectionnez le
-   fichier `ca_root_pem.cer`.
-2. Laissez la case **Vérifier le certificat du contrôleur en LDAPS** cochée.
-3. Connectez-vous — la connexion devrait maintenant passer en LDAPS avec
-   une vérification d'identité réelle du contrôleur.
+1. **CA certificate (optional)** field → **Browse…** → select the file
+   `ca_root_pem.cer`.
+2. Leave **Verify the controller certificate over LDAPS** ticked.
+3. Connect — the connection should now use LDAPS, with a real identity check of the
+   controller.
 
-### Solution rapide (dépannage / labo de test) — désactiver la vérification
+### Quick solution (temporary help / test lab) — disable the verification
 
-Si vous ne pouvez pas récupérer le certificat immédiatement (test rapide,
-labo isolé sans accès administrateur au contrôleur), décochez **Vérifier le
-certificat du contrôleur en LDAPS** et laissez le champ certificat vide. La
-connexion reste chiffrée (LDAPS actif), mais l'identité du contrôleur de
-domaine n'est plus vérifiée — un tiers capable d'intercepter le trafic
-réseau entre le poste et le contrôleur pourrait alors se faire passer pour
-lui.
+If you cannot get the certificate right away (quick test, isolated lab without
+administrator access to the controller), untick **Verify the controller certificate
+over LDAPS** and leave the certificate field empty. The connection stays encrypted
+(LDAPS active), but the identity of the domain controller is no longer checked —
+someone able to intercept the network traffic between the computer and the controller
+could then impersonate it.
 
-> **N'utilisez cette option que sur un réseau de confiance** (labo isolé,
-> réseau local sans tiers non fiable). Sur le réseau d'un établissement
-> scolaire en production, privilégiez toujours la solution recommandée
-> ci-dessus.
+> **Only use this option on a trusted network** (isolated lab, local network without
+> untrusted parties). On the production network of a school, always prefer the
+> recommended solution above.
