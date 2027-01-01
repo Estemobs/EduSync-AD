@@ -331,7 +331,7 @@ func TestPortailEtatFragment(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("code = %d", w.Code)
 	}
-	if body := w.Body.String(); !strings.Contains(body, "stopped") {
+	if body := w.Body.String(); !strings.Contains(body, "arrêté") {
 		t.Fatalf("corps = %.200s", body)
 	}
 }

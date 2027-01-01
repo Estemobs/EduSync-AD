@@ -420,19 +420,19 @@ func (s *Server) apiArreter(w http.ResponseWriter, r *http.Request, _ *session) 
 }
 
 // apiEtat publishes the current state of the server (HTMX fragment).
-func (s *Server) apiEtat(w http.ResponseWriter, _ *http.Request, _ *session) {
+func (s *Server) apiEtat(w http.ResponseWriter, r *http.Request, _ *session) {
 	enEcoute, adresse := s.etatAPI()
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	fmt.Fprintf(w, `<span id="api-etat" class="text-sm">%s</span>`, apiEtatTexte(enEcoute, adresse))
+	fmt.Fprintf(w, `<span id="api-etat" class="text-sm">%s</span>`, apiEtatTexte(s.langue(r), enEcoute, adresse))
 }
 
 // apiEtatTexte renders the state of the server as escaped HTML.
-func apiEtatTexte(enEcoute bool, adresse string) string {
+func apiEtatTexte(langue string, enEcoute bool, adresse string) string {
 	if !enEcoute {
-		return `<span class="text-rose-600 dark:text-rose-400">stopped</span>`
+		return `<span class="text-rose-600 dark:text-rose-400">` + Tr(langue, "api.arrete_etat") + `</span>`
 	}
 	documentation := adresse + "/openapi.json"
-	return `<span class="text-emerald-600 dark:text-emerald-400">listening</span> — <a class="font-mono underline" href="` +
+	return `<span class="text-emerald-600 dark:text-emerald-400">` + Tr(langue, "api.en_ecoute") + `</span> — <a class="font-mono underline" href="` +
 		html.EscapeString(documentation) + `">` + html.EscapeString(adresse) + `</a>`
 }
 
