@@ -46,8 +46,8 @@ const iterationsPBKDF2 = 60_000
 
 // MessageCodeGenerique is the single response, whatever the requested account
 // (anti-enumeration).
-const MessageCodeGenerique = "Si un compte correspond, un code vient d'être envoyé à " +
-	"l'adresse de messagerie associée."
+const MessageCodeGenerique = "If an account matches, a code has just been sent to " +
+	"the associated email address."
 
 // Verification scopes of a code.
 const (
@@ -140,7 +140,7 @@ func ConfigDefaut() Config {
 		Politique:        ProfilEleve,
 		OUAccueil:        "",
 		NotificationMail: true,
-		Titre:            "Portail auto-service",
+		Titre:            "Self-service portal",
 	}
 }
 

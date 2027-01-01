@@ -18,14 +18,14 @@ const CorpsMax = 16 * 1024
 
 // LabelsScope ties each scope to its label.
 var LabelsScope = map[string]string{
-	ScopeReinitialisation: "Réinitialiser mon mot de passe",
-	ScopeConsultation:     "Consulter mon identifiant",
+	ScopeReinitialisation: "Reset my password",
+	ScopeConsultation:     "Find my identifier",
 }
 
 // LibellesProfil holds the labels of the profiles of a request.
 var LibellesProfil = map[string]string{
-	ProfilEleve:     "Élève",
-	ProfilPersonnel: "Personnel",
+	ProfilEleve:     "Student",
+	ProfilPersonnel: "Staff",
 }
 
 const cssPortail = `
@@ -207,8 +207,8 @@ func (s *Serveur) diffuser(w http.ResponseWriter, r *http.Request) {
 	// Nothing must leak to the client on an unexpected error.
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			s.pageErreur(w, http.StatusInternalServerError, "Erreur interne",
-				"Le service a rencontré une erreur : réessayez dans un instant.")
+			s.pageErreur(w, http.StatusInternalServerError, "Internal error",
+				"The service encountered an error: try again in a moment.")
 		}
 	}()
 	gerer(w, r, formulaire)
@@ -244,8 +244,8 @@ func (s *Serveur) jsonPage(w http.ResponseWriter, code int, charge any) {
 	encodeur := json.NewEncoder(&buf)
 	encodeur.SetEscapeHTML(false)
 	if err := encodeur.Encode(charge); err != nil {
-		s.pageErreur(w, http.StatusInternalServerError, "Erreur interne",
-			"Le service a rencontré une erreur : réessayez dans un instant.")
+		s.pageErreur(w, http.StatusInternalServerError, "Internal error",
+			"The service encountered an error: try again in a moment.")
 		return
 	}
 	envoyerTexte(w, code, "application/json; charset=utf-8",
@@ -256,12 +256,12 @@ func (s *Serveur) jsonPage(w http.ResponseWriter, code int, charge any) {
 func (s *Serveur) miseEnPage(titre, corps string) string {
 	site := html.EscapeString(s.Service.Config.Titre)
 	return "<!DOCTYPE html>\n" +
-		"<html lang=\"fr\">\n<head>\n<meta charset=\"utf-8\">\n" +
+		"<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n" +
 		"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n" +
 		"<title>" + html.EscapeString(titre) + " — " + site + "</title>\n" +
 		"<style>" + cssPortail + "</style>\n</head>\n<body>\n<main>\n" +
 		"<h1>" + site + "</h1>\n" + corps + "\n</main>\n" +
-		"<footer><a href=\"/\">Retour à l'accueil</a> · " + site + "</footer>\n" +
+		"<footer><a href=\"/\">Back to the home page</a> · " + site + "</footer>\n" +
 		"</body>\n</html>\n"
 }
 
@@ -295,30 +295,30 @@ func (s *Serveur) lireFormulaire(w http.ResponseWriter, r *http.Request) (url.Va
 		if longueur > CorpsMax {
 			code = http.StatusRequestEntityTooLarge
 		}
-		s.pageErreur(w, code, "Requête refusée",
-			"Le formulaire envoyé est vide ou trop volumineux.")
+		s.pageErreur(w, code, "Request refused",
+			"The form sent is empty or too large.")
 		return nil, false
 	}
 	corps, err := io.ReadAll(io.LimitReader(r.Body, CorpsMax+1))
 	if err != nil {
-		s.pageErreur(w, http.StatusBadRequest, "Requête invalide",
-			"Formulaire illisible.")
+		s.pageErreur(w, http.StatusBadRequest, "Invalid request",
+			"Unreadable form.")
 		return nil, false
 	}
 	if len(corps) > CorpsMax {
-		s.pageErreur(w, http.StatusRequestEntityTooLarge, "Requête refusée",
-			"Le formulaire envoyé est vide ou trop volumineux.")
+		s.pageErreur(w, http.StatusRequestEntityTooLarge, "Request refused",
+			"The form sent is empty or too large.")
 		return nil, false
 	}
 	typeContenu := strings.TrimSpace(strings.Split(r.Header.Get("Content-Type"), ";")[0])
 	if typeContenu != "" && typeContenu != "application/x-www-form-urlencoded" {
-		s.pageErreur(w, http.StatusUnsupportedMediaType, "Format non pris en charge",
-			"Formulaire attendu.")
+		s.pageErreur(w, http.StatusUnsupportedMediaType, "Unsupported format",
+			"Form expected.")
 		return nil, false
 	}
 	valeurs, err := url.ParseQuery(string(corps))
 	if err != nil {
-		s.pageErreur(w, http.StatusBadRequest, "Requête invalide", "Formulaire illisible.")
+		s.pageErreur(w, http.StatusBadRequest, "Invalid request", "Unreadable form.")
 		return nil, false
 	}
 	return valeurs, true
@@ -339,33 +339,33 @@ func (s *Serveur) scopeDe(formulaire url.Values, r *http.Request) string {
 
 // pageIntrouvable renders the 404 page.
 func (s *Serveur) pageIntrouvable(w http.ResponseWriter, _ *http.Request, _ url.Values) {
-	s.pageErreur(w, http.StatusNotFound, "Page introuvable",
-		"Cette adresse n'existe pas sur le portail.",
-		`<a href="/">Retour à l'accueil</a>`)
+	s.pageErreur(w, http.StatusNotFound, "Page not found",
+		"This address does not exist on the portal.",
+		`<a href="/">Back to the home page</a>`)
 }
 
 // pageAccueil presents the three operations.
 func (s *Serveur) pageAccueil(w http.ResponseWriter, _ *http.Request, _ url.Values) {
 	cfg := s.Service.Config
 	corps := `<p class="lead">` + html.EscapeString(
-		"Choisissez l'opération souhaitée. Un code de vérification vous sera "+
-			"envoyé à votre adresse de messagerie.") + "</p>\n" +
+		"Choose what you want to do. A verification code will be "+
+			"sent to your email address.") + "</p>\n" +
 		`<ul class="cards">` + "\n" +
 		`<li><a href="/code?portee=` + ScopeReinitialisation + `">` +
 		html.EscapeString(LabelsScope[ScopeReinitialisation]) + "</a>" +
-		"<p>Vous recevez un code par courriel, puis vous choisissez un nouveau " +
-		"mot de passe.</p></li>\n" +
+		"<p>You receive a code by email, then you choose a new " +
+		"password.</p></li>\n" +
 		`<li><a href="/code?portee=` + ScopeConsultation + `">` +
 		html.EscapeString(LabelsScope[ScopeConsultation]) + "</a>" +
-		"<p>Retrouvez votre identifiant et votre adresse de messagerie, après " +
-		"vérification par code.</p></li>\n" +
-		`<li><a href="/demande">Demander la création d'un compte</a>` +
-		"<p>Votre demande est examinée par l'administrateur : les identifiants " +
-		"vous sont transmis une fois le compte créé.</p></li>\n" +
+		"<p>Find your identifier and your email address, after " +
+		"verification by code.</p></li>\n" +
+		`<li><a href="/demande">Request an account</a>` +
+		"<p>Your request is reviewed by the administrator: the login details " +
+		"are sent to you once the account is created.</p></li>\n" +
 		"</ul>\n" +
-		`<p class="hint">Codes valides ` + fmt.Sprintf("%d", cfg.CodeMinutes) +
-		" minutes, " + fmt.Sprintf("%d", cfg.TentativesMax) + " tentatives maximum.</p>"
-	s.htmlPage(w, http.StatusOK, s.miseEnPage("Accueil", corps))
+		`<p class="hint">Codes valid for ` + fmt.Sprintf("%d", cfg.CodeMinutes) +
+		" minutes, " + fmt.Sprintf("%d", cfg.TentativesMax) + " attempts maximum.</p>"
+	s.htmlPage(w, http.StatusOK, s.miseEnPage("Home", corps))
 }
 
 // corpsFormulaireCode renders the form that requests a code.
@@ -381,21 +381,21 @@ func (s *Serveur) corpsFormulaireCode(scope, msg, ticket string) string {
 	parties = append(parties,
 		`<form method="post" action="/code">`+
 			`<input type="hidden" name="portee" value="`+html.EscapeString(scope)+`">`+
-			`<label for="identifiant">Identifiant ou adresse de messagerie</label>`+
+			`<label for="identifiant">Identifier or email address</label>`+
 			`<input id="identifiant" name="identifiant" type="text" `+
 			`autocomplete="username" autocapitalize="none" spellcheck="false" `+
 			`autofocus required maxlength="254">`+
-			`<p class="hint">Le code est envoyé à l'adresse de messagerie `+
-			`associée à ce compte.</p>`+
-			`<button type="submit">Envoyer le code</button>`+
+			`<p class="hint">The code is sent to the email address `+
+			`associated with this account.</p>`+
+			`<button type="submit">Send the code</button>`+
 			`</form>`)
 	if ticket != "" {
 		parties = append(parties,
-			`<p class="msg ok">Un code vous attend : saisissez-le pour `+
-				`poursuivre.</p>`+
+			`<p class="msg ok">A code is waiting for you: enter it to `+
+				`continue.</p>`+
 				`<a href="/verifier?ticket=`+html.EscapeString(ticket)+
 				`&amp;portee=`+html.EscapeString(scope)+`">`+
-				`<button type="button">Saisir le code reçu</button></a>`)
+				`<button type="button">Enter the code received</button></a>`)
 	}
 	return strings.Join(parties, "\n")
 }
@@ -424,14 +424,14 @@ func (s *Serveur) corpsFormulaireVerifier(scope, ticket string) string {
 		`<form method="post" action="/verifier">` +
 			`<input type="hidden" name="ticket" value="` + html.EscapeString(ticket) + `">` +
 			`<input type="hidden" name="portee" value="` + html.EscapeString(scope) + `">` +
-			`<label for="code">Code reçu par courriel</label>` +
+			`<label for="code">Code received by email</label>` +
 			`<input id="code" name="code" type="text" inputmode="numeric" ` +
 			`autocomplete="one-time-code" autofocus required maxlength="16" ` +
 			`placeholder="000000" style="letter-spacing:.4em">`,
 	}
 	if scope == ScopeReinitialisation {
 		parties = append(parties,
-			`<label for="mot_de_passe">Nouveau mot de passe</label>`+
+			`<label for="mot_de_passe">New password</label>`+
 				`<input id="mot_de_passe" name="mot_de_passe" type="password" `+
 				`autocomplete="new-password" required>`+
 				`<label for="confirmation">Confirmation</label>`+
@@ -440,18 +440,18 @@ func (s *Serveur) corpsFormulaireVerifier(scope, ticket string) string {
 				`<p class="hint">`+html.EscapeString(s.indicePolitique())+`</p>`)
 	}
 	parties = append(parties,
-		`<button type="submit">Vérifier</button>`,
+		`<button type="submit">Verify</button>`,
 		`</form>`,
 		`<p class="hint"><a href="/code?portee=`+html.EscapeString(scope)+`">`+
-			`Demander un nouveau code</a></p>`)
+			`Request a new code</a></p>`)
 	return strings.Join(parties, "\n")
 }
 
 // indicePolitique describes the policy applied to the resets.
 func (s *Serveur) indicePolitique() string {
 	return fmt.Sprintf(
-		"Politique appliquée : %s. Le code reste valable si le mot de passe "+
-			"proposé ne convient pas.", s.Service.Config.Politique)
+		"Policy applied: %s. The code remains valid if the proposed "+
+			"password is not accepted.", LabelsPolitique[s.Service.Config.Politique])
 }
 
 // pageVerifier displays (GET) or processes (POST) the verification of a code.
@@ -463,9 +463,9 @@ func (s *Serveur) pageVerifier(w http.ResponseWriter, r *http.Request, formulair
 	}
 	ticket := champ(source, "ticket")
 	if ticket == "" {
-		s.pageErreur(w, http.StatusBadRequest, "Code absent",
-			"Demandez d'abord un code depuis la page d'accueil.",
-			`<a href="/">Retour à l'accueil</a>`)
+		s.pageErreur(w, http.StatusBadRequest, "Missing code",
+			"First request a code from the home page.",
+			`<a href="/">Back to the home page</a>`)
 		return
 	}
 
@@ -480,7 +480,7 @@ func (s *Serveur) pageVerifier(w http.ResponseWriter, r *http.Request, formulair
 	confirmation := champ(formulaire, "confirmation")
 	if scope == ScopeReinitialisation && motDePasse != confirmation {
 		s.htmlPage(w, http.StatusBadRequest, s.miseEnPage(LabelsScope[scope],
-			message("err", "Les deux saisies du mot de passe diffèrent.")+
+			message("err", "The two passwords entered are different.")+
 				s.corpsFormulaireVerifier(scope, ticket)))
 		return
 	}
@@ -492,9 +492,9 @@ func (s *Serveur) pageVerifier(w http.ResponseWriter, r *http.Request, formulair
 		infos := resultat.Consultation
 		details := ""
 		for _, ligne := range [][2]string{
-			{"Nom", infos.Nom},
-			{"Identifiant", infos.Identifiant},
-			{"Adresse de messagerie", infos.Mail},
+			{"Name", infos.Nom},
+			{"Identifier", infos.Identifiant},
+			{"Email address", infos.Mail},
 		} {
 			valeur := ligne[1]
 			if valeur == "" {
@@ -503,60 +503,60 @@ func (s *Serveur) pageVerifier(w http.ResponseWriter, r *http.Request, formulair
 			details += "<dt>" + html.EscapeString(ligne[0]) + "</dt><dd>" +
 				html.EscapeString(valeur) + "</dd>"
 		}
-		corps = "<h2>Vos identifiants</h2>" +
+		corps = "<h2>Your login details</h2>" +
 			message("ok", resultat.Message) +
 			"<dl>" + details + "</dl>" +
-			`<p class="hint">Conservez ces informations : votre ` +
-			"identifiant reste le même pendant toute votre scolarité.</p>"
+			`<p class="hint">Keep this information: your ` +
+			"identifier stays the same for all your time at school.</p>"
 	case resultat.Succes:
-		corps = "<h2>Mot de passe modifié</h2>" +
+		corps = "<h2>Password changed</h2>" +
 			message("ok", resultat.Message) +
-			`<p class="hint">Utilisez votre nouvel identifiant et votre ` +
-			"nouveau mot de passe pour vous connecter.</p>"
+			`<p class="hint">Use your identifier and your ` +
+			"new password to log in.</p>"
 	default:
-		corps = "<h2>Vérification</h2>" +
+		corps = "<h2>Verification</h2>" +
 			message("err", resultat.Message) +
 			`<p class="hint"><a href="/code?portee=` + html.EscapeString(scope) + `">` +
-			"Demander un nouveau code</a></p>"
+			"Request a new code</a></p>"
 	}
 	codeStatut := http.StatusBadRequest
 	if resultat.Succes {
 		codeStatut = http.StatusOK
 	}
-	s.htmlPage(w, codeStatut, s.miseEnPage("Vérification", corps))
+	s.htmlPage(w, codeStatut, s.miseEnPage("Verification", corps))
 }
 
 // corpsFormulaireDemande renders the account creation request form.
 func (s *Serveur) corpsFormulaireDemande() string {
-	return "<h2>Demande de création de compte</h2>" +
+	return "<h2>Account creation request</h2>" +
 		`<form method="post" action="/demande">` +
-		`<label for="profil">Profil</label>` +
+		`<label for="profil">Profile</label>` +
 		`<select id="profil" name="profil">` +
-		`<option value="` + ProfilEleve + `">Élève</option>` +
-		`<option value="` + ProfilPersonnel + `">Personnel</option>` +
+		`<option value="` + ProfilEleve + `">Student</option>` +
+		`<option value="` + ProfilPersonnel + `">Staff</option>` +
 		`</select>` +
-		`<label for="prenom">Prénom</label>` +
+		`<label for="prenom">First name</label>` +
 		`<input id="prenom" name="prenom" type="text" required maxlength="64">` +
-		`<label for="nom">Nom</label>` +
+		`<label for="nom">Last name</label>` +
 		`<input id="nom" name="nom" type="text" required maxlength="64">` +
-		`<label for="mail">Adresse de messagerie (facultative)</label>` +
+		`<label for="mail">Email address (optional)</label>` +
 		`<input id="mail" name="mail" type="email" maxlength="254" ` +
 		`autocomplete="email">` +
-		`<label for="classe">Classe ou service (facultatif)</label>` +
+		`<label for="classe">Class or department (optional)</label>` +
 		`<input id="classe" name="classe" type="text" maxlength="64">` +
-		`<label for="motif">Motif (facultatif)</label>` +
+		`<label for="motif">Reason (optional)</label>` +
 		`<textarea id="motif" name="motif" rows="3" maxlength="500"></textarea>` +
-		`<button type="submit">Envoyer la demande</button>` +
+		`<button type="submit">Send the request</button>` +
 		`</form>` +
-		`<p class="hint">Aucun compte n'est créé à cette étape : ` +
-		"l'administrateur valide chaque demande depuis l'application.</p>"
+		`<p class="hint">No account is created at this stage: ` +
+		"the administrator approves each request from the application.</p>"
 }
 
 // pageDemande displays (GET) or processes (POST) an account request.
 func (s *Serveur) pageDemande(w http.ResponseWriter, r *http.Request, formulaire url.Values) {
 	if formulaire == nil {
 		s.htmlPage(w, http.StatusOK,
-			s.miseEnPage("Demande de compte", s.corpsFormulaireDemande()))
+			s.miseEnPage("Account request", s.corpsFormulaireDemande()))
 		return
 	}
 	champs := map[string]string{}
@@ -570,7 +570,7 @@ func (s *Serveur) pageDemande(w http.ResponseWriter, r *http.Request, formulaire
 	}
 	corps := message(genre, msg)
 	if accepte {
-		corps += `<p class="hint">Vous pouvez fermer cette page.</p>`
+		corps += `<p class="hint">You can close this page.</p>`
 	} else {
 		corps += s.corpsFormulaireDemande()
 	}
@@ -578,7 +578,7 @@ func (s *Serveur) pageDemande(w http.ResponseWriter, r *http.Request, formulaire
 	if !accepte {
 		statut = http.StatusBadRequest
 	}
-	s.htmlPage(w, statut, s.miseEnPage("Demande de compte", corps))
+	s.htmlPage(w, statut, s.miseEnPage("Account request", corps))
 }
 
 // pageEtat publishes the state of the service (JSON diagnostics).
