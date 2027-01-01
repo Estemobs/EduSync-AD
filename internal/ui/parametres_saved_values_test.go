@@ -120,3 +120,18 @@ func TestSettingsAppearanceUpdatesCookies(t *testing.T) {
 		t.Errorf("cookies %v, HX-Refresh %q", got, w.Header().Get("HX-Refresh"))
 	}
 }
+
+// The Appearance tab shows the choice in effect, held by the cookies.
+func TestSettingsPageShowsCookieChoice(t *testing.T) {
+	s := newTestServer(t)
+	r := httptest.NewRequest(http.MethodGet, "/app/parametres", nil)
+	r.AddCookie(&http.Cookie{Name: cookieTheme, Value: "sombre"})
+	r.AddCookie(&http.Cookie{Name: cookieLangue, Value: "en"})
+	w := httptest.NewRecorder()
+	s.pageParametres(w, r, &session{}, nil)
+	for _, want := range []string{`value="sombre" selected`, `value="en" selected`} {
+		if !strings.Contains(w.Body.String(), want) {
+			t.Errorf("%s missing", want)
+		}
+	}
+}

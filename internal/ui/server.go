@@ -2550,6 +2550,8 @@ func (s *Server) pageParametres(w http.ResponseWriter, r *http.Request, sess *se
 	d.Domaine = sess.Domaine
 	d.Controleur = sess.Controleur
 
+	// The cookies win over the configuration: show the choice in effect.
+	cfg.Theme, cfg.Langue = s.themeCourant(r), s.langue(r)
 	d.Config = cfg
 
 	s.rendre(w, http.StatusOK, "parametres.html", d)
