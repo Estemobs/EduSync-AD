@@ -143,6 +143,10 @@ func TestAccountLifecycleOnRealAD(t *testing.T) {
 	}
 	sam := sim[0].Identifiant
 	b.post("/app/users/execute", url.Values{"forcer_mdp": {"0"}, champSelection: {"1"}, champLignes: {"0"}})
+	created := b.post("/app/export/handout", url.Values{"source": {handoutUsers}, "format": {"csv"}})
+	if !strings.Contains(created, ";"+sam+";Eleves;") {
+		t.Errorf("handout of the created account: %q", created)
+	}
 	dn := find(sam).DN
 	t.Cleanup(func() { _ = admin.Del(ldap.NewDelRequest(find(sam).DN, nil)) })
 	if !strings.HasSuffix(strings.ToLower(dn), strings.ToLower(",OU=Eleves,"+testBaseDN)) {
@@ -176,6 +180,9 @@ func TestAccountLifecycleOnRealAD(t *testing.T) {
 	password := passwordFor(t, out, sam)
 	if !canLogIn(sam, password) {
 		t.Errorf("the password shown to the operator does not work")
+	}
+	if out := b.post("/app/export/handout", url.Values{"source": {handoutPassword}, "format": {"csv"}}); !strings.Contains(out, sam) || !strings.Contains(out, password[:4]) {
+		t.Errorf("handout of the reset account: %q", out)
 	}
 
 	// M2 migration: plan and simulation must not move the account

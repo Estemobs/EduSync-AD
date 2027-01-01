@@ -112,10 +112,12 @@ the domain when this setting is empty. A row with neither `class` nor `ou` goes 
      Unless you tick this, the accounts of these classes will fail.
 4. Click **Create accounts**. The result is shown row by row.
 
-> ⚠️ **Write down the passwords before you click Create accounts**: the result page
-> does not show them, and **Export labels** only opens the [export](#7-export--labels)
-> page, which has no password field. Afterwards, read them one by one in the
-> [password vault](#9-password-vault) (issue #110).
+5. Hand out the new passwords: **Export CSV** and **Export labels** (Avery L7160)
+   give the full name, username, class and new password of the accounts just created.
+
+> ⚠️ These files contain passwords in clear text: delete them once handed out. The
+> export is possible until you sign out or create other accounts. Afterwards, read
+> the passwords one by one in the [password vault](#9-password-vault).
 
 ---
 
@@ -136,8 +138,8 @@ paths: class names are not accepted here.
    in the right OU) or *Error* (account not found, for example). Untick the rows you
    do not want.
 3. Click **Execute**. A row that fails does not stop the others.
-4. The result is shown row by row. **Export CSV** opens the
-   [export](#7-export--labels) page.
+4. The result is shown row by row. **Export CSV** gives the
+   list of the accounts just moved, with their new class.
 
 If **Automatically create class groups** is ticked in the settings, the members of
 the group `Classe_<name of the target OU>` are then made the same as the accounts of
@@ -188,9 +190,10 @@ again. One account at a time.
    untick rows.
 5. Click **Execute**.
 
-> ⚠️ **Write down the passwords before you click Execute**: **Export CSV** only opens
-> the [export](#7-export--labels) page, which has no password field. Afterwards, read
-> them one by one in the [password vault](#9-password-vault).
+6. **Export CSV** and **Export labels** give the username and the new password of the
+   accounts just reset, until you sign out or run another reset.
+
+> ⚠️ These files contain passwords in clear text: delete them once handed out.
 
 ---
 
@@ -240,7 +243,9 @@ on the AD server. See [Password vault](#9-password-vault).
 Fields: username, full name, first name, last name, email, OU, UPN, description, job
 title, department, employee ID, phone, mobile.
 
-Passwords are never in this export: see the [password vault](#9-password-vault).
+Passwords are never in this export. New passwords are exported from the result page,
+just after [creating accounts](#2-user-management--create-accounts) or a
+[password reset](#5-password-reset).
 
 ---
 

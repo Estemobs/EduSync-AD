@@ -160,6 +160,11 @@ func (c *AppConfig) GeneratePassword(policy models.PasswordPolicy) (string, erro
 		pw[i], pw[j.Int64()] = pw[j.Int64()], pw[i]
 	}
 
+	// A spreadsheet reads a cell that starts like this as a formula: the
+	// exported password would be wrong.
+	if strings.ContainsRune("=+-@", pw[0]) {
+		return c.GeneratePassword(policy)
+	}
 	return string(pw), nil
 }
 
