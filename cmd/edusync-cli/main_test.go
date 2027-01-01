@@ -113,7 +113,7 @@ func TestConfigShow(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &cfg); err != nil {
 		t.Fatalf("invalid JSON: %v", err)
 	}
-	if cfg["theme"] != "clair" || cfg["langue"] != "fr" {
+	if cfg["theme"] != "clair" || cfg["langue"] != "en" {
 		t.Errorf("défauts inattendus: %v", cfg)
 	}
 	if _, ok := cfg["politique_mdp_eleve"]; !ok {

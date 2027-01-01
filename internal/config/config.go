@@ -93,7 +93,7 @@ func DefaultAppConfig() AppConfig {
 		OUArchive:               "",
 		DelaiSuppressionJours:   30,
 		Theme:                   "clair",
-		Langue:                  "fr",
+		Langue:                  "en",
 		StartupGuideCompleted:   false,
 		LDAPSVerifierCertificat: true,
 		LDAPSCheminCertificatCA: "",
