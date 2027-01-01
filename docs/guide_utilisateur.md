@@ -282,79 +282,34 @@ year.
 
 ## 6. Module 5 — AD Explorer
 
-The AD Explorer lets you browse the directory and act on accounts directly,
-without a CSV import.
+The AD Explorer lets you browse and search the directory. It only reads: to change
+accounts, use the other modules ([password reset](#5-module-4--password-reset),
+[departures](#4-module-3--departures), [class migration](#3-module-2--class-migration)).
 
 ### Navigation
 
-**Left panel — OUs tab**: tree of the organisational units. Click an OU to show
-**all its direct content** in the central panel — users, groups and sub-OUs, with
-a **Type** column to tell them apart (nothing is hidden: a class group that lives
-in the same OU as the class, for example, appears just like the students). An OU
-with sub-OUs **unfolds automatically** when you click it, at any depth — no need to
-aim at the small arrow.
+**Tree (left)**: the organisational units and the groups of the domain. Click an OU
+to unfold it and show **its direct content** on the right: users, groups and
+sub-OUs, disabled accounts included, with a **Type** column to tell them apart.
+Click a group to show its details. **Refresh** reads the directory again, to see
+what another tool has just changed.
 
-**Left panel — Groups tab**: list of all AD groups (except the system groups).
-Click a group to list its members.
+**Search (under the tree)**: finds users, groups and OUs in the whole domain by
+name, identifier or email address. Tick the types you want, and **Include disabled**
+to find disabled accounts too.
 
-**Double-click, as in RSAT/ADUC**: on a sub-OU (tree or central panel), opens it;
-on a group (Groups tab or central panel), opens its member list; on a user, opens
-their **Properties** — all editable attributes in a single window (instead of one
-by one), with the **Account enabled** checkbox and shortcuts to change OU, reset
-the password or manage the groups.
-
-**Search bar**: filters the central panel by full name or identifier (live filter,
-all types).
-
-**Right-click, depending on the object**: on a user, the full menu (edit, change
-OU, reset the password, enable/disable, manage groups, delete); on a group, manage
-its members or delete it; a sub-OU is managed from the tree on the left. A multiple
-selection (Ctrl/Shift-click) that mixes users and groups can be deleted in one go.
-
-### Actions on a selected account
-
-Select a user in the central list (single click, right panel) or **right-click** it
-to open the same action menu directly:
-
-| Action | Description |
-|--------|-------------|
-| **Edit an attribute** | Edits displayName, description, phone, department, title or email address |
-| **Change OU** | Moves the account to another OU (tree selection dialog) |
-| **Reset the password** | Generates a new password, shown before you confirm |
-| **Enable / Disable** | Switches the state of the account (userAccountControl) |
-| **Manage groups** | Lists all groups with checkboxes to add/remove |
-| **Delete the user** (right-click) | Permanent deletion — cannot be undone, Yes/No confirmation |
-
-All these actions are logged.
-
-**Multiple deletion**: select several accounts in the central list
-(Ctrl/Shift-click), then right-click → **Delete the selected accounts…** — a single
-confirmation for the whole batch.
+**Details**: click a row on the right to open the details of the object. For a user:
+identifier, OU, state, email address, description and groups.
 
 ### See the password of an account
 
-When you select an account (single click, right panel) or open its **Properties**
-(double-click), a **Password** line appears:
-
-- **If EduSync AD set it** (account creation, reset): hidden by default, with a 👁
-  button to reveal it and a **Copy** button.
-- **Otherwise** (account that existed before the application, or password changed by
-  another tool such as ADUC/PowerShell): "Not recorded by the application." with a
-  **Reset…** button to set a new one (which will then be remembered).
+Open **Password vault** in the menu and search for the identifier. The vault only
+knows the passwords set by EduSync AD; a password changed by another tool
+(ADUC, PowerShell) cannot be found.
 
 The passwords are encrypted (AES-256) in a file local to the administrator, never
 on the AD server. See also [Export](#7-export-csv--labels) to include them in a
 CSV/labels, and [Global settings](#9-global-settings) to empty this vault.
-
-### Groups
-
-The **Groups** panel (as well as the "Manage groups" dialog and the "AD group"
-source of Module 4) only shows the groups created by the school — the system groups
-of Active Directory (Administrators, Backup Operators…) are hidden automatically.
-
-Right-click in the **Groups** panel: **Create a group…**, or on an existing group,
-**Manage members…** and **Delete the group…** (Yes/No confirmation — it does not
-remove the members first, they simply lose this membership).
 
 ---
 
