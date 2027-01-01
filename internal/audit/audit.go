@@ -308,10 +308,25 @@ func PurgeAvant(delaiJours int) string {
 	return time.Now().UTC().AddDate(0, 0, -delaiJours).Format(time.RFC3339)
 }
 
-// RecordPendingDeletion records a planned deletion.
+// DueAt returns the date from which the account can be deleted. Lines written
+// by the first 1.x versions have no delay: defaultDays applies to them.
+func (p PendingDeletion) DueAt(defaultDays int) (time.Time, error) {
+	moved, err := time.Parse(time.RFC3339, p.MovedAt)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("audit: date of the planned deletion of %s: %w", p.SAMAccountName, err)
+	}
+	days := p.DelaiJours
+	if days <= 0 {
+		days = defaultDays
+	}
+	return moved.AddDate(0, 0, days), nil
+}
+
+// RecordPendingDeletion records a planned deletion. An account archived again
+// starts a new delay.
 func (l *Log) RecordPendingDeletion(userDN, samAccountName, nomComplet, sessionID string, delaiJours int) error {
 	_, err := l.db.Exec(`
-		INSERT INTO pending_deletions
+		INSERT OR REPLACE INTO pending_deletions
 			(user_dn, sam_account_name, nom_complet, moved_at, session_id, delai_jours)
 		VALUES (?, ?, ?, ?, ?, ?)`,
 		userDN, samAccountName, nomComplet, time.Now().UTC().Format(time.RFC3339), sessionID, delaiJours,
@@ -325,7 +340,7 @@ func (l *Log) RecordPendingDeletion(userDN, samAccountName, nomComplet, sessionI
 // ListPendingDeletions returns all the planned deletions still pending.
 func (l *Log) ListPendingDeletions() ([]PendingDeletion, error) {
 	rows, err := l.db.Query(`
-		SELECT id, user_dn, sam_account_name, nom_complet, moved_at, session_id, delai_jours
+		SELECT id, user_dn, sam_account_name, COALESCE(nom_complet, ''), moved_at, session_id, COALESCE(delai_jours, 0)
 		FROM pending_deletions
 		ORDER BY moved_at`)
 	if err != nil {
@@ -342,6 +357,15 @@ func (l *Log) ListPendingDeletions() ([]PendingDeletion, error) {
 		out = append(out, p)
 	}
 	return out, rows.Err()
+}
+
+// RemovePendingDeletion takes an account out of the planned deletions. The
+// action log itself stays append-only.
+func (l *Log) RemovePendingDeletion(id int64) error {
+	if _, err := l.db.Exec(`DELETE FROM pending_deletions WHERE id = ?`, id); err != nil {
+		return fmt.Errorf("audit: removing the planned deletion %d: %w", id, err)
+	}
+	return nil
 }
 
 // PurgeExpiredDeletions removes the planned deletions whose delay has expired.

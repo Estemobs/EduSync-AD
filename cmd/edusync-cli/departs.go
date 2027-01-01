@@ -139,7 +139,8 @@ func cmdDepartPendingList(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// cmdDepartPendingPurge purges the expired planned deletions.
+// cmdDepartPendingPurge removes the expired planned deletions from the local
+// list. The accounts themselves are deleted from the application.
 func cmdDepartPendingPurge(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("departs pending purge", flag.ContinueOnError)
 	chemin := fs.String("f", "", "path of an alternative journal.db")

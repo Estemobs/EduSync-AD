@@ -3,6 +3,7 @@ package ui
 import (
 	"bytes"
 	"crypto/tls"
+	"database/sql"
 	"fmt"
 	"html"
 	"mime/multipart"
@@ -16,6 +17,9 @@ import (
 	"time"
 
 	"github.com/go-ldap/ldap/v3"
+
+	"github.com/estemobs/EduSync-AD/internal/audit"
+	"github.com/estemobs/EduSync-AD/internal/config"
 )
 
 const (
@@ -122,7 +126,7 @@ func TestAccountLifecycleOnRealAD(t *testing.T) {
 	find := func(sam string) *ldap.Entry {
 		t.Helper()
 		res, err := admin.Search(ldap.NewSearchRequest(testBaseDN, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 0, 0, false,
-			"(sAMAccountName="+ldap.EscapeFilter(sam)+")", []string{"userAccountControl", "pwdLastSet"}, nil))
+			"(sAMAccountName="+ldap.EscapeFilter(sam)+")", []string{"userAccountControl", "pwdLastSet", "memberOf"}, nil))
 		if err != nil || len(res.Entries) != 1 {
 			t.Fatalf("find %s: %d entries, err %v", sam, len(res.Entries), err)
 		}
@@ -148,7 +152,13 @@ func TestAccountLifecycleOnRealAD(t *testing.T) {
 		t.Errorf("handout of the created account: %q", created)
 	}
 	dn := find(sam).DN
-	t.Cleanup(func() { _ = admin.Del(ldap.NewDelRequest(find(sam).DN, nil)) })
+	t.Cleanup(func() {
+		res, err := admin.Search(ldap.NewSearchRequest(testBaseDN, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 0, 0, false,
+			"(sAMAccountName="+ldap.EscapeFilter(sam)+")", []string{"cn"}, nil))
+		if err == nil && len(res.Entries) == 1 {
+			_ = admin.Del(ldap.NewDelRequest(res.Entries[0].DN, nil))
+		}
+	})
 	if !strings.HasSuffix(strings.ToLower(dn), strings.ToLower(",OU=Eleves,"+testBaseDN)) {
 		t.Errorf("created in the wrong OU: %s", dn)
 	}
@@ -216,9 +226,141 @@ func TestAccountLifecycleOnRealAD(t *testing.T) {
 		t.Error("a restored account cannot log in")
 	}
 
+	// M3 archive and planned deletion
+	group := "CN=Lifecycle" + sam + ",OU=Archive," + testBaseDN
+	add := ldap.NewAddRequest(group, nil)
+	add.Attribute("objectClass", []string{"top", "group"})
+	add.Attribute("sAMAccountName", []string{"g-" + sam})
+	add.Attribute("member", []string{dn})
+	if err := admin.Add(add); err != nil {
+		t.Fatalf("group: %v", err)
+	}
+	t.Cleanup(func() { _ = admin.Del(ldap.NewDelRequest(group, nil)) })
+	// Already disabled, but still in a group: the departure must finish the job.
+	member := func(op func(*ldap.ModifyRequest)) {
+		t.Helper()
+		mod := ldap.NewModifyRequest(group, nil)
+		op(mod)
+		if err := admin.Modify(mod); err != nil {
+			t.Fatal(err)
+		}
+	}
+	disable := ldap.NewModifyRequest(dn, nil)
+	disable.Replace("userAccountControl", []string{disabled})
+	if err := admin.Modify(disable); err != nil {
+		t.Fatal(err)
+	}
+	b.post("/app/departs/execute", leave)
+	if groups := find(sam).GetAttributeValues("memberOf"); len(groups) != 0 {
+		t.Errorf("disabled account still in %v", groups)
+	}
+	b.post("/app/departs/execute", url.Values{"user_dn": {dn}, "mode": {"restaurer"}})
+	member(func(m *ldap.ModifyRequest) { m.Add("member", []string{dn}) })
+
+	archive := url.Values{"user_dn": {dn}, "mode": {"differe"}, "delai_jours": {"30"}}
+	if w := demander(t, b.s, "POST", "/app/departs/execute", archive, map[string]string{"Cookie": b.cookie.String()}); strings.Contains(w.Body.String(), "succes") || !canLogIn(sam, password) {
+		t.Fatal("archiving without an archive OU must be refused before any change")
+	}
+	cfg, err := config.Load(b.s.opts.ConfigPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.OUArchive = "OU=Lifecycle" + sam + "," + testBaseDN
+	ou := ldap.NewAddRequest(cfg.OUArchive, nil)
+	ou.Attribute("objectClass", []string{"top", "organizationalUnit"})
+	if err := admin.Add(ou); err != nil {
+		t.Fatalf("archive OU: %v", err)
+	}
+	// Runs before the cleanup of the account: empty the OU first.
+	t.Cleanup(func() {
+		if res, err := admin.Search(ldap.NewSearchRequest(cfg.OUArchive, ldap.ScopeSingleLevel, ldap.NeverDerefAliases, 0, 0, false, "(objectClass=user)", []string{"cn"}, nil)); err == nil {
+			for _, e := range res.Entries {
+				_ = admin.Del(ldap.NewDelRequest(e.DN, nil))
+			}
+		}
+		_ = admin.Del(ldap.NewDelRequest(cfg.OUArchive, nil))
+	})
+	if err := config.Save(cfg, b.s.opts.ConfigPath); err != nil {
+		t.Fatal(err)
+	}
+	b.post("/app/departs/simulate", archive)
+	if !canLogIn(sam, password) || find(sam).DN != dn {
+		t.Fatal("archiving simulation changed the account")
+	}
+	out = b.post("/app/departs/execute", archive)
+	archived := find(sam)
+	if !strings.Contains(archived.DN, ",OU=Lifecycle"+sam+",") || archived.GetAttributeValue("userAccountControl") != disabled {
+		t.Fatalf("account not archived: %s: %.900s", archived.DN, out)
+	}
+	if n := len(archived.GetAttributeValues("memberOf")); n != 0 {
+		t.Errorf("archived account still in %d group(s)", n)
+	}
+	pending := func() []audit.PendingDeletion {
+		t.Helper()
+		list, err := b.s.journal.ListPendingDeletions()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return list
+	}
+	if p := pending(); len(p) != 1 || p[0].UserDN != archived.DN {
+		t.Fatalf("planned deletions: %+v", p)
+	}
+	ids := func() url.Values { return url.Values{"ids": {fmt.Sprint(pending()[0].ID)}} }
+
+	// Not due yet, then due but enabled again: both must be refused.
+	b.post("/app/departs/pending/execute", ids())
+	find(sam)
+	makeDue := func() {
+		t.Helper()
+		db, err := sql.Open("sqlite", b.s.opts.AuditPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer db.Close() //nolint:errcheck
+		if _, err := db.Exec(`UPDATE pending_deletions SET moved_at = '2020-01-01T00:00:00Z'`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	makeDue()
+	setUAC := func(value string) {
+		t.Helper()
+		mod := ldap.NewModifyRequest(archived.DN, nil)
+		mod.Replace("userAccountControl", []string{value})
+		if err := admin.Modify(mod); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setUAC("512")
+	b.post("/app/departs/pending/execute", ids())
+	find(sam)
+	setUAC(disabled)
+
+	// Reactivating cancels the planned deletion.
+	b.post("/app/departs/execute", url.Values{"user_dn": {archived.DN}, "mode": {"restaurer"}})
+	if p := pending(); len(p) != 0 {
+		t.Fatalf("reactivated account still planned for deletion: %+v", p)
+	}
+
+	b.post("/app/departs/execute", url.Values{"user_dn": {archived.DN}, "mode": {"differe"}, "delai_jours": {"30"}})
+	makeDue()
+	if out := b.post("/app/departs/pending/simulate", ids()); !strings.Contains(out, "/app/departs/pending/execute") {
+		t.Errorf("due account not offered for deletion: %.900s", out)
+	}
+	find(sam)
+	b.post("/app/departs/pending/execute", ids())
+	res, err := admin.Search(ldap.NewSearchRequest(testBaseDN, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 0, 0, false,
+		"(sAMAccountName="+ldap.EscapeFilter(sam)+")", []string{"cn"}, nil))
+	if err != nil || len(res.Entries) != 0 {
+		t.Errorf("account not deleted: %d entries, err %v", len(res.Entries), err)
+	}
+	if p := pending(); len(p) != 0 {
+		t.Errorf("deleted account still listed: %+v", p)
+	}
+
 	// M7 action log
 	log := b.post("/app/audit/filter", url.Values{"recherche": {sam}})
-	for _, action := range []string{"creation", "reinitialisation_mdp", "migration", "depart"} {
+	for _, action := range []string{"creation", "reinitialisation_mdp", "migration", "depart", "suppression_compte", "annulation_suppression"} {
 		if !strings.Contains(log, action) {
 			t.Errorf("action log misses %q for %s", action, sam)
 		}

@@ -64,7 +64,7 @@ Commands:
   export fields           List the available export fields (JSON)
   departs simulate        Simulate a departure (nothing written to the AD)
   departs pending list    List the scheduled deletions
-  departs pending purge   Purge the expired deletions
+  departs pending purge   Forget the expired deletions (the accounts are kept)
   profils simulate        Simulate the assignment of a user profile (JSON)
   profils execute         Assign a user profile (JSON)
   logon-hours simulate    Simulate the logon hours (JSON)

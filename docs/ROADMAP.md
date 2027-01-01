@@ -9,7 +9,7 @@ notes.
 - [ ] Test campaign on a real Windows Server domain (so far: Samba AD only).
 - [ ] Windows update trial: install an alpha, update it from the application to
       the next one, then sign in.
-- [ ] Finish the departures: scheduled deletion and archive OU (#109).
+- [x] Finish the departures: archive OU, groups, confirmed deletions (#109).
 - [ ] Publish `v2.0.0`.
 
 ## After v2.0.0

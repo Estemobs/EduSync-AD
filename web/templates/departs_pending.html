@@ -1,0 +1,51 @@
+{{define "departs_pending"}}
+{{if .Deletions}}
+<form method="post" class="space-y-4">
+  <div class="overflow-x-auto">
+    <table class="w-full text-sm">
+      <thead class="bg-slate-50 dark:bg-slate-800">
+        <tr>
+          <th class="px-4 py-2 text-left"></th>
+          <th class="px-4 py-2 text-left">{{tr .Langue "users.col_identifiant"}}</th>
+          <th class="px-4 py-2 text-left">{{tr .Langue "departs.user_dn"}}</th>
+          <th class="px-4 py-2 text-left">{{tr .Langue "pending.due"}}</th>
+          <th class="px-4 py-2 text-left">{{tr .Langue "col.detail"}}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Deletions}}
+        <tr>
+          <td class="px-4 py-2">
+            {{if eq $.DeletionStep "check"}}{{if .Ready}}<input type="hidden" name="ids" value="{{.ID}}">{{end}}
+            {{else if eq $.DeletionStep ""}}<input type="checkbox" name="ids" value="{{.ID}}" aria-label="{{.SAM}}">{{end}}
+          </td>
+          <td class="px-4 py-2 font-mono">{{.SAM}}<br><span class="text-xs text-slate-500">{{.Name}}</span></td>
+          <td class="px-4 py-2 font-mono text-xs">{{.DN}}</td>
+          <td class="px-4 py-2">{{.Due}}</td>
+          <td class="px-4 py-2 {{if .Ready}}text-slate-600 dark:text-slate-400{{else}}text-rose-600 dark:text-rose-400{{end}}">{{.Detail}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    {{if eq .DeletionStep ""}}
+    <button type="submit" formaction="/app/departs/pending/simulate" hx-post="/app/departs/pending/simulate" hx-target="#departs-pending"
+            class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500">{{tr .Langue "pending.check"}}</button>
+    <button type="submit" formaction="/app/departs/pending/cancel" hx-post="/app/departs/pending/cancel" hx-target="#departs-pending"
+            hx-confirm="{{tr .Langue "pending.cancel_confirm"}}"
+            class="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold dark:border-slate-700">{{tr .Langue "pending.cancel"}}</button>
+    {{else}}
+    {{if and (eq .DeletionStep "check") .DeletionsReady}}
+    <button type="submit" formaction="/app/departs/pending/execute" hx-post="/app/departs/pending/execute" hx-target="#departs-pending"
+            hx-confirm="{{tr .Langue "pending.delete_confirm"}}"
+            class="rounded-md bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-500">{{tr .Langue "pending.delete" .DeletionsReady}}</button>
+    {{end}}
+    <a href="/app/departs" class="px-4 py-2 text-sm text-indigo-600 hover:text-indigo-500">{{tr .Langue "pending.back"}}</a>
+    {{end}}
+  </div>
+</form>
+{{else}}
+<p class="text-sm text-slate-500">{{tr .Langue "pending.none"}}</p>
+{{end}}
+{{end}}

@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 )
 
 // DepartMode is the way a departure is processed.
@@ -16,9 +17,12 @@ type DepartMode string
 
 const (
 	DepartModeImmediat  DepartMode = "immediat"  // immediate disabling
-	DepartModeDiffere   DepartMode = "differe"   // disabling + scheduled purge
+	DepartModeDiffere   DepartMode = "differe"   // disabling + archive OU + planned deletion
 	DepartModeRestaurer DepartMode = "restaurer" // an account is enabled again
 )
+
+// ErrNoArchiveOU is returned for a deferred departure without an archive OU.
+var ErrNoArchiveOU = errors.New("ad: no archive OU is set")
 
 // DepartParams describes the parameters of a single departure.
 type DepartParams struct {
@@ -26,6 +30,7 @@ type DepartParams struct {
 	Mode       DepartMode // processing mode
 	DelaiJours int        // delay before the purge (days, 0 = default 30)
 	Motif      string     // reason of the departure (audit)
+	ArchiveOU  string     // OU that receives the account in deferred mode
 }
 
 // Validate checks that the parameters are consistent.
@@ -51,7 +56,9 @@ type DepartResult struct {
 	DisplayName    string
 	Mode           DepartMode
 	DelaiJours     int
-	Statut         string // "succes" | "echec" | "skip"
+	ArchiveOU      string   // OU of the archive, as the directory writes it
+	Groups         []string // groups to remove (simulation) or removed (execution)
+	Statut         string   // "succes" | "echec" | "skip"
 	Detail         string
 }
 
@@ -70,80 +77,59 @@ func (p *Pool) DepartSimulate(ctx context.Context, params DepartParams) (*Depart
 		}, nil
 	}
 
-	alreadyDisabled := !u.Enabled
-
+	res := &DepartResult{
+		UserDN:         u.DN,
+		SAMAccountName: u.SAMAccountName,
+		DisplayName:    u.DisplayName,
+		Mode:           params.Mode,
+		Groups:         u.MemberOf,
+		Statut:         "succes",
+	}
 	switch params.Mode {
 	case DepartModeImmediat:
-		if alreadyDisabled {
-			return &DepartResult{
-				UserDN:         u.DN,
-				SAMAccountName: u.SAMAccountName,
-				DisplayName:    u.DisplayName,
-				Mode:           params.Mode,
-				Statut:         "skip",
-				Detail:         "account already disabled",
-			}, nil
+		// Groups left by an earlier departure can still be removed.
+		if !u.Enabled && len(u.MemberOf) == 0 {
+			res.Statut, res.Detail = "skip", "account already disabled, without groups"
+			return res, nil
 		}
-		return &DepartResult{
-			UserDN:         u.DN,
-			SAMAccountName: u.SAMAccountName,
-			DisplayName:    u.DisplayName,
-			Mode:           params.Mode,
-			Statut:         "succes",
-			Detail:         "immediate deactivation",
-		}, nil
+		res.Detail = fmt.Sprintf("immediate deactivation, removal from %d group(s)", len(u.MemberOf))
 
 	case DepartModeDiffere:
-		if alreadyDisabled {
-			return &DepartResult{
-				UserDN:         u.DN,
-				SAMAccountName: u.SAMAccountName,
-				DisplayName:    u.DisplayName,
-				Mode:           params.Mode,
-				DelaiJours:     params.DelaiJours,
-				Statut:         "skip",
-				Detail:         "account already disabled",
-			}, nil
+		// An account already disabled can still be archived.
+		res.DelaiJours = params.DelaiJours
+		if res.ArchiveOU, err = p.checkArchiveOU(ctx, u.DN, params.ArchiveOU); err != nil {
+			res.Statut, res.Detail = "echec", err.Error()
+			return res, nil
 		}
-		return &DepartResult{
-			UserDN:         u.DN,
-			SAMAccountName: u.SAMAccountName,
-			DisplayName:    u.DisplayName,
-			Mode:           params.Mode,
-			DelaiJours:     params.DelaiJours,
-			Statut:         "succes",
-			Detail:         fmt.Sprintf("deactivation + purge in %d days", params.DelaiJours),
-		}, nil
+		res.Detail = fmt.Sprintf("deactivation, removal from %d group(s), move to %s, deletion to confirm in %d days",
+			len(u.MemberOf), res.ArchiveOU, params.DelaiJours)
 
 	case DepartModeRestaurer:
-		if !alreadyDisabled {
-			return &DepartResult{
-				UserDN:         u.DN,
-				SAMAccountName: u.SAMAccountName,
-				DisplayName:    u.DisplayName,
-				Mode:           params.Mode,
-				Statut:         "skip",
-				Detail:         "account already active",
-			}, nil
+		if u.Enabled {
+			res.Statut, res.Detail = "skip", "account already active"
+			return res, nil
 		}
-		return &DepartResult{
-			UserDN:         u.DN,
-			SAMAccountName: u.SAMAccountName,
-			DisplayName:    u.DisplayName,
-			Mode:           params.Mode,
-			Statut:         "succes",
-			Detail:         "reactivation of the account",
-		}, nil
+		res.Detail = "reactivation of the account"
 	}
-
-	return &DepartResult{
-		UserDN: params.UserDN,
-		Statut: "echec",
-		Detail: "mode not handled",
-	}, nil
+	return res, nil
 }
 
-// DepartExecute executes a departure (disabling / enabling again).
+// checkArchiveOU refuses an archiving that could only be half done. It returns
+// the DN as the directory writes it, so that the planned deletions compare.
+func (p *Pool) checkArchiveOU(ctx context.Context, userDN, archiveOU string) (string, error) {
+	if archiveOU == "" {
+		return "", ErrNoArchiveOU
+	}
+	ou, err := p.OUGet(ctx, archiveOU)
+	if err != nil {
+		return "", fmt.Errorf("archive OU: %w", err)
+	}
+	return ou.DN, p.verifier("move_user", userDN, ou.DN)
+}
+
+// DepartExecute executes a departure: the account is disabled first, then
+// loses its groups, then is archived, so that a failure on the way never
+// leaves an active account behind.
 func (p *Pool) DepartExecute(ctx context.Context, params DepartParams) (*DepartResult, error) {
 	if err := params.Validate(); err != nil {
 		return nil, err
@@ -154,43 +140,62 @@ func (p *Pool) DepartExecute(ctx context.Context, params DepartParams) (*DepartR
 		return nil, err
 	}
 	if sim.Statut == "skip" {
+		sim.Groups = nil // nothing was removed
 		return sim, nil
 	}
 	if sim.Statut == "echec" {
 		return sim, fmt.Errorf("simulation failed: %s", sim.Detail)
 	}
 
-	switch params.Mode {
-	case DepartModeImmediat:
-		if err := p.UserEnable(ctx, params.UserDN, false); err != nil {
-			return &DepartResult{
-				UserDN: params.UserDN,
-				Statut: "echec",
-				Detail: err.Error(),
-			}, nil
-		}
-
-	case DepartModeDiffere:
-		if err := p.UserEnable(ctx, params.UserDN, false); err != nil {
-			return &DepartResult{
-				UserDN: params.UserDN,
-				Statut: "echec",
-				Detail: err.Error(),
-			}, nil
-		}
-
-	case DepartModeRestaurer:
-		if err := p.UserEnable(ctx, params.UserDN, true); err != nil {
-			return &DepartResult{
-				UserDN: params.UserDN,
-				Statut: "echec",
-				Detail: err.Error(),
-			}, nil
-		}
+	groups := sim.Groups
+	sim.Groups = nil
+	if err := p.UserEnable(ctx, sim.UserDN, params.Mode == DepartModeRestaurer); err != nil {
+		sim.Statut, sim.Detail = "echec", err.Error()
+		return sim, nil
+	}
+	if params.Mode == DepartModeRestaurer {
+		return sim, nil
 	}
 
-	sim.Statut = "succes"
+	var kept []string
+	for _, group := range groups {
+		if err := p.GroupRemoveMember(ctx, group, sim.UserDN); err != nil {
+			kept = append(kept, err.Error())
+			continue
+		}
+		sim.Groups = append(sim.Groups, group)
+	}
+	sim.Detail = fmt.Sprintf("account disabled, removed from %d group(s)", len(sim.Groups))
+
+	if params.Mode == DepartModeDiffere && !strings.EqualFold(parentDN(sim.UserDN), sim.ArchiveOU) {
+		if err := p.UserMove(ctx, sim.UserDN, sim.ArchiveOU); err != nil {
+			sim.Statut = "echec"
+			sim.Detail += ", but not archived: " + err.Error()
+			return sim, nil
+		}
+		sim.UserDN = rdnFromDN(sim.UserDN) + "," + sim.ArchiveOU
+		sim.Detail += ", moved to " + sim.ArchiveOU
+	}
+	if len(kept) > 0 {
+		sim.Detail += fmt.Sprintf(" ; %d group(s) kept: %s", len(kept), strings.Join(kept, " ; "))
+	}
 	return sim, nil
+}
+
+// DeletionCheck tells whether the account of a planned deletion can be deleted
+// now: it must still be at this DN, with the same username, and disabled.
+func (p *Pool) DeletionCheck(ctx context.Context, userDN, sam string) error {
+	u, err := p.UserGet(ctx, userDN)
+	if err != nil {
+		return err
+	}
+	if !strings.EqualFold(u.SAMAccountName, sam) {
+		return fmt.Errorf("ad: %s is now the account %s, not %s", userDN, u.SAMAccountName, sam)
+	}
+	if u.Enabled {
+		return fmt.Errorf("ad: the account %s is active again", sam)
+	}
+	return p.verifier("delete_user", userDN)
 }
 
 // DepartBulkParams describes a bulk departure operation (by OU or list of DNs).
@@ -200,6 +205,7 @@ type DepartBulkParams struct {
 	Mode       DepartMode
 	DelaiJours int
 	Motif      string
+	ArchiveOU  string
 }
 
 // Validate checks the bulk parameters.
@@ -275,6 +281,7 @@ func (p *Pool) DepartBulkExecute(ctx context.Context, params DepartBulkParams) (
 			Mode:       params.Mode,
 			DelaiJours: params.DelaiJours,
 			Motif:      params.Motif,
+			ArchiveOU:  params.ArchiveOU,
 		}
 		result, err := p.DepartExecute(ctx, simParams)
 		if err != nil {
