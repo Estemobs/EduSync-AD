@@ -6,21 +6,6 @@ import (
 	"testing"
 )
 
-func TestNormaliserOU(t *testing.T) {
-	base := "DC=edusync,DC=local"
-	for in, want := range map[string]string{
-		"":                              "",
-		"Eleves":                        "OU=Eleves," + base,
-		"OU=Eleves":                     "OU=Eleves," + base,
-		"OU=6A,OU=Eleves":               "OU=6A,OU=Eleves," + base,
-		"OU=Eleves,DC=edusync,DC=local": "OU=Eleves,DC=edusync,DC=local",
-	} {
-		if got := normaliserOU(in, base); got != want {
-			t.Errorf("normaliserOU(%q) = %q, want %q", in, got, want)
-		}
-	}
-}
-
 func TestPasswordExecuteShowsResults(t *testing.T) {
 	s := newTestServer(t)
 	d := donneesTestCompletes()

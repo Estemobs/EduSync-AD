@@ -15,19 +15,6 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/models"
 )
 
-func TestClassOU(t *testing.T) {
-	const base = "DC=school,DC=example"
-	for parent, want := range map[string]string{
-		"":                         "OU=7A,OU=Eleves," + base,
-		"OU=Classes":               "OU=7A,OU=Classes," + base,
-		"OU=Year 7,OU=Sch," + base: "OU=7A,OU=Year 7,OU=Sch," + base,
-	} {
-		if got := classOU("7A", parent, base); got != want {
-			t.Errorf("classOU(7A, %q) = %q, want %q", parent, got, want)
-		}
-	}
-}
-
 func TestClassGroupDN(t *testing.T) {
 	const base, target = "DC=school,DC=example", "OU=7A,OU=Students,DC=school,DC=example"
 	const shared, elsewhere = "OU=Groupes," + base, "CN=7A,OU=Groups,OU=School," + base

@@ -44,6 +44,7 @@ type SearchFilter struct {
 	PageSize        int
 	Cookie          string // for paging
 	IncludeDisabled bool
+	DirectChildren  bool // only what is directly in BaseDN, without its sub-OUs
 }
 
 // SearchResult holds the paged results.
@@ -246,8 +247,8 @@ func (p *Pool) buildTreeRecursive(ctx context.Context, conn *ldap.Conn, parent *
 // Search is unified: users, groups and OUs in one request.
 func (p *Pool) Search(ctx context.Context, filter SearchFilter) (*SearchResult, error) {
 	// Cache key
-	cacheKey := fmt.Sprintf("%s|%s|%d|%s|%v",
-		filter.Query, strings.Join(filter.ObjectTypes, ","), filter.PageSize, filter.BaseDN, filter.IncludeDisabled)
+	cacheKey := fmt.Sprintf("%s|%s|%d|%s|%v|%v",
+		filter.Query, strings.Join(filter.ObjectTypes, ","), filter.PageSize, filter.BaseDN, filter.IncludeDisabled, filter.DirectChildren)
 	if filter.Cookie == "" {
 		if cached := p.getCache().GetSearch(cacheKey); cached != nil {
 			return cached, nil
@@ -269,6 +270,11 @@ func (p *Pool) Search(ctx context.Context, filter SearchFilter) (*SearchResult, 
 		pageSize = 100
 	}
 
+	scope := ldap.ScopeWholeSubtree
+	if filter.DirectChildren {
+		scope = ldap.ScopeSingleLevel
+	}
+
 	// Build the LDAP filter
 	ldapFilter := p.buildSearchFilter(filter)
 
@@ -277,7 +283,7 @@ func (p *Pool) Search(ctx context.Context, filter SearchFilter) (*SearchResult, 
 
 	// Manual paging: loop until there are enough results or no cookie
 	for {
-		req := ldap.NewSearchRequest(baseDN, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 0, 0, false, ldapFilter,
+		req := ldap.NewSearchRequest(baseDN, scope, ldap.NeverDerefAliases, 0, 0, false, ldapFilter,
 			[]string{"dn", "objectClass", "cn", "displayName", "sAMAccountName", "ou", "userAccountControl", "mail", "description"}, nil)
 		// Paging control: first page without a cookie, next pages
 		// with the cookie returned by the previous request.

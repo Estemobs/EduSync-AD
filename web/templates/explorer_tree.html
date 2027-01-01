@@ -13,16 +13,22 @@
 {{end}}
 
 {{define "explorer_tree_node"}}
-<li class="pl-3" role="treeitem" data-dn="{{.DN}}" aria-expanded="{{.Expanded}}"
-    x-data="{ developpe: {{if .Expanded}}true{{else}}false{{end}} }">
+<li class="pl-3" role="treeitem" data-dn="{{.DN}}" data-type="{{.Type}}" aria-expanded="{{.Expanded}}"
+    x-data="{
+      developpe: {{if .Expanded}}true{{else}}false{{end}},
+      basculer(ouvert) {
+        this.developpe = ouvert;
+        if (ouvert) document.dispatchEvent(new CustomEvent('arbre-noeud-developpe', { detail: { dn: this.$root.dataset.dn } }));
+      },
+    }">
   <div class="flex cursor-pointer items-center gap-1.5 rounded px-1 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-800"
        :class="{ 'bg-slate-100 dark:bg-slate-800': $store.explorer.selection === $root.dataset.dn }"
-       @click="$store.explorer.selection = $root.dataset.dn">
+       @click="$store.explorer.selection = $root.dataset.dn;{{if or .Children .HasChildren}} if (!developpe) basculer(true);{{end}} $dispatch('explorer-node', { dn: $root.dataset.dn, type: $root.dataset.type })">
     {{if or .Children .HasChildren}}
     <button type="button"
             class="rounded p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
             :class="{ 'rotate-90': developpe }"
-            @click.stop="developpe = !developpe; if (developpe) document.dispatchEvent(new CustomEvent('arbre-noeud-developpe', { detail: { dn: $root.dataset.dn } }))"
+            @click.stop="basculer(!developpe)"
             aria-label="{{if .Expanded}}{{tr $.Langue "explorer.collapse"}}{{else}}{{tr $.Langue "explorer.expand"}}{{end}}">
       <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
     </button>

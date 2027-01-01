@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/estemobs/EduSync-AD/internal/config"
 )
 
 func ecrireCSV(t *testing.T, chemin string, lignes []string) {
@@ -211,5 +213,40 @@ func TestExportFieldsJSON(t *testing.T) {
 	}
 	if !trouveSAM {
 		t.Error("champ sAMAccountName manquant")
+	}
+}
+
+// The simulation follows the same OU rules as the import of the application.
+func TestUsersImportSimulateTargetOU(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", dir)
+	t.Setenv("AppData", dir)
+	path, err := config.DefaultPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.DefaultAppConfig()
+	cfg.OUParenteClasses = "OU=Classes"
+	if err := config.Save(cfg, path); err != nil {
+		t.Fatal(err)
+	}
+	csv := filepath.Join(dir, "users.csv")
+	ecrireCSV(t, csv, []string{"prenom;nom;classe;ou", "Léa;Martin;7A;", "Jean;Durand;7A;Staff", "Ana;Roy;;"})
+	out, err := execution(t, "users", "import-simulate", "-f", csv, "--domain", "School.example", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var r resultatUsersImport
+	if err := json.Unmarshal([]byte(out), &r); err != nil {
+		t.Fatal(err)
+	}
+	const base = "DC=School,DC=example"
+	for i, want := range []string{"OU=7A,OU=Classes," + base, "OU=Staff," + base, "OU=Eleves," + base} {
+		if r.Lignes[i].OUCible != want {
+			t.Errorf("row %d: target OU = %q, want %q", i, r.Lignes[i].OUCible, want)
+		}
+	}
+	if !strings.HasSuffix(r.Lignes[0].Mail, "@school.example") {
+		t.Errorf("mail = %q", r.Lignes[0].Mail)
 	}
 }

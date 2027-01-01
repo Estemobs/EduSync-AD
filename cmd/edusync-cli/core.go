@@ -94,6 +94,7 @@ func cmdUsersImportSimulate(args []string, stdout io.Writer) error {
 	fichier := fs.String("f", "", "path of the import CSV file (required)")
 	typeCompte := fs.String("type", "eleve", "account type: eleve | personnel")
 	ouParente := fs.String("ou", "", "target parent OU (empty = resolved from the class)")
+	domain := fs.String("domain", "EDUSYNC.LOCAL", "AD domain of the accounts")
 	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
@@ -130,11 +131,12 @@ func cmdUsersImportSimulate(args []string, stdout io.Writer) error {
 		return ""
 	}
 
-	at := models.AccountEleve
+	at, passwordPolicy := models.AccountEleve, cfg.PolitiqueMDPEleve
 	if *typeCompte == "personnel" {
-		at = models.AccountPersonnel
+		at, passwordPolicy = models.AccountPersonnel, cfg.PolitiqueMDPPersonnel
 	}
 
+	baseDN := config.DomaineToBaseDN(*domain)
 	var lignes []ligneImport
 	var usedIdents, usedMails []string
 	valides, erreurs := 0, 0
@@ -173,7 +175,7 @@ func cmdUsersImportSimulate(args []string, stdout io.Writer) error {
 		// Mail generation
 		domaineMail := cfg.DomaineMail
 		if domaineMail == "" {
-			domaineMail = "edusync.local"
+			domaineMail = strings.ToLower(*domain)
 		}
 		adrMail := cfg.GenerateEmail(prenom, nom, domaineMail)
 		if containsStr(usedMails, adrMail) {
@@ -186,24 +188,24 @@ func cmdUsersImportSimulate(args []string, stdout io.Writer) error {
 		l.Mail = adrMail
 
 		// Target OU
-		if ou == "" && classe != "" {
-			l.OUCible = config.BuildUserDN(config.SanitizeDNPart(classe), "OU=Eleves,"+config.DomaineToBaseDN("EDUSYNC.LOCAL"))
-		} else if ou == "" {
-			l.OUCible = "OU=Eleves," + config.DomaineToBaseDN("EDUSYNC.LOCAL")
-		} else {
-			l.OUCible = ou
-		}
-		if *ouParente != "" {
-			l.OUCible = *ouParente
+		switch {
+		case *ouParente != "":
+			l.OUCible = config.NormalizeOU(*ouParente, baseDN)
+		case ou != "":
+			l.OUCible = config.NormalizeOU(ou, baseDN)
+		case classe != "":
+			l.OUCible = config.ClassOU(classe, cfg.OUParenteClasses, baseDN)
+		default:
+			l.OUCible = "OU=Eleves," + baseDN
 		}
 
 		// Automatic class group
 		if cfg.GroupesClasseAuto && classe != "" {
-			l.Groupe = "CN=" + config.SanitizeDNPart(classe) + ",OU=Groupes," + config.DomaineToBaseDN("EDUSYNC.LOCAL")
+			l.Groupe = "CN=" + config.SanitizeDNPart(classe) + ",OU=Groupes," + baseDN
 		}
 
 		// Check that the password can be generated (not stored in clear text in the CLI)
-		if _, err := cfg.GeneratePassword(cfg.PolitiqueMDPEleve); err != nil {
+		if _, err := cfg.GeneratePassword(passwordPolicy); err != nil {
 			l.Erreur = fmt.Sprintf("password generation: %v", err)
 			erreurs++
 		} else {
