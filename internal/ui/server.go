@@ -108,6 +108,9 @@ type PageData struct {
 	Connecte      bool
 	LDAPFallback  bool // true si repli LDAP 389 effectué
 
+	// Settings page: saved values shown in the form.
+	Config config.AppConfig
+
 	// Updates page: nil Update means up to date, unless the check failed.
 	Update       *updater.UpdateInfo
 	UpdateFailed bool
@@ -2534,11 +2537,20 @@ func (s *Server) rendreDepartResultat(w http.ResponseWriter, langue string, resu
 // ─── Page Paramètres globaux ───────────────────────────────────────────
 
 func (s *Server) pageParametres(w http.ResponseWriter, r *http.Request, sess *session, pool *ad.Pool) {
+	// The form must show the saved values: it posts every field of a tab,
+	// so anything else displayed would overwrite the configuration.
+	cfg, err := config.Load(s.opts.ConfigPath)
+	if err != nil {
+		s.erreur(w, Tr(s.langue(r), "erreur.config")+": "+err.Error())
+		return
+	}
 	d := s.donnees(r, Tr(s.langue(r), "parametres.titre"))
 	d.Connecte = true
 	d.Utilisateur = sess.Utilisateur
 	d.Domaine = sess.Domaine
 	d.Controleur = sess.Controleur
+
+	d.Config = cfg
 
 	s.rendre(w, http.StatusOK, "parametres.html", d)
 }
@@ -2641,6 +2653,15 @@ func (s *Server) parametresApparence(w http.ResponseWriter, r *http.Request, ses
 		return
 	}
 
+	// The cookies take precedence over the configuration: align them, then
+	// reload the page to apply the choice.
+	if v := r.FormValue("theme"); v == "clair" || v == "sombre" {
+		http.SetCookie(w, &http.Cookie{Name: cookieTheme, Value: v, Path: "/", MaxAge: 31536000})
+	}
+	if v := r.FormValue("langue"); v == "fr" || v == "en" {
+		http.SetCookie(w, &http.Cookie{Name: cookieLangue, Value: v, Path: "/", MaxAge: 31536000})
+	}
+	w.Header().Set("HX-Refresh", "true")
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusNoContent)
 }
