@@ -14,15 +14,6 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/models"
 )
 
-// classOU returns the DN of the OU of a class: under the parent OU of the
-// settings, or under OU=Eleves of the domain when none is set.
-func classOU(class, parent, baseDN string) string {
-	if parent = normaliserOU(parent, baseDN); parent == "" {
-		parent = "OU=Eleves," + baseDN
-	}
-	return "OU=" + config.SanitizeDNPart(class) + "," + parent
-}
-
 // errProtectedGroup means that the class is named like a protected group.
 var errProtectedGroup = errors.New("protected group")
 

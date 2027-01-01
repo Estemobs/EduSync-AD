@@ -164,6 +164,9 @@ type PageData struct {
 	SearchResult  *ad.SearchResult
 	ExplorerTree  *ad.ExplorerNode
 	ExplorerNodes []*ad.ExplorerNode
+	// ListedOU is the name of the OU whose direct content is shown, empty for
+	// a search.
+	ListedOU      string
 	ExplorerUser  *ad.User
 	ExplorerGroup *ad.Group
 	ExplorerOU    *ad.OU
@@ -1518,9 +1521,9 @@ func (s *Server) simulerCreationUsers(sess *session, pool *ad.Pool, rows []impor
 		usedEmails = append(usedEmails, gu.AdresseMail)
 
 		// Target OU
-		gu.OUCible = normaliserOU(row.OU, config.DomaineToBaseDN(sess.Domaine))
+		gu.OUCible = config.NormalizeOU(row.OU, config.DomaineToBaseDN(sess.Domaine))
 		if gu.OUCible == "" && row.Classe != "" {
-			gu.OUCible = classOU(row.Classe, cfg.OUParenteClasses, config.DomaineToBaseDN(sess.Domaine))
+			gu.OUCible = config.ClassOU(row.Classe, cfg.OUParenteClasses, config.DomaineToBaseDN(sess.Domaine))
 			gu.ClassOUMissing = !hasOU(gu.OUCible)
 		} else if gu.OUCible == "" {
 			gu.OUCible = "OU=Eleves," + config.DomaineToBaseDN(sess.Domaine)
@@ -2716,6 +2719,7 @@ func (s *Server) explorerSearch(w http.ResponseWriter, r *http.Request, sess *se
 		BaseDN:          r.FormValue("base_dn"),
 		PageSize:        maxSearchResults,
 		IncludeDisabled: r.FormValue("include_disabled") == "1",
+		DirectChildren:  r.FormValue("direct") == "1",
 	}
 
 	result, err := pool.Search(r.Context(), filter)
@@ -2726,6 +2730,9 @@ func (s *Server) explorerSearch(w http.ResponseWriter, r *http.Request, sess *se
 
 	d := s.donnees(r, Tr(langue, "explorer.results_title"))
 	d.SearchResult = result
+	if filter.DirectChildren {
+		d.ListedOU = config.DNName(filter.BaseDN)
+	}
 	d.LDAPFallback = sess.LDAPFallback
 	s.rendreFragment(w, http.StatusOK, "explorer_results.html", d)
 }
@@ -5694,20 +5701,6 @@ func (s *Server) rendreSimulationUsers(w http.ResponseWriter, r *http.Request, s
 		d.ForcerMdp = r.FormValue("forcer_mdp")
 	}
 	s.rendre(w, http.StatusOK, "users_simulate.html", d)
-}
-
-// normaliserOU turns the OU column of an import CSV into a full DN under the
-// domain: "Eleves" and "OU=Eleves" become "OU=Eleves,DC=...". A value that
-// already names a domain component is kept as is. Empty stays empty.
-func normaliserOU(ou, baseDN string) string {
-	ou = strings.TrimSpace(ou)
-	if ou == "" || strings.Contains(strings.ToUpper(ou), "DC=") {
-		return ou
-	}
-	if !strings.Contains(ou, "=") {
-		ou = "OU=" + config.SanitizeDNPart(ou)
-	}
-	return ou + "," + baseDN
 }
 
 // assurerGroupe creates the security group groupDN (CN=x,OU=...) when it does

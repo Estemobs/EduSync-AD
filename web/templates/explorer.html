@@ -1,5 +1,5 @@
 {{define "content"}}
-<div class="space-y-6" x-data="explorerApp()">
+<div class="space-y-6" x-data="explorerApp()" @explorer-node="openNode($event.detail)">
   <div class="flex items-center justify-between">
     <h1 class="text-2xl font-semibold tracking-tight">{{tr .Langue "explorer.titre"}}</h1>
     <span class="text-sm text-slate-500 dark:text-slate-400">{{tr .Langue "explorer.sous_titre"}}</span>
@@ -110,6 +110,7 @@ function explorerApp() {
     loadingTree: false,
     searchQuery: '',
     searchDebounce: null,
+    lastRequest: 0,
 
     init() {
       // The tree is rendered on the server side; it is only reloaded if it is
@@ -159,20 +160,43 @@ function explorerApp() {
         const incDisabled = document.getElementById('inc-disabled')?.checked;
         if (incDisabled) formData.append('include_disabled', '1');
 
-        fetch('/app/explorer/search', {
-          method: 'POST',
-          body: formData,
-          headers: { 'HX-Request': 'true' },
-          credentials: 'same-origin',
-        })
-          .then((reponse) => reponse.text())
-          .then((html) => {
-            document.getElementById('explorer-results').innerHTML = html;
-          });
+        this.showResults(formData);
       }, 300);
     },
 
+    showResults(formData) {
+      const request = ++this.lastRequest;
+      fetch('/app/explorer/search', {
+        method: 'POST',
+        body: formData,
+        headers: { 'HX-Request': 'true' },
+        credentials: 'same-origin',
+      })
+        .then((reponse) => reponse.text())
+        .then((html) => {
+          // An older and slower answer must not replace the last one asked for.
+          if (request !== this.lastRequest) return;
+          document.getElementById('explorer-results').innerHTML = html;
+        });
+    },
+
+    // A click in the tree: the direct content of an OU, whatever the search
+    // filters say, or the details of a group.
+    openNode({ dn, type }) {
+      if (type === 'group') {
+        this.showDetails(dn);
+        return;
+      }
+      clearTimeout(this.searchDebounce);
+      const formData = new FormData();
+      formData.append('base_dn', dn);
+      formData.append('direct', '1');
+      formData.append('include_disabled', '1');
+      this.showResults(formData);
+    },
+
     clearSearch() {
+      this.lastRequest++;
       this.searchQuery = '';
       const champ = document.getElementById('search-query');
       if (champ) champ.value = '';

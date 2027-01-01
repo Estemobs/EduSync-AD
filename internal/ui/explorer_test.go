@@ -108,3 +108,48 @@ func TestExplorerSearchOnRealAD(t *testing.T) {
 		t.Errorf("type filter ignored: %.1500s", out)
 	}
 }
+
+// A click on an OU of the tree shows what is directly in it, and only that.
+func TestExplorerOUContentOnRealAD(t *testing.T) {
+	b := newADBrowser(t)
+	admin, err := dialAD(t, testAdminUPN, "TestPass123")
+	if err != nil {
+		t.Fatalf("admin bind: %v", err)
+	}
+	name := fmt.Sprintf("Content%d", time.Now().UnixNano()%1_000_000)
+	ou := "OU=" + name + "," + testBaseDN
+	sub := "OU=" + name + "-sub," + ou
+	user := "CN=" + name + "-user," + ou // disabled: it has no password
+	deep := "CN=" + name + "-deep," + sub
+	for _, o := range []struct{ dn, class, sam string }{
+		{ou, "organizationalUnit", ""}, {sub, "organizationalUnit", ""},
+		{user, "user", name + "-user"}, {deep, "group", name + "-deep"},
+	} {
+		add := ldap.NewAddRequest(o.dn, nil)
+		add.Attribute("objectClass", []string{o.class})
+		if o.sam != "" {
+			add.Attribute("sAMAccountName", []string{o.sam})
+		}
+		if o.class == "user" {
+			add.Attribute("userAccountControl", []string{"514"})
+		}
+		if err := admin.Add(add); err != nil {
+			t.Fatalf("%s: %v", o.dn, err)
+		}
+		t.Cleanup(func() { _ = admin.Del(ldap.NewDelRequest(o.dn, nil)) })
+	}
+
+	out := b.post("/app/explorer/search", url.Values{"base_dn": {ou}, "direct": {"1"}, "include_disabled": {"1"}})
+	for _, want := range []string{name + "</h2>", ">" + name + "-sub</td>", ">" + name + "-user</td>"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("%q missing: %.1500s", want, out)
+		}
+	}
+	if strings.Contains(out, name+"-deep") {
+		t.Error("the content of a sub-OU is shown too")
+	}
+	out = b.post("/app/explorer/search", url.Values{"base_dn": {ou}, "include_disabled": {"1"}})
+	if !strings.Contains(out, name+"-deep") {
+		t.Error("a search in the OU must still cover its sub-OUs, not the cached content")
+	}
+}

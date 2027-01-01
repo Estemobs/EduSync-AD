@@ -2,7 +2,7 @@
 <div class="overflow-hidden">
   <div class="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
     <div class="flex items-center justify-between">
-      <h2 class="text-lg font-semibold">{{tr .Langue "explorer.results_title"}}</h2>
+      <h2 class="text-lg font-semibold">{{if .ListedOU}}{{tr .Langue "explorer.content_of"}} {{.ListedOU}}{{else}}{{tr .Langue "explorer.results_title"}}{{end}}</h2>
       <div class="flex items-center gap-3 text-sm">
         <span class="text-slate-500">{{.SearchResult.Total}} {{tr .Langue "explorer.total"}}</span>
       </div>
@@ -59,7 +59,7 @@
   {{end}}
   {{else}}
   <div class="p-8 text-center text-slate-500">
-    <p>{{tr .Langue "explorer.no_results"}}</p>
+    <p>{{if .ListedOU}}{{tr .Langue "explorer.empty_ou"}}{{else}}{{tr .Langue "explorer.no_results"}}{{end}}</p>
   </div>
   {{end}}
 </div>
