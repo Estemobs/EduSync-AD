@@ -7,8 +7,8 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/models"
 )
 
-// inventaireTest décrit un annuaire volontairement « abîmé » : chaque
-// vérification doit y trouver son cas.
+// inventaireTest describes a deliberately "damaged" directory: each
+// check must find its case in it.
 func inventaireTest() Inventaire {
 	return Inventaire{
 		BaseDN: "DC=lycee,DC=local",
@@ -56,8 +56,8 @@ func TestDetecterAnomaliesComptesOrphelins(t *testing.T) {
 	if len(anomalies) != 1 || anomalies[0].Type != AnomalieComptesOrphelins {
 		t.Fatalf("anomalies = %+v", anomalies)
 	}
-	// Le compte de « 6e_Z » a une OU inexistante ; celui de « CN=Users » est
-	// dans un conteneur par défaut et ne doit pas être signalé.
+	// The account of "6e_Z" has an OU that does not exist; the one in "CN=Users" is
+	// in a default container and must not be flagged.
 	if len(anomalies[0].Objets) != 1 ||
 		anomalies[0].Objets[0] != "CN=Ancien Élève,OU=6e_Z,OU=Eleves,DC=lycee,DC=local" {
 		t.Fatalf("objets = %v", anomalies[0].Objets)
@@ -65,7 +65,7 @@ func TestDetecterAnomaliesComptesOrphelins(t *testing.T) {
 }
 
 func TestDetecterAnomaliesSansOUConnue(t *testing.T) {
-	// Inventaire partiel : aucune OU collectée → pas de faux orphelins.
+	// Partial inventory: no OU collected → no false orphans.
 	inventaire := Inventaire{
 		BaseDN:  "DC=lycee,DC=local",
 		Comptes: []Compte{{DN: "CN=X,OU=Inexistante,DC=lycee,DC=local", Identifiant: "x"}},
@@ -100,7 +100,7 @@ func TestDetecterAnomaliesToutes(t *testing.T) {
 	if len(anomalies) != 4 {
 		t.Fatalf("attendu 4 anomalies, obtenu %d (%+v)", len(anomalies), anomalies)
 	}
-	// Sortie stable et ordonnée par type.
+	// Stable output, sorted by type.
 	types := []string{}
 	for _, anomalie := range anomalies {
 		types = append(types, anomalie.Type)
@@ -159,7 +159,7 @@ func TestGenererIdentifiantIntelligent(t *testing.T) {
 		t.Fatalf("obtenu %q (doublon=%v)", identifiant, doublon)
 	}
 
-	// Format imposé (préréglage camelCase).
+	// Imposed format (camelCase preset).
 	identifiant, _, err = GenererIdentifiantIntelligent(cfg, "Thomas", "Martin", "prenomNom", map[string]bool{})
 	if err != nil {
 		t.Fatal(err)
@@ -168,7 +168,7 @@ func TestGenererIdentifiantIntelligent(t *testing.T) {
 		t.Fatalf("format camel : %q", identifiant)
 	}
 
-	// Doublon résolu.
+	// Duplicate resolved.
 	identifiant, doublon, err = GenererIdentifiantIntelligent(cfg, "Thomas", "Martin", "prenom.nom",
 		map[string]bool{"thomas.martin": true})
 	if err != nil {
@@ -183,7 +183,7 @@ func TestParentDN(t *testing.T) {
 	if got := parentDN("CN=Léa Martin,OU=6e_A,OU=Eleves,DC=lycee,DC=local"); got != "OU=6e_A,OU=Eleves,DC=lycee,DC=local" {
 		t.Errorf("parentDN = %q", got)
 	}
-	// Virgule échappée dans un RDN : elle ne sépare pas.
+	// Escaped comma in an RDN: it does not separate.
 	if got := parentDN(`CN=Dupont\, Jean,OU=Eleves,DC=lycee,DC=local`); got != "OU=Eleves,DC=lycee,DC=local" {
 		t.Errorf("parentDN = %q", got)
 	}
@@ -211,8 +211,8 @@ func TestOUsDuCompteEtDuGroupe(t *testing.T) {
 	}
 }
 
-// garantit que le type de compte par défaut utilisé par l'assistant est bien
-// l'élève (comme la version Python, qui ne gère que ce cas).
+// guarantees that the default account type used by the assistant really is
+// the student (like the Python version, which only handles that case).
 func TestTypeCompteParDefaut(t *testing.T) {
 	cfg := config.DefaultAppConfig()
 	if got := cfg.MoteurIdentifiants(models.AccountEleve).Format; got != cfg.IdentifiantFormatEleve {

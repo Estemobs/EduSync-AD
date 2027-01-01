@@ -52,7 +52,7 @@ func containsMot(liste []string, mot string) bool {
 	return false
 }
 
-// TestConfigJSONParity vérifie que les clés JSON correspondent à la version Python.
+// TestConfigJSONParity checks that the JSON keys match the Python version.
 func TestConfigJSONParity(t *testing.T) {
 	donnees, err := json.Marshal(ConfigParDefaut())
 	if err != nil {
@@ -76,7 +76,7 @@ func TestClasserMembre(t *testing.T) {
 		t.Errorf("membre de l'OU profs = %q, attendu prof", got)
 	}
 
-	// Insensible à la casse sur l'OU.
+	// Case-insensitive on the OU.
 	cfg = Config{OUProfs: strings.ToUpper(ouProfs)}
 	if got := ClasserMembre(strings.ToLower(prof), nil, cfg); got != RoleProf {
 		t.Errorf("OU insensible à la casse = %q, attendu prof", got)
@@ -87,7 +87,7 @@ func TestClasserMembre(t *testing.T) {
 		t.Errorf("élève = %q, attendu eleve", got)
 	}
 
-	// Aucune règle → eleve.
+	// No rule → eleve.
 	if got := ClasserMembre(eleve, nil, ConfigParDefaut()); got != RoleEleve {
 		t.Errorf("sans règle = %q, attendu eleve", got)
 	}
@@ -217,12 +217,12 @@ func TestPersistanceConfig(t *testing.T) {
 		t.Errorf("config relue = %+v, attendu %+v", got, cfg)
 	}
 
-	// Fichier absent.
+	// Missing file.
 	if got := ChargerConfig(t.TempDir()); got != ConfigParDefaut() {
 		t.Errorf("fichier absent = %+v, attendu défaut", got)
 	}
 
-	// Fichier corrompu.
+	// Corrupted file.
 	mauvais := t.TempDir()
 	if err := os.WriteFile(filepath.Join(mauvais, FichierConfig), []byte("{oops"), 0o600); err != nil {
 		t.Fatal(err)
@@ -253,7 +253,7 @@ func TestPersistanceEtat(t *testing.T) {
 func TestNotifierCreationGroupe(t *testing.T) {
 	dir := t.TempDir()
 
-	// Option désactivée.
+	// Option off.
 	if err := EnregistrerConfig(dir, Config{PartageRacine: `\\srv\classes`, ModeleDossier: "%GROUP%", AutoSurCreation: false}); err != nil {
 		t.Fatal(err)
 	}
@@ -264,7 +264,7 @@ func TestNotifierCreationGroupe(t *testing.T) {
 		t.Error("option désactivée : aucun état attendu")
 	}
 
-	// Option activée.
+	// Option on.
 	if err := EnregistrerConfig(dir, ConfigParDefaut()); err != nil {
 		t.Fatal(err)
 	}

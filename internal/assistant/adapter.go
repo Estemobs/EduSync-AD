@@ -9,28 +9,28 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/config"
 )
 
-// Collecteur rassemble l'inventaire de l'annuaire analysé par l'assistant.
+// Collecteur gathers the directory inventory analyzed by the assistant.
 type Collecteur interface {
-	// Collecter retourne l'instantané de l'annuaire sous `baseDN`
-	// (vide = racine du domaine).
+	// Collecter returns the snapshot of the directory under `baseDN`
+	// (empty = domain root).
 	Collecter(ctx context.Context, baseDN string) (Inventaire, error)
 }
 
-// CollecteurAD collecte l'inventaire depuis un pool Active Directory.
+// CollecteurAD collects the inventory from an Active Directory pool.
 type CollecteurAD struct {
 	pool *ad.Pool
 }
 
-// NouveauCollecteurAD retourne un collecteur adossé à un pool AD.
+// NouveauCollecteurAD returns a collector backed by an AD pool.
 func NouveauCollecteurAD(pool *ad.Pool) *CollecteurAD {
 	return &CollecteurAD{pool: pool}
 }
 
-// Collecter interroge l'annuaire : comptes, groupes et unités d'organisation.
+// Collecter queries the directory: accounts, groups and organizational units.
 //
-// Les OU sont parcourues récursivement : `OUSearch` n'interroge qu'un niveau,
-// or la détection des OU vides et des comptes orphelins a besoin de tout
-// l'arbre.
+// The OUs are walked recursively: `OUSearch` only queries one level,
+// whereas detecting empty OUs and orphan accounts needs the whole
+// tree.
 func (c *CollecteurAD) Collecter(ctx context.Context, baseDN string) (Inventaire, error) {
 	if c.pool == nil {
 		return Inventaire{}, fmt.Errorf("assistant: pool AD absent")
@@ -101,7 +101,7 @@ func (c *CollecteurAD) Collecter(ctx context.Context, baseDN string) (Inventaire
 	return inventaire, nil
 }
 
-// collecterOUs parcourt récursivement l'arbre des unités d'organisation.
+// collecterOUs walks the tree of organizational units recursively.
 func (c *CollecteurAD) collecterOUs(ctx context.Context, baseDN string) ([]*ad.OU, error) {
 	var collectees []*ad.OU
 	pile := []string{baseDN}

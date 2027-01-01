@@ -1,4 +1,4 @@
-// Package backup implémente la restauration d'une sauvegarde EduSync AD.
+// Package backup implements the restore of an EduSync AD backup.
 package backup
 
 import (
@@ -18,17 +18,17 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/models"
 )
 
-// OptionsRestore configure la restauration.
+// OptionsRestore configures the restore.
 type OptionsRestore struct {
 	CheminArchive       string
 	MotDePasse          string
-	CheminDestination   string // "" = répertoires natifs
+	CheminDestination   string // "" = native folders
 	KeyPath             string
 	AppliquerMigrations bool
 	Progress            func(int, int) // callback progression
 }
 
-// ResultatRestore contient le résultat de la restauration.
+// ResultatRestore holds the result of the restore.
 type ResultatRestore struct {
 	Reussite         bool
 	ElementsRestores []string
@@ -41,7 +41,7 @@ type ResultatRestore struct {
 	Migrations       *MigrationResult
 }
 
-// RestorerDansNouvelleMachine restaure une sauvegarde.
+// RestorerDansNouvelleMachine restores a backup.
 func RestorerDansNouvelleMachine(ctx context.Context, opts OptionsRestore) (*ResultatRestore, error) {
 	resultat := &ResultatRestore{
 		Destination: func() string {
@@ -57,14 +57,14 @@ func RestorerDansNouvelleMachine(ctx context.Context, opts OptionsRestore) (*Res
 		},
 	}
 
-	// 1. Vérifier l'archive
+	// 1. Check the archive
 	archive := opts.CheminArchive
 	if _, err := os.Stat(archive); err != nil {
 		resultat.Erreurs = append(resultat.Erreurs, fmt.Sprintf("Archive introuvable: %s", archive))
 		return resultat, nil
 	}
 
-	// 2. Lecture / déchiffrement
+	// 2. Read / decrypt
 	octetsZIP, err := OuvrirArchive(archive, opts.MotDePasse, opts.KeyPath)
 	if err != nil {
 		resultat.Erreurs = append(resultat.Erreurs, err.Error())
@@ -76,7 +76,7 @@ func RestorerDansNouvelleMachine(ctx context.Context, opts OptionsRestore) (*Res
 		return resultat, nil
 	}
 
-	// 3. Intégrité complète
+	// 3. Full integrity
 	details := VerifierManifeste(octetsZIP)
 	if len(details) > 0 {
 		resultat.Erreurs = append(resultat.Erreurs, "Archive refusée — intégrité non vérifiée: "+strings.Join(details, " ; "))
@@ -124,7 +124,7 @@ func RestorerDansNouvelleMachine(ctx context.Context, opts OptionsRestore) (*Res
 	}
 	resultat.Avertissements = append(resultat.Avertissements, avertissementsRacines...)
 
-	// 5. Compatibilité versions
+	// 5. Version compatibility
 	if !verifierVersions(manifeste, racineDonnees, &resultat.Erreurs) {
 		return resultat, nil
 	}
@@ -191,7 +191,7 @@ func RestorerDansNouvelleMachine(ctx context.Context, opts OptionsRestore) (*Res
 			continue
 		}
 
-		// Permissions 0600 pour secret.key
+		// 0600 permissions for secret.key
 		perm := os.FileMode(0o600)
 		if err := os.WriteFile(cible, data, perm); err != nil {
 			resultat.Erreurs = append(resultat.Erreurs, fmt.Sprintf("Écriture %s: %v", entree.Relatif, err))
@@ -209,7 +209,7 @@ func RestorerDansNouvelleMachine(ctx context.Context, opts OptionsRestore) (*Res
 	// 7. Avertissements post-restauration
 	alerter(racineConfig, entries, &resultat.Avertissements)
 
-	// 8. Migration des données héritées
+	// 8. Migration of the legacy data
 	if opts.AppliquerMigrations && len(resultat.Erreurs) == 0 {
 		migrations, err := MigrerDonneesVnVn1(racineConfig, racineDonnees)
 		if err != nil {
@@ -227,7 +227,7 @@ func RestorerDansNouvelleMachine(ctx context.Context, opts OptionsRestore) (*Res
 	return resultat, nil
 }
 
-// extraireEntrees aplatit les sections du manifeste.
+// extraireEntrees flattens the sections of the manifest.
 func extraireEntrees(mf *Manifeste) []EntreeManifeste {
 	var entries []EntreeManifeste
 	for _, liste := range mf.Sections {
@@ -238,9 +238,9 @@ func extraireEntrees(mf *Manifeste) []EntreeManifeste {
 	return entries
 }
 
-// verifierVersions refuse une archive/destination trop récente.
+// verifierVersions refuses an archive/destination that is too recent.
 func verifierVersions(mf *Manifeste, racineDonnees string, erreurs *[]string) bool {
-	// Version de l'archive
+	// Version of the archive
 	if mf.VersionDonnees != nil && *mf.VersionDonnees > models.DataVersionCurrent {
 		*erreurs = append(*erreurs, fmt.Sprintf(
 			"Archive créée avec version de données %d (max supporté: %d) — application à mettre à jour.",
@@ -248,7 +248,7 @@ func verifierVersions(mf *Manifeste, racineDonnees string, erreurs *[]string) bo
 		return false
 	}
 
-	// Version de la destination
+	// Version of the destination
 	registrePath := filepath.Join(racineDonnees, RegistreMigrations)
 	if _, err := os.Stat(registrePath); err == nil {
 		data, _ := os.ReadFile(registrePath)
@@ -267,14 +267,14 @@ func verifierVersions(mf *Manifeste, racineDonnees string, erreurs *[]string) bo
 	return true
 }
 
-// alerter ajoute des avertissements post-restauration.
+// alerter adds post-restore warnings.
 func alerter(racineConfig string, entries []EntreeManifeste, avertissements *[]string) {
 	relatifs := make(map[string]bool)
 	for _, e := range entries {
 		relatifs[e.Relatif] = true
 	}
 
-	// Coffre sans clé
+	// Vault without a key
 	coffreRestaure := false
 	for rel := range relatifs {
 		if strings.HasSuffix(rel, NomCoffre) {
@@ -287,7 +287,7 @@ func alerter(racineConfig string, entries []EntreeManifeste, avertissements *[]s
 			"Coffre MDP restauré sans sa clé de chiffrement: les mots de passe ne seront pas lisibles depuis cette machine.")
 	}
 
-	// Certificat CA référencé
+	// Referenced CA certificate
 	configPath := filepath.Join(racineConfig, NomAppConfig)
 	if data, err := os.ReadFile(configPath); err == nil {
 		var cfg map[string]any

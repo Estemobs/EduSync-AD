@@ -1,12 +1,12 @@
-// Package backup implémente la sauvegarde et la restauration d'EduSync AD.
+// Package backup implements the backup and restore of EduSync AD.
 //
-// Format d'archive (identique à Python) :
-//   - ZIP clair : commence par PK\x03\x04, lisible sans clé, sans secret.key
-//   - Enveloppe chiffrée : première ligne "EDUSYNC-ARCHIVE", deuxième ligne en-tête JSON,
-//     reste : jeton AES-256-GCM (base64 du nonce(12) || ciphertext || tag)
+// Archive format (identical to Python):
+//   - Plain ZIP: starts with PK\x03\x04, readable without a key, without secret.key
+//   - Encrypted envelope: first line "EDUSYNC-ARCHIVE", second line JSON header,
+//     rest: AES-256-GCM token (base64 of nonce(12) || ciphertext || tag)
 //
-// L'enveloppe réutilise internal/crypto (encrypt/decrypt, AES-256-GCM).
-// Clé dérivée : PBKDF2-HMAC-SHA256 (mot de passe) OU secret.key locale.
+// The envelope reuses internal/crypto (encrypt/decrypt, AES-256-GCM).
+// Derived key: PBKDF2-HMAC-SHA256 (password) OR local secret.key.
 package backup
 
 import (
@@ -29,14 +29,14 @@ import (
 )
 
 const (
-	// MagicEnveloppe identifie une archive chiffrée.
+	// MagicEnveloppe identifies an encrypted archive.
 	MagicEnveloppe = "EDUSYNC-ARCHIVE"
-	// MagicZIP identifie un ZIP clair.
+	// MagicZIP identifies a plain ZIP.
 	MagicZIP = "PK\x03\x04"
 
-	// FormatArchive identifie le format dans le manifeste.
+	// FormatArchive identifies the format in the manifest.
 	FormatArchive = "edusync-backup"
-	// VersionFormatArchive version du format (inchangée depuis Python).
+	// VersionFormatArchive is the format version (unchanged since Python).
 	VersionFormatArchive = 1
 
 	AlgorithmeChiffrement = "AES-256-GCM"
@@ -51,10 +51,10 @@ const (
 	PrefixeMembre = "payload"
 )
 
-// Racines de restauration autorisées.
+// Allowed restore roots.
 var Racines = []string{"config", "data"}
 
-// ArchiveError est une erreur de sauvegarde/restauration.
+// ArchiveError is a backup/restore error.
 type ArchiveError struct {
 	msg string
 }
@@ -65,13 +65,13 @@ func newArchiveError(format string, args ...any) *ArchiveError {
 	return &ArchiveError{msg: fmt.Sprintf(format, args...)}
 }
 
-// Empreinte calcule le SHA-256 hexadécimal de data.
+// Empreinte computes the hexadecimal SHA-256 of data.
 func Empreinte(data []byte) string {
 	somme := sha256.Sum256(data)
 	return hex.EncodeToString(somme[:])
 }
 
-// EmpreinteFichier calcule le SHA-256 hexadécimal d'un fichier par blocs.
+// EmpreinteFichier computes the hexadecimal SHA-256 of a file, block by block.
 func EmpreinteFichier(path string) (string, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -95,7 +95,7 @@ func EmpreinteFichier(path string) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// CalculerEmpreinteGlobale calcule l'empreinte globale du manifeste.
+// CalculerEmpreinteGlobale computes the global digest of the manifest.
 func CalculerEmpreinteGlobale(entrees []map[string]any) string {
 	// Sorted by path like Python's calculer_empreinte_globale; the callers
 	// build the list from a map, so its order is random.
@@ -113,7 +113,7 @@ func CalculerEmpreinteGlobale(entrees []map[string]any) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-// CheminCleLocale retourne le chemin de la clé locale.
+// CheminCleLocale returns the path of the local key.
 func CheminCleLocale(keyPath string) string {
 	if keyPath != "" {
 		return keyPath
@@ -122,7 +122,7 @@ func CheminCleLocale(keyPath string) string {
 	return filepath.Join(dir, "secret.key")
 }
 
-// LireCleLocale charge la clé locale si elle existe (sans la créer).
+// LireCleLocale loads the local key if it exists (without creating it).
 func LireCleLocale(keyPath string) ([]byte, error) {
 	chemin := CheminCleLocale(keyPath)
 	data, err := os.ReadFile(chemin)
@@ -135,7 +135,7 @@ func LireCleLocale(keyPath string) ([]byte, error) {
 	return data, nil
 }
 
-// DeriverCleMotDePasse dérive une clé AES-256 via PBKDF2-HMAC-SHA256.
+// DeriverCleMotDePasse derives an AES-256 key through PBKDF2-HMAC-SHA256.
 func DeriverCleMotDePasse(motDePasse string, sel []byte, iterations int) ([]byte, error) {
 	if iterations <= 0 || iterations > KDFIterationsMaximum {
 		return nil, newArchiveError("itérations de dérivation invalides: %d", iterations)
@@ -143,7 +143,7 @@ func DeriverCleMotDePasse(motDePasse string, sel []byte, iterations int) ([]byte
 	return crypto.PBKDF2([]byte(motDePasse), sel, iterations, CleTailleOctets), nil
 }
 
-// validerEmpreinte vérifie qu'une chaîne est un SHA-256 hex valide (64 chars).
+// validerEmpreinte checks that a string is a valid hex SHA-256 (64 chars).
 func validerEmpreinte(valeur, contexte string) (string, error) {
 	if len(valeur) != 64 {
 		return "", newArchiveError("empreinte SHA-256 invalide dans %s: longueur %d", contexte, len(valeur))
@@ -154,7 +154,7 @@ func validerEmpreinte(valeur, contexte string) (string, error) {
 	return strings.ToLower(valeur), nil
 }
 
-// ecrireRestreint écrit un fichier avec permissions 0600.
+// ecrireRestreint writes a file with 0600 permissions.
 func ecrireRestreint(chemin string, contenu []byte) error {
 	if err := os.MkdirAll(filepath.Dir(chemin), 0o700); err != nil {
 		return err
@@ -162,7 +162,7 @@ func ecrireRestreint(chemin string, contenu []byte) error {
 	return os.WriteFile(chemin, contenu, 0o600)
 }
 
-// EcrireArchive écrit l'archive (ZIP clair ou enveloppe chiffrée).
+// EcrireArchive writes the archive (plain ZIP or encrypted envelope).
 func EcrireArchive(chemin string, octetsZIP []byte, chiffrer bool, motDePasse, keyPath string) (map[string]any, error) {
 	if motDePasse != "" {
 		chiffrer = true
@@ -212,7 +212,7 @@ func EcrireArchive(chemin string, octetsZIP []byte, chiffrer bool, motDePasse, k
 		sourceCle = "locale"
 	}
 
-	// Chiffrer le ZIP (base64 -> encrypt -> base64 du jeton)
+	// Encrypt the ZIP (base64 -> encrypt -> base64 of the token)
 	zipB64 := base64.StdEncoding.EncodeToString(octetsZIP)
 	jeton, err := crypto.Encrypt(cle, zipB64)
 	if err != nil {
@@ -245,7 +245,7 @@ func EcrireArchive(chemin string, octetsZIP []byte, chiffrer bool, motDePasse, k
 	}, nil
 }
 
-// Enveloppe représente l'en-tête d'une archive chiffrée.
+// Enveloppe is the header of an encrypted archive.
 type Enveloppe struct {
 	FormatVersion    int
 	Chiffre          bool
@@ -255,12 +255,12 @@ type Enveloppe struct {
 	Corps            []byte
 }
 
-// EstEnveloppe retourne vrai si le contenu commence par l'enveloppe.
+// EstEnveloppe returns true if the content starts with the envelope.
 func EstEnveloppe(contenu []byte) bool {
 	return bytes.HasPrefix(contenu, []byte(MagicEnveloppe+"\n"))
 }
 
-// LireEnveloppe parse et valide une enveloppe (sans déchiffrer).
+// LireEnveloppe parses and validates an envelope (without decrypting).
 func LireEnveloppe(source []byte) (*Enveloppe, error) {
 	if !EstEnveloppe(source) {
 		if bytes.HasPrefix(source, []byte(MagicZIP)) {
@@ -306,7 +306,7 @@ func LireEnveloppe(source []byte) (*Enveloppe, error) {
 	}, nil
 }
 
-// VerifierCorps vérifie l'intégrité du contenu chiffré (sans clé).
+// VerifierCorps checks the integrity of the encrypted content (without a key).
 func (e *Enveloppe) VerifierCorps() error {
 	if Empreinte(e.Corps) != e.EmpreinteContenu {
 		return newArchiveError("empreinte contenu modifiée — archive altérée")
@@ -314,7 +314,7 @@ func (e *Enveloppe) VerifierCorps() error {
 	return nil
 }
 
-// cleDechiffrement obtient la clé pour déchiffrer l'enveloppe.
+// cleDechiffrement gets the key that decrypts the envelope.
 func cleDechiffrement(env *Enveloppe, motDePasse, keyPath string) ([]byte, error) {
 	algo := fmt.Sprintf("%v", env.KDF["algorithme"])
 	if algo == KDFMotDePasse {
@@ -342,7 +342,7 @@ func cleDechiffrement(env *Enveloppe, motDePasse, keyPath string) ([]byte, error
 	return nil, newArchiveError("algorithme KDF inconnu: %s", algo)
 }
 
-// OuvrirArchive déchiffre et retourne les octets du ZIP.
+// OuvrirArchive decrypts and returns the bytes of the ZIP.
 func OuvrirArchive(chemin, motDePasse, keyPath string) ([]byte, error) {
 	contenu, err := os.ReadFile(chemin)
 	if err != nil {
@@ -387,7 +387,7 @@ func OuvrirArchive(chemin, motDePasse, keyPath string) ([]byte, error) {
 
 // --- Manifeste ---------------------------------------------------------------
 
-// Manifeste représente le contenu de manifest.json.
+// Manifeste is the content of manifest.json.
 type Manifeste struct {
 	Format           string                       `json:"format"`
 	FormatVersion    int                          `json:"format_version"`
@@ -400,7 +400,7 @@ type Manifeste struct {
 	Avertissements   []string                     `json:"avertissements"`
 }
 
-// EntreeManifeste est une entrée du manifeste.
+// EntreeManifeste is an entry of the manifest.
 type EntreeManifeste struct {
 	Chemin  string `json:"chemin"`
 	Section string `json:"section"`
@@ -410,7 +410,7 @@ type EntreeManifeste struct {
 	Taille  int64  `json:"taille"`
 }
 
-// LireManifeste charge et valide le manifeste depuis un ZIP.
+// LireManifeste loads and validates the manifest of a ZIP.
 func LireManifeste(octetsZIP []byte) (*Manifeste, error) {
 	zr, err := zip.NewReader(bytes.NewReader(octetsZIP), int64(len(octetsZIP)))
 	if err != nil {
@@ -441,7 +441,7 @@ func LireManifeste(octetsZIP []byte) (*Manifeste, error) {
 	return mf, nil
 }
 
-// VerifierManifeste vérifie l'intégrité complète d'un ZIP.
+// VerifierManifeste checks the full integrity of a ZIP.
 func VerifierManifeste(octetsZIP []byte) []string {
 	var erreurs []string
 
@@ -455,7 +455,7 @@ func VerifierManifeste(octetsZIP []byte) []string {
 		return []string{err.Error()}
 	}
 
-	// Map pour accès rapide aux fichiers du ZIP
+	// Map for fast access to the files of the ZIP
 	files := make(map[string]*zip.File)
 	for _, f := range zr.File {
 		files[f.Name] = f
@@ -491,7 +491,7 @@ func VerifierManifeste(octetsZIP []byte) []string {
 				continue
 			}
 
-			// Lire et vérifier le fichier
+			// Read and check the file
 			zf, ok := files[entree.Chemin]
 			if !ok {
 				erreurs = append(erreurs, fmt.Sprintf("fichier absent: %s", entree.Chemin))
@@ -536,7 +536,7 @@ func toMapSlice(entrees []EntreeManifeste) []map[string]any {
 	return res
 }
 
-// cheminSur valide un chemin relatif (pas d'absolu, pas de ..).
+// cheminSur validates a relative path (not absolute, no ..).
 func cheminSur(chemin string) (string, error) {
 	if chemin == "" || strings.Contains(chemin, "\\") {
 		return "", newArchiveError("chemin invalide: %s", chemin)

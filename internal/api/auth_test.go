@@ -9,8 +9,8 @@ import (
 	"time"
 )
 
-// TestPermissionsStandards vérifie que la liste des permissions correspond
-// exactement à `STANDARD_PERMISSIONS` côté Python.
+// TestPermissionsStandards checks that the list of permissions matches
+// `STANDARD_PERMISSIONS` on the Python side exactly.
 func TestPermissionsStandards(t *testing.T) {
 	attendues := [][2]string{
 		{"*", "Accès complet (admin API)"},
@@ -41,8 +41,8 @@ func TestPermissionsStandards(t *testing.T) {
 	}
 }
 
-// TestMagasinClesCycleDeVie couvre création, validation, révocation et
-// suppression, ainsi que le format du fichier (clés Python).
+// TestMagasinClesCycleDeVie covers creation, validation, revocation and
+// deletion, as well as the file format (Python keys).
 func TestMagasinClesCycleDeVie(t *testing.T) {
 	chemin := filepath.Join(t.TempDir(), NomFichierCles)
 	magasin, err := OuvrirMagasinCles(chemin)
@@ -71,7 +71,7 @@ func TestMagasinClesCycleDeVie(t *testing.T) {
 		t.Errorf("info = %+v", info)
 	}
 
-	// Le fichier ne contient jamais la clé en clair.
+	// The file never holds the key in clear text.
 	contenu, err := os.ReadFile(chemin)
 	if err != nil {
 		t.Fatalf("lecture: %v", err)
@@ -101,7 +101,7 @@ func TestMagasinClesCycleDeVie(t *testing.T) {
 		t.Errorf("permissions = %v", infos.Mode().Perm())
 	}
 
-	// Validation : la clé est reconnue, l'usage est daté, une variante non.
+	// Validation: the key is recognized, its use is dated, a variant is not.
 	if obtenu := magasin.Valider(cle, moment); obtenu == nil || obtenu.ID != info.ID {
 		t.Fatalf("validation = %+v", obtenu)
 	} else if obtenu.DernierUsage == nil || *obtenu.DernierUsage != "2026-10-17T12:00:00+00:00" {
@@ -117,7 +117,7 @@ func TestMagasinClesCycleDeVie(t *testing.T) {
 		t.Error("une clé trop courte ne doit pas être acceptée")
 	}
 
-	// Liste : la clé apparaît, puis disparaît après révocation.
+	// List: the key shows up, then disappears once revoked.
 	if liste := magasin.Lister(false, moment); len(liste) != 1 {
 		t.Fatalf("liste = %d", len(liste))
 	}
@@ -147,7 +147,7 @@ func TestMagasinClesCycleDeVie(t *testing.T) {
 	}
 }
 
-// TestMagasinClesValidation vérifie les refus de création.
+// TestMagasinClesValidation checks the refused creations.
 func TestMagasinClesValidation(t *testing.T) {
 	magasin, err := OuvrirMagasinCles(filepath.Join(t.TempDir(), NomFichierCles))
 	if err != nil {
@@ -164,7 +164,7 @@ func TestMagasinClesValidation(t *testing.T) {
 	}
 }
 
-// TestMagasinClesExpiration vérifie qu'une clé expirée n'est plus valide.
+// TestMagasinClesExpiration checks that an expired key is no longer valid.
 func TestMagasinClesExpiration(t *testing.T) {
 	magasin, err := OuvrirMagasinCles(filepath.Join(t.TempDir(), NomFichierCles))
 	if err != nil {
@@ -192,7 +192,7 @@ func TestMagasinClesExpiration(t *testing.T) {
 	}
 }
 
-// TestAutorisationPermissionsMiseAJour vérifie le contrôle de permission.
+// TestAutorisationPermissionsMiseAJour checks the permission control.
 func TestAutorisationPermissionsMiseAJour(t *testing.T) {
 	info := CleAPIInfo{Permissions: []string{"users:read", "groups:read"}}
 	if !info.Autorise() {
@@ -234,8 +234,8 @@ func TestAutorisationPermissionsMiseAJour(t *testing.T) {
 	}
 }
 
-// TestMagasinClesRelitPython vérifie qu'un `api_keys.json` écrit par Python
-// (clé et champs identiques) est utilisable tel quel.
+// TestMagasinClesRelitPython checks that an `api_keys.json` written by Python
+// (same key and fields) can be used as is.
 func TestMagasinClesRelitPython(t *testing.T) {
 	chemin := filepath.Join(t.TempDir(), NomFichierCles)
 	contenu := `[
@@ -258,8 +258,8 @@ func TestMagasinClesRelitPython(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ouverture: %v", err)
 	}
-	// Le préfixe Python fait 12 caractères : la clé complète doit être
-	// acceptée telle quelle.
+	// The Python prefix is 12 characters long: the full key must be
+	// accepted as is.
 	info := magasin.Valider("edusync_laclef", time.Now().UTC())
 	if info == nil || info.ID != "ak_0123456789ab" {
 		t.Fatalf("validation = %+v", info)
@@ -269,7 +269,7 @@ func TestMagasinClesRelitPython(t *testing.T) {
 	}
 }
 
-// TestMagasinClesTolerant vérifie qu'un fichier illisible ne bloque jamais.
+// TestMagasinClesTolerant checks that an unreadable file is never blocking.
 func TestMagasinClesTolerant(t *testing.T) {
 	chemin := filepath.Join(t.TempDir(), NomFichierCles)
 	if err := os.WriteFile(chemin, []byte("pas du json"), 0o600); err != nil {

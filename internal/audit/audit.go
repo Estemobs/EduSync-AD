@@ -1,12 +1,12 @@
-// Package audit journalise les actions EduSync-AD dans SQLite.
+// Package audit logs the EduSync-AD actions in SQLite.
 //
-// Le schéma est **identique** à celui de la version Python
-// (src/edusync_ad/core/audit.py) : un fichier journal.db créé par Python se
-// rouvre en Go, et inversement, sans migration.
+// The schema is **identical** to that of the Python version
+// (src/edusync_ad/core/audit.py): a journal.db file created by Python
+// reopens in Go, and the other way round, without a migration.
 //
-// Journal « append-only » : ce paquet n'expose volontairement aucune
-// méthode de suppression ni de mise à jour. Toute effacement passe par un
-// export puis une purge manuelle documentée (exigence de traçabilité,
+// Append-only log: this package deliberately exposes no method to delete
+// or update an entry. Any erasure goes through an export then a
+// documented manual purge (traceability requirement,
 // ROADMAP_GO_MIGRATION.md §12).
 package audit
 
@@ -19,23 +19,23 @@ import (
 	"strings"
 	"time"
 
-	_ "modernc.org/sqlite" // pilote pur Go, sans CGO
+	_ "modernc.org/sqlite" // pure Go driver, without CGO
 
 	"github.com/estemobs/EduSync-AD/internal/config"
 	"github.com/estemobs/EduSync-AD/internal/models"
 )
 
-// Entry est une ligne du journal, identifiant SQLite compris.
-// L'accès direct aux champs de ActionLogEntry est rendu possible par
-// l'intégration (anonymous embedding) : le JSON reste donc à plat.
+// Entry is a line of the log, SQLite identifier included.
+// The fields of ActionLogEntry are directly reachable thanks to
+// anonymous embedding: the JSON thus stays flat.
 type Entry struct {
 	ID int64 `json:"id"`
 	models.ActionLogEntry
 }
 
-// Filter décrit les critères de lecture du journal.
-// Les bornes From / To sont des chaînes ISO 8601 comparées
-// lexicographiquement (valable pour des horodatages normalisés).
+// Filter describes the criteria for reading the log.
+// The From / To bounds are ISO 8601 strings compared
+// lexicographically (valid for normalized timestamps).
 type Filter struct {
 	From       string
 	To         string
@@ -50,7 +50,7 @@ type Filter struct {
 	Offset     int
 }
 
-// Log est une connexion ouverte au journal d'actions.
+// Log is an open connection to the action log.
 type Log struct {
 	db            *sql.DB
 	sessionID     string
@@ -58,8 +58,8 @@ type Log struct {
 	currentDomain string
 }
 
-// NewSessionID génère un identifiant de session court (12 caractères
-// hexadécimaux), équivalent de uuid4().hex[:12] côté Python.
+// NewSessionID generates a short session identifier (12 hexadecimal
+// characters), equivalent to uuid4().hex[:12] on the Python side.
 func NewSessionID() string {
 	var b [6]byte
 	if _, err := rand.Read(b[:]); err != nil {
@@ -68,8 +68,8 @@ func NewSessionID() string {
 	return hex.EncodeToString(b[:])
 }
 
-// DefaultPath retourne le chemin du journal d'actions par défaut
-// (~/.local/share/EduSyncAD/journal.db sous Linux, équivalent macOS/Windows).
+// DefaultPath returns the default path of the action log
+// (~/.local/share/EduSyncAD/journal.db on Linux, equivalent on macOS/Windows).
 func DefaultPath() (string, error) {
 	dir, err := config.DataDir()
 	if err != nil {
@@ -78,8 +78,8 @@ func DefaultPath() (string, error) {
 	return filepath.Join(dir, "journal.db"), nil
 }
 
-// Open ouvre (et crée si nécessaire) le journal situé à « path ».
-// Si path est vide, le chemin par défaut est utilisé.
+// Open opens (and creates if needed) the log located at path.
+// If path is empty, the default path is used.
 func Open(path string) (*Log, error) {
 	if path == "" {
 		var err error
@@ -92,8 +92,8 @@ func Open(path string) (*Log, error) {
 	if err != nil {
 		return nil, fmt.Errorf("audit: ouverture de %s: %w", path, err)
 	}
-	// SQLite n'autorise pas un pool d'écritures concurrentes : une seule
-	// connexion, comme côté Python (sqlite3.connect).
+	// SQLite does not allow a pool of concurrent writes: a single
+	// connection, as on the Python side (sqlite3.connect).
 	db.SetMaxOpenConns(1)
 
 	l := &Log{db: db, sessionID: NewSessionID()}
@@ -104,18 +104,18 @@ func Open(path string) (*Log, error) {
 	return l, nil
 }
 
-// SessionID retourne l'identifiant de session courant.
+// SessionID returns the identifier of the current session.
 func (l *Log) SessionID() string { return l.sessionID }
 
-// SetContext renseigne l'opérateur et le domaine courants : ils sont
-// renseignés automatiquement dans chaque entrée dont les champs sont vides
-// (mêmesiliaisons que current_user / current_domain côté Python).
+// SetContext sets the current operator and domain: they are
+// filled in automatically in each entry whose fields are empty
+// (same links as current_user / current_domain on the Python side).
 func (l *Log) SetContext(utilisateur, domaine string) {
 	l.currentUser = utilisateur
 	l.currentDomain = domaine
 }
 
-// Record ajoute une entrée au journal.
+// Record adds an entry to the log.
 func (l *Log) Record(e models.ActionLogEntry) error {
 	if e.SessionID == "" {
 		e.SessionID = l.sessionID
@@ -144,8 +144,8 @@ func (l *Log) Record(e models.ActionLogEntry) error {
 	return nil
 }
 
-// List retourne les entrées correspondant au filtre, de la plus récente à
-// la plus ancienne.
+// List returns the entries matching the filter, from the newest to
+// the oldest.
 func (l *Log) List(f Filter) ([]Entry, error) {
 	query := `
 		SELECT id, timestamp, action_type, compte, ou_source, ou_destination,
@@ -242,7 +242,7 @@ func (l *Log) List(f Filter) ([]Entry, error) {
 	return out, nil
 }
 
-// Count retourne le nombre total d'entrées.
+// Count returns the total number of entries.
 func (l *Log) Count() (int, error) {
 	var n int
 	if err := l.db.QueryRow(`SELECT COUNT(*) FROM actions`).Scan(&n); err != nil {
@@ -251,21 +251,21 @@ func (l *Log) Count() (int, error) {
 	return n, nil
 }
 
-// Domains retourne la liste triée des domaines présents dans le journal
-// (M25 : sélection multi-site). Les entrées sans domaine sont ignorées.
+// Domains returns the sorted list of the domains present in the log
+// (M25: multi-site selection). Entries without a domain are ignored.
 func (l *Log) Domains() ([]string, error) {
 	return l.distinct("domaine")
 }
 
-// Operators retourne la liste triée des opérateurs présents dans le journal
-// (M26 : journal par opérateur).
+// Operators returns the sorted list of the operators present in the log
+// (M26: log per operator).
 func (l *Log) Operators() ([]string, error) {
 	return l.distinct("utilisateur")
 }
 
-// distinct retourne les valeurs distinctes non vides d'une colonne, triées.
+// distinct returns the distinct non-empty values of a column, sorted.
 func (l *Log) distinct(colonne string) ([]string, error) {
-	// La colonne vient d'un littéral interne : aucune injection possible.
+	// The column comes from an internal literal: no injection possible.
 	lignes, err := l.db.Query(`SELECT DISTINCT ` + colonne + ` FROM actions
 		WHERE ` + colonne + ` IS NOT NULL AND ` + colonne + ` != '' ORDER BY ` + colonne)
 	if err != nil {
@@ -283,7 +283,7 @@ func (l *Log) distinct(colonne string) ([]string, error) {
 	return valeurs, lignes.Err()
 }
 
-// Close ferme la base.
+// Close closes the database.
 func (l *Log) Close() error {
 	if l.db == nil {
 		return nil
@@ -291,7 +291,7 @@ func (l *Log) Close() error {
 	return l.db.Close()
 }
 
-// PendingDeletion décrit une suppression planifiée (archivage de départ).
+// PendingDeletion describes a planned deletion (archiving of a departure).
 type PendingDeletion struct {
 	ID             int64
 	UserDN         string
@@ -302,13 +302,13 @@ type PendingDeletion struct {
 	DelaiJours     int
 }
 
-// PurgeAvant retourne la date butoir (ISO 8601) au-delà de laquelle les
-// suppressions planifiées sont purgables.
+// PurgeAvant returns the cutoff date (ISO 8601) from which the planned
+// deletions can be purged.
 func PurgeAvant(delaiJours int) string {
 	return time.Now().UTC().AddDate(0, 0, -delaiJours).Format(time.RFC3339)
 }
 
-// RecordPendingDeletion enregistre une suppression planifiée.
+// RecordPendingDeletion records a planned deletion.
 func (l *Log) RecordPendingDeletion(userDN, samAccountName, nomComplet, sessionID string, delaiJours int) error {
 	_, err := l.db.Exec(`
 		INSERT INTO pending_deletions
@@ -322,7 +322,7 @@ func (l *Log) RecordPendingDeletion(userDN, samAccountName, nomComplet, sessionI
 	return nil
 }
 
-// ListPendingDeletions retourne toutes les suppressions planifiées en attente.
+// ListPendingDeletions returns all the planned deletions still pending.
 func (l *Log) ListPendingDeletions() ([]PendingDeletion, error) {
 	rows, err := l.db.Query(`
 		SELECT id, user_dn, sam_account_name, nom_complet, moved_at, session_id, delai_jours
@@ -344,8 +344,8 @@ func (l *Log) ListPendingDeletions() ([]PendingDeletion, error) {
 	return out, rows.Err()
 }
 
-// PurgeExpiredDeletions supprime les suppressions planifiées dont le délai est expiré.
-// Retourne le nombre de lignes purgées.
+// PurgeExpiredDeletions removes the planned deletions whose delay has expired.
+// Returns the number of purged lines.
 func (l *Log) PurgeExpiredDeletions(delaiJours int) (int64, error) {
 	butoir := PurgeAvant(delaiJours)
 	res, err := l.db.Exec(`
@@ -358,9 +358,9 @@ func (l *Log) PurgeExpiredDeletions(delaiJours int) (int64, error) {
 	return n, nil
 }
 
-// ensureSchema crée les tables si besoin et applique les mêmes ALTER TABLE
-// d'évolution que la version Python (colonnes utilisateur, domaine,
-// delai_jours ajoutées après-coup dans le schéma d'origine).
+// ensureSchema creates the tables if needed and applies the same ALTER TABLE
+// upgrades as the Python version (columns utilisateur, domaine,
+// delai_jours added afterwards to the original schema).
 func (l *Log) ensureSchema() error {
 	if _, err := l.db.Exec(`
 		CREATE TABLE IF NOT EXISTS actions (
@@ -431,7 +431,7 @@ func (l *Log) columns(table string) (map[string]bool, error) {
 			defaultVal sql.NullString
 			primaryKey int
 		)
-		// colonnes : cid, name, type, notnull, dflt_value, pk
+		// columns: cid, name, type, notnull, dflt_value, pk
 		if err := rows.Scan(&cid, &name, &typeName, &notNull, &defaultVal, &primaryKey); err != nil {
 			return nil, fmt.Errorf("audit: lecture du schéma: %w", err)
 		}
@@ -440,13 +440,13 @@ func (l *Log) columns(table string) (map[string]bool, error) {
 	return out, rows.Err()
 }
 
-// dsn construit la chaîne de connexion du pilote modernc.org/sqlite.
+// dsn builds the connection string of the modernc.org/sqlite driver.
 func dsn(path string) string {
-	// Sépare les caractères qui perturberaient l'analyse de l'URI.
+	// Separate the characters that would upset the parsing of the URI.
 	safe := strings.ReplaceAll(path, "?", "%3F")
 	safe = strings.ReplaceAll(safe, "#", "%23")
-	// Le timeout d'attente évite « database is locked » lors d'accès croisés
-	// avec l'application Python encore ouverte.
+	// The wait timeout avoids "database is locked" during crossed accesses
+	// with the Python application still open.
 	return "file:" + safe + "?_pragma=busy_timeout(5000)"
 }
 

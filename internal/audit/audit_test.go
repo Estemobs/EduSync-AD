@@ -152,7 +152,7 @@ func TestFiltres(t *testing.T) {
 	}
 }
 
-// TestDomains verifie la liste des domaines presents (M25).
+// TestDomains checks the list of the domains present (M25).
 func TestDomains(t *testing.T) {
 	l, _ := ouvrirJournal(t)
 	l.SetContext("admin", "EDUSYNC.LOCAL")
@@ -172,7 +172,7 @@ func TestDomains(t *testing.T) {
 	}
 }
 
-// TestOperators verifie la liste des operateurs presents (M26).
+// TestOperators checks the list of the operators present (M26).
 func TestOperators(t *testing.T) {
 	l, _ := ouvrirJournal(t)
 	l.SetContext("alice", "lycee.local")
@@ -190,7 +190,7 @@ func TestOperators(t *testing.T) {
 	if len(operateurs) != 2 || operateurs[0] != "alice" || operateurs[1] != "bob" {
 		t.Errorf("operateurs = %v", operateurs)
 	}
-	// Filtrage par opérateur (journal par opérateur, M26).
+	// Filtering by operator (log per operator, M26).
 	entrees, err := l.List(Filter{Operateur: "alice"})
 	if err != nil {
 		t.Fatal(err)
@@ -200,7 +200,7 @@ func TestOperators(t *testing.T) {
 	}
 }
 
-// TestPagination controle l'ordre anti-chronologique et les decalages.
+// TestPagination checks the newest-first order and the offsets.
 func TestPagination(t *testing.T) {
 	l, _ := ouvrirJournal(t)
 	for i := 0; i < 5; i++ {
@@ -225,8 +225,8 @@ func TestPagination(t *testing.T) {
 	}
 }
 
-// TestPersistanceReouverture : un journal créé par un autre binaire (Python)
-// doit se rouvrir avec le même schéma et les mêmes données.
+// TestPersistanceReouverture: a log created by another binary (Python)
+// must reopen with the same schema and the same data.
 func TestPersistanceReouverture(t *testing.T) {
 	l, path := ouvrirJournal(t)
 	l.SetContext("admin", "EDUSYNC.LOCAL")
@@ -255,9 +255,9 @@ func TestPersistanceReouverture(t *testing.T) {
 	}
 }
 
-// TestSchemaCompatiblePython controle la présence des colonnes et tables du
-// schéma Python (actions, pending_deletions, utilisateur, domaine,
-// delai_jours).
+// TestSchemaCompatiblePython checks that the columns and tables of the
+// Python schema are present (actions, pending_deletions, utilisateur,
+// domaine, delai_jours).
 func TestSchemaCompatiblePython(t *testing.T) {
 	l, _ := ouvrirJournal(t)
 
@@ -290,8 +290,8 @@ func TestSchemaCompatiblePython(t *testing.T) {
 	}
 }
 
-// TestJournalAppendOnly : pas d'API de suppression. On vérifie ici que le
-// compteur ne diminue jamais après nouvelle écriture.
+// TestJournalAppendOnly: no deletion API. This checks that the
+// counter never goes down after a new write.
 func TestJournalAppendOnly(t *testing.T) {
 	l, _ := ouvrirJournal(t)
 	for i := 0; i < 3; i++ {

@@ -12,45 +12,45 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/rbac"
 )
 
-// Recommandation est un conseil de sécurité produit par l'analyse.
+// Recommandation is a security advice produced by the analysis.
 type Recommandation struct {
-	// Type est la famille du conseil (`mdp`, `rbac`, `annuaire`, `journal`).
+	// Type is the family of the advice (`mdp`, `rbac`, `annuaire`, `journal`).
 	Type string `json:"type"`
-	// Niveau est l'une des constantes `Gravite…`.
+	// Niveau is one of the `Gravite…` constants.
 	Niveau string `json:"niveau"`
-	// Message est le conseil lisible.
+	// Message is the readable advice.
 	Message string `json:"message"`
 }
 
-// RapportSecurite est le résultat de l'analyse de sécurité.
+// RapportSecurite is the result of the security analysis.
 type RapportSecurite struct {
-	// Recommandations liste les conseils, du plus grave au moins grave.
+	// Recommandations lists the advice, from the most to the least severe.
 	Recommandations []Recommandation `json:"recommandations"`
-	// Score est une note de 0 à 100 (100 = aucun point de vigilance).
+	// Score is a mark from 0 to 100 (100 = nothing to watch).
 	Score int `json:"score"`
 }
 
-// ContexteSecurite rassemble les éléments de contexte de l'analyse de sécurité.
+// ContexteSecurite gathers the context of the security analysis.
 type ContexteSecurite struct {
-	// Role est le rôle RBAC de l'opérateur connecté ("" si inconnu).
+	// Role is the RBAC role of the connected operator ("" if unknown).
 	Role string
-	// PorteesVides indique qu'une délégation existe sans aucune portée.
+	// PorteesVides tells that a delegation exists without any scope.
 	PorteesVides bool
-	// ComptesTotal est le nombre de comptes de l'annuaire.
+	// ComptesTotal is the number of accounts in the directory.
 	ComptesTotal int
-	// ComptesDesactives est le nombre de comptes désactivés.
+	// ComptesDesactives is the number of disabled accounts.
 	ComptesDesactives int
 }
 
-// penalites appliquées au score selon le niveau d'une recommandation.
+// penalites applied to the score depending on the level of a recommendation.
 const (
 	penaliteCritique      = 15
 	penaliteAvertissement = 8
 	penaliteInfo          = 3
 )
 
-// AnalyserSecurite examine la politique de mots de passe, le rôle RBAC et
-// l'état de l'annuaire, puis retourne des recommandations et un score.
+// AnalyserSecurite examines the password policy, the RBAC role and
+// the state of the directory, then returns recommendations and a score.
 func AnalyserSecurite(cfg config.AppConfig, contexte ContexteSecurite) RapportSecurite {
 	recommandations := []Recommandation{}
 
@@ -98,8 +98,8 @@ func AnalyserSecurite(cfg config.AppConfig, contexte ContexteSecurite) RapportSe
 	return RapportSecurite{Recommandations: recommandations, Score: score}
 }
 
-// verifierPolitique contrôle une politique de mot de passe et retourne les
-// recommandations associées.
+// verifierPolitique checks a password policy and returns the
+// matching recommendations.
 func verifierPolitique(cible string, politique models.PasswordPolicy) []Recommandation {
 	recommandations := []Recommandation{}
 
@@ -142,41 +142,41 @@ func verifierPolitique(cible string, politique models.PasswordPolicy) []Recomman
 	return recommandations
 }
 
-// Compteur associe une valeur (type d'action, opérateur) à son nombre
-// d'occurrences.
+// Compteur ties a value (action type, operator) to its number
+// of occurrences.
 type Compteur struct {
-	// Cle est la valeur comptée.
+	// Cle is the counted value.
 	Cle string `json:"cle"`
-	// Nombre est le nombre d'occurrences.
+	// Nombre is the number of occurrences.
 	Nombre int `json:"nombre"`
 }
 
-// RapportJournal est le résultat de l'analyse du journal d'actions.
+// RapportJournal is the result of the action log analysis.
 type RapportJournal struct {
-	// Total est le nombre d'entrées analysées.
+	// Total is the number of entries analyzed.
 	Total int `json:"total"`
-	// Simulations est le nombre d'entrées simulées.
+	// Simulations is the number of simulated entries.
 	Simulations int `json:"simulations"`
-	// Echecs est le nombre d'entrées dont le résultat n'est pas un succès.
+	// Echecs is the number of entries whose result is not a success.
 	Echecs int `json:"echecs"`
-	// ParType classe les actions par type (décroissant).
+	// ParType ranks the actions by type (descending).
 	ParType []Compteur `json:"par_type"`
-	// ParOperateur classe les actions par opérateur (décroissant).
+	// ParOperateur ranks the actions by operator (descending).
 	ParOperateur []Compteur `json:"par_operateur"`
-	// HorsHoraires compte les actions hors plage horaire (avant 7 h, après 20 h).
+	// HorsHoraires counts the actions outside working hours (before 7:00, after 20:00).
 	HorsHoraires int `json:"hors_horaires"`
-	// Recommandations liste les conseils issus du journal.
+	// Recommandations lists the advice drawn from the log.
 	Recommandations []Recommandation `json:"recommandations"`
 }
 
-// HeureDebutJournee et HeureFinJournee bornent la plage horaire normale.
+// HeureDebutJournee and HeureFinJournee bound the normal working hours.
 const (
 	HeureDebutJournee = 7
 	HeureFinJournee   = 20
 )
 
-// AnalyserJournal résume le journal d'actions et signale les points de
-// vigilance (échecs, suppressions, activité hors horaires).
+// AnalyserJournal sums up the action log and flags the points to
+// watch (failures, deletions, activity outside working hours).
 func AnalyserJournal(entrees []audit.Entry) RapportJournal {
 	rapport := RapportJournal{Total: len(entrees), Recommandations: []Recommandation{}}
 	parType := map[string]int{}
@@ -237,8 +237,8 @@ func AnalyserJournal(entrees []audit.Entry) RapportJournal {
 	return rapport
 }
 
-// resultatPositif indique si le résultat d'une action est un succès.
-// Une entrée vide est considérée comme positive (anciennes entrées).
+// resultatPositif tells whether the result of an action is a success.
+// An empty entry counts as a success (old entries).
 func resultatPositif(resultat string) bool {
 	switch strings.ToLower(strings.TrimSpace(resultat)) {
 	case "", "succes", "succès", "ok", "success":
@@ -247,8 +247,8 @@ func resultatPositif(resultat string) bool {
 	return false
 }
 
-// horsHoraires indique si un horodatage ISO 8601 tombe hors plage ouvrée.
-// Un horodatage illisible est ignoré (retour faux).
+// horsHoraires tells whether an ISO 8601 timestamp falls outside working hours.
+// An unreadable timestamp is ignored (returns false).
 func horsHoraires(horodatage string) bool {
 	for _, disposition := range []string{time.RFC3339, "2006-01-02T15:04:05", "2006-01-02 15:04:05"} {
 		moment, err := time.Parse(disposition, horodatage)
@@ -259,8 +259,8 @@ func horsHoraires(horodatage string) bool {
 	return false
 }
 
-// compteursTries convertit une table en liste triée par nombre décroissant
-// puis par clé croissante (sortie stable).
+// compteursTries converts a table to a list sorted by descending number
+// then by ascending key (stable output).
 func compteursTries(table map[string]int) []Compteur {
 	compteurs := make([]Compteur, 0, len(table))
 	for cle, nombre := range table {
@@ -275,7 +275,7 @@ func compteursTries(table map[string]int) []Compteur {
 	return compteurs
 }
 
-// trierRecommandations ordonne les recommandations par gravité décroissante.
+// trierRecommandations sorts the recommendations by descending severity.
 func trierRecommandations(recommandations []Recommandation) {
 	sort.SliceStable(recommandations, func(i, j int) bool {
 		if rangGravite(recommandations[i].Niveau) != rangGravite(recommandations[j].Niveau) {
@@ -285,7 +285,7 @@ func trierRecommandations(recommandations []Recommandation) {
 	})
 }
 
-// penalitePour retourne la pénalité de score associée à un niveau.
+// penalitePour returns the score penalty tied to a level.
 func penalitePour(niveau string) int {
 	switch niveau {
 	case GraviteCritique:

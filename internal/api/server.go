@@ -13,22 +13,22 @@ import (
 	"time"
 )
 
-// Serveur HTTP est le serveur de l'API REST.
+// Serveur is the HTTP server of the REST API.
 //
-// Il s'appuie sur la bibliothèque standard (`net/http`) : aucune dépendance
-// externe, comme le reste du projet. Chaque requête traverse les mêmes étapes
-// que côté Python : en-têtes de sécurité, CORS, authentification par clé,
-// limitation de débit, routage puis sérialisation JSON.
+// It relies on the standard library (`net/http`): no external dependency,
+// like the rest of the project. Each request goes through the same steps
+// as on the Python side: security headers, CORS, key authentication,
+// rate limiting, routing then JSON serialization.
 type Serveur struct {
-	// Config : réglages d'écoute (hôte, port, CORS, limitation).
+	// Config: listening settings (host, port, CORS, rate limit).
 	Config Config
-	// Routeur : routes déclarées.
+	// Routeur: declared routes.
 	Routeur *Routeur
-	// Magasin : clés d'API (nil = authentification impossible).
+	// Magasin: API keys (nil = authentication impossible).
 	Magasin *MagasinCles
-	// Version : version de l'application renvoyée par /health.
+	// Version: application version returned by /health.
 	Version string
-	// Journalise active la trace des requêtes sur la sortie standard.
+	// Journalise enables the trace of the requests on the standard output.
 	Journalise bool
 
 	mu       sync.Mutex
@@ -37,7 +37,7 @@ type Serveur struct {
 	compteur *compteurDebit
 }
 
-// NouveauServeur construit un serveur pour une configuration et un routeur.
+// NouveauServeur builds a server for a configuration and a router.
 func NouveauServeur(cfg Config, routeur *Routeur, magasin *MagasinCles) *Serveur {
 	if routeur == nil {
 		routeur = NouveauRouteur()
@@ -50,19 +50,19 @@ func NouveauServeur(cfg Config, routeur *Routeur, magasin *MagasinCles) *Serveur
 	}
 }
 
-// URL retourne l'adresse d'écoute affichable.
+// URL returns the listening address, for display.
 func (s *Serveur) URL() string {
 	return s.Config.BaseURL()
 }
 
-// EnEcoute indique si le serveur accepte des connexions.
+// EnEcoute tells whether the server accepts connections.
 func (s *Serveur) EnEcoute() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.ecouteur != nil
 }
 
-// Demarrer met le serveur en écoute (idempotent).
+// Demarrer makes the server listen (idempotent).
 func (s *Serveur) Demarrer() error {
 	if erreurs := s.Config.Valider(); len(erreurs) > 0 {
 		return nouvelleErreurAPI(http.StatusBadRequest, "invalid_config",
@@ -79,8 +79,8 @@ func (s *Serveur) Demarrer() error {
 	if err != nil {
 		return fmt.Errorf("api: écoute sur %s: %w", adresse, err)
 	}
-	// Le port 0 laisse le système choisir : les tests et l'interface
-	// affichent alors l'adresse réellement ouverte.
+	// Port 0 lets the system choose: the tests and the interface
+	// then show the address really opened.
 	if tcp, ok := ecouteur.Addr().(*net.TCPAddr); ok {
 		s.Config.Port = tcp.Port
 	}
@@ -104,7 +104,7 @@ func (s *Serveur) Demarrer() error {
 	return nil
 }
 
-// Arreter ferme le serveur (idempotent).
+// Arreter closes the server (idempotent).
 func (s *Serveur) Arreter() error {
 	s.mu.Lock()
 	serveur, ecouteur := s.serveur, s.ecouteur
@@ -113,20 +113,20 @@ func (s *Serveur) Arreter() error {
 	if serveur == nil {
 		return nil
 	}
-	// `Close` plutôt que `Shutdown` : le serveur doit rendre la main
-	// immédiatement, sans attendre les requêtes en cours de lecture.
+	// `Close` rather than `Shutdown`: the server must return at once,
+	// without waiting for the requests being read.
 	_ = ecouteur.Close()
 	return serveur.Close()
 }
 
-// servir traite une requête HTTP : sécurité, CORS, authentification, routage.
+// servir handles an HTTP request: security, CORS, authentication, routing.
 func (s *Serveur) servir(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("X-Frame-Options", "DENY")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.Header().Set("Cache-Control", "no-store")
 
-	// CORS : l'origine n'est renvoyée que si elle est autorisée.
+	// CORS: the origin is only sent back if it is allowed.
 	origine := r.Header.Get("Origin")
 	if origine != "" && s.origineAutorisee(origine) {
 		autorisee := origine
@@ -151,7 +151,7 @@ func (s *Serveur) servir(w http.ResponseWriter, r *http.Request) {
 	}
 	route, parametres := s.Routeur.Resoudre(r.Method, chemin)
 	if route == nil {
-		// Un chemin connu avec une autre méthode mérite un 405 explicite.
+		// A known path with another method deserves an explicit 405.
 		if s.Routeur.Existe(chemin) {
 			s.ecrire(w, http.StatusMethodNotAllowed,
 				ReponseErreur("method_not_allowed",
@@ -180,8 +180,8 @@ func (s *Serveur) servir(w http.ResponseWriter, r *http.Request) {
 		Params:  parametres,
 	}
 
-	// Les routes publiques (documentation OpenAPI) sont accessibles sans clé ;
-	// toutes les autres exigent une clé valide.
+	// The public routes (OpenAPI documentation) are reachable without a key;
+	// all the others require a valid key.
 	if !route.Publique {
 		if s.Magasin == nil {
 			s.ecrire(w, http.StatusUnauthorized,
@@ -222,7 +222,7 @@ func (s *Serveur) servir(w http.ResponseWriter, r *http.Request) {
 	s.ecrire(w, statut, charge)
 }
 
-// executer appelle le handler en convertissant un panique en erreur 500.
+// executer calls the handler and converts a panic to a 500 error.
 func (s *Serveur) executer(handler HandlerAPI, requete *Requete) (statut int, charge any) {
 	defer func() {
 		if probleme := recover(); probleme != nil {
@@ -236,7 +236,7 @@ func (s *Serveur) executer(handler HandlerAPI, requete *Requete) (statut int, ch
 	return handler(requete)
 }
 
-// ecrire sérialise une réponse JSON.
+// ecrire serializes a JSON response.
 func (s *Serveur) ecrire(w http.ResponseWriter, statut int, charge any) {
 	donnees, err := json.Marshal(charge)
 	if err != nil {
@@ -253,7 +253,7 @@ func (s *Serveur) ecrire(w http.ResponseWriter, statut int, charge any) {
 	_, _ = w.Write(donnees)
 }
 
-// origineAutorisee indique si l'origine peut recevoir une réponse CORS.
+// origineAutorisee tells whether the origin may receive a CORS response.
 func (s *Serveur) origineAutorisee(origine string) bool {
 	origines := s.Config.CORSOrigines
 	if len(origines) == 0 {
@@ -262,7 +262,7 @@ func (s *Serveur) origineAutorisee(origine string) bool {
 	return contientOrigine(origines, "*") || contientOrigine(origines, origine)
 }
 
-// extraireCle lit la clé d'API dans `X-API-Key` ou `Authorization: Bearer`.
+// extraireCle reads the API key in `X-API-Key` or `Authorization: Bearer`.
 func extraireCle(r *http.Request) string {
 	if cle := strings.TrimSpace(r.Header.Get("X-API-Key")); cle != "" {
 		return cle
@@ -274,7 +274,7 @@ func extraireCle(r *http.Request) string {
 	return ""
 }
 
-// lireCorps lit le corps de la requête en refusant au-delà de `CorpsMax`.
+// lireCorps reads the request body and refuses anything over `CorpsMax`.
 func lireCorps(r *http.Request) ([]byte, error) {
 	if r.Body == nil {
 		return nil, nil
@@ -293,7 +293,7 @@ func lireCorps(r *http.Request) ([]byte, error) {
 	return corps, nil
 }
 
-// NomCle retourne un libellé de clé journalisable (jamais la clé entière).
+// NomCle returns a label of the key fit for logs (never the whole key).
 func (r *Requete) NomCle() string {
 	if r.InfoCle == nil {
 		return "anonyme"
@@ -301,7 +301,7 @@ func (r *Requete) NomCle() string {
 	return r.InfoCle.Nom + " (" + r.InfoCle.Prefixe + "…)"
 }
 
-// contientOrigine indique si la liste contient la valeur.
+// contientOrigine tells whether the list holds the value.
 func contientOrigine(origines []string, valeur string) bool {
 	for _, origine := range origines {
 		if origine == valeur {
@@ -311,34 +311,34 @@ func contientOrigine(origines []string, valeur string) bool {
 	return false
 }
 
-// ─── Limitation de débit ───────────────────────────────────────────────────
+// ─── Rate limiting ─────────────────────────────────────────────────────────
 
-// compteurDebit compte les requêtes par clé sur une fenêtre glissante d'une
+// compteurDebit counts the requests per key over a sliding window of one
 // minute.
 type compteurDebit struct {
 	mu      sync.Mutex
 	fenetre map[string]*fenetreDebit
 }
 
-// fenetreDebit mémorise le début de fenêtre et le nombre de requêtes.
+// fenetreDebit remembers the start of the window and the number of requests.
 type fenetreDebit struct {
 	debut  time.Time
 	nombre int
 }
 
-// nouveauCompteurDebit construit un compteur vide.
+// nouveauCompteurDebit builds an empty counter.
 func nouveauCompteurDebit() *compteurDebit {
 	return &compteurDebit{fenetre: map[string]*fenetreDebit{}}
 }
 
-// autoriser incrémente le compteur et indique si la requête passe, avec le
-// nombre de requêtes restantes.
+// autoriser increments the counter and tells whether the request passes, with
+// the number of requests left.
 func (c *compteurDebit) autoriser(cle string, limite int) (int, bool) {
 	moment := time.Now()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	// Purge opportuniste des fenêtres échues : le nombre de clés est faible,
-	// mais il ne doit pas croître indéfiniment.
+	// Opportunistic purge of the elapsed windows: the number of keys is small,
+	// but it must not grow forever.
 	for identifiant, fenetre := range c.fenetre {
 		if moment.Sub(fenetre.debut) >= time.Minute {
 			delete(c.fenetre, identifiant)
@@ -360,10 +360,10 @@ func (c *compteurDebit) autoriser(cle string, limite int) (int, bool) {
 	return restant, true
 }
 
-// ─── Test à blanc ──────────────────────────────────────────────────────────
+// ─── Dry test ──────────────────────────────────────────────────────────────
 
-// ClientTest permet d'exercer le routeur sans ouvrir de port (tests, CLI).
-// Il partage exactement la même chaîne de traitement que le serveur HTTP.
+// ClientTest exercises the router without opening a port (tests, CLI).
+// It shares exactly the same processing chain as the HTTP server.
 func (s *Serveur) ClientTest(cleAPI string) *http.Client {
 	return &http.Client{
 		Timeout: 30 * time.Second,
@@ -374,13 +374,13 @@ func (s *Serveur) ClientTest(cleAPI string) *http.Client {
 	}
 }
 
-// transportTest exécute les requêtes du client de test en mémoire.
+// transportTest runs the requests of the test client in memory.
 type transportTest struct {
 	serveur *Serveur
 	cleAPI  string
 }
 
-// RoundTrip implémente http.RoundTripper.
+// RoundTrip implements http.RoundTripper.
 func (t *transportTest) RoundTrip(r *http.Request) (*http.Response, error) {
 	enregistreur := &enregistreurReponse{entetes: http.Header{}}
 	requete := r.Clone(context.Background())
@@ -391,7 +391,7 @@ func (t *transportTest) RoundTrip(r *http.Request) (*http.Response, error) {
 	return enregistreur.reponse(requete), nil
 }
 
-// enregistreurReponse capture une réponse en mémoire.
+// enregistreurReponse captures a response in memory.
 type enregistreurReponse struct {
 	entetes     http.Header
 	corps       []byte
@@ -399,10 +399,10 @@ type enregistreurReponse struct {
 	enteteEcrit bool
 }
 
-// Header implémente http.ResponseWriter.
+// Header implements http.ResponseWriter.
 func (e *enregistreurReponse) Header() http.Header { return e.entetes }
 
-// WriteHeader implémente http.ResponseWriter.
+// WriteHeader implements http.ResponseWriter.
 func (e *enregistreurReponse) WriteHeader(statut int) {
 	if e.enteteEcrit {
 		return
@@ -411,7 +411,7 @@ func (e *enregistreurReponse) WriteHeader(statut int) {
 	e.statut = statut
 }
 
-// Write implémente http.ResponseWriter.
+// Write implements http.ResponseWriter.
 func (e *enregistreurReponse) Write(donnees []byte) (int, error) {
 	if !e.enteteEcrit {
 		e.WriteHeader(http.StatusOK)
@@ -420,7 +420,7 @@ func (e *enregistreurReponse) Write(donnees []byte) (int, error) {
 	return len(donnees), nil
 }
 
-// reponse construit la réponse HTTP à partir de la capture.
+// reponse builds the HTTP response from the capture.
 func (e *enregistreurReponse) reponse(requete *http.Request) *http.Response {
 	statut := e.statut
 	if statut == 0 {

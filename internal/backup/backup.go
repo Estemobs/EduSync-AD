@@ -1,4 +1,4 @@
-// Package backup implémente la génération de sauvegarde complète d'EduSync AD.
+// Package backup implements the generation of a full EduSync AD backup.
 package backup
 
 import (
@@ -22,22 +22,22 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/models"
 )
 
-// Element représente un fichier à inclure dans l'archive.
+// Element is a file to include in the archive.
 type Element struct {
 	Section        string
-	Racine         string // "config" ou "data"
+	Racine         string // "config" or "data"
 	Relatif        string
-	Source         string // chemin fichier source (optionnel)
-	Contenu        []byte // contenu en mémoire (optionnel)
+	Source         string // source file path (optional)
+	Contenu        []byte // in-memory content (optional)
 	SnapshotSQLite bool   // copier via backup SQLite
-	Membre         string // calculé: payload/<section>/<relatif>
+	Membre         string // computed: payload/<section>/<relatif>
 }
 
 func (e *Element) calculerMembre() {
 	e.Membre = PrefixeMembre + "/" + e.Section + "/" + e.Relatif
 }
 
-// OptionsBackup configure la génération de la sauvegarde.
+// OptionsBackup configures the generation of the backup.
 type OptionsBackup struct {
 	Config            *config.AppConfig
 	RepertoireConfig  string
@@ -52,16 +52,16 @@ type OptionsBackup struct {
 	InclureRGPD        bool
 
 	Chiffrer   bool
-	MotDePasse string // si non vide, force chiffrement portable
-	KeyPath    string // clé locale (défaut: config_dir/secret.key)
+	MotDePasse string // if not empty, forces portable encryption
+	KeyPath    string // local key (default: config_dir/secret.key)
 
-	RapportRGPD   map[string]any // rapport RGPD pré-généré
-	PortalService interface{}    // service portail pour générer RGPD
+	RapportRGPD   map[string]any // pre-generated GDPR report
+	PortalService interface{}    // portal service used to generate the GDPR report
 
 	Progress func(int, int) // callback progression (actuel, total)
 }
 
-// ResultatBackup contient les métadonnées de la sauvegarde générée.
+// ResultatBackup holds the metadata of the generated backup.
 type ResultatBackup struct {
 	ArchiveChemin  string
 	GenerationDate string
@@ -75,9 +75,9 @@ type ResultatBackup struct {
 	Avertissements []string
 }
 
-// GenererBackupComplet crée une sauvegarde complète selon les options.
+// GenererBackupComplet creates a full backup following the options.
 func GenererBackupComplet(ctx context.Context, opts OptionsBackup) (*ResultatBackup, error) {
-	// Valeurs par défaut
+	// Default values
 	if opts.RepertoireConfig == "" {
 		dir, err := config.ConfigDir()
 		if err != nil {
@@ -102,7 +102,7 @@ func GenererBackupComplet(ctx context.Context, opts OptionsBackup) (*ResultatBac
 
 	chiffrerEffectif := opts.Chiffrer || opts.MotDePasse != ""
 
-	// Si chiffrement local, s'assurer que la clé existe AVANT la collecte
+	// With local encryption, make sure the key exists BEFORE the collection
 	if chiffrerEffectif && opts.MotDePasse == "" {
 		keyPath := opts.KeyPath
 		if keyPath == "" {
@@ -114,16 +114,16 @@ func GenererBackupComplet(ctx context.Context, opts OptionsBackup) (*ResultatBac
 		}
 	}
 
-	// Collecte des éléments
+	// Collect the elements
 	elements, avertissements := collecter(opts)
 	if opts.Progress != nil {
 		opts.Progress(0, len(elements))
 	}
 
-	// Version des données (registre migrations)
+	// Data version (migration registry)
 	versionDonnees := versionDonnees(opts.RepertoireDonnees, &avertissements)
 
-	// Staging dans répertoire temporaire
+	// Staging in a temporary folder
 	tmpDir, err := os.MkdirTemp("", "edusync-backup-*")
 	if err != nil {
 		return nil, fmt.Errorf("répertoire temporaire: %w", err)
@@ -177,7 +177,7 @@ func GenererBackupComplet(ctx context.Context, opts OptionsBackup) (*ResultatBac
 		}
 	}
 
-	// Aplatir pour l'empreinte globale
+	// Flatten for the global digest
 	var toutes []map[string]any
 	for _, liste := range sections {
 		toutes = append(toutes, liste...)
@@ -210,7 +210,7 @@ func GenererBackupComplet(ctx context.Context, opts OptionsBackup) (*ResultatBac
 		return nil, fmt.Errorf("écriture manifeste: %w", err)
 	}
 
-	// Créer le ZIP
+	// Create the ZIP
 	zipPath := filepath.Join(staging, "archive.zip")
 	if err := creerZIP(zipPath, staging); err != nil {
 		return nil, fmt.Errorf("création ZIP: %w", err)
@@ -221,7 +221,7 @@ func GenererBackupComplet(ctx context.Context, opts OptionsBackup) (*ResultatBac
 		return nil, fmt.Errorf("lecture ZIP: %w", err)
 	}
 
-	// Écrire l'archive finale
+	// Write the final archive
 	if err := os.MkdirAll(opts.RepertoireSortie, 0o700); err != nil {
 		return nil, fmt.Errorf("répertoire sortie: %w", err)
 	}
@@ -275,7 +275,7 @@ func GenererBackupComplet(ctx context.Context, opts OptionsBackup) (*ResultatBac
 	}, nil
 }
 
-// collecter construit la liste des éléments à archiver.
+// collecter builds the list of the elements to archive.
 func collecter(opts OptionsBackup) ([]Element, []string) {
 	var elements []Element
 	var avertissements []string
@@ -327,7 +327,7 @@ func collecter(opts OptionsBackup) ([]Element, []string) {
 		}
 	}
 
-	// Modèles
+	// Templates
 	if opts.InclureModeles {
 		trouves := 0
 		for _, nom := range FichiersModeles {
@@ -366,7 +366,7 @@ func collecter(opts OptionsBackup) ([]Element, []string) {
 				}
 			}
 		}
-		// Certificat CA référencé dans la config
+		// CA certificate referenced in the config
 		if opts.Config != nil && opts.Config.LDAPSCheminCertificatCA != "" {
 			ca := opts.Config.LDAPSCheminCertificatCA
 			if info, err := os.Stat(ca); err == nil && !info.IsDir() {
@@ -459,7 +459,7 @@ func collecter(opts OptionsBackup) ([]Element, []string) {
 		})
 	}
 
-	// Trier par section puis relatif pour reproductibilité
+	// Sort by section then relative path, for reproducibility
 	sort.Slice(elements, func(i, j int) bool {
 		if elements[i].Section != elements[j].Section {
 			return elements[i].Section < elements[j].Section
@@ -470,7 +470,7 @@ func collecter(opts OptionsBackup) ([]Element, []string) {
 	return elements, avertissements
 }
 
-// lireFichier lit un fichier, avec snapshot SQLite si demandé.
+// lireFichier reads a file, with an SQLite snapshot if asked.
 func lireFichier(source string, snapshotSQLite bool) ([]byte, error) {
 	if snapshotSQLite {
 		return snapshotSQLiteFile(source)
@@ -516,7 +516,7 @@ func snapshotSQLiteFile(source string) ([]byte, error) {
 	return os.ReadFile(cible)
 }
 
-// versionDonnees lit la version depuis le registre de migrations.
+// versionDonnees reads the version from the migration registry.
 func versionDonnees(dataDir string, avertissements *[]string) *int {
 	registrePath := filepath.Join(dataDir, RegistreMigrations)
 	data, err := os.ReadFile(registrePath)
@@ -535,13 +535,13 @@ func versionDonnees(dataDir string, avertissements *[]string) *int {
 	return nil
 }
 
-// obtenirRapportRGPD récupère le rapport RGPD (fourni > généré > disque).
+// obtenirRapportRGPD gets the GDPR report (given > generated > disk).
 func obtenirRapportRGPD(opts OptionsBackup, dataDir, configDir string, avertissements *[]string) map[string]any {
 	if opts.RapportRGPD != nil {
 		return opts.RapportRGPD
 	}
-	// TODO: générer via portal_service si disponible (import circulaire à éviter)
-	// Pour l'instant, chercher sur disque
+	// TODO: generate through portal_service if available (circular import to avoid)
+	// For now, look on the disk
 	candidats := []string{
 		filepath.Join(dataDir, CheminRapportRGPD),
 		filepath.Join(configDir, "rapport_rgpd.json"),
@@ -560,7 +560,7 @@ func obtenirRapportRGPD(opts OptionsBackup, dataDir, configDir string, avertisse
 	return nil
 }
 
-// creerZIP crée une archive ZIP du répertoire staging.
+// creerZIP creates a ZIP archive of the staging folder.
 func creerZIP(zipPath, staging string) error {
 	zipFile, err := os.Create(zipPath)
 	if err != nil {
@@ -609,7 +609,7 @@ func creerZIP(zipPath, staging string) error {
 	return zipFile.Close()
 }
 
-// cheminArchiveUnique génère un nom d'archive unique.
+// cheminArchiveUnique generates a unique archive name.
 func cheminArchiveUnique(repertoireSortie string, chiffrer bool) string {
 	suffixe := ".zip"
 	if chiffrer {
@@ -629,7 +629,7 @@ func cheminArchiveUnique(repertoireSortie string, chiffrer bool) string {
 	return filepath.Join(repertoireSortie, fmt.Sprintf("edusync_backup_%s%s", time.Now().Format("20060102_150405.000000"), suffixe))
 }
 
-// VerifierIntegriteBackup vérifie l'intégrité d'une archive existante.
+// VerifierIntegriteBackup checks the integrity of an existing archive.
 func VerifierIntegriteBackup(cheminArchive, motDePasse, keyPath string) map[string]any {
 	resultat := map[string]any{
 		"valide":              false,
@@ -760,7 +760,7 @@ func totalEntries(m map[string][]EntreeManifeste) int {
 	return total
 }
 
-// contient pour vérifier présence dans un slice
+// contient checks whether a value is in a slice
 func contains(slice []string, item string) bool {
 	for _, s := range slice {
 		if s == item {
