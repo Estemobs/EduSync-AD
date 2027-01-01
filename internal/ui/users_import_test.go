@@ -1,12 +1,10 @@
 package ui
 
 import (
-	"context"
 	"fmt"
 	"net/url"
 	"os"
 	"regexp"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -34,38 +32,46 @@ func TestClassGroupDN(t *testing.T) {
 	const base, target = "DC=school,DC=example", "OU=7A,OU=Students,DC=school,DC=example"
 	const shared, elsewhere = "OU=Groupes," + base, "CN=7A,OU=Groups,OU=School," + base
 	for name, c := range map[string]struct {
-		existing []string
-		found    string
-		want     string
+		hasShared bool
+		found     []string
+		want      string
 	}{
-		"nothing exists":        {nil, "", "CN=7A," + target},
-		"shared OU":             {[]string{shared}, "", "CN=7A," + shared},
-		"group beside accounts": {[]string{shared, "CN=7A," + target}, elsewhere, "CN=7A," + target},
-		"group elsewhere":       {[]string{shared}, elsewhere, elsewhere},
+		"nothing exists":        {false, nil, "CN=7A," + target},
+		"shared OU":             {true, nil, "CN=7A," + shared},
+		"group beside accounts": {true, []string{elsewhere, "CN=7A," + target}, "CN=7A," + target},
+		"group elsewhere":       {true, []string{elsewhere}, elsewhere},
 	} {
-		exists := func(dn string) bool { return slices.Contains(c.existing, dn) }
-		find := func(string) string { return c.found }
-		if got := classGroupDN("7A", target, base, exists, find); got != c.want {
-			t.Errorf("%s: %q, want %q", name, got, c.want)
+		got, err := classGroupDN("7A", target, base, func(string) bool { return c.hasShared },
+			func(string) ([]string, error) { return c.found, nil })
+		if err != nil || got != c.want {
+			t.Errorf("%s: %q, %v, want %q", name, got, err, c.want)
 		}
+	}
+	if got, err := classGroupDN("7A", target, base, nil, func(string) ([]string, error) { return nil, errProtectedGroup }); err == nil || got != "" {
+		t.Errorf("protected group: %q, %v", got, err)
 	}
 }
 
-// Administration groups must never be picked up from a class name.
-func TestFindClassGroupOnRealAD(t *testing.T) {
+// A class named like an administration group must be refused, even when the
+// OU of the row is the container of that group.
+func TestClassNamedLikeAnAdminGroupOnRealAD(t *testing.T) {
 	b := newADBrowser(t)
-	pool, err := b.s.getPool(b.session())
-	if err != nil {
-		t.Fatal(err)
-	}
-	find := findClassGroup(context.Background(), pool, testBaseDN)
-	for _, name := range []string{"Domain Admins", "Administrators", "DnsAdmins", "Domain Users", "*", "No such group"} {
-		if dn := find(name); dn != "" {
-			t.Errorf("%s: %s must not be returned", name, dn)
+	for _, row := range []string{
+		"Domain Admins;", "Domain Admins;CN=Users", "Administrators;CN=Builtin", "DnsAdmins;CN=Users," + testBaseDN,
+		"domain users;OU=Eleves", "Classe_6e_A;OU=Eleves",
+	} {
+		b.upload("/app/users/import", "first_name;last_name;class;ou\nEve;Test;"+row+"\n", nil)
+		sim := b.session().DerniereSimulation
+		if len(sim) != 1 {
+			t.Fatalf("%s: %+v", row, sim)
 		}
-	}
-	if dn := find("classe_6e_a"); !strings.HasPrefix(dn, "CN=Classe_6e_A,") {
-		t.Errorf("class group not found: %q", dn)
+		if strings.HasPrefix(row, "Classe_6e_A") {
+			if sim[0].Erreur != "" || !strings.HasPrefix(sim[0].Groupe, "CN=Classe_6e_A,") {
+				t.Errorf("normal class refused: %+v", sim[0])
+			}
+		} else if sim[0].Erreur == "" || sim[0].Groupe != "" {
+			t.Errorf("%s: accepted with the group %q", row, sim[0].Groupe)
+		}
 	}
 }
 

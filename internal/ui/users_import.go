@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"strings"
@@ -22,41 +23,74 @@ func classOU(class, parent, baseDN string) string {
 	return "OU=" + config.SanitizeDNPart(class) + "," + parent
 }
 
+// errProtectedGroup means that the class is named like a protected group.
+var errProtectedGroup = errors.New("protected group")
+
 // classGroupDN returns the DN of the automatic group of a class. In order: the
-// group beside the accounts, the group of that name found elsewhere (group
-// names are unique in a domain), a new group in OU=Groupes when the domain has
-// one, a new group in the OU of the class like the Python version.
-func classGroupDN(class, targetOU, baseDN string, exists func(dn string) bool, find func(name string) string) string {
+// group of that name beside the accounts, the one found elsewhere (group names
+// are unique in a domain), a new group in OU=Groupes when the domain has one, a
+// new group in the OU of the class like the Python version.
+func classGroupDN(class, targetOU, baseDN string, ouExists func(dn string) bool, find func(name string) ([]string, error)) (string, error) {
+	groups, err := find(class)
+	if err != nil {
+		return "", err
+	}
 	cn := "CN=" + config.SanitizeDNPart(class) + ","
-	if exists(cn + targetOU) {
-		return cn + targetOU
+	for _, dn := range groups {
+		if strings.EqualFold(dn, cn+targetOU) {
+			return dn, nil
+		}
 	}
-	if dn := find(class); dn != "" {
-		return dn
+	if len(groups) > 0 {
+		return groups[0], nil
 	}
-	if shared := "OU=Groupes," + baseDN; exists(shared) {
-		return cn + shared
+	if shared := "OU=Groupes," + baseDN; ouExists(shared) {
+		return cn + shared, nil
 	}
-	return cn + targetOU
+	return cn + targetOU, nil
 }
 
-// findClassGroup returns a cached search of a group by name. Protected groups
-// and those of the system containers are never returned: a class called
-// "Domain Admins" in a CSV file must not give access to the real group.
-func findClassGroup(ctx context.Context, pool *ad.Pool, baseDN string) func(string) string {
-	seen := map[string]string{}
-	return func(name string) string {
+// findClassGroups returns a cached search of the groups with a given name. It
+// fails with errProtectedGroup when one of them is an administration group or
+// is in a system container: a class called "Domain Admins" in a CSV file must
+// not give access to the real group, whatever the OU of the row is.
+func findClassGroups(ctx context.Context, pool *ad.Pool, baseDN string) func(string) ([]string, error) {
+	type answer struct {
+		dns []string
+		err error
+	}
+	seen := map[string]answer{}
+	search := func(name string) ([]string, error) {
+		escaped := ldap.EscapeFilter(name)
+		named := "(objectClass=group)(|(sAMAccountName=" + escaped + ")(cn=" + escaped + "))"
+		protected, err := pool.GroupSearch(ctx, baseDN, "(&"+named+"(|(adminCount=1)(isCriticalSystemObject=TRUE)))", []string{"cn"}, 1)
+		if err != nil {
+			return nil, err
+		}
+		groups, err := pool.GroupSearch(ctx, baseDN, "(&"+named+")", []string{"cn"}, 1)
+		if err != nil {
+			return nil, err
+		}
+		if len(protected) > 0 {
+			return nil, errProtectedGroup
+		}
+		var dns []string
+		for _, g := range groups {
+			if inSystemContainer(g.DN, baseDN) {
+				return nil, errProtectedGroup
+			}
+			dns = append(dns, g.DN)
+		}
+		return dns, nil
+	}
+	return func(name string) ([]string, error) {
 		key := strings.ToLower(name)
-		if dn, ok := seen[key]; ok {
-			return dn
+		a, ok := seen[key]
+		if !ok {
+			a.dns, a.err = search(name)
+			seen[key] = a
 		}
-		groups, err := pool.GroupSearch(ctx, baseDN, "(&(objectClass=group)(sAMAccountName="+ldap.EscapeFilter(name)+
-			")(!(adminCount=1))(!(isCriticalSystemObject=TRUE)))", []string{"cn"}, 1)
-		seen[key] = ""
-		if err == nil && len(groups) == 1 && !inSystemContainer(groups[0].DN, baseDN) {
-			seen[key] = groups[0].DN
-		}
-		return seen[key]
+		return a.dns, a.err
 	}
 }
 
@@ -71,22 +105,18 @@ func inSystemContainer(dn, baseDN string) bool {
 	return false
 }
 
-// dnExists returns a cached existence check for groups (CN=) and OUs.
-func dnExists(ctx context.Context, pool *ad.Pool) func(string) bool {
+// ouExists returns a cached existence check for OUs.
+func ouExists(ctx context.Context, pool *ad.Pool) func(string) bool {
 	seen := map[string]bool{}
 	return func(dn string) bool {
 		key := strings.ToLower(dn)
-		if found, ok := seen[key]; ok {
-			return found
+		found, ok := seen[key]
+		if !ok {
+			_, err := pool.OUGet(ctx, dn)
+			found = err == nil
+			seen[key] = found
 		}
-		var err error
-		if strings.HasPrefix(key, "cn=") {
-			_, err = pool.GroupGet(ctx, dn)
-		} else {
-			_, err = pool.OUGet(ctx, dn)
-		}
-		seen[key] = err == nil
-		return err == nil
+		return found
 	}
 }
 

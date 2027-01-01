@@ -1455,8 +1455,8 @@ func (s *Server) simulerCreationUsers(sess *session, pool *ad.Pool, rows []impor
 		existingIdents = s.getExistingSAMAccountNames(sess, pool)
 	}
 
-	exists := dnExists(context.Background(), pool)
-	findGroup := findClassGroup(context.Background(), pool, config.DomaineToBaseDN(sess.Domaine))
+	hasOU := ouExists(context.Background(), pool)
+	findGroups := findClassGroups(context.Background(), pool, config.DomaineToBaseDN(sess.Domaine))
 	for _, row := range rows {
 		gu := models.GeneratedUser{
 			Source: models.RawUserRow{
@@ -1523,7 +1523,13 @@ func (s *Server) simulerCreationUsers(sess *session, pool *ad.Pool, rows []impor
 
 		// Groupe classe auto
 		if cfg.GroupesClasseAuto && row.Classe != "" {
-			gu.Groupe = classGroupDN(row.Classe, gu.OUCible, config.DomaineToBaseDN(sess.Domaine), exists, findGroup)
+			group, err := classGroupDN(row.Classe, gu.OUCible, config.DomaineToBaseDN(sess.Domaine), hasOU, findGroups)
+			if errors.Is(err, errProtectedGroup) {
+				gu.Erreur = Tr(langue, "users.groupe_protege")
+			} else if err != nil {
+				gu.Erreur = Tr(langue, "erreur.connexion_ad") + ": " + err.Error()
+			}
+			gu.Groupe = group
 		}
 
 		simulated = append(simulated, gu)
