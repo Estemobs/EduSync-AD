@@ -111,7 +111,7 @@ The Python code of M31 was a stub: there is no behaviour to port.
 | `go test ./...` | Green | ✅ Green (13/12) |
 | CLI cross-build | 5 targets | ✅ 5 targets in one command |
 | CLI size | 8-12 MB | ✅ 9.5 MB |
-| Desktop size | < 15 MB | ⚠️ 17.2 MB (P2 optimisation) |
+| Desktop size (Windows) | No target (#117) | 23 MB, 9 MB installer |
 | CI (Go) | Green | ✅ |
 
 ---
