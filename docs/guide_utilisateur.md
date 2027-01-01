@@ -21,6 +21,7 @@ English or French: switch with **FR / EN** in the top bar.
 9. [Password vault](#9-password-vault)
 10. [Global settings and self-service portal](#10-global-settings-and-self-service-portal)
 11. [Troubleshooting — LDAPS certificate error](#11-troubleshooting--ldaps-certificate-error)
+12. [Coming from version 1.x](#12-coming-from-version-1x)
 
 ---
 
@@ -46,6 +47,8 @@ password or a refused certificate does not trigger this second attempt: see
 The two certificate settings are remembered for the next time.
 
 ### After signing in
+
+<img src="images/dashboard.png" alt="Dashboard: connection state, number of log entries and recent actions" width="800">
 
 - **Top bar**: version, signed-in account, light or dark theme, language, **Sign
   out**.
@@ -111,6 +114,8 @@ the domain when this setting is empty. A row with neither `class` nor `ou` goes 
    - **Create the missing class OUs**: if class OUs do not exist, they are listed.
      Unless you tick this, the accounts of these classes will fail.
 4. Click **Create accounts**. The result is shown row by row.
+
+   <img src="images/import-result.png" alt="Import result: four accounts created, one failure with its reason" width="700">
 
 5. Hand out the new passwords: **Export CSV** and **Export labels** (Avery L7160)
    give the full name, username, class and new password of the accounts just created.
@@ -469,3 +474,15 @@ could then impersonate it.
 > **Only use this option on a trusted network** (isolated lab, local network without
 > untrusted parties). On the production network of a school, always prefer the
 > recommended solution above.
+
+---
+
+## 12. Coming from version 1.x
+
+The Go version (2.x) replaces the Python version, which is no longer developed. Its last
+release is `v1.18.0`. To bring over the configuration and the log:
+
+```bash
+edusync-cli migrate --from-python --dry-run   # checks without writing anything
+edusync-cli migrate --from-python
+```
