@@ -35,7 +35,7 @@ func (a *AnnuaireAD) BaseDN() string {
 	return a.Pool.BaseDN()
 }
 
-// ─── Utilisateurs ──────────────────────────────────────────────────────────
+// ─── Users ─────────────────────────────────────────────────────────────────
 
 // ChercherUtilisateurs lists the accounts whose SAM, CN, display name or
 // address contain the search text (empty `q` = every account).
@@ -219,7 +219,7 @@ func (a *AnnuaireAD) chercherUtilisateur(ctx context.Context, sam string) (*ad.U
 	return comptes[0], nil
 }
 
-// ─── Groupes ───────────────────────────────────────────────────────────────
+// ─── Groups ────────────────────────────────────────────────────────────────
 
 // ChercherGroupes lists the groups whose CN or SAM contains the search text.
 func (a *AnnuaireAD) ChercherGroupes(ctx context.Context, requete string,
@@ -406,7 +406,7 @@ func versUnite(unite *ad.OU) Unite {
 	return Unite{DN: unite.DN, Nom: unite.Name, Description: unite.Description}
 }
 
-// ─── Filtres ───────────────────────────────────────────────────────────────
+// ─── Filters ───────────────────────────────────────────────────────────────
 
 // filtreUtilisateurs builds the LDAP filter of a text search.
 func filtreUtilisateurs(requete string) string {
@@ -451,7 +451,7 @@ func domaineDNS(baseDN string) string {
 	return strings.Join(morceaux, ".")
 }
 
-// ─── Erreurs ───────────────────────────────────────────────────────────────
+// ─── Errors ────────────────────────────────────────────────────────────────
 
 // errAnnuaireIndisponible reports that the directory is not connected.
 func errAnnuaireIndisponible() error {

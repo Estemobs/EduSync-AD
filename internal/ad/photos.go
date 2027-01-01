@@ -75,7 +75,7 @@ var (
 // PhotoParams describes the parameters that set a photo.
 type PhotoParams struct {
 	UserDN string    // DN of the target user
-	Type   PhotoType // type de photo (vignette, passeport)
+	Type   PhotoType // photo type (vignette, passeport)
 	Chemin string    // path of the photo file on disk
 	Taille int64     // known size of the file (0 = unknown, read again from disk)
 }
@@ -102,7 +102,7 @@ type PhotoResult struct {
 	UserDN   string    // DN of the user
 	Type     PhotoType // applied type
 	Chemin   string    // path of the photo file
-	Taille   int64     // taille en octets
+	Taille   int64     // size in bytes
 	Statut   string    // "succes" | "echec" | "skip"
 	Detaille string    // detail / error message
 }
@@ -355,7 +355,7 @@ func (p *Pool) PhotoExecute(ctx context.Context, params PhotoParams) (*PhotoResu
 type PhotoBulkParams struct {
 	UserDNs []string  // DNs of the users (empty = everyone in the OU)
 	OU      string    // OU used to select all its users
-	Type    PhotoType // type de photo
+	Type    PhotoType // photo type
 	Dossier string    // folder with the photos (named <sAMAccountName>.jpg)
 }
 

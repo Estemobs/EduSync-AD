@@ -143,9 +143,9 @@ type Migration struct {
 	Appliquer   func(ContexteMigration) (ResultatMigration, error)
 }
 
-// --- Migrations individuelles ---
+// --- Individual migrations ---
 
-// Migration 0001: scission identifiant_format → identifiant_format_eleve / personnel
+// Migration 0001: split of identifiant_format → identifiant_format_eleve / personnel
 func migrerFormatIdentifiant(ctx ContexteMigration) (ResultatMigration, error) {
 	var res ResultatMigration
 	configPath := filepath.Join(ctx.RepertoireConfig, NomConfig)
@@ -186,7 +186,7 @@ func migrerFormatIdentifiant(ctx ContexteMigration) (ResultatMigration, error) {
 	return res, nil
 }
 
-// Migration 0002: colonnes audit manquantes (utilisateur, domaine, delai_jours)
+// Migration 0002: missing audit columns (utilisateur, domaine, delai_jours)
 func migrerJournal(ctx ContexteMigration) (ResultatMigration, error) {
 	var res ResultatMigration
 	journalPath := filepath.Join(ctx.RepertoireDonnees, NomJournal)
@@ -221,7 +221,7 @@ func migrerJournal(ctx ContexteMigration) (ResultatMigration, error) {
 			continue
 		}
 
-		// Colonnes attendues
+		// Expected columns
 		attendues := map[string]string{}
 		if table == "actions" {
 			attendues["utilisateur"] = "TEXT"
@@ -230,7 +230,7 @@ func migrerJournal(ctx ContexteMigration) (ResultatMigration, error) {
 			attendues["delai_jours"] = "INTEGER"
 		}
 
-		// Colonnes existantes
+		// Existing columns
 		existantes := make(map[string]bool)
 		rows2, err := db.Query(fmt.Sprintf("PRAGMA table_info(%s)", table))
 		if err != nil {
@@ -476,7 +476,7 @@ func MigrerDonneesVnVn1(repertoireConfig, repertoireDonnees string, opts ...Migr
 				"version":     m.Version,
 				"description": m.Description,
 				"cibles":      m.Cibles,
-				"statut":      "à appliquer",
+				"statut":      "to apply",
 				"elements":    []string{},
 			})
 		}
@@ -497,7 +497,7 @@ func MigrerDonneesVnVn1(repertoireConfig, repertoireDonnees string, opts ...Migr
 			"version":     m.Version,
 			"description": m.Description,
 			"cibles":      m.Cibles,
-			"statut":      "appliquée",
+			"statut":      "applied",
 			"elements":    []string{},
 		}
 

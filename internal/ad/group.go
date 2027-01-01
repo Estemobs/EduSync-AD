@@ -34,7 +34,7 @@ type GroupCreateParams struct {
 // Validate checks the consistency.
 func (p *GroupCreateParams) Validate() error {
 	if p.CN == "" {
-		return errors.New("ad: CN obligatoire")
+		return errors.New("ad: CN required")
 	}
 	if p.SAMAccountName == "" {
 		return errors.New("ad: sAMAccountName required")

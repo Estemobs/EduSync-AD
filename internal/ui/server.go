@@ -115,7 +115,7 @@ type PageData struct {
 	Update       *updater.UpdateInfo
 	UpdateFailed bool
 
-	// Session courante
+	// Current session
 	Utilisateur string
 	Domaine     string
 	Controleur  string
@@ -130,7 +130,7 @@ type PageData struct {
 	// Form errors (displayed without a reload through HTMX)
 	Erreurs []string
 
-	// Tableau de bord
+	// Dashboard
 	CheminConfig  string
 	CheminDonnees string
 	NbActions     int
@@ -176,7 +176,7 @@ type PageData struct {
 	// Progression (A12)
 	Operations []*progress.Operation // mass operations in progress
 
-	// Espaces de classe (M18)
+	// Class spaces (M18)
 	ConfigClassSpaces classspaces.Config
 
 	// Cache AD (T2)
@@ -202,7 +202,7 @@ type PageData struct {
 	NombreCoffre int
 	CoffreSAMs   []string
 
-	// Sauvegarde / restauration (M32)
+	// Backup / restore (M32)
 	SauvegardesDossier    string
 	SauvegardesArchives   []ArchiveUI
 	RestaurationEnAttente bool
@@ -223,7 +223,7 @@ type PageData struct {
 	// Group templates (M23)
 	ModelesGT []grouptemplates.ModeleGroupe
 
-	// Portail auto-service (M27)
+	// Self-service portal (M27)
 	PortailConfig       portal.Config
 	PortailDemandes     []portal.Demande
 	PortailEnEcoute     bool
@@ -625,22 +625,22 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /app/progress/list", s.requireAuthSession(s.progressList))
 	mux.HandleFunc("POST /app/progress/cancel", s.requireAuthSession(s.progressCancel))
 
-	// Profils utilisateurs (M13)
+	// User profiles (M13)
 	mux.HandleFunc("GET /app/profils", s.requireAuthSession(s.pageProfils))
 	mux.HandleFunc("POST /app/profils/simulate", s.requireAuthSession(s.profilsSimulate))
 	mux.HandleFunc("POST /app/profils/execute", s.requireAuthSession(s.profilsExecute))
 
-	// Heures de connexion (M16)
+	// Logon hours (M16)
 	mux.HandleFunc("GET /app/logon-hours", s.requireAuthSession(s.pageLogonHours))
 	mux.HandleFunc("POST /app/logon-hours/simulate", s.requireAuthSession(s.logonHoursSimulate))
 	mux.HandleFunc("POST /app/logon-hours/execute", s.requireAuthSession(s.logonHoursExecute))
 
-	// Scripts de connexion (M15)
+	// Logon scripts (M15)
 	mux.HandleFunc("GET /app/logon-scripts", s.requireAuthSession(s.pageLogonScripts))
 	mux.HandleFunc("POST /app/logon-scripts/simulate", s.requireAuthSession(s.logonScriptsSimulate))
 	mux.HandleFunc("POST /app/logon-scripts/execute", s.requireAuthSession(s.logonScriptsExecute))
 
-	// Dossiers personnels (M17)
+	// Home folders (M17)
 	mux.HandleFunc("GET /app/homedirs", s.requireAuthSession(s.pageHomeDirs))
 	mux.HandleFunc("POST /app/homedirs/simulate", s.requireAuthSession(s.homeDirsSimulate))
 	mux.HandleFunc("POST /app/homedirs/execute", s.requireAuthSession(s.homeDirsExecute))
@@ -693,7 +693,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /app/m365/user-plans", s.requireAuthSession(s.m365UserPlans))
 	mux.HandleFunc("POST /app/m365/group-plans", s.requireAuthSession(s.m365GroupPlans))
 
-	// Sauvegarde / restauration (M32)
+	// Backup / restore (M32)
 	mux.HandleFunc("GET /app/backup", s.requireAuthSession(s.exiger("admin", s.pageBackup)))
 	mux.HandleFunc("POST /app/backup/create", s.requireAuthSession(s.exiger("admin", s.backupCreate)))
 	mux.HandleFunc("POST /app/backup/verify", s.requireAuthSession(s.exiger("admin", s.backupVerify)))
@@ -730,7 +730,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /app/group-templates/supprimer", s.requireAuthSession(s.groupTemplatesSupprimer))
 	mux.HandleFunc("GET /app/group-templates/export", s.requireAuthSession(s.groupTemplatesExporter))
 
-	// Portail auto-service (M27)
+	// Self-service portal (M27)
 	mux.HandleFunc("GET /app/portal", s.requireAuthSession(s.pagePortail))
 	mux.HandleFunc("POST /app/portal/config", s.requireAuthSession(s.portailConfigForm))
 	mux.HandleFunc("POST /app/portal/demarrer", s.requireAuthSession(s.portailDemarrer))
@@ -826,7 +826,7 @@ func (s *Server) connexion(w http.ResponseWriter, r *http.Request) {
 	ldapFallback := false
 	pool, err := s.creerPoolADSansValidation(domaine, controleur, utilisateur, motDePasse, true)
 	if err != nil {
-		// Repli LDAP 389 + StartTLS
+		// Fallback to LDAP 389 + StartTLS
 		ldapFallback = true
 		pool, err = s.creerPoolADSansValidation(domaine, controleur, utilisateur, motDePasse, false)
 		if err != nil {
@@ -1352,7 +1352,7 @@ func (s *Server) requireAuthSession(handler func(w http.ResponseWriter, r *http.
 	}
 }
 
-// ─── Page Utilisateurs ─────────────────────────────────────────────────
+// ─── Users page ────────────────────────────────────────────────────────
 
 func (s *Server) pageUsers(w http.ResponseWriter, r *http.Request, sess *session, pool *ad.Pool) {
 	d := s.donnees(r, Tr(s.langue(r), "users.titre"))
@@ -1464,7 +1464,7 @@ func (s *Server) simulerCreationUsers(sess *session, pool *ad.Pool, rows []impor
 			},
 		}
 
-		// Validation de base
+		// Basic validation
 		if row.Prenom == "" || row.Nom == "" {
 			gu.Erreur = Tr(langue, "erreur.csv_invalide") + ": missing first/last name"
 			simulated = append(simulated, gu)
@@ -1521,7 +1521,7 @@ func (s *Server) simulerCreationUsers(sess *session, pool *ad.Pool, rows []impor
 			gu.OUCible = "OU=Eleves," + config.DomaineToBaseDN(sess.Domaine)
 		}
 
-		// Groupe classe auto
+		// Automatic class group
 		if cfg.GroupesClasseAuto && row.Classe != "" {
 			group, err := classGroupDN(row.Classe, gu.OUCible, config.DomaineToBaseDN(sess.Domaine), hasOU, findGroups)
 			if errors.Is(err, errProtectedGroup) {
@@ -2052,7 +2052,7 @@ func (s *Server) passwordExecute(w http.ResponseWriter, r *http.Request, sess *s
 			})
 			echecs++
 		} else {
-			// Journaliser
+			// Log
 			if s.journal != nil {
 				entree := nouvelleEntree("reinitialisation_mdp", res.SAMAccountName, "succes",
 					fmt.Sprintf("OU: %s, generated: %v", res.UserDN, res.Generated))
@@ -2090,7 +2090,7 @@ func (s *Server) passwordExecute(w http.ResponseWriter, r *http.Request, sess *s
 	s.rendre(w, http.StatusOK, "password_execute.html", d)
 }
 
-// configPolicyToADPolicy convertit models.PasswordPolicy en ad.PasswordPolicy
+// configPolicyToADPolicy converts models.PasswordPolicy to ad.PasswordPolicy
 func (s *Server) configPolicyToADPolicy(p models.PasswordPolicy) ad.PasswordPolicy {
 	return ad.PasswordPolicy{
 		Length:           p.Longueur,
@@ -2104,7 +2104,7 @@ func (s *Server) configPolicyToADPolicy(p models.PasswordPolicy) ad.PasswordPoli
 	}
 }
 
-// ─── Page Migration ────────────────────────────────────────────────────
+// ─── Migration page ────────────────────────────────────────────────────
 
 func (s *Server) pageMigration(w http.ResponseWriter, r *http.Request, sess *session, pool *ad.Pool) {
 	d := s.donnees(r, Tr(s.langue(r), "migration.titre"))
@@ -2320,7 +2320,7 @@ func (s *Server) migrationExecute(w http.ResponseWriter, r *http.Request, sess *
 		return
 	}
 
-	// Groupes de classe auto (post-migration)
+	// Automatic class groups (after migration)
 	cfg, _ := config.Load(s.opts.ConfigPath)
 	if cfg.GroupesClasseAuto {
 		// For each target OU that received students, sync the group
@@ -2359,7 +2359,7 @@ func (s *Server) migrationExecute(w http.ResponseWriter, r *http.Request, sess *
 				Detail:      "Already in the target OU",
 			})
 		} else {
-			// Journaliser
+			// Log
 			if s.journal != nil {
 				entree := nouvelleEntree("migration", row.SAMAccountName, "succes",
 					fmt.Sprintf("Moved from %s to %s", row.SourceOU, row.TargetOU))
@@ -2585,7 +2585,7 @@ func (s *Server) parametresMotsDePasse(w http.ResponseWriter, r *http.Request, s
 		cfg.PolitiqueMDPEleve.CaracteresSpeciaux = r.FormValue("pwd_eleve_speciaux") == "1"
 		cfg.PolitiqueMDPEleve.MotDePasseIdentique = r.FormValue("pwd_eleve_interdit_info") == "1"
 
-		// Politique personnels
+		// Staff policy
 		if v := r.FormValue("pwd_personnel_longueur"); v != "" {
 			fmt.Sscanf(v, "%d", &cfg.PolitiqueMDPPersonnel.Longueur)
 		}
@@ -2649,7 +2649,7 @@ func (s *Server) actionLabel(row ad.MigrationRow, langue string) string {
 	return Tr(langue, "migration.action.move")
 }
 
-// ─── Page Explorateur ──────────────────────────────────────────────────
+// ─── Explorer page ─────────────────────────────────────────────────────
 
 func (s *Server) pageExplorer(w http.ResponseWriter, r *http.Request, sess *session, pool *ad.Pool) {
 	d := s.donnees(r, Tr(s.langue(r), "explorer.titre"))
@@ -2768,7 +2768,7 @@ func (s *Server) explorerDetails(w http.ResponseWriter, r *http.Request, sess *s
 	s.erreur(w, Tr(langue, "explorer.erreur_dn_manquant")+": "+dn)
 }
 
-// ─── Page Export ───────────────────────────────────────────────────────
+// ─── Export page ───────────────────────────────────────────────────────
 
 func (s *Server) pageExport(w http.ResponseWriter, r *http.Request, sess *session, pool *ad.Pool) {
 	d := s.donnees(r, Tr(s.langue(r), "export.titre"))
@@ -2968,7 +2968,7 @@ func (s *Server) exportTrombinoscope(w http.ResponseWriter, r *http.Request, ses
 	_, _ = w.Write(data)
 }
 
-// ─── Page Audit ────────────────────────────────────────────────────────
+// ─── Audit page ────────────────────────────────────────────────────────
 
 func (s *Server) pageAudit(w http.ResponseWriter, r *http.Request, sess *session, pool *ad.Pool) {
 	d := s.donnees(r, Tr(s.langue(r), "audit.titre"))
@@ -3073,7 +3073,7 @@ func (s *Server) pageUpdaterInstall(w http.ResponseWriter, r *http.Request, sess
 	fmt.Fprintf(w, `<p class="text-sm font-medium">%s</p>`, Tr(langue, message))
 }
 
-// ─── Progression / annulation (A12) ───────────────────────────────────
+// ─── Progress / cancellation (A12) ────────────────────────────────────
 
 func (s *Server) pageProgress(w http.ResponseWriter, r *http.Request, sess *session) {
 	d := s.donnees(r, Tr(s.langue(r), "progress.titre"))
@@ -3117,7 +3117,7 @@ func (s *Server) progressCancel(w http.ResponseWriter, r *http.Request, sess *se
 	_ = json.NewEncoder(w).Encode(map[string]string{"erreur": Tr(s.langue(r), "progress.introuvable")})
 }
 
-// ─── Profils utilisateurs (M13) ──────────────────────────────────────
+// ─── User profiles (M13) ─────────────────────────────────────────────
 
 func (s *Server) pageProfils(w http.ResponseWriter, r *http.Request, sess *session) {
 	d := s.donnees(r, Tr(s.langue(r), "profils.titre"))
@@ -3233,7 +3233,7 @@ func (s *Server) profilsResultatFragment(w http.ResponseWriter, langue string, r
 	w.Write([]byte(b.String()))
 }
 
-// ─── Heures de connexion (M16) ──────────────────────────────────────
+// ─── Logon hours (M16) ──────────────────────────────────────────────
 
 func (s *Server) pageLogonHours(w http.ResponseWriter, r *http.Request, sess *session) {
 	d := s.donnees(r, Tr(s.langue(r), "logonhours.titre"))
@@ -3357,7 +3357,7 @@ func (s *Server) logonHoursExecute(w http.ResponseWriter, r *http.Request, sess 
 		return
 	}
 
-	// Journaliser
+	// Log
 	if s.journal != nil {
 		entree := nouvelleEntree("logon_hours", result.UserDN, result.Statut,
 			fmt.Sprintf("logon hours applied"))
@@ -3393,7 +3393,7 @@ func (s *Server) logonHoursResultatFragment(w http.ResponseWriter, langue string
 	w.Write([]byte(b.String()))
 }
 
-// ─── Scripts de connexion (M15) ──────────────────────────────────────
+// ─── Logon scripts (M15) ─────────────────────────────────────────────
 
 func (s *Server) pageLogonScripts(w http.ResponseWriter, r *http.Request, sess *session) {
 	d := s.donnees(r, Tr(s.langue(r), "logonscripts.titre"))
@@ -3502,7 +3502,7 @@ func (s *Server) logonScriptsResultatFragment(w http.ResponseWriter, langue stri
 	w.Write([]byte(b.String()))
 }
 
-// ─── Dossiers personnels (M17) ──────────────────────────────────────
+// ─── Home folders (M17) ─────────────────────────────────────────────
 
 func (s *Server) pageHomeDirs(w http.ResponseWriter, r *http.Request, sess *session) {
 	d := s.donnees(r, Tr(s.langue(r), "homedirs.titre"))
@@ -3726,7 +3726,7 @@ func (s *Server) photosResultatFragment(w http.ResponseWriter, langue string, re
 	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "photos.utilisateur"), html.EscapeString(result.UserDN)))
 	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "photos.type_q"), html.EscapeString(string(result.Type))))
 	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "photos.chemin_q"), html.EscapeString(result.Chemin)))
-	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "photos.taille_q"), ad.FormateTaille(result.Taille)))
+	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %s</p>`, Tr(langue, "photos.taille_q"), tailleLisible(langue, result.Taille)))
 	b.WriteString(fmt.Sprintf(`<p class="text-sm font-medium"><strong>%s:</strong> %s</p>`, Tr(langue, "photos.statut"), html.EscapeString(result.Statut)))
 	b.WriteString(fmt.Sprintf(`<p class="text-sm text-slate-500"><strong>%s:</strong> %s</p>`, Tr(langue, "photos.detail"), html.EscapeString(result.Detaille)))
 	b.WriteString(`</div>`)
@@ -4534,7 +4534,7 @@ func bornesInt(valeur string, defaut, min, max int) int {
 	return n
 }
 
-// ─── Multisite / multi-domaine (M25) ─────────────────────────────────────
+// ─── Multi-site / multi-domain (M25) ─────────────────────────────────────
 
 // dossierMultisite returns the folder of domaines.json: next to config.json
 // in tests, otherwise the user configuration folder (shared with Python).
@@ -5195,7 +5195,7 @@ func (s *Server) rdsScriptFragment(w http.ResponseWriter, langue, script string)
 	w.Write([]byte(b.String()))
 }
 
-// ─── Cache AD SQLite (T2) ─────────────────────────────────────────────────
+// ─── SQLite AD cache (T2) ─────────────────────────────────────────────────
 
 // cheminCacheAD returns the path of the AD cache (next to config.json in tests,
 // otherwise the path shared with the Python version).
@@ -5619,7 +5619,7 @@ func (s *Server) terminerOperation(id string, succes bool, message, erreur strin
 	s.progress.Terminer(id, succes, message, erreur)
 }
 
-// ─── Rendu simulation utilisateurs ────────────────────────────────────
+// ─── Rendering of the user simulation ─────────────────────────────────
 
 func (s *Server) rendreSimulationUsers(w http.ResponseWriter, r *http.Request, sess *session, users []models.GeneratedUser) {
 	lines := make([]SimulatedUserLine, len(users))

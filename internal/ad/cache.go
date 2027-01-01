@@ -581,7 +581,7 @@ func (c *ADCache) upsertUtilisateurs(utilisateurs []CacheUser) error {
 	return tx.Commit()
 }
 
-// ─── Lecture ──────────────────────────────────────────────────────────────
+// ─── Reading ──────────────────────────────────────────────────────────────
 
 // colonnesUtilisateur is the ordered list of the columns read for a user
 // (nullable columns are turned into an empty string, like the None of the

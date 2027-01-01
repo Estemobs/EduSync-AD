@@ -126,7 +126,7 @@ func (c *AppConfig) GeneratePassword(policy models.PasswordPolicy) (string, erro
 		chars = lower
 	}
 
-	// Longueur minimale
+	// Minimum length
 	length := policy.Longueur
 	if length < 8 {
 		length = 8
@@ -177,7 +177,7 @@ func BuildUserDN(cn, ou string) string {
 	return "CN=" + SanitizeDNPart(cn) + "," + ou
 }
 
-// DomaineToBaseDN convertit "EDUSYNC.LOCAL" → "DC=EDUSYNC,DC=LOCAL".
+// DomaineToBaseDN converts "EDUSYNC.LOCAL" → "DC=EDUSYNC,DC=LOCAL".
 func DomaineToBaseDN(domaine string) string {
 	parts := strings.Split(domaine, ".")
 	var dns []string

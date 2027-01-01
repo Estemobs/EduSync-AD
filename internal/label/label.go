@@ -147,7 +147,7 @@ type FormatAvery struct {
 // ParPlanche returns the number of labels per sheet.
 func (f FormatAvery) ParPlanche() int { return f.Colonnes * f.Lignes }
 
-// FormatsAvery reprend LABEL_FORMATS de core/export.py.
+// FormatsAvery mirrors LABEL_FORMATS of core/export.py.
 var FormatsAvery = map[string]FormatAvery{
 	"avery_l7160": {
 		Key: "avery_l7160", Nom: "Avery L7160 — 21 labels/sheet (63.5 × 38.1 mm)",
@@ -731,7 +731,7 @@ func ImporterModele(chemin string) (ModeleLabel, error) {
 	return modele, nil
 }
 
-// ─── Rendu PDF ───────────────────────────────────────────────────────────
+// ─── PDF rendering ───────────────────────────────────────────────────────
 
 // RendreEtiquettesPDF generates the PDF label sheet for users and
 // returns the bytes of the PDF and the number of pages.
@@ -972,7 +972,7 @@ func BuildLigneExport(attrs map[string]any) map[string]any {
 	}
 }
 
-// ─── Dessin bas niveau (gofpdf) ─────────────────────────────────────────
+// ─── Low-level drawing (gofpdf) ─────────────────────────────────────────
 
 func dessinerDecor(pdf *gofpdf.Fpdf, fondHex, bordureHex string, x, y, w, h float64) {
 	if c, ok := hexVersRGB(fondHex); ok {
@@ -1240,7 +1240,7 @@ func coloriser(img image.Image, c color.RGBA) *image.RGBA {
 	return out
 }
 
-// ─── Utilitaires ─────────────────────────────────────────────────────────
+// ─── Helpers ─────────────────────────────────────────────────────────────
 
 func hexVersRGB(hex string) ([3]int, bool) {
 	if !reCouleur.MatchString(hex) {

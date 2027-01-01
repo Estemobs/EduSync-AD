@@ -46,7 +46,7 @@ type AppConfig struct {
 	// Compound first names
 	ReglePrenomCompose models.PrenomComposeRule `json:"regle_prenom_compose"`
 
-	// Groupes de classe automatiques
+	// Automatic class groups
 	GroupesClasseAuto bool `json:"groupes_classe_auto"`
 	// Parent OU of the class OUs; empty = domain root.
 	OUParenteClasses string `json:"ou_parente_classes"`
@@ -55,7 +55,7 @@ type AppConfig struct {
 	OUArchive             string `json:"ou_archive"`
 	DelaiSuppressionJours int    `json:"delai_suppression_jours"`
 
-	// Apparence
+	// Appearance
 	Theme  string `json:"theme"`  // "clair" | "sombre"
 	Langue string `json:"langue"` // "fr" | "en"
 

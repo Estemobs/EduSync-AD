@@ -583,7 +583,7 @@ func TestSyncPhotosFichierAbsent(t *testing.T) {
 	}
 }
 
-// ─── Hybride ──────────────────────────────────────────────────────────────
+// ─── Hybrid ───────────────────────────────────────────────────────────────
 
 func TestChecklistHybride(t *testing.T) {
 	liste := HybridChecklist()

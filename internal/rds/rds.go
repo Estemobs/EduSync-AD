@@ -156,7 +156,7 @@ func ecrireJSON(chemin string, valeur any) error {
 	return nil
 }
 
-// ─── Utilitaires ──────────────────────────────────────────────────────────
+// ─── Helpers ──────────────────────────────────────────────────────────────
 
 var separateurMulti = regexp.MustCompile(`[;,]`)
 
@@ -408,7 +408,7 @@ func EnregistrerPlans(chemin string, collections []PlanCollection, remoteapps []
 	return ecrireJSON(chemin, plansFichier{Collections: collections, RemoteApps: remoteapps})
 }
 
-// ─── Scripts PowerShell ───────────────────────────────────────────────────
+// ─── PowerShell scripts ───────────────────────────────────────────────────
 
 // echapperPS escapes a value for a single-quoted PowerShell string.
 func echapperPS(valeur string) string {

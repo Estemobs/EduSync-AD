@@ -205,7 +205,7 @@ func cmdAPICles(args []string, stdout io.Writer) error {
 
 	case "revoke":
 		if *identifiant == "" {
-			return &codeSortie{code: 2, err: errors.New("--id obligatoire")}
+			return &codeSortie{code: 2, err: errors.New("--id required")}
 		}
 		revoque, err := magasin.Revoquer(*identifiant)
 		if err != nil {
@@ -215,7 +215,7 @@ func cmdAPICles(args []string, stdout io.Writer) error {
 
 	case "remove":
 		if *identifiant == "" {
-			return &codeSortie{code: 2, err: errors.New("--id obligatoire")}
+			return &codeSortie{code: 2, err: errors.New("--id required")}
 		}
 		supprime, err := magasin.Supprimer(*identifiant)
 		if err != nil {
@@ -329,7 +329,7 @@ func cmdAPIRoutes(args []string, stdout io.Writer) error {
 	for _, item := range liste {
 		marque := ""
 		if item.Publique {
-			marque = " [publique]"
+			marque = " [public]"
 		}
 		fmt.Fprintf(stdout, "  %-6s %s%s\n", item.Methode, item.Motif, marque)
 	}
@@ -463,7 +463,7 @@ func cmdAPIWebhooks(args []string, stdout io.Writer) error {
 
 	case "remove":
 		if *identifiant == "" {
-			return &codeSortie{code: 2, err: errors.New("--id obligatoire")}
+			return &codeSortie{code: 2, err: errors.New("--id required")}
 		}
 		supprime, err := store.Supprimer(*identifiant)
 		if err != nil {
@@ -503,7 +503,7 @@ func cmdAPIWebhooks(args []string, stdout io.Writer) error {
 
 	case "test":
 		if *identifiant == "" {
-			return &codeSortie{code: 2, err: errors.New("--id obligatoire")}
+			return &codeSortie{code: 2, err: errors.New("--id required")}
 		}
 		webhook, err := store.Obtenir(*identifiant)
 		if err != nil {

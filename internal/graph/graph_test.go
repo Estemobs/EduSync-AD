@@ -137,7 +137,7 @@ func TestConfigValidate(t *testing.T) {
 	}
 }
 
-// ─── Persistance ──────────────────────────────────────────────────────────
+// ─── Persistence ──────────────────────────────────────────────────────────
 
 func TestConfigPersistenceChiffreSecret(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
@@ -178,7 +178,7 @@ func TestConfigAbsentEtCorrompu(t *testing.T) {
 	}
 }
 
-// ─── Jeton ────────────────────────────────────────────────────────────────
+// ─── Token ────────────────────────────────────────────────────────────────
 
 func TestJetonPayloadEtCache(t *testing.T) {
 	client, doer := clientAvec([]any{reponseFixe{200, jsonBytes(t, reponseJeton)}}, configTest())
@@ -344,7 +344,7 @@ func TestCorpsVideRetourneDict(t *testing.T) {
 	}
 }
 
-// ─── Points de terminaison ────────────────────────────────────────────────
+// ─── Endpoints ────────────────────────────────────────────────────────────
 
 func TestCreateUserPayload(t *testing.T) {
 	client, doer := clientAutorise([]any{reponseFixe{201, []byte(`{"id":"u-1"}`)}})

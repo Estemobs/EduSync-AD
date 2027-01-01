@@ -99,7 +99,7 @@ func RestorerDansNouvelleMachine(ctx context.Context, opts OptionsRestore) (*Res
 		return resultat, nil
 	}
 
-	// 4. Racines de destination
+	// 4. Destination roots
 	var racineConfig, racineDonnees string
 	var avertissementsRacines []string
 	if opts.CheminDestination != "" {
@@ -162,7 +162,7 @@ func RestorerDansNouvelleMachine(ctx context.Context, opts OptionsRestore) (*Res
 		}
 
 		cible := filepath.Join(base, entree.Relatif)
-		// Double garde anti zip-slip
+		// Second guard against zip-slip
 		if !strings.HasPrefix(filepath.Clean(cible), filepath.Clean(base)+string(os.PathSeparator)) && cible != base {
 			resultat.Erreurs = append(resultat.Erreurs, fmt.Sprintf("Path outside the destination refused: %s", entree.Relatif))
 			continue
@@ -206,7 +206,7 @@ func RestorerDansNouvelleMachine(ctx context.Context, opts OptionsRestore) (*Res
 		}
 	}
 
-	// 7. Avertissements post-restauration
+	// 7. Post-restore warnings
 	alerter(racineConfig, entries, &resultat.Avertissements)
 
 	// 8. Migration of the legacy data
