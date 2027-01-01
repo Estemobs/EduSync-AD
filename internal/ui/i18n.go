@@ -2146,7 +2146,7 @@ var messages = map[string]map[string]string{
 		"backup.archive_inconnue":       "Archive not found in the backup folder.",
 		"backup.archive_invalide":       "Invalid archive or wrong password.",
 		"backup.archive_valide":         "Archive is valid.",
-		"backup.verification":           "%v verification, %v file(s).",
+		"backup.verification":           "Verification: %v, %v file(s).",
 		"backup.confirmation_requise":   "Tick the confirmation box before restoring.",
 		"backup.restauration_ok":        "Restore ready (%d item(s)): it will be applied the next time the application starts.",
 		"backup.restauration_echec":     "Restore failed.",
