@@ -154,7 +154,7 @@ func cmdGroupTemplatesValidate(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("group-templates validate", flag.ContinueOnError)
 	id := fs.String("id", "", "identifier of the template (otherwise all)")
 	var valeursFlag listeDrapeau
-	fs.Var(&valeursFlag, "value", "pattern value champ=valeur (repeatable)")
+	fs.Var(&valeursFlag, "value", "pattern value field=value (repeatable)")
 	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
@@ -464,7 +464,7 @@ func cmdGroupTemplatesPlan(args []string, stdout io.Writer) error {
 	scope := fs.Bool("scope", false, "apply the profile and the home folder to the accounts created in this OU")
 	homeGlobal := fs.Bool("home-global", false, "replace the global configuration of the home folders")
 	var valeursFlag listeDrapeau
-	fs.Var(&valeursFlag, "value", "pattern value champ=valeur (repeatable)")
+	fs.Var(&valeursFlag, "value", "pattern value field=value (repeatable)")
 	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}

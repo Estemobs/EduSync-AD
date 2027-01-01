@@ -129,7 +129,7 @@ func TestFichierAbsentConfigVide(t *testing.T) {
 	}
 }
 
-// ─── Envoi ───────────────────────────────────────────────────────────────
+// ─── Sending ─────────────────────────────────────────────────────────────
 
 func TestEnvoiEtiquetteAvecPieceJointe(t *testing.T) {
 	fe := &fauxEnvoyeur{}

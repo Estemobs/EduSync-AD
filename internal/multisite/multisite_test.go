@@ -26,7 +26,7 @@ func echantillon() ProfilDomaine {
 	}
 }
 
-// ─── Identifiants ────────────────────────────────────────────────────────
+// ─── Logins ──────────────────────────────────────────────────────────────
 
 func TestUniqueSiteIDNeverCollides(t *testing.T) {
 	existants := []ProfilDomaine{{ID: "deadbeef", Label: "a", Domain: "a.local"}}
@@ -214,7 +214,7 @@ func TestSauvegardeNormaliseLaCasseDuDomaine(t *testing.T) {
 	}
 }
 
-// ─── Recherche ───────────────────────────────────────────────────────────
+// ─── Search ──────────────────────────────────────────────────────────────
 
 func TestTrouverProfilEtProfilPourDomaine(t *testing.T) {
 	profils := []ProfilDomaine{echantillon(), {ID: "bbbb2222", Label: "B", Domain: "b.local"}}

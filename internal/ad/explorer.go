@@ -360,7 +360,7 @@ func (p *Pool) buildSearchFilter(f SearchFilter) string {
 		parts = append(parts, "(!(userAccountControl:1.2.840.113556.1.4.803:=2))")
 	}
 
-	// Texte libre
+	// Free text
 	if f.Query != "" {
 		escaped := ldap.EscapeFilter(f.Query)
 		parts = append(parts, fmt.Sprintf("(|(cn=*%s*)(sAMAccountName=*%s*)(displayName=*%s*)(mail=*%s*)(givenName=*%s*)(sn=*%s*))",

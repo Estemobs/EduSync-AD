@@ -311,7 +311,7 @@ type Suggestion struct {
 	Objets []string `json:"objets"`
 }
 
-// Types de suggestions de nettoyage.
+// Types of cleanup suggestions.
 const (
 	SuggestionComptesDesactives = "comptes_desactives"
 	SuggestionGroupesVides      = "groupes_vides"

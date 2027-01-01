@@ -52,7 +52,7 @@ var Evenements = []string{
 	"system.shutdown",
 }
 
-// Politiques de nouvelle tentative.
+// Retry policies.
 const (
 	RetraitExponentiel = "exponential"
 	RetraitFixe        = "fixed"
@@ -113,7 +113,7 @@ func (w WebhookConfig) Valider() []string {
 		erreurs = append(erreurs, "Name required")
 	}
 	if strings.TrimSpace(w.URL) == "" {
-		erreurs = append(erreurs, "URL requise")
+		erreurs = append(erreurs, "URL required")
 	} else {
 		analyse, err := url.Parse(w.URL)
 		if err != nil || (analyse.Scheme != "http" && analyse.Scheme != "https") {

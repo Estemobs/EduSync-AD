@@ -184,7 +184,7 @@ type PasswordResetParams struct {
 	Policy      PasswordPolicy
 	ForceChange bool // userMustChangePassword at next logon
 	NotifyUser  bool // send by email (to be wired later)
-	DryRun      bool // simulation seulement
+	DryRun      bool // simulation only
 }
 
 // PasswordResetResult describes the result of a reset.
@@ -251,7 +251,7 @@ func (p *Pool) PasswordResetBulk(ctx context.Context, params PasswordResetParams
 		// Force a change at next logon
 		if params.ForceChange {
 			if err := p.setMustChangePassword(ctx, u.DN, true); err != nil {
-				// Non bloquant
+				// Not blocking
 				fmt.Printf("ad: warning: force change %s: %v\n", u.DN, err)
 			}
 		}
@@ -327,7 +327,7 @@ func (p *Pool) userByAccountName(ctx context.Context, name string) (*User, error
 	return users[0], nil
 }
 
-// setMustChangePassword positionne userMustChangePassword (pwdLastSet = 0).
+// setMustChangePassword sets userMustChangePassword (pwdLastSet = 0).
 func (p *Pool) setMustChangePassword(ctx context.Context, dn string, mustChange bool) error {
 	conn, err := p.Get(ctx)
 	if err != nil {

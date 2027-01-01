@@ -158,7 +158,7 @@ func (e *Executor) RunWithSimulatedResult(ctx context.Context, sim Simulator, al
 			return NewSimulationError(r.Error)
 		}
 		*result = *r
-		return nil // UI affiche result, attend confirmation
+		return nil // the UI shows the result and waits for a confirmation
 	}
 
 	// 3. Execute (already simulated)

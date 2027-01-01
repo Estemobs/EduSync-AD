@@ -385,9 +385,9 @@ func OuvrirArchive(chemin, motDePasse, keyPath string) ([]byte, error) {
 	return nil, newArchiveError("unrecognized format")
 }
 
-// --- Manifeste ---------------------------------------------------------------
+// --- Manifest ----------------------------------------------------------------
 
-// Manifeste is the content of manifest.json.
+// Manifest is the content of manifest.json.
 type Manifeste struct {
 	Format           string                       `json:"format"`
 	FormatVersion    int                          `json:"format_version"`
@@ -464,12 +464,12 @@ func VerifierManifeste(octetsZIP []byte) []string {
 	var entreesValides []EntreeManifeste
 	for section, liste := range mf.Sections {
 		for _, entree := range liste {
-			// Valider chemin
+			// Check the path
 			if !strings.HasPrefix(entree.Chemin, PrefixeMembre+"/"+section+"/") {
 				erreurs = append(erreurs, fmt.Sprintf("entry outside any section: %s", entree.Chemin))
 				continue
 			}
-			// Valider racine
+			// Check the root
 			racineOK := false
 			for _, r := range Racines {
 				if entree.Racine == r {
@@ -481,7 +481,7 @@ func VerifierManifeste(octetsZIP []byte) []string {
 				erreurs = append(erreurs, fmt.Sprintf("unknown root: %s", entree.Racine))
 				continue
 			}
-			// Valider empreinte
+			// Check the fingerprint
 			if _, err := validerEmpreinte(entree.SHA256, "manifeste"); err != nil {
 				erreurs = append(erreurs, err.Error())
 				continue
@@ -515,7 +515,7 @@ func VerifierManifeste(octetsZIP []byte) []string {
 		}
 	}
 
-	// Empreinte globale
+	// Global fingerprint
 	if mf.EmpreinteGlobale == "" {
 		erreurs = append(erreurs, "global digest missing")
 	} else if CalculerEmpreinteGlobale(toMapSlice(entreesValides)) != strings.ToLower(mf.EmpreinteGlobale) {

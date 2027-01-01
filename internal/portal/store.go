@@ -309,7 +309,7 @@ func (s *Store) ConsommerCode(ticket string) (bool, error) {
 	return n == 1, nil
 }
 
-// ─── Demandes ─────────────────────────────────────────────────────────────
+// ─── Requests ─────────────────────────────────────────────────────────────
 
 // CreerDemande records a new request ("en attente" status).
 func (s *Store) CreerDemande(profil, prenom, nom, mail, classe, motif string,

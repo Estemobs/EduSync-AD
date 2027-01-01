@@ -191,7 +191,7 @@ func cmdLabelRender(args []string, stdout io.Writer) error {
 	csvPath := fs.String("csv", "", "CSV of the accounts (';' separator)")
 	jsonOut := fs.Bool("json", false, "JSON output")
 	var photosFlag listeDrapeau
-	fs.Var(&photosFlag, "photo", "photo identifiant=chemin (repeatable)")
+	fs.Var(&photosFlag, "photo", "photo login=path (repeatable)")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -239,7 +239,7 @@ func cmdLabelTrombinoscope(args []string, stdout io.Writer) error {
 	accent := fs.String("accent", "", "accent colour #RRGGBB")
 	jsonOut := fs.Bool("json", false, "JSON output")
 	var photosFlag listeDrapeau
-	fs.Var(&photosFlag, "photo", "photo identifiant=chemin (repeatable)")
+	fs.Var(&photosFlag, "photo", "photo login=path (repeatable)")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -451,7 +451,7 @@ func cmdLabelSend(args []string, stdout io.Writer) error {
 	csvPath := fs.String("csv", "", "CSV of the accounts")
 	jsonOut := fs.Bool("json", false, "JSON output")
 	var photosFlag listeDrapeau
-	fs.Var(&photosFlag, "photo", "photo identifiant=chemin (repeatable)")
+	fs.Var(&photosFlag, "photo", "photo login=path (repeatable)")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}

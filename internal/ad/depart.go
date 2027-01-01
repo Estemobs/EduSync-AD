@@ -23,7 +23,7 @@ const (
 // DepartParams describes the parameters of a single departure.
 type DepartParams struct {
 	UserDN     string     // DN of the user
-	Mode       DepartMode // mode de traitement
+	Mode       DepartMode // processing mode
 	DelaiJours int        // delay before the purge (days, 0 = default 30)
 	Motif      string     // reason of the departure (audit)
 }

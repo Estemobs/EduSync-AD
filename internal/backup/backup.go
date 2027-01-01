@@ -58,7 +58,7 @@ type OptionsBackup struct {
 	RapportRGPD   map[string]any // pre-generated GDPR report
 	PortalService interface{}    // portal service used to generate the GDPR report
 
-	Progress func(int, int) // callback progression (actuel, total)
+	Progress func(int, int) // progress callback (current, total)
 }
 
 // ResultatBackup holds the metadata of the generated backup.
@@ -183,7 +183,7 @@ func GenererBackupComplet(ctx context.Context, opts OptionsBackup) (*ResultatBac
 		toutes = append(toutes, liste...)
 	}
 
-	// Manifeste
+	// Manifest
 	manifeste := map[string]any{
 		"format":              FormatArchive,
 		"format_version":      VersionFormatArchive,
@@ -243,7 +243,7 @@ func GenererBackupComplet(ctx context.Context, opts OptionsBackup) (*ResultatBac
 		verification["mise_en_garde"] = MiseEnGardeNonChiffre
 	}
 
-	// Sections incluses (non vides)
+	// Included sections (not empty)
 	var inclus []string
 	for _, s := range Sections {
 		if len(sections[s]) > 0 {
@@ -347,7 +347,7 @@ func collecter(opts OptionsBackup) ([]Element, []string) {
 		}
 	}
 
-	// Certificats
+	// Certificates
 	if opts.InclureCertificats {
 		trouves := 0
 		exts := []string{".pem", ".crt", ".cer"}
@@ -403,7 +403,7 @@ func collecter(opts OptionsBackup) ([]Element, []string) {
 		}
 	}
 
-	// Coffre
+	// Vault
 	if opts.InclureCoffre {
 		coffrePath := filepath.Join(dataDir, NomCoffre)
 		if info, err := os.Stat(coffrePath); err == nil && !info.IsDir() {
@@ -448,7 +448,7 @@ func collecter(opts OptionsBackup) ([]Element, []string) {
 		}
 	}
 
-	// Registre migrations
+	// Migration registry
 	registrePath := filepath.Join(dataDir, RegistreMigrations)
 	if info, err := os.Stat(registrePath); err == nil && !info.IsDir() {
 		ajouter(Element{
@@ -705,7 +705,7 @@ func VerifierIntegriteBackup(cheminArchive, motDePasse, keyPath string) map[stri
 			resultat["verification"] = "enveloppe"
 			resultat["avertissements"] = append(resultat["avertissements"].([]string),
 				"Full verification impossible without a password: only the envelope was checked.")
-			resultat["valide"] = true // enveloppe valide
+			resultat["valide"] = true // valid envelope
 			return resultat
 		}
 	} else if bytes.HasPrefix(contenu, []byte(MagicZIP)) {

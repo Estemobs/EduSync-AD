@@ -41,7 +41,7 @@ func (h *LogonHours) Definir(jour, heure int, autorise bool) {
 	h.Jours[jour][heure] = autorise
 }
 
-// logonHoursFromBytes convertit 21 octets LDAP en LogonHours.
+// logonHoursFromBytes converts 21 LDAP bytes to LogonHours.
 func logonHoursFromBytes(b []byte) LogonHours {
 	h := LogonHours{}
 	if len(b) != 21 {
@@ -58,7 +58,7 @@ func logonHoursFromBytes(b []byte) LogonHours {
 	return h
 }
 
-// ToBytes convertit LogonHours en 21 octets LDAP.
+// ToBytes converts LogonHours to 21 LDAP bytes.
 func (h LogonHours) ToBytes() []byte {
 	out := make([]byte, 21)
 	for jour := 0; jour < 7; jour++ {
