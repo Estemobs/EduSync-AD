@@ -183,6 +183,9 @@ type PageData struct {
 	ExplorerUser  *ad.User
 	ExplorerGroup *ad.Group
 	ExplorerOU    *ad.OU
+	// Actions allowed on ExplorerUser, and the one being prepared.
+	ExplorerActions []string
+	ExplorerAction  *explorerActionView
 
 	// Export (M6)
 	ExportOU  string   // pre-filled OU of the form
@@ -413,6 +416,7 @@ type session struct {
 	DerniereSimulation        []models.GeneratedUser
 	DerniereSimPassword       []ad.PasswordResetResult
 	DerniereSimPasswordParams ad.PasswordResetParams
+	ExplorerPlan              *explorerPlan // simulated explorer action, waiting for its confirmation
 	DernierPlanMigration      *ad.MigrationPlan
 	// Handouts holds the accounts just processed, by operation, with their new
 	// passwords: in memory only, never persisted.
@@ -634,6 +638,9 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /app/explorer/search", s.requireAuth(s.explorerSearch))
 	mux.HandleFunc("POST /app/explorer/tree", s.requireAuth(s.explorerTree))
 	mux.HandleFunc("POST /app/explorer/details", s.requireAuth(s.explorerDetails))
+	mux.HandleFunc("POST /app/explorer/action/form", s.requireAuth(s.explorerActionForm))
+	mux.HandleFunc("POST /app/explorer/action/simulate", s.requireAuth(s.explorerActionSimulate))
+	mux.HandleFunc("POST /app/explorer/action/execute", s.requireAuth(s.explorerActionExecute))
 
 	mux.HandleFunc("GET /app/export", s.requireAuth(s.pageExport))
 	mux.HandleFunc("POST /app/export/csv", s.requireAuth(s.exportCSV))
@@ -2906,6 +2913,7 @@ func (s *Server) explorerDetails(w http.ResponseWriter, r *http.Request, sess *s
 	if err == nil {
 		d := s.donnees(r, Tr(langue, "explorer.details_title"))
 		d.ExplorerUser = user
+		d.ExplorerActions = s.explorerActionsFor(sess, user)
 		d.LDAPFallback = sess.LDAPFallback
 		s.rendreFragment(w, http.StatusOK, "explorer_details.html", d)
 		return

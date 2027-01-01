@@ -211,9 +211,10 @@ role that may delete accounts.
 
 ## 6. AD Explorer
 
-The AD Explorer lets you browse and search the directory. It only reads: to change
-accounts, use the other modules ([password reset](#5-password-reset),
-[departures](#4-departures), [migration](#3-migration--restructuring)).
+The AD Explorer lets you browse and search the directory, and act on one account at a
+time. To change many accounts at once, use the other modules
+([password reset](#5-password-reset), [departures](#4-departures),
+[migration](#3-migration--restructuring)).
 
 ### Navigation
 
@@ -229,6 +230,27 @@ to find disabled accounts too.
 
 **Details**: click a row on the right to open the details of the object. For a user:
 identifier, OU, state, email address, description and groups.
+
+### Act on an account
+
+Open the details of a user, then choose an action:
+
+| Action | Effect |
+|--------|--------|
+| **Edit** | Display name, description, email, phone, department, job title. An emptied field is cleared in the directory |
+| **Move** | Puts the account in another OU |
+| **Reset password** | Uses the password you type, or a generated one. It is kept in the password vault |
+| **Groups** | Adds the account to the ticked groups and takes it out of the others |
+| **Enable / Disable** | Enabling an account also cancels its planned deletion |
+| **Delete** | Permanent: you must type the username. For a departure, prefer [Departures](#4-departures) |
+
+Each action first shows a **simulation** with the values before and after. Nothing is
+written until you confirm, and if the account changed in the meantime, you are asked to
+start again. Every change is written to the action log.
+
+Only the actions allowed by your role are shown. System accounts (Administrator, krbtgt…)
+cannot be changed here, and you cannot disable or delete your own account. Administration
+groups and the groups of the `Users` and `Builtin` containers are not offered.
 
 ### See the password of an account
 

@@ -1,0 +1,119 @@
+{{define "explorer_action"}}
+{{$l := .Langue}}{{$fallback := .LDAPFallback}}
+{{with .ExplorerAction}}
+<div class="p-6 space-y-4">
+  <div class="flex items-start justify-between">
+    <div>
+      <h2 class="text-xl font-semibold">{{tr $l (printf "explorer.act_%s" .Kind)}}</h2>
+      <p class="text-sm text-slate-500">{{.User.DisplayName}} · <span class="font-mono">{{.User.SAMAccountName}}</span></p>
+    </div>
+    <button type="button" @click="closeDetails()" aria-label="{{tr $l "explorer.close"}}" class="text-slate-500 hover:text-slate-700">
+      <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+    </button>
+  </div>
+
+  {{if and $fallback (ne .Step "done")}}
+  <p class="text-sm text-amber-700 dark:text-amber-400">{{tr $l "explorer.unencrypted"}}</p>
+  {{end}}
+
+  {{if eq .Step "form"}}
+  <form class="space-y-4" @submit.prevent="submitAction('simulate', $el)">
+    <input type="hidden" name="kind" value="{{.Kind}}">
+    <input type="hidden" name="dn" value="{{.User.DN}}">
+
+    {{if eq .Kind "edit"}}
+    <div class="grid gap-4 sm:grid-cols-2">
+      {{range .Fields}}
+      <label class="block text-sm font-medium">{{tr $l .Label}}
+        <input type="text" name="{{.Attr}}" value="{{.Value}}" class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800">
+      </label>
+      {{end}}
+    </div>
+    {{else if eq .Kind "move"}}
+    <p class="text-sm text-slate-500 break-all">{{tr $l "explorer.ou"}} : {{.User.OU}}</p>
+    <label class="block text-sm font-medium">{{tr $l "explorer.new_ou"}}
+      <select name="ou" required class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800">
+        <option value=""></option>
+        {{range .OUs}}<option value="{{.}}">{{.}}</option>{{end}}
+      </select>
+    </label>
+    {{else if eq .Kind "password"}}
+    <label class="block text-sm font-medium">{{tr $l "explorer.new_password"}}
+      <input type="text" name="password" autocomplete="off" placeholder="{{tr $l "explorer.password_hint"}}" class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800">
+    </label>
+    <label class="block text-sm font-medium">{{tr $l "explorer.policy"}}
+      <select name="policy" class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800">
+        <option value="eleve">{{tr $l "explorer.policy_student"}}</option>
+        <option value="personnel">{{tr $l "explorer.policy_staff"}}</option>
+      </select>
+    </label>
+    <label class="flex items-center gap-2 text-sm">
+      <input type="checkbox" name="force_change" value="1" checked class="rounded border-slate-300"> {{tr $l "explorer.force_change"}}
+    </label>
+    {{else if eq .Kind "groups"}}
+    <div x-data="{ filter: '' }" class="space-y-3">
+      <input type="text" x-model="filter" placeholder="{{tr $l "explorer.filter_groups"}}" @keydown.enter.prevent class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800">
+      <div class="max-h-[60vh] overflow-y-auto space-y-1">
+        {{range .Groups}}
+        <label class="flex items-center gap-2 text-sm" title="{{.DN}}" data-name="{{.Name}}" x-show="$el.dataset.name.toLowerCase().includes(filter.toLowerCase())">
+          <input type="checkbox" name="groups" value="{{.DN}}" {{if .Member}}checked{{end}} class="rounded border-slate-300"> {{.Name}}
+        </label>
+        {{else}}
+        <p class="text-sm text-slate-500">{{tr $l "explorer.no_groups"}}</p>
+        {{end}}
+      </div>
+    </div>
+    {{end}}
+
+    <div data-action-errors></div>
+    <div class="flex gap-2">
+      <button type="submit" :disabled="actionBusy" class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500">{{tr $l "explorer.simulate"}}</button>
+      <button type="button" data-dn="{{.User.DN}}" @click="showDetails($el.dataset.dn)" class="rounded-md bg-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-300 dark:bg-slate-700 dark:text-slate-200">{{tr $l "explorer.back"}}</button>
+    </div>
+  </form>
+  {{else}}
+
+  {{if eq .Step "check"}}
+  <p class="text-sm text-slate-500">{{tr $l "explorer.check_intro"}}</p>
+  {{else if .Failed}}
+  <p class="text-sm font-medium text-red-600 dark:text-red-400" data-action-done>{{tr $l "explorer.failed"}}</p>
+  {{else}}
+  <p class="text-sm font-medium text-emerald-600" data-action-done>{{tr $l "explorer.done"}}</p>
+  {{end}}
+
+  {{if not (and (eq .Step "done") .Failed)}}
+  <dl class="space-y-1">
+    {{range .Changes}}
+    <div>
+      <dt class="text-sm text-slate-500">{{tr $l .Label}}</dt>
+      <dd class="text-sm break-all">{{if .Before}}<span class="text-slate-500">{{.Before}}</span>{{end}}{{if and .Before .After}} → {{end}}{{if .After}}<span class="font-medium">{{.After}}</span>{{else if ne $.ExplorerAction.Kind "delete"}}{{if ne .Label "explorer.group_remove"}} → <em>{{tr $l "explorer.empty_value"}}</em>{{end}}{{end}}</dd>
+    </div>
+    {{end}}
+    {{if .Force}}<p class="text-sm">{{tr $l "explorer.force_change"}}</p>{{end}}
+  </dl>
+  {{end}}
+
+  {{range .Notes}}<p class="text-sm text-amber-700 dark:text-amber-400 break-all">{{.}}</p>{{end}}
+
+  {{if eq .Step "check"}}
+  <form class="space-y-4" @submit.prevent="submitAction('execute', $el)">
+    <input type="hidden" name="token" value="{{.Token}}">
+    {{if eq .Kind "delete"}}
+    <p class="text-sm font-medium text-red-600 dark:text-red-400">{{tr $l "explorer.delete_warning"}}</p>
+    <label class="block text-sm font-medium">{{tr $l "explorer.delete_confirm"}}
+      <input type="text" name="confirm" required autocomplete="off" placeholder="{{.User.SAMAccountName}}" class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800">
+    </label>
+    {{end}}
+    <div data-action-errors></div>
+    <div class="flex gap-2">
+      <button type="submit" :disabled="actionBusy" class="rounded-md {{if eq .Kind "delete"}}bg-red-600{{else}}bg-indigo-600 hover:bg-indigo-500{{end}} px-4 py-2 text-sm font-semibold text-white">{{tr $l (printf "explorer.act_%s" .Kind)}}</button>
+      <button type="button" data-dn="{{.User.DN}}" @click="showDetails($el.dataset.dn)" class="rounded-md bg-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-300 dark:bg-slate-700 dark:text-slate-200">{{tr $l "explorer.cancel"}}</button>
+    </div>
+  </form>
+  {{else}}
+  <button type="button" @click="closeDetails()" class="rounded-md bg-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-300 dark:bg-slate-700 dark:text-slate-200">{{tr $l "explorer.close"}}</button>
+  {{end}}
+  {{end}}
+</div>
+{{end}}
+{{end}}

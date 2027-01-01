@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf16"
@@ -36,6 +37,7 @@ type User struct {
 	Title             string
 	Telephone         string
 	Mobile            string
+	Critical          bool // built-in account (Administrator, krbtgt…)
 }
 
 // UserCreateParams describes the parameters of a user creation.
@@ -314,7 +316,8 @@ func (p *Pool) userGetConn(ctx context.Context, dn string, conn *ldap.Conn) (*Us
 	req := ldap.NewSearchRequest(dn, ldap.ScopeBaseObject, ldap.NeverDerefAliases, 1, 0, false,
 		"(objectClass=user)",
 		[]string{"cn", "sAMAccountName", "userPrincipalName", "displayName", "givenName", "sn",
-			"description", "mail", "userAccountControl", "memberOf", "distinguishedName"},
+			"description", "mail", "userAccountControl", "memberOf", "distinguishedName",
+			"telephoneNumber", "department", "title", "isCriticalSystemObject"},
 		nil)
 
 	res, err := conn.Search(req)
@@ -353,6 +356,7 @@ func entryToUser(e *ldap.Entry) (*User, error) {
 		Title:             e.GetAttributeValue("title"),
 		Telephone:         e.GetAttributeValue("telephoneNumber"),
 		Mobile:            e.GetAttributeValue("mobile"),
+		Critical:          strings.EqualFold(e.GetAttributeValue("isCriticalSystemObject"), "TRUE"),
 	}, nil
 }
 
@@ -360,6 +364,18 @@ func entryToUser(e *ldap.Entry) (*User, error) {
 func parentDN(dn string) string {
 	_, parent, _ := strings.Cut(dn[len(rdnFromDN(dn)):], ",")
 	return parent
+}
+
+// accountDisabled is the ACCOUNTDISABLE bit of userAccountControl.
+const accountDisabled = 2
+
+// withEnabled changes only the disabled bit of userAccountControl, to keep the
+// other options of the account (password that never expires, smart card…).
+func withEnabled(uac int, enabled bool) int {
+	if enabled {
+		return uac &^ accountDisabled
+	}
+	return uac | accountDisabled
 }
 
 // UserEnable enables or disables a user.
@@ -373,7 +389,19 @@ func (p *Pool) UserEnable(ctx context.Context, dn string, enable bool) error {
 	}
 	defer p.Put(conn)
 
-	uac := userAccountControl(enable)
+	res, err := conn.Search(ldap.NewSearchRequest(dn, ldap.ScopeBaseObject, ldap.NeverDerefAliases, 1, 0, false,
+		"(objectClass=user)", []string{"userAccountControl"}, nil))
+	if err != nil {
+		return fmt.Errorf("ad: reading user %s: %w", dn, err)
+	}
+	if len(res.Entries) == 0 {
+		return fmt.Errorf("ad: user not found: %s", dn)
+	}
+	current, err := strconv.Atoi(res.Entries[0].GetAttributeValue("userAccountControl"))
+	if err != nil {
+		return fmt.Errorf("ad: userAccountControl of %s: %w", dn, err)
+	}
+	uac := withEnabled(current, enable)
 	modReq := ldap.NewModifyRequest(dn, nil)
 	modReq.Replace("userAccountControl", []string{fmt.Sprint(uac)})
 	if err := conn.Modify(modReq); err != nil {

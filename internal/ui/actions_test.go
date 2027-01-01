@@ -14,7 +14,7 @@ import (
 
 // Every action type written by the code must be listed and translated.
 func TestActionTypesAreListedAndTranslated(t *testing.T) {
-	written := regexp.MustCompile(`(?:nouvelleEntree\(|journaliseExport\(sess, |journaliserSauvegarde\(sess, |auditClassSpaces\(sess, |recordDeletion\(sess, |\.journaliser\()"(\w+)"`)
+	written := regexp.MustCompile(`(?:nouvelleEntree\(|journaliseExport\(sess, |journaliserSauvegarde\(sess, |auditClassSpaces\(sess, |recordDeletion\(sess, |\brecord\(|\.journaliser\()"(\w+)"`)
 	found := map[string]bool{}
 	for _, pattern := range []string{"*.go", "../portal/*.go"} {
 		files, err := filepath.Glob(pattern)

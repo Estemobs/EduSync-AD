@@ -60,7 +60,7 @@ Pictures taken on a test domain with made-up accounts.
 | **Migration (restructuring)** | From CSV (first name/last name/team) or from the interface (OU selection), AD move + automatic groups, lookup by first and last name |
 | **Departures** | Immediate disable, or archiving + scheduled purge (configurable delay, 30 days by default) |
 | **Password reset** | By OU, AD group or CSV, separate policies (students/staff), forced change at next sign-in |
-| **AD Explorer** | OU/group tree, direct content of an OU (users + groups + sub-OUs), search in the whole domain, details of an object (read only) |
+| **AD Explorer** | OU/group tree, direct content of an OU (users + groups + sub-OUs), search in the whole domain, actions on an account (edit, move, password, groups, enable/disable, delete) |
 | **Export (CSV / PDF labels)** | OU selection with or without sub-OUs, selectable fields (including remembered passwords), Avery L7160/L7163 PDF, QR codes, pastel colours |
 | **Action log** | Filters by date/type/result/domain/operator, CSV export, local SQLite storage (append-only) |
 | **Simulation mode** | Every AD write = a preview that can be edited before validation |
