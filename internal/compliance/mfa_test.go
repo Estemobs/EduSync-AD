@@ -10,7 +10,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/models"
 )
 
-// cleTest retourne une clé AES valide pour les tests.
+// cleTest returns a valid AES key for the tests.
 func cleTest(t *testing.T) []byte {
 	t.Helper()
 	cle, err := crypto.NewKey()
@@ -20,9 +20,9 @@ func cleTest(t *testing.T) []byte {
 	return cle
 }
 
-// TestVerifierMFAAdmin couvre les trois statuts.
+// TestVerifierMFAAdmin covers the three statuses.
 func TestVerifierMFAAdmin(t *testing.T) {
-	// Aucun MFA : statut « none », deux manques signalés.
+	// No MFA: status "none", two gaps reported.
 	rapport := VerifierMFAAdmin(ConfigDefaut())
 	if rapport.Statut != MFAAucun {
 		t.Fatalf("statut = %q", rapport.Statut)
@@ -31,19 +31,19 @@ func TestVerifierMFAAdmin(t *testing.T) {
 		t.Fatalf("rapport = %+v", rapport)
 	}
 
-	// MFA activé mais sans secret ni codes de secours : « partial ».
+	// MFA on but without a secret or recovery codes: "partial".
 	partiel := Config{MFAActif: true, MFAMethode: MethodeTOTP, DureeSessionMinutes: 480, ConservationJours: 365}
 	rapport = VerifierMFAAdmin(partiel)
 	if rapport.Statut != MFAPartiel {
 		t.Fatalf("statut = %q (%+v)", rapport.Statut, rapport)
 	}
 
-	// Configuration complète.
+	// Complete configuration.
 	codes, empreintes, err := GenererCodesSecours()
 	if err != nil {
 		t.Fatal(err)
 	}
-	_ = codes // les codes en clair ne sont persistés qu'en empreinte
+	_ = codes // the codes in clear text are only persisted as digests
 	complet := partiel
 	complet.MFASecret = "JBSWY3DPEHPK3PXP"
 	complet.MFACodesSecours = empreintes
@@ -55,7 +55,7 @@ func TestVerifierMFAAdmin(t *testing.T) {
 		t.Errorf("détails = %v", rapport.Details)
 	}
 
-	// Méthode inconnue : signalée.
+	// Unknown method: reported.
 	inconnu := complet
 	inconnu.MFAMethode = "sms"
 	if rapport := VerifierMFAAdmin(inconnu); rapport.Statut != MFAPartiel {
@@ -85,8 +85,8 @@ func TestGenererCleSeche(t *testing.T) {
 		t.Error("description vide")
 	}
 
-	// La clé se relit avec la clé AES locale et fait 32 octets (64 caractères
-	// hexadécimaux dans la version Python).
+	// The key is read back with the local AES key and is 32 bytes long (64
+	// hexadecimal characters in the Python version).
 	clair, err := crypto.Decrypt(cle, seche.CleChiffree)
 	if err != nil {
 		t.Fatalf("déchiffrement: %v", err)
@@ -107,13 +107,13 @@ func TestVerifierSessionUnique(t *testing.T) {
 	cfg := ConfigDefaut()
 	cfg.SessionUnique = true
 
-	// Aucune session : conforme.
+	// No session: compliant.
 	rapport := VerifierSessionUnique(cfg, nil)
 	if rapport.Statut != "compliant" || len(rapport.Doublons) != 0 {
 		t.Fatalf("rapport = %+v", rapport)
 	}
 
-	// Deux sessions pour le même opérateur : violation nommée.
+	// Two sessions for the same operator: violation named.
 	sessions := []Session{
 		{Operateur: "admin", Domaine: "EDUSYNC.LOCAL", SessionID: "a"},
 		{Operateur: "ADMIN", Domaine: "edusync.local", SessionID: "b"},
@@ -130,7 +130,7 @@ func TestVerifierSessionUnique(t *testing.T) {
 		t.Errorf("sessions = %d", rapport.SessionsActives)
 	}
 
-	// Politique désactivée.
+	// Policy off.
 	cfg.SessionUnique = false
 	rapport = VerifierSessionUnique(cfg, sessions)
 	if rapport.Statut != "desactive" {
@@ -139,8 +139,8 @@ func TestVerifierSessionUnique(t *testing.T) {
 }
 
 func TestAnalyserGranulariteMDP(t *testing.T) {
-	// Configuration par défaut : politiques différentes et courtes → score
-	// entamé et PSO proposées.
+	// Default configuration: different and short policies → lowered
+	// score and PSOs suggested.
 	analyse := AnalyserGranulariteMDP(config.DefaultAppConfig())
 	if len(analyse.Politiques) != 2 {
 		t.Fatalf("politiques = %+v", analyse.Politiques)
@@ -155,7 +155,7 @@ func TestAnalyserGranulariteMDP(t *testing.T) {
 		t.Errorf("score = %d, attendu < 100", analyse.Score)
 	}
 
-	// Politiques durcies et identiques : plus d'écart de longueur.
+	// Hardened and identical policies: no more length gap.
 	cfg := config.DefaultAppConfig()
 	cfg.PolitiqueMDPEleve = models.PasswordPolicy{
 		Longueur: 14, Majuscules: true, Chiffres: true, CaracteresSpeciaux: true,
@@ -214,19 +214,19 @@ func TestSignerEtVerifierExport(t *testing.T) {
 		t.Fatalf("vérification: %v", err)
 	}
 
-	// Données modifiées : refus.
+	// Modified data: refused.
 	modifie := map[string]any{"eleves": 43, "etablissement": "Collège Jean Moulin", "actif": true}
 	if err := VerifierExport(modifie, signature, cle); err == nil {
 		t.Error("des données modifiées doivent être détectées")
 	}
 
-	// Mauvaise clé : refus (mêmes données, empreinte identique mais signature
-	// différente).
+	// Wrong key: refused (same data, identical digest but different
+	// signature).
 	if err := VerifierExport(donnees, signature, cleTest(t)); err == nil {
 		t.Error("une mauvaise clé doit invalider la signature")
 	}
 
-	// La signature est déterministe pour des données identiques.
+	// The signature is deterministic for identical data.
 	autre, err := SignerExport(donnees, cle, moment.Add(time.Hour))
 	if err != nil {
 		t.Fatal(err)

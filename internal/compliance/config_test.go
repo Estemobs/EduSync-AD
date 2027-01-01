@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// TestConfigDefaut vérifie les valeurs par défaut et leur validité.
+// TestConfigDefaut checks the default values and their validity.
 func TestConfigDefaut(t *testing.T) {
 	cfg := ConfigDefaut()
 	if cfg.MFAActif {
@@ -53,13 +53,13 @@ func TestConfigValider(t *testing.T) {
 		t.Error("une conservation trop courte doit être refusée")
 	}
 
-	// MFA TOTP activé sans secret : incohérent.
+	// TOTP MFA on without a secret: inconsistent.
 	cfg = ConfigDefaut()
 	cfg.MFAActif = true
 	if erreurs := cfg.Valider(); len(erreurs) == 0 {
 		t.Error("MFA TOTP sans secret doit être signalé")
 	}
-	// MFA par clé matérielle : pas de secret à exiger.
+	// MFA with a hardware key: no secret to require.
 	cfg.MFAMethode = MethodeCleLog
 	if erreurs := cfg.Valider(); len(erreurs) != 0 {
 		t.Errorf("configuration cle_log valide : %v", erreurs)
@@ -89,13 +89,13 @@ func TestCheminsDefaut(t *testing.T) {
 func TestChargerConfigTolerant(t *testing.T) {
 	dir := t.TempDir()
 
-	// Fichier absent : valeurs par défaut.
+	// Missing file: default values.
 	absent := filepath.Join(dir, "absent.json")
 	if cfg := ChargerConfig(absent); !memeConfig(cfg, ConfigDefaut()) {
 		t.Errorf("configuration absente = %+v", cfg)
 	}
 
-	// Fichier partiel : les champs absents gardent leur défaut.
+	// Partial file: the missing fields keep their default.
 	partiel := filepath.Join(dir, "partiel.json")
 	if err := os.WriteFile(partiel, []byte(`{"mfa_actif": true, "mfa_methode": "totp"}`), 0o600); err != nil {
 		t.Fatal(err)
@@ -111,7 +111,7 @@ func TestChargerConfigTolerant(t *testing.T) {
 		t.Error("codes de secours non initialisés")
 	}
 
-	// Fichier illisible : retour aux défauts.
+	// Unreadable file: back to the defaults.
 	corrompu := filepath.Join(dir, "corrompu.json")
 	if err := os.WriteFile(corrompu, []byte("{pas du json"), 0o600); err != nil {
 		t.Fatal(err)
@@ -120,7 +120,7 @@ func TestChargerConfigTolerant(t *testing.T) {
 		t.Errorf("configuration corrompue = %+v", cfg)
 	}
 
-	// Chemin vide : fichier de configuration par défaut (absent ici).
+	// Empty path: default configuration file (missing here).
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	if cfg := ChargerConfig(""); !memeConfig(cfg, ConfigDefaut()) {
 		t.Errorf("configuration par défaut = %+v", cfg)
@@ -154,14 +154,14 @@ func TestSauvegarderConfig(t *testing.T) {
 		t.Errorf("aller-retour : %+v ≠ %+v", relu, cfg)
 	}
 
-	// Configuration invalide : refusée avant écriture.
+	// Invalid configuration: refused before writing.
 	invalide := ConfigDefaut()
 	invalide.MFAMethode = "inconnue"
 	if _, err := SauvegarderConfig(invalide, filepath.Join(t.TempDir(), NomFichier)); err == nil {
 		t.Error("une configuration invalide doit être refusée")
 	}
 
-	// Chemin vide : écrit dans le dossier de configuration.
+	// Empty path: written in the configuration folder.
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	cheminDefaut, err := SauvegarderConfig(ConfigDefaut(), "")
 	if err != nil {
@@ -172,8 +172,8 @@ func TestSauvegarderConfig(t *testing.T) {
 	}
 }
 
-// memeConfig compare deux configurations champ à champ (la structure contient
-// une tranche et n'est donc pas comparable avec `==`).
+// memeConfig compares two configurations field by field (the structure holds
+// a slice and thus cannot be compared with `==`).
 func memeConfig(a, b Config) bool {
 	if a.MFAActif != b.MFAActif || a.MFAMethode != b.MFAMethode || a.MFASecret != b.MFASecret ||
 		a.SessionUnique != b.SessionUnique || a.DureeSessionMinutes != b.DureeSessionMinutes ||

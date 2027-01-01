@@ -1,18 +1,18 @@
-// Package grouptemplates porte le module M23 « Modèles de groupes ».
+// Package grouptemplates implements module M23, "Group templates".
 //
-// Un modèle décrit « à quoi ressemble un groupe scolaire » : OU parente +
-// motif de sous-OU, groupes auto-créés (motifs {classe}…), script de
-// connexion, dossier personnel, espace partagé, profil, heures de
-// connexion, politique de mot de passe et licences Office 365.
+// A template describes "what a school group looks like": parent OU +
+// sub-OU pattern, automatically created groups ({classe}… patterns), logon
+// script, home folder, shared space, profile, logon hours,
+// password policy and Office 365 licenses.
 //
-// Le paquet reproduit fidèlement `core/templates.py` : mêmes noms de clés
-// JSON (`group_templates.json`), même arithmétique, export/import JSON **et**
-// XML strictement équivalents (les caractères de contrôle — dont le CRLF —
-// passent en base64 pour survivre au parseur XML).
+// The package reproduces `core/templates.py` faithfully: same JSON key names
+// (`group_templates.json`), same arithmetic, strictly equivalent JSON **and**
+// XML export/import (control characters, CRLF included,
+// go through base64 to survive the XML parser).
 //
-// L'instanciation (`Instancier`) s'appuie sur l'interface `Annuaire` afin
-// d'être testable sans contrôleur de domaine ; l'adaptateur `PoolAnnuaire`
-// relie l'implémentation à `internal/ad`.
+// The instantiation (`Instancier`) relies on the `Annuaire` interface so as
+// to be testable without a domain controller; the `PoolAnnuaire` adapter
+// connects the implementation to `internal/ad`.
 package grouptemplates
 
 import (
@@ -28,10 +28,10 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/models"
 )
 
-// NomFichier est le fichier de persistance des modèles (partagé avec Python).
+// NomFichier is the file where the templates are persisted (shared with Python).
 const NomFichier = "group_templates.json"
 
-// TypesModele catalogue les types de modèles (M23).
+// TypesModele catalogs the template types (M23).
 var TypesModele = map[string]string{
 	"classe_eleve":      "Classe élève",
 	"classe_prof":       "Classe prof",
@@ -40,15 +40,15 @@ var TypesModele = map[string]string{
 	"custom":            "Personnalisé",
 }
 
-// PorteesGroupe catalogue les portées de groupe AD.
+// PorteesGroupe catalogs the AD group scopes.
 var PorteesGroupe = map[string]string{
 	"global":      "Globale",
 	"domainlocal": "Locale au domaine",
 	"universal":   "Universelle",
 }
 
-// ValeursTypeGroupe associe une portée à la valeur `groupType` AD
-// (0x80000000 « sécurité » | portée).
+// ValeursTypeGroupe ties a scope to the AD `groupType` value
+// (0x80000000 "security" | scope).
 var ValeursTypeGroupe = map[string]int32{
 	"global":      -2147483646, // 0x80000002
 	"domainlocal": -2147483644, // 0x80000004
@@ -65,11 +65,11 @@ var (
 
 // -- Motifs {champ} ---------------------------------------------------------
 
-// analyserMotif parcourt un motif `{champ}` et retourne les champs rencontrés
-// dans l'ordre d'apparition (les champs vides `{}` sont conservés pour que la
-// validation les rejette comme le fait `string.Formatter`). `ok` vaut false si
-// les accolades sont déséquilibrées ; les champs trouvés avant l'erreur sont
-// tout de même retournés (comportement de `_pattern_fields`).
+// analyserMotif goes through a `{field}` pattern and returns the fields met
+// in order of appearance (empty fields `{}` are kept so that the
+// validation rejects them as `string.Formatter` does). `ok` is false if
+// the braces are unbalanced; the fields found before the error are
+// returned all the same (behaviour of `_pattern_fields`).
 func analyserMotif(motif string) (champs []string, ok bool) {
 	for i := 0; i < len(motif); {
 		switch motif[i] {
@@ -104,7 +104,7 @@ func analyserMotif(motif string) (champs []string, ok bool) {
 	return champs, true
 }
 
-// validerMotif contrôle syntaxiquement un motif `{champ}`.
+// validerMotif checks the syntax of a `{field}` pattern.
 func validerMotif(motif, libelle string) []string {
 	champs, ok := analyserMotif(motif)
 	if !ok {
@@ -119,7 +119,7 @@ func validerMotif(motif, libelle string) []string {
 	return erreurs
 }
 
-// ChampsMotif retourne les champs uniques utilisés par un motif.
+// ChampsMotif returns the unique fields used by a pattern.
 func ChampsMotif(motif string) []string {
 	bruts, _ := analyserMotif(motif)
 	var trouves []string
@@ -134,8 +134,8 @@ func ChampsMotif(motif string) []string {
 	return trouves
 }
 
-// RendreMotif rend un motif avec les valeurs fournies. Une valeur manquante
-// produit une erreur contenant le nom du champ (comme le `ValueError` Python).
+// RendreMotif renders a pattern with the given values. A missing value
+// gives an error holding the field name (like Python's `ValueError`).
 func RendreMotif(motif string, valeurs map[string]string) (string, error) {
 	var b strings.Builder
 	for i := 0; i < len(motif); {
@@ -178,8 +178,8 @@ func RendreMotif(motif string, valeurs map[string]string) (string, error) {
 	return b.String(), nil
 }
 
-// SamGroupe calcule le sAMAccountName d'un groupe à partir de son CN
-// (caractères interdits remplacés par « - »).
+// SamGroupe computes the sAMAccountName of a group from its CN
+// (forbidden characters replaced with "-").
 func SamGroupe(nom string) string {
 	sam := strings.TrimSpace(reSamGroupe.ReplaceAllString(nom, "-"))
 	sam = strings.TrimRight(sam, ".")
@@ -191,14 +191,14 @@ func SamGroupe(nom string) string {
 
 // -- Groupe -----------------------------------------------------------------
 
-// SpecGroupe décrit un groupe auto-créé par le modèle.
+// SpecGroupe describes a group created automatically by the template.
 type SpecGroupe struct {
 	MotifNom    string `json:"name_pattern"`
 	Portee      string `json:"scope"`
 	Description string `json:"description"`
 }
 
-// ToDict sérialise le groupe au format Python.
+// ToDict serializes the group to the Python format.
 func (s SpecGroupe) ToDict() map[string]any {
 	return map[string]any{
 		"name_pattern": s.MotifNom,
@@ -207,7 +207,7 @@ func (s SpecGroupe) ToDict() map[string]any {
 	}
 }
 
-// DepuisDict construit un groupe depuis un dictionnaire Python.
+// DepuisDict builds a group from a Python dictionary.
 func SpecGroupeDepuisDict(data map[string]any) SpecGroupe {
 	return SpecGroupe{
 		MotifNom:    chaineDefaut(data["name_pattern"], ""),
@@ -216,7 +216,7 @@ func SpecGroupeDepuisDict(data map[string]any) SpecGroupe {
 	}
 }
 
-// Validate vérifie la cohérence du groupe.
+// Validate checks the consistency of the group.
 func (s SpecGroupe) Validate() []string {
 	var erreurs []string
 	if strings.TrimSpace(s.MotifNom) == "" {
@@ -230,9 +230,9 @@ func (s SpecGroupe) Validate() []string {
 	return erreurs
 }
 
-// -- Configuration des sous-modules ------------------------------------------
+// -- Configuration of the submodules ----------------------------------------
 
-// ScriptLogon décrit un script de connexion/déconnexion porté par le modèle.
+// ScriptLogon describes a logon/logoff script carried by the template.
 type ScriptLogon struct {
 	Nom      string `json:"name"`
 	Type     string `json:"kind"`
@@ -242,13 +242,13 @@ type ScriptLogon struct {
 	Contenu  string `json:"content"`
 }
 
-// TypesScript liste les types de scripts supportés.
+// TypesScript lists the supported script types.
 var TypesScript = []string{"bat", "ps1", "vbs"}
 
-// MomentsScript liste les moments d'exécution supportés.
+// MomentsScript lists the supported times of execution.
 var MomentsScript = []string{"logon", "logoff"}
 
-// NomFichierScript retourne le nom de fichier déployé (extension normalisée).
+// NomFichierScript returns the deployed file name (normalized extension).
 func (s ScriptLogon) NomFichierScript() string {
 	base := strings.TrimSpace(reNomScript.ReplaceAllString(s.Nom, "_"))
 	if base == "" {
@@ -261,7 +261,7 @@ func (s ScriptLogon) NomFichierScript() string {
 	return base + suffixe
 }
 
-// ToDict sérialise le script.
+// ToDict serializes the script.
 func (s ScriptLogon) ToDict() map[string]any {
 	return map[string]any{
 		"name":       s.Nom,
@@ -273,7 +273,7 @@ func (s ScriptLogon) ToDict() map[string]any {
 	}
 }
 
-// ScriptDepuisDict construit un script depuis un dictionnaire Python.
+// ScriptDepuisDict builds a script from a Python dictionary.
 func ScriptDepuisDict(data map[string]any) ScriptLogon {
 	return ScriptLogon{
 		Nom:      chaineDefaut(data["name"], ""),
@@ -285,7 +285,7 @@ func ScriptDepuisDict(data map[string]any) ScriptLogon {
 	}
 }
 
-// Validate vérifie la cohérence du script.
+// Validate checks the consistency of the script.
 func (s ScriptLogon) Validate() []string {
 	var erreurs []string
 	if strings.TrimSpace(s.Nom) == "" {
@@ -314,7 +314,7 @@ func (s ScriptLogon) Validate() []string {
 	return erreurs
 }
 
-// ConfigDossierPerso décrit les dossiers personnels (M17).
+// ConfigDossierPerso describes the home folders (M17).
 type ConfigDossierPerso struct {
 	RacinePartage     string `json:"share_root"`
 	LettreLecteur     string `json:"drive_letter"`
@@ -322,14 +322,14 @@ type ConfigDossierPerso struct {
 	AppliquerCreation bool   `json:"apply_on_create"`
 }
 
-// Valeurs par défaut des dossiers personnels (identiques au Python).
+// Default values of the home folders (identical to Python).
 const (
 	RacinePartagePersoDefaut = `\\srv\homes`
 	LettreLecteurDefaut      = "H:"
 	ModeleDossierPersoDefaut = "%USERNAME%"
 )
 
-// DossierPersoParDefaut retourne la configuration par défaut.
+// DossierPersoParDefaut returns the default configuration.
 func DossierPersoParDefaut() ConfigDossierPerso {
 	return ConfigDossierPerso{
 		RacinePartage:     RacinePartagePersoDefaut,
@@ -339,7 +339,7 @@ func DossierPersoParDefaut() ConfigDossierPerso {
 	}
 }
 
-// ToDict sérialise la configuration.
+// ToDict serializes the configuration.
 func (c ConfigDossierPerso) ToDict() map[string]any {
 	return map[string]any{
 		"share_root":      c.RacinePartage,
@@ -349,7 +349,7 @@ func (c ConfigDossierPerso) ToDict() map[string]any {
 	}
 }
 
-// DossierPersoDepuisDict construit la configuration depuis un dictionnaire.
+// DossierPersoDepuisDict builds the configuration from a dictionary.
 func DossierPersoDepuisDict(data map[string]any) ConfigDossierPerso {
 	return ConfigDossierPerso{
 		RacinePartage:     chaineDefaut(data["share_root"], RacinePartagePersoDefaut),
@@ -359,7 +359,7 @@ func DossierPersoDepuisDict(data map[string]any) ConfigDossierPerso {
 	}
 }
 
-// Validate vérifie la cohérence de la configuration.
+// Validate checks the consistency of the configuration.
 func (c ConfigDossierPerso) Validate() []string {
 	var erreurs []string
 	racine := strings.TrimSpace(c.RacinePartage)
@@ -378,7 +378,7 @@ func (c ConfigDossierPerso) Validate() []string {
 	return erreurs
 }
 
-// CheminPour résout le chemin UNC d'un dossier personnel.
+// CheminPour resolves the UNC path of a home folder.
 func (c ConfigDossierPerso) CheminPour(nomUtilisateur, sam, ouDN, domaine string) string {
 	dossier := c.ModeleDossier
 	for variable, valeur := range map[string]string{
@@ -392,7 +392,7 @@ func (c ConfigDossierPerso) CheminPour(nomUtilisateur, sam, ouDN, domaine string
 	return strings.TrimRight(c.RacinePartage, `\`) + `\` + dossier
 }
 
-// ConfigEspaceClasse décrit les espaces partagés par classe (M18).
+// ConfigEspaceClasse describes the shared spaces per class (M18).
 type ConfigEspaceClasse struct {
 	RacinePartage   string `json:"share_root"`
 	ModeleDossier   string `json:"folder_template"`
@@ -401,13 +401,13 @@ type ConfigEspaceClasse struct {
 	AutoSurCreation bool   `json:"auto_on_group_create"`
 }
 
-// Valeurs par défaut des espaces de classe (identiques au Python).
+// Default values of the class spaces (identical to Python).
 const (
 	RacinePartageClassesDefaut = `\\srv\classes`
 	ModeleDossierClassesDefaut = "%GROUP%"
 )
 
-// EspaceClasseParDefaut retourne la configuration par défaut.
+// EspaceClasseParDefaut returns the default configuration.
 func EspaceClasseParDefaut() ConfigEspaceClasse {
 	return ConfigEspaceClasse{
 		RacinePartage:   RacinePartageClassesDefaut,
@@ -416,7 +416,7 @@ func EspaceClasseParDefaut() ConfigEspaceClasse {
 	}
 }
 
-// ToDict sérialise la configuration.
+// ToDict serializes the configuration.
 func (c ConfigEspaceClasse) ToDict() map[string]any {
 	return map[string]any{
 		"share_root":           c.RacinePartage,
@@ -427,7 +427,7 @@ func (c ConfigEspaceClasse) ToDict() map[string]any {
 	}
 }
 
-// EspaceClasseDepuisDict construit la configuration depuis un dictionnaire.
+// EspaceClasseDepuisDict builds the configuration from a dictionary.
 func EspaceClasseDepuisDict(data map[string]any) ConfigEspaceClasse {
 	return ConfigEspaceClasse{
 		RacinePartage:   chaineDefaut(data["share_root"], RacinePartageClassesDefaut),
@@ -438,7 +438,7 @@ func EspaceClasseDepuisDict(data map[string]any) ConfigEspaceClasse {
 	}
 }
 
-// Validate vérifie la cohérence de la configuration.
+// Validate checks the consistency of the configuration.
 func (c ConfigEspaceClasse) Validate() []string {
 	var erreurs []string
 	racine := strings.TrimSpace(c.RacinePartage)
@@ -453,13 +453,13 @@ func (c ConfigEspaceClasse) Validate() []string {
 	return erreurs
 }
 
-// CheminPour résout le chemin de l'espace d'un groupe.
+// CheminPour resolves the path of a group's space.
 func (c ConfigEspaceClasse) CheminPour(nomGroupe string) string {
 	dossier := strings.ReplaceAll(c.ModeleDossier, "%GROUP%", nomGroupe)
 	return strings.TrimRight(c.RacinePartage, `\`) + `\` + dossier
 }
 
-// ConfigProfil décrit un profil utilisateur (M13).
+// ConfigProfil describes a user profile (M13).
 type ConfigProfil struct {
 	TypeProfil        string `json:"profile_type"`
 	CheminItinerant   string `json:"roaming_path"`
@@ -467,10 +467,10 @@ type ConfigProfil struct {
 	CheminObligatoire string `json:"mandatory_path"`
 }
 
-// TypesProfil liste les types de profils supportés.
+// TypesProfil lists the supported profile types.
 var TypesProfil = []string{"local", "roaming", "mandatory"}
 
-// ToDict sérialise la configuration.
+// ToDict serializes the configuration.
 func (c ConfigProfil) ToDict() map[string]any {
 	return map[string]any{
 		"profile_type":   c.TypeProfil,
@@ -480,7 +480,7 @@ func (c ConfigProfil) ToDict() map[string]any {
 	}
 }
 
-// ProfilDepuisDict construit la configuration depuis un dictionnaire.
+// ProfilDepuisDict builds the configuration from a dictionary.
 func ProfilDepuisDict(data map[string]any) ConfigProfil {
 	return ConfigProfil{
 		TypeProfil:        chaineDefaut(data["profile_type"], "local"),
@@ -490,7 +490,7 @@ func ProfilDepuisDict(data map[string]any) ConfigProfil {
 	}
 }
 
-// Validate vérifie la cohérence de la configuration.
+// Validate checks the consistency of the configuration.
 func (c ConfigProfil) Validate() []string {
 	if !contientChaine(TypesProfil, c.TypeProfil) {
 		return []string{fmt.Sprintf("Type de profil inconnu « %s ».", c.TypeProfil)}
@@ -498,9 +498,9 @@ func (c ConfigProfil) Validate() []string {
 	return nil
 }
 
-// -- Modèle -----------------------------------------------------------------
+// -- Template ---------------------------------------------------------------
 
-// ModeleGroupe décrit la structure AD et les politiques d'un modèle.
+// ModeleGroupe describes the AD structure and the policies of a template.
 type ModeleGroupe struct {
 	ID              string
 	Nom             string
@@ -518,12 +518,12 @@ type ModeleGroupe struct {
 	Licences        []string
 }
 
-// MarshalJSON sérialise le modèle au format Python (via ToDict).
+// MarshalJSON serializes the template to the Python format (through ToDict).
 func (m ModeleGroupe) MarshalJSON() ([]byte, error) {
 	return json.Marshal(m.ToDict())
 }
 
-// UnmarshalJSON construit un modèle depuis le format Python.
+// UnmarshalJSON builds a template from the Python format.
 func (m *ModeleGroupe) UnmarshalJSON(data []byte) error {
 	var brut map[string]any
 	if err := json.Unmarshal(data, &brut); err != nil {
@@ -533,7 +533,7 @@ func (m *ModeleGroupe) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// ToDict sérialise le modèle au format Python.
+// ToDict serializes the template to the Python format.
 func (m ModeleGroupe) ToDict() map[string]any {
 	groupes := make([]any, 0, len(m.Groupes))
 	for _, g := range m.Groupes {
@@ -583,7 +583,7 @@ func (m ModeleGroupe) ToDict() map[string]any {
 	}
 }
 
-// ModeleDepuisDict construit un modèle depuis un dictionnaire Python.
+// ModeleDepuisDict builds a template from a Python dictionary.
 func ModeleDepuisDict(data map[string]any) ModeleGroupe {
 	modele := ModeleGroupe{
 		ID:              chaineDefaut(data["id"], ""),
@@ -625,12 +625,12 @@ func ModeleDepuisDict(data map[string]any) ModeleGroupe {
 	return modele
 }
 
-// Clone réalise une copie profonde du modèle.
+// Clone makes a deep copy of the template.
 func (m ModeleGroupe) Clone() ModeleGroupe {
 	return ModeleDepuisDict(m.ToDict())
 }
 
-// Validate vérifie la cohérence complète du modèle.
+// Validate checks the full consistency of the template.
 func (m ModeleGroupe) Validate() []string {
 	var erreurs []string
 	if !reIDModele.MatchString(m.ID) {
@@ -683,7 +683,7 @@ func (m ModeleGroupe) Validate() []string {
 	return erreurs
 }
 
-// Placeholders retourne les champs `{…}` utilisés par les motifs.
+// Placeholders returns the `{…}` fields used by the patterns.
 func (m ModeleGroupe) Placeholders() []string {
 	var trouves []string
 	motifs := make([]string, 0, len(m.Groupes)+1)
@@ -703,7 +703,7 @@ func (m ModeleGroupe) Placeholders() []string {
 	return trouves
 }
 
-// ValiderValeurs retourne les valeurs manquantes pour rendre les motifs.
+// ValiderValeurs returns the values missing to render the patterns.
 func ValiderValeurs(modele ModeleGroupe, valeurs map[string]string) []string {
 	var erreurs []string
 	for _, nom := range modele.Placeholders() {
@@ -714,10 +714,10 @@ func ValiderValeurs(modele ModeleGroupe, valeurs map[string]string) []string {
 	return erreurs
 }
 
-// -- Politique de mot de passe ----------------------------------------------
+// -- Password policy --------------------------------------------------------
 
-// PolitiqueVersDict sérialise une politique au format `asdict` Python (le
-// champ `pattern_fixe` vaut `null` lorsqu'il est vide).
+// PolitiqueVersDict serializes a policy to the Python `asdict` format (the
+// `pattern_fixe` field is `null` when it is empty).
 func PolitiqueVersDict(p models.PasswordPolicy) map[string]any {
 	var motif any
 	if p.PatternFixe != "" {
@@ -733,8 +733,8 @@ func PolitiqueVersDict(p models.PasswordPolicy) map[string]any {
 	}
 }
 
-// PolitiqueDepuisDict construit une politique depuis un dictionnaire Python
-// (les clés inconnues sont ignorées comme le fait `_policy_from_dict`).
+// PolitiqueDepuisDict builds a policy from a Python dictionary
+// (unknown keys are ignored as `_policy_from_dict` does).
 func PolitiqueDepuisDict(data map[string]any) models.PasswordPolicy {
 	p := models.DefaultPasswordPolicy()
 	p.Longueur = entierDefaut(data["longueur"], p.Longueur)
@@ -746,10 +746,10 @@ func PolitiqueDepuisDict(data map[string]any) models.PasswordPolicy {
 	return p
 }
 
-// -- Modèles intégrés -------------------------------------------------------
+// -- Built-in templates -----------------------------------------------------
 
-// ModelesIntegres retourne les 4 modèles fournis par défaut (chemins serveur
-// à adapter).
+// ModelesIntegres returns the 4 templates provided by default (server paths
+// to adapt).
 func ModelesIntegres() []ModeleGroupe {
 	politique := func(longueur int) *models.PasswordPolicy {
 		p := models.PasswordPolicy{
@@ -863,13 +863,13 @@ func ModelesIntegres() []ModeleGroupe {
 
 // -- Persistance ------------------------------------------------------------
 
-// CheminParDefaut retourne le chemin du fichier de modèles.
+// CheminParDefaut returns the path of the template file.
 func CheminParDefaut(dossierConfig string) string {
 	return filepath.Join(dossierConfig, NomFichier)
 }
 
-// ChargerModeles charge les modèles du fichier ; fichier absent ou corrompu →
-// modèles intégrés.
+// ChargerModeles loads the templates of the file; missing or corrupted file →
+// built-in templates.
 func ChargerModeles(chemin string) []ModeleGroupe {
 	contenu, err := os.ReadFile(chemin)
 	if err != nil {
@@ -910,7 +910,7 @@ func ChargerModeles(chemin string) []ModeleGroupe {
 	return valides
 }
 
-// SauvegarderModeles écrit les modèles au format Python et retourne le chemin.
+// SauvegarderModeles writes the templates in the Python format and returns the path.
 func SauvegarderModeles(dossierConfig string, modeles []ModeleGroupe) (string, error) {
 	chemin := CheminParDefaut(dossierConfig)
 	if err := os.MkdirAll(filepath.Dir(chemin), 0o750); err != nil {
@@ -930,7 +930,7 @@ func SauvegarderModeles(dossierConfig string, modeles []ModeleGroupe) (string, e
 	return chemin, nil
 }
 
-// IDModeleUnique retourne un identifiant libre pour une duplication
+// IDModeleUnique returns a free identifier for a duplication
 // (base, base-2, base-3…).
 func IDModeleUnique(modeles []ModeleGroupe, base string) string {
 	plie := plierAccents(strings.ToLower(strings.TrimSpace(base)))
@@ -952,7 +952,7 @@ func IDModeleUnique(modeles []ModeleGroupe, base string) string {
 	return candidat
 }
 
-// DupliquerModele copie un modèle avec un nouvel id et un nouveau nom.
+// DupliquerModele copies a template with a new id and a new name.
 func DupliquerModele(modeles []ModeleGroupe, modele ModeleGroupe, nouveauNom string) ModeleGroupe {
 	clone := modele.Clone()
 	clone.ID = IDModeleUnique(modeles, modele.ID)
@@ -963,7 +963,7 @@ func DupliquerModele(modeles []ModeleGroupe, modele ModeleGroupe, nouveauNom str
 	return clone
 }
 
-// OctetsJSON retourne la représentation JSON d'un modèle (format Python).
+// OctetsJSON returns the JSON representation of a template (Python format).
 func OctetsJSON(modele ModeleGroupe) ([]byte, error) {
 	donnees, err := json.MarshalIndent(modele.ToDict(), "", "  ")
 	if err != nil {
@@ -972,7 +972,7 @@ func OctetsJSON(modele ModeleGroupe) ([]byte, error) {
 	return donnees, nil
 }
 
-// ExporterModele écrit un modèle en JSON et retourne le chemin.
+// ExporterModele writes a template as JSON and returns the path.
 func ExporterModele(modele ModeleGroupe, chemin string) (string, error) {
 	if err := os.MkdirAll(filepath.Dir(chemin), 0o750); err != nil {
 		return "", fmt.Errorf("grouptemplates: création du dossier: %w", err)
@@ -987,7 +987,7 @@ func ExporterModele(modele ModeleGroupe, chemin string) (string, error) {
 	return chemin, nil
 }
 
-// ImporterModele lit un modèle JSON (échoue s'il est invalide).
+// ImporterModele reads a JSON template (fails if it is invalid).
 func ImporterModele(chemin string) (ModeleGroupe, error) {
 	contenu, err := os.ReadFile(chemin)
 	if err != nil {
@@ -1079,7 +1079,7 @@ func listeAny(valeur any) []any {
 	return nil
 }
 
-// listeCartes accepte aussi bien `[]any` que `[]map[string]any`.
+// listeCartes accepts both `[]any` and `[]map[string]any`.
 func listeCartes(valeur any) []map[string]any {
 	var cartes []map[string]any
 	switch v := valeur.(type) {
@@ -1095,8 +1095,8 @@ func listeCartes(valeur any) []map[string]any {
 	return cartes
 }
 
-// tableAccents associe les lettres latines décomposables à leur base (résultat
-// de NFKD + suppression des diacritiques pour les langues latines).
+// tableAccents ties the decomposable Latin letters to their base (result
+// of NFKD + removal of the diacritics for Latin languages).
 var tableAccents = map[rune]string{
 	'à': "a", 'á': "a", 'â': "a", 'ã': "a", 'ä': "a", 'å': "a", 'ā': "a", 'ă': "a", 'ą': "a",
 	'ç': "c", 'ć': "c", 'ĉ': "c", 'ċ': "c", 'č': "c",
@@ -1119,8 +1119,8 @@ var tableAccents = map[rune]string{
 	'ź': "z", 'ż': "z", 'ž': "z",
 }
 
-// plierAccents remplace les lettres accentuées par leur base (la casse doit
-// déjà être abaissée avant l'appel).
+// plierAccents replaces the accented letters with their base (the case must
+// already be lowered before the call).
 func plierAccents(texte string) string {
 	var b strings.Builder
 	for _, r := range texte {

@@ -13,8 +13,8 @@ import (
 	"strings"
 )
 
-// noeudXML est un nœud XML générique (structure « balise + attributs + texte »)
-// permettant de représenter l'arbre typé produit par `_value_to_xml`.
+// noeudXML is a generic XML node ("tag + attributes + text" structure)
+// that can represent the typed tree produced by `_value_to_xml`.
 type noeudXML struct {
 	Tag     string
 	Attrs   map[string]string
@@ -22,8 +22,8 @@ type noeudXML struct {
 	Enfants []*noeudXML
 }
 
-// OctetsXML retourne la représentation XML typée d'un modèle (concaténation
-// directe, sans indentation, comme `ElementTree.write`).
+// OctetsXML returns the typed XML representation of a template (direct
+// concatenation, without indentation, like `ElementTree.write`).
 func OctetsXML(modele ModeleGroupe) ([]byte, error) {
 	racine := &noeudXML{Tag: "modele", Attrs: map[string]string{"type": "dict"}}
 	donnees := modele.ToDict()
@@ -36,8 +36,8 @@ func OctetsXML(modele ModeleGroupe) ([]byte, error) {
 	return tampon.Bytes(), nil
 }
 
-// ExporterModeleXML écrit un modèle au format XML typé (aller-retour
-// strictement équivalent au JSON).
+// ExporterModeleXML writes a template in the typed XML format (round trip
+// strictly equivalent to JSON).
 func ExporterModeleXML(modele ModeleGroupe, chemin string) (string, error) {
 	if err := os.MkdirAll(dirDe(chemin), 0o750); err != nil {
 		return "", fmt.Errorf("grouptemplates: création du dossier: %w", err)
@@ -52,7 +52,7 @@ func ExporterModeleXML(modele ModeleGroupe, chemin string) (string, error) {
 	return chemin, nil
 }
 
-// ImporterModeleXML lit un modèle depuis un fichier XML typé.
+// ImporterModeleXML reads a template from a typed XML file.
 func ImporterModeleXML(chemin string) (ModeleGroupe, error) {
 	racine, err := lireXML(chemin)
 	if err != nil {
@@ -75,8 +75,8 @@ func ImporterModeleXML(chemin string) (ModeleGroupe, error) {
 	return modele, nil
 }
 
-// valeurVersXML ajoute à `parent` un enfant représentant `valeur`, avec le
-// type XML attendu par `_xml_to_value`.
+// valeurVersXML adds to `parent` a child representing `valeur`, with the
+// XML type expected by `_xml_to_value`.
 func valeurVersXML(parent *noeudXML, tag string, valeur any) *noeudXML {
 	noeud := &noeudXML{Tag: tag, Attrs: map[string]string{}}
 	parent.Enfants = append(parent.Enfants, noeud)
@@ -122,8 +122,8 @@ func valeurVersXML(parent *noeudXML, tag string, valeur any) *noeudXML {
 		texte := valeurChaine(valeur)
 		noeud.Attrs["type"] = "str"
 		if contientControle(texte) {
-			// \r et caractères de contrôle : le parseur XML les normalise,
-			// donc base64 pour un aller-retour strictement équivalent.
+			// \r and control characters: the XML parser normalizes them,
+			// hence base64 for a strictly equivalent round trip.
 			noeud.Attrs["encoding"] = "b64"
 			noeud.Texte = base64.StdEncoding.EncodeToString([]byte(texte))
 		} else {
@@ -133,8 +133,8 @@ func valeurVersXML(parent *noeudXML, tag string, valeur any) *noeudXML {
 	return noeud
 }
 
-// valeurDepuisXML convertit un nœud XML typé en valeur Go, en reproduisant
-// `_xml_to_value` (les nombres entiers redeviennent des entiers).
+// valeurDepuisXML converts a typed XML node to a Go value, reproducing
+// `_xml_to_value` (whole numbers become integers again).
 func valeurDepuisXML(noeud *noeudXML) any {
 	kind := noeud.Attrs["type"]
 	if kind == "" {
@@ -178,8 +178,8 @@ func valeurDepuisXML(noeud *noeudXML) any {
 	}
 }
 
-// ecrireNoeud sérialise un nœud XML (écriture directe, sans indentation :
-// identique à `ElementTree.write`).
+// ecrireNoeud serializes an XML node (direct writing, without indentation:
+// identical to `ElementTree.write`).
 func ecrireNoeud(tampon *bytes.Buffer, noeud *noeudXML) {
 	tampon.WriteByte('<')
 	tampon.WriteString(noeud.Tag)
@@ -211,7 +211,7 @@ func ecrireNoeud(tampon *bytes.Buffer, noeud *noeudXML) {
 	tampon.WriteByte('>')
 }
 
-// lireXML construit l'arbre générique depuis un fichier XML.
+// lireXML builds the generic tree from an XML file.
 func lireXML(chemin string) (*noeudXML, error) {
 	fichier, err := os.Open(chemin)
 	if err != nil {
@@ -256,7 +256,7 @@ func lireXML(chemin string) (*noeudXML, error) {
 	return racine, nil
 }
 
-// reprNombre reproduit `repr(float)` de Python (« 5.0 », « 12.5 », « 1e+21 »).
+// reprNombre reproduces Python's `repr(float)` ("5.0", "12.5", "1e+21").
 func reprNombre(valeur float64) string {
 	if math.IsInf(valeur, 0) || math.IsNaN(valeur) {
 		return strconv.FormatFloat(valeur, 'g', -1, 64)
@@ -267,8 +267,8 @@ func reprNombre(valeur float64) string {
 	return strconv.FormatFloat(valeur, 'g', -1, 64)
 }
 
-// contientControle indique si la chaîne contient un caractère de contrôle
-// (< 0x20 ou 0x7F), auquel cas elle sera encodée en base64.
+// contientControle tells whether the string holds a control character
+// (< 0x20 or 0x7F), in which case it is encoded in base64.
 func contientControle(texte string) bool {
 	for _, r := range texte {
 		if r < 0x20 || r == 0x7F {

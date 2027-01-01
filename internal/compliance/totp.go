@@ -15,31 +15,31 @@ import (
 	"time"
 )
 
-// Paramètres TOTP (RFC 6238), identiques à ceux des applications
-// d'authentification courantes (Google Authenticator, Authy, FreeOTP) : SHA-1,
-// pas de 30 secondes, 6 chiffres.
+// TOTP parameters (RFC 6238), identical to those of the common
+// authenticator applications (Google Authenticator, Authy, FreeOTP): SHA-1,
+// 30-second step, 6 digits.
 const (
-	// TOTPPeriode est le pas de temps d'un code.
+	// TOTPPeriode is the time step of a code.
 	TOTPPeriode = 30 * time.Second
-	// TOTPChiffres est le nombre de chiffres d'un code.
+	// TOTPChiffres is the number of digits of a code.
 	TOTPChiffres = 6
-	// TOTPSecretOctets est la taille du secret aléatoire (160 bits, la
-	// recommandation RFC 4226 / RFC 6238).
+	// TOTPSecretOctets is the size of the random secret (160 bits, the
+	// RFC 4226 / RFC 6238 recommendation).
 	TOTPSecretOctets = 20
-	// TOTPTolerance est le nombre de pas acceptés avant et après l'instant
-	// courant (dérive d'horloge tolérée).
+	// TOTPTolerance is the number of steps accepted before and after the current
+	// time (tolerated clock drift).
 	TOTPTolerance = 1
-	// NombreCodesSecours est le nombre de codes de secours générés.
+	// NombreCodesSecours is the number of recovery codes generated.
 	NombreCodesSecours = 10
 )
 
-// encodageBase32 est l'encodage sans remplissage utilisé par les applications
-// d'authentification pour les secrets TOTP.
+// encodageBase32 is the unpadded encoding that authenticator applications
+// use for TOTP secrets.
 var encodageBase32 = base32.StdEncoding.WithPadding(base32.NoPadding)
 
-// GenererSecretTOTP génère un secret TOTP aléatoire encodé en base32 (sans
-// remplissage), directement saisissable dans une application
-// d'authentification.
+// GenererSecretTOTP generates a random TOTP secret encoded in base32 (without
+// padding), which can be typed directly in an authenticator
+// application.
 func GenererSecretTOTP() (string, error) {
 	brut := make([]byte, TOTPSecretOctets)
 	if _, err := io.ReadFull(rand.Reader, brut); err != nil {
@@ -48,8 +48,8 @@ func GenererSecretTOTP() (string, error) {
 	return encodageBase32.EncodeToString(brut), nil
 }
 
-// DecoderSecretTOTP décode un secret base32 (tolérant à la casse, aux espaces
-// et au remplissage `=`).
+// DecoderSecretTOTP decodes a base32 secret (tolerant to case, spaces
+// and `=` padding).
 func DecoderSecretTOTP(secret string) ([]byte, error) {
 	nettoye := strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(secret), " ", ""))
 	nettoye = strings.TrimRight(nettoye, "=")
@@ -63,7 +63,7 @@ func DecoderSecretTOTP(secret string) ([]byte, error) {
 	return brut, nil
 }
 
-// CodeTOTP retourne le code TOTP valable à l'instant donné.
+// CodeTOTP returns the TOTP code valid at the given time.
 func CodeTOTP(secret string, moment time.Time) (string, error) {
 	brut, err := DecoderSecretTOTP(secret)
 	if err != nil {
@@ -72,8 +72,8 @@ func CodeTOTP(secret string, moment time.Time) (string, error) {
 	return codeTOTPPourCompteur(brut, compteurTOTP(moment), TOTPChiffres)
 }
 
-// VerifierTOTP compare un code à celui attendu, en tolérant `tolerance` pas de
-// temps avant et après l'instant courant. La comparaison est à temps constant.
+// VerifierTOTP compares a code to the expected one, tolerating `tolerance` time
+// steps before and after the current time. The comparison is constant-time.
 func VerifierTOTP(secret, code string, moment time.Time, tolerance int) (bool, error) {
 	brut, err := DecoderSecretTOTP(secret)
 	if err != nil {
@@ -85,7 +85,7 @@ func VerifierTOTP(secret, code string, moment time.Time, tolerance int) (bool, e
 	}
 	compteur := compteurTOTP(moment)
 	for delta := -tolerance; delta <= tolerance; delta++ {
-		// Un compteur négatif n'a pas de sens (avant l'époque Unix).
+		// A negative counter makes no sense (before the Unix epoch).
 		if delta < 0 && compteur < uint64(-delta) {
 			continue
 		}
@@ -100,15 +100,15 @@ func VerifierTOTP(secret, code string, moment time.Time, tolerance int) (bool, e
 	return false, nil
 }
 
-// compteurTOTP retourne le numéro de pas de temps (T) d'un instant.
+// compteurTOTP returns the time step number (T) of a given time.
 func compteurTOTP(moment time.Time) uint64 {
 	return uint64(moment.Unix() / int64(TOTPPeriode/time.Second))
 }
 
-// codeTOTPPourCompteur implémente HOTP (RFC 4226), la brique de TOTP.
+// codeTOTPPourCompteur implements HOTP (RFC 4226), the building block of TOTP.
 //
-// Le compteur est encodé en 8 octets big-endian, signé avec HMAC-SHA1, puis
-// tronqué dynamiquement (offset = 4 bits de poids faible du dernier octet).
+// The counter is encoded in 8 big-endian bytes, signed with HMAC-SHA1, then
+// dynamically truncated (offset = 4 low-order bits of the last byte).
 func codeTOTPPourCompteur(secret []byte, compteur uint64, chiffres int) (string, error) {
 	if len(secret) == 0 {
 		return "", fmt.Errorf("compliance: secret TOTP vide")
@@ -135,9 +135,9 @@ func codeTOTPPourCompteur(secret []byte, compteur uint64, chiffres int) (string,
 	return fmt.Sprintf("%0*d", chiffres, binaire%modulo), nil
 }
 
-// GenererCodesSecours génère `NombreCodesSecours` codes de secours et leurs
-// empreintes SHA-256. Les codes en clair ne sont retournés qu'une seule fois :
-// seules les empreintes sont persistées.
+// GenererCodesSecours generates `NombreCodesSecours` recovery codes and their
+// SHA-256 digests. The codes in clear text are returned only once:
+// only the digests are persisted.
 func GenererCodesSecours() (codes []string, empreintes []string, err error) {
 	codes = make([]string, 0, NombreCodesSecours)
 	empreintes = make([]string, 0, NombreCodesSecours)
@@ -152,8 +152,8 @@ func GenererCodesSecours() (codes []string, empreintes []string, err error) {
 	return codes, empreintes, nil
 }
 
-// codeSecoursAleatoire retourne un code de secours de la forme « xxxx-xxxx »
-// (8 caractères de l'alphabet Crockford base32, sans caractères ambigus).
+// codeSecoursAleatoire returns a recovery code of the form "xxxx-xxxx"
+// (8 characters of the Crockford base32 alphabet, without ambiguous ones).
 func codeSecoursAleatoire() (string, error) {
 	const alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 	octets := make([]byte, 8)
@@ -170,18 +170,18 @@ func codeSecoursAleatoire() (string, error) {
 	return b.String(), nil
 }
 
-// EmpreinteCodeSecours retourne l'empreinte SHA-256 (hexadécimale) d'un code de
-// secours, telle qu'elle est stockée dans la configuration.
+// EmpreinteCodeSecours returns the SHA-256 digest (hexadecimal) of a recovery
+// code, as it is stored in the configuration.
 func EmpreinteCodeSecours(code string) string {
 	normalise := strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(code), "-", ""))
 	somme := sha256.Sum256([]byte(normalise))
 	return hex.EncodeToString(somme[:])
 }
 
-// VerifierCodeSecours compare un code de secours aux empreintes enregistrées et
-// retourne l'index de l'empreinte correspondante (-1 si aucune). La comparaison
-// est à temps constant, et un code ne peut pas être rejoué : l'appelant doit
-// retirer l'empreinte consommée.
+// VerifierCodeSecours compares a recovery code to the recorded digests and
+// returns the index of the matching digest (-1 if none). The comparison
+// is constant-time, and a code cannot be replayed: the caller must
+// remove the digest that was used.
 func VerifierCodeSecours(code string, empreintes []string) int {
 	empreinte := EmpreinteCodeSecours(code)
 	for index, connue := range empreintes {

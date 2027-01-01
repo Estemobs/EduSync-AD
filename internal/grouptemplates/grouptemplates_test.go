@@ -8,8 +8,8 @@ import (
 	"testing"
 )
 
-// jsonTexte sérialise une valeur pour comparer deux structures JSON de façon
-// indépendante du type entier/nombre flottant.
+// jsonTexte serializes a value to compare two JSON structures regardless
+// of the integer/floating-point type.
 func jsonTexte(t *testing.T, valeur any) string {
 	t.Helper()
 	donnees, err := json.Marshal(valeur)
@@ -46,7 +46,7 @@ func TestSpecGroupeValidate(t *testing.T) {
 	if erreurs := (SpecGroupe{MotifNom: "{classe.1}"}).Validate(); !contientFragment(erreurs, "champ") {
 		t.Fatalf("champ invalide non détecté : %v", erreurs)
 	}
-	// Un champ vide `{}` est refusé comme par `string.Formatter`.
+	// An empty field `{}` is refused as by `string.Formatter`.
 	if erreurs := (SpecGroupe{MotifNom: "{}"}).Validate(); !contientFragment(erreurs, "champ") {
 		t.Fatalf("champ vide non détecté : %v", erreurs)
 	}
@@ -235,7 +235,7 @@ func TestMotifs(t *testing.T) {
 func TestPersistance(t *testing.T) {
 	dossier := t.TempDir()
 
-	// Fichier absent → modèles intégrés.
+	// Missing file → built-in templates.
 	absents := ChargerModeles(filepath.Join(dossier, "absent.json"))
 	if len(absents) != 4 {
 		t.Fatalf("4 modèles intégrés attendus, obtenu %d", len(absents))
@@ -255,7 +255,7 @@ func TestPersistance(t *testing.T) {
 		}
 	}
 
-	// Fichier corrompu → modèles intégrés.
+	// Corrupted file → built-in templates.
 	corrompu := filepath.Join(dossier, "corrompu.json")
 	if err := os.WriteFile(corrompu, []byte("{oops"), 0o600); err != nil {
 		t.Fatal(err)
@@ -264,7 +264,7 @@ func TestPersistance(t *testing.T) {
 		t.Fatal("un fichier corrompu doit retourner les modèles intégrés")
 	}
 
-	// Objet sans clé « modeles » (ancien format) → modèles intégrés.
+	// Object without a "modeles" key (old format) → built-in templates.
 	sansCle := filepath.Join(dossier, "sanscle.json")
 	if err := os.WriteFile(sansCle, []byte(`{"autre": []}`), 0o600); err != nil {
 		t.Fatal(err)
@@ -349,7 +349,7 @@ func TestJSONXML(t *testing.T) {
 			jsonTexte(t, depuisXML.ToDict()), jsonTexte(t, modele.ToDict()))
 	}
 
-	// CRLF et nuls préservés par le XML.
+	// CRLF and NULs preserved by the XML.
 	donnees := depuisXML.ToDict()
 	script, _ := carteAny(donnees["logon_script"])
 	if contenu, _ := script["content"].(string); !strings.Contains(contenu, "\r\n") {

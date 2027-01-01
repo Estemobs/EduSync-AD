@@ -6,19 +6,19 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/ad"
 )
 
-// PoolAnnuaire relie un pool AD (`*ad.Pool`) à l'interface `Annuaire` attendue
-// par `Instancier`. Le paquet `internal/ad` n'importe pas `grouptemplates`, il
-// n'y a donc pas de cycle d'import.
+// PoolAnnuaire connects an AD pool (`*ad.Pool`) to the `Annuaire` interface
+// expected by `Instancier`. The `internal/ad` package does not import
+// `grouptemplates`, so there is no import cycle.
 type PoolAnnuaire struct {
 	Pool *ad.Pool
 }
 
-// NouvelAnnuaire construit un adaptateur autour d'un pool AD.
+// NouvelAnnuaire builds an adapter around an AD pool.
 func NouvelAnnuaire(pool *ad.Pool) *PoolAnnuaire {
 	return &PoolAnnuaire{Pool: pool}
 }
 
-// ListerOUEnfants retourne les DN des OU filles de parentDN.
+// ListerOUEnfants returns the DNs of the child OUs of parentDN.
 func (a *PoolAnnuaire) ListerOUEnfants(ctx context.Context, parentDN string) ([]string, error) {
 	ous, err := a.Pool.OUSearch(ctx, parentDN, "")
 	if err != nil {
@@ -31,13 +31,13 @@ func (a *PoolAnnuaire) ListerOUEnfants(ctx context.Context, parentDN string) ([]
 	return dns, nil
 }
 
-// CreerOU crée l'OU nommée rdn sous parentDN.
+// CreerOU creates the OU named rdn under parentDN.
 func (a *PoolAnnuaire) CreerOU(ctx context.Context, parentDN, rdn string) error {
 	_, err := a.Pool.OUCreate(ctx, ad.OUCreateParams{Name: rdn, ParentDN: parentDN})
 	return err
 }
 
-// ListerGroupes retourne les groupes présents dans un conteneur.
+// ListerGroupes returns the groups present in a container.
 func (a *PoolAnnuaire) ListerGroupes(ctx context.Context, conteneur string) ([]GroupeExistant, error) {
 	groupes, err := a.Pool.GroupSearch(ctx, conteneur, "", []string{"dn", "sAMAccountName"}, 0)
 	if err != nil {
@@ -50,7 +50,7 @@ func (a *PoolAnnuaire) ListerGroupes(ctx context.Context, conteneur string) ([]G
 	return resultat, nil
 }
 
-// CreerGroupe crée un groupe de sécurité avec la portée demandée.
+// CreerGroupe creates a security group with the requested scope.
 func (a *PoolAnnuaire) CreerGroupe(ctx context.Context, dn, sam, portee string) error {
 	cn := nomRelatifDN(dn)
 	_, err := a.Pool.GroupCreate(ctx, ad.GroupCreateParams{
@@ -63,7 +63,7 @@ func (a *PoolAnnuaire) CreerGroupe(ctx context.Context, dn, sam, portee string) 
 	return err
 }
 
-// nomRelatifDN extrait la valeur du premier composant d'un DN (`cn=x` → `x`).
+// nomRelatifDN extracts the value of the first component of a DN (`cn=x` → `x`).
 func nomRelatifDN(dn string) string {
 	index := premierSeparateur(dn)
 	if index < 0 {
@@ -72,7 +72,7 @@ func nomRelatifDN(dn string) string {
 	return valeurPremierComposant(dn[:index])
 }
 
-// parentDeDN retourne le DN privé de son premier composant.
+// parentDeDN returns the DN without its first component.
 func parentDeDN(dn string) string {
 	index := premierSeparateur(dn)
 	if index < 0 {
@@ -81,7 +81,7 @@ func parentDeDN(dn string) string {
 	return dn[index+1:]
 }
 
-// premierSeparateur retourne l'index de la première virgule non échappée.
+// premierSeparateur returns the index of the first unescaped comma.
 func premierSeparateur(dn string) int {
 	echappe := false
 	for index, r := range dn {
@@ -100,7 +100,7 @@ func premierSeparateur(dn string) int {
 	return -1
 }
 
-// valeurPremierComposant retourne la partie après le premier « = ».
+// valeurPremierComposant returns the part after the first "=".
 func valeurPremierComposant(composant string) string {
 	for index := 0; index < len(composant); index++ {
 		if composant[index] == '=' {
@@ -110,8 +110,8 @@ func valeurPremierComposant(composant string) string {
 	return composant
 }
 
-// decomposerEchappement retire l'échappement RFC 4514 (utile pour les CN
-// contenant « , » ou « \ »).
+// decomposerEchappement removes the RFC 4514 escaping (useful for CNs
+// holding "," or "\").
 func decomposerEchappement(valeur string) string {
 	if len(valeur) == 0 {
 		return valeur

@@ -12,29 +12,29 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/models"
 )
 
-// Bornes de longueur acceptées pour un mot de passe **choisi** par un
-// utilisateur (elles ne s'appliquent pas aux mots de passe générés).
-// Valeurs identiques à `core/passwords.py` (MIN_LENGTH / MAX_INPUT_LENGTH).
+// Accepted length bounds for a password **chosen** by a user
+// (they do not apply to generated passwords).
+// Values identical to `core/passwords.py` (MIN_LENGTH / MAX_INPUT_LENGTH).
 const (
-	// MdpLongueurMin est la longueur minimale imposée quelle que soit la
-	// politique configurée.
+	// MdpLongueurMin is the minimum length enforced whatever the
+	// configured policy.
 	MdpLongueurMin = 6
-	// MdpLongueurMaxSaisie est la longueur maximale acceptée.
+	// MdpLongueurMaxSaisie is the maximum length accepted.
 	MdpLongueurMaxSaisie = 128
 )
 
-// motifVarRe reconnaît les variables substituables d'un motif de mot de passe
-// fixe — mêmes variables que le moteur d'identifiants (`core/identifiers.py`).
+// motifVarRe recognizes the variables that can be substituted in a fixed
+// password pattern: same variables as the identifier engine (`core/identifiers.py`).
 var motifVarRe = regexp.MustCompile(`\{(P|N|AN|ANNEE|p\d+|n\d+)\}`)
 
-// caracteresTokenInterdits correspond à `_INVALID_CHARS_RE` côté Python : tout
-// ce qui n'est ni minuscule ASCII, ni chiffre, ni « . », « _ » ou « - ».
+// caracteresTokenInterdits matches `_INVALID_CHARS_RE` on the Python side:
+// anything that is not an ASCII lowercase letter, a digit, ".", "_" or "-".
 var caracteresTokenInterdits = regexp.MustCompile(`[^a-z0-9._-]`)
 
-// sansAccents remplace les lettres latines accentuées décomposables par leur
-// base (équivalent de `strip_accents`, NFKD + suppression des diacritiques).
-// Les lettres non décomposables (ø, đ, ł…) sont laissées telles quelles : comme
-// côté Python, elles sont ensuite éliminées par le filtre de caractères.
+// sansAccents replaces the decomposable accented Latin letters with their
+// base (equivalent of `strip_accents`, NFKD + removal of the diacritics).
+// The letters that cannot be decomposed (ø, đ, ł…) are left as is: as on
+// the Python side, the character filter then removes them.
 func sansAccents(texte string) string {
 	var b strings.Builder
 	for _, r := range texte {
@@ -47,16 +47,16 @@ func sansAccents(texte string) string {
 	return b.String()
 }
 
-// tableAccents associe une lettre latine décomposable (minuscule) à sa base.
+// tableAccents ties a decomposable Latin letter (lowercase) to its base.
 func tableAccents(r rune) (string, bool) {
 	base, ok := accentsLatins[r]
 	return base, ok
 }
 
-// accentsLatins ne contient que les lettres que NFKD décompose réellement en
-// une lettre de base suivie de diacritiques — c'est ce que `strip_accents`
-// supprime. Les lettres sans décomposition (ø, đ, ł, ħ, ı, ŧ) en sont donc
-// volontairement absentes : `clean_token` les retire ensuite.
+// accentsLatins only holds the letters that NFKD really decomposes into a
+// base letter followed by diacritics, which is what `strip_accents`
+// removes. The letters without a decomposition (ø, đ, ł, ħ, ı, ŧ) are thus
+// deliberately missing: `clean_token` removes them afterwards.
 var accentsLatins = map[rune]string{
 	'à': "a", 'á': "a", 'â': "a", 'ã': "a", 'ä': "a", 'å': "a", 'ā': "a", 'ă': "a", 'ą': "a",
 	'ç': "c", 'ć': "c", 'ĉ': "c", 'ċ': "c", 'č': "c",
@@ -79,9 +79,9 @@ var accentsLatins = map[rune]string{
 	'ź': "z", 'ż': "z", 'ž': "z",
 }
 
-// CleanToken nettoie un prénom ou un nom comme `core/identifiers.py`:
-// minuscules, sans accents, sans apostrophe ni espace, et privé de tout
-// caractère hors « a-z0-9._- ».
+// CleanToken cleans a first or last name like `core/identifiers.py`:
+// lowercase, without accents, apostrophes or spaces, and stripped of any
+// character outside "a-z0-9._-".
 func CleanToken(texte string) string {
 	s := sansAccents(strings.ToLower(texte))
 	s = strings.ReplaceAll(s, "'", "")
@@ -89,10 +89,10 @@ func CleanToken(texte string) string {
 	return caracteresTokenInterdits.ReplaceAllString(s, "")
 }
 
-// RendreMotifMotDePasse substitue les variables d'identifiant dans un motif de
-// mot de passe fixe (`pattern_fixe`). Contrairement au moteur d'identifiants,
-// le motif conserve sa casse et ses caractères littéraux (ex. « Ecole{AN}! »
-// donne « Ecole26! ») : seules les variables sont remplacées, après nettoyage.
+// RendreMotifMotDePasse substitutes the identifier variables in a fixed
+// password pattern (`pattern_fixe`). Unlike the identifier engine, the
+// pattern keeps its case and its literal characters (e.g. "Ecole{AN}!"
+// gives "Ecole26!"): only the variables are replaced, after cleaning.
 func RendreMotifMotDePasse(motif, prenom, nom string, annee int) string {
 	prenomNet := CleanToken(prenom)
 	nomNet := CleanToken(nom)
@@ -120,15 +120,15 @@ func RendreMotifMotDePasse(motif, prenom, nom string, annee int) string {
 	})
 }
 
-// RenderTemplate rend un gabarit d'identifiant ou d'adresse de messagerie :
-// les variables {P} {N} {pN} {nN} {ANNEE} {AN} sont remplacées, puis le
-// résultat est nettoyé (minuscules, sans accents ni caractères étrangers),
-// exactement comme `identifiers.render_template` côté Python.
+// RenderTemplate renders an identifier or mail address template:
+// the variables {P} {N} {pN} {nN} {ANNEE} {AN} are replaced, then the
+// result is cleaned (lowercase, without accents or foreign characters),
+// exactly like `identifiers.render_template` on the Python side.
 func RenderTemplate(gabarit, prenom, nom string, annee int) string {
 	return rendreTemplate(gabarit, prenom, nom, annee, "", 0)
 }
 
-// tronquerRunes garde les n premiers caractères (équivalent de `s[:n]` Python).
+// tronquerRunes keeps the first n characters (equivalent of Python's `s[:n]`).
 func tronquerRunes(s, nTexte string) string {
 	n, err := strconv.Atoi(nTexte)
 	if err != nil || n < 0 {
@@ -141,9 +141,9 @@ func tronquerRunes(s, nTexte string) string {
 	return string(runes[:n])
 }
 
-// GenererMotDePasse applique la politique de mot de passe : un motif fixe est
-// rendu avec les variables d'identifiant s'il est renseigné, sinon un mot de
-// passe aléatoire est généré. Équivalent de `passwords.generate_password`.
+// GenererMotDePasse applies the password policy: a fixed pattern is
+// rendered with the identifier variables if it is set, otherwise a random
+// password is generated. Equivalent of `passwords.generate_password`.
 func (c *AppConfig) GenererMotDePasse(policy models.PasswordPolicy, prenom, nom string) (string, error) {
 	if policy.PatternFixe != "" {
 		return RendreMotifMotDePasse(policy.PatternFixe, prenom, nom, time.Now().Year()), nil
@@ -151,12 +151,12 @@ func (c *AppConfig) GenererMotDePasse(policy models.PasswordPolicy, prenom, nom 
 	return c.GeneratePassword(policy)
 }
 
-// ValiderMotDePasse contrôle un mot de passe choisi par un utilisateur et
-// retourne la liste des exigences non satisfaites (vide = valide), en
-// français. Le motif fixe n'entre pas en compte : il ne sert qu'à *générer*
-// des mots de passe. Les valeurs `interdits` (identifiant, nom…) sont
-// comparées sans tenir compte de la casse.
-// Équivalent de `passwords.validate_password`.
+// ValiderMotDePasse checks a password chosen by a user and returns the
+// list of the requirements not met (empty = valid), in
+// French. The fixed pattern does not count: it only serves to *generate*
+// passwords. The `interdits` values (identifier, name…) are
+// compared ignoring case.
+// Equivalent of `passwords.validate_password`.
 func ValiderMotDePasse(policy models.PasswordPolicy, motDePasse string, interdits ...string) []string {
 	if motDePasse == "" {
 		return []string{"Le mot de passe est obligatoire."}
@@ -200,8 +200,8 @@ func ValiderMotDePasse(policy models.PasswordPolicy, motDePasse string, interdit
 	return erreurs
 }
 
-// contientRune indique si la chaîne contient au moins un caractère satisfaisant
-// le prédicat.
+// contientRune tells whether the string holds at least one character that
+// satisfies the predicate.
 func contientRune(texte string, predicat func(rune) bool) bool {
 	for _, r := range texte {
 		if predicat(r) {

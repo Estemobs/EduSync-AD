@@ -24,13 +24,13 @@ const (
 	appClient = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
 )
 
-// reponseFixe décrit une réponse simulée.
+// reponseFixe describes a simulated response.
 type reponseFixe struct {
 	status int
 	corps  []byte
 }
 
-// appelEnregistre capture une requête observée par le faux transport.
+// appelEnregistre captures a request seen by the fake transport.
 type appelEnregistre struct {
 	methode string
 	url     string
@@ -38,9 +38,9 @@ type appelEnregistre struct {
 	corps   []byte
 }
 
-// fauxDoer est un transport HTTP piloté par une file de réponses.
+// fauxDoer is an HTTP transport driven by a queue of responses.
 type fauxDoer struct {
-	reponses []any // reponseFixe ou error
+	reponses []any // reponseFixe or error
 	appels   []appelEnregistre
 }
 
@@ -68,13 +68,13 @@ func (f *fauxDoer) do(req *http.Request) (*http.Response, error) {
 	}, nil
 }
 
-// clientAvec construit un client Graph branché sur un faux transport.
+// clientAvec builds a Graph client plugged on a fake transport.
 func clientAvec(reponses []any, cfg Config) (*Client, *fauxDoer) {
 	doer := &fauxDoer{reponses: reponses}
 	return NewClientAvecDoer(cfg, doer.do, nil, 0), doer
 }
 
-// jsonBytes encode une valeur JSON (utile pour les corps simulés).
+// jsonBytes encodes a JSON value (useful for simulated bodies).
 func jsonBytes(t *testing.T, valeur any) []byte {
 	t.Helper()
 	donnees, err := json.Marshal(valeur)
@@ -208,7 +208,7 @@ func TestJetonPayloadEtCache(t *testing.T) {
 		t.Errorf("scope = %q", form.Get("scope"))
 	}
 
-	// Deuxième appel : le jeton est en cache, aucune requête supplémentaire.
+	// Second call: the token is cached, no additional request.
 	if _, err := client.GetToken(false); err != nil {
 		t.Fatal(err)
 	}
@@ -259,7 +259,7 @@ func TestConfigIncompleteBloqueeAvantRequete(t *testing.T) {
 	}
 }
 
-// ─── Requêtes ─────────────────────────────────────────────────────────────
+// ─── Requests ─────────────────────────────────────────────────────────────
 
 func clientAutorise(reponses []any) (*Client, *fauxDoer) {
 	return clientAvec(append([]any{reponseFixe{200, jsonBytesPad(reponseJeton)}}, reponses...), configTest())
@@ -475,9 +475,9 @@ func TestUploadPhotoRawJPEG(t *testing.T) {
 	}
 }
 
-// ─── Authentification par certificat ──────────────────────────────────────
+// ─── Certificate authentication ───────────────────────────────────────────
 
-// pemAutosigne génère une clé RSA + certificat autosigné PEM (PKCS#8 + CERT).
+// pemAutosigne generates an RSA key + self-signed PEM certificate (PKCS#8 + CERT).
 func pemAutosigne(t *testing.T) string {
 	t.Helper()
 	cle, err := rsa.GenerateKey(rand.Reader, 2048)
@@ -550,7 +550,7 @@ func TestPEMIllisible(t *testing.T) {
 	}
 }
 
-// contientChaine indique si une chaîne attendue apparaît dans un slice.
+// contientChaine tells whether an expected string appears in a slice.
 func contientChaine(valeurs []string, cible string) bool {
 	for _, v := range valeurs {
 		if strings.Contains(v, cible) {

@@ -10,14 +10,14 @@ import (
 	"testing"
 )
 
-// vecteurPython est une empreinte produite par la version Python
-// (cryptography, AESGCM.encrypt avec nonce fixe) :
+// vecteurPython is a token produced by the Python version
+// (cryptography, AESGCM.encrypt with a fixed nonce):
 //
 //	key   = bytes(range(32))
 //	nonce = bytes(range(12))
 //	plain = "EduSync AD 🔐 test"
 //
-// Si ce test casse, la compatibilité avec les données existantes est rompue.
+// If this test breaks, compatibility with the existing data is broken.
 const vecteurPython = "AAECAwQFBgcICQoLAmajSLyLoTvMBbd7Ln3oTfez9EBWKNaPCSd3yFtss/yp5Iv6"
 
 const texteVecteur = "EduSync AD 🔐 test"
@@ -50,8 +50,8 @@ func TestChiffrementDechiffrement(t *testing.T) {
 	}
 }
 
-// TestCompatibilitePython prouve qu'une empreinte fabriquée par Python se
-// déchiffre en Go.
+// TestCompatibilitePython proves that a token made by Python can be
+// decrypted in Go.
 func TestCompatibilitePython(t *testing.T) {
 	plain, err := Decrypt(cleDeTest(), vecteurPython)
 	if err != nil {
@@ -102,8 +102,8 @@ func TestRejetEmpreinteAbimee(t *testing.T) {
 	}
 }
 
-// TestChiffrementSansMauvaiseCle : une clé différente ne doit jamais
-// déchiffrer (et surtout pas renvoyer une donnée corrompue).
+// TestChiffrementSansMauvaiseCle: a different key must never
+// decrypt (and above all not return corrupted data).
 func TestChiffrementSansMauvaiseCle(t *testing.T) {
 	token, err := Encrypt(cleDeTest(), "secret")
 	if err != nil {
@@ -116,8 +116,8 @@ func TestChiffrementSansMauvaiseCle(t *testing.T) {
 	}
 }
 
-// TestDonneesAlterees : la modification d'un seul octet doit être détectée
-// (authentification GCM).
+// TestDonneesAlterees: changing a single byte must be detected
+// (GCM authentication).
 func TestDonneesAlterees(t *testing.T) {
 	key := cleDeTest()
 	token, err := Encrypt(key, "données sensibles")
@@ -181,8 +181,8 @@ func TestCheminVide(t *testing.T) {
 	}
 }
 
-// TestFormatEstBase64Standard controle l'absence de variante URL-safe
-// (Python utilise base64.b64encode : alphabet standard avec padding).
+// TestFormatEstBase64Standard checks that no URL-safe variant is used
+// (Python uses base64.b64encode: standard alphabet with padding).
 func TestFormatEstBase64Standard(t *testing.T) {
 	token, err := Encrypt(cleDeTest(), strings.Repeat("a", 64))
 	if err != nil {

@@ -7,8 +7,8 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/models"
 )
 
-// exemplesPredefinis reprend la table « Génération des identifiants — Formats
-// prédéfinis » (Thomas Martin) du cahier des charges, identique au test Python
+// exemplesPredefinis repeats the table "Génération des identifiants — Formats
+// prédéfinis" (Thomas Martin) of the specification, identical to the Python test
 // `tests/core/test_identifiers.py`.
 var exemplesPredefinis = []struct {
 	format  string
@@ -76,7 +76,7 @@ func TestCleanTokenIdentifiants(t *testing.T) {
 		{"Jean Paul", "jeanpaul"},
 		{"Renée", "renee"},
 		{"Müller!", "muller"},
-		{"Jean-Pierre", "jean-pierre"}, // le tiret est conservé
+		{"Jean-Pierre", "jean-pierre"}, // the hyphen is kept
 	}
 	for _, c := range cas {
 		if got := CleanToken(c.entree); got != c.attendu {
@@ -104,8 +104,8 @@ func TestModelesPersonnalises(t *testing.T) {
 }
 
 func TestRenderTemplatePartageAvecLeMoteur(t *testing.T) {
-	// RenderTemplate (motifs de mot de passe et adresses mail) doit donner le
-	// même résultat que le moteur d'identifiants pour le même motif.
+	// RenderTemplate (password patterns and mail addresses) must give the
+	// same result as the identifier engine for the same pattern.
 	if got := RenderTemplate("{P}.{N}", "Thomas", "Martin", 2025); got != "thomas.martin" {
 		t.Errorf("RenderTemplate = %q", got)
 	}
@@ -123,14 +123,14 @@ func TestPrenomCompose(t *testing.T) {
 	if got := concat.IdentifiantBase("Jean-Pierre", "Dupont"); got != "jeanpierre.dupont" {
 		t.Errorf("concaténation : %q", got)
 	}
-	// Troncature aboutit au même résultat que « premier prénom » (comme Python).
+	// Truncation gives the same result as "first name only" (like Python).
 	tronc := MoteurIdentifiants{Format: "prenom.nom", ReglePrenomCompose: models.PrenomTroncature}
 	if got := tronc.IdentifiantBase("Jean-Pierre", "Dupont"); got != "jean.dupont" {
 		t.Errorf("troncature : %q", got)
 	}
 }
 
-// ensemble construit l'index des identifiants déjà pris.
+// ensemble builds the index of the identifiers already taken.
 func ensemble(valeurs ...string) map[string]bool {
 	index := make(map[string]bool, len(valeurs))
 	for _, valeur := range valeurs {
@@ -201,8 +201,8 @@ func TestDoublonLettresNom(t *testing.T) {
 }
 
 func TestDoublonLettresSansVariableDePrefixe(t *testing.T) {
-	// Le motif « {P}.{N} » ne contient pas de {pN} : la règle « lettres » doit
-	// retomber sur un suffixe numérique, comme côté Python.
+	// The pattern "{P}.{N}" holds no {pN}: the "letters" rule must
+	// fall back on a numeric suffix, as on the Python side.
 	moteur := MoteurIdentifiants{Format: "prenom.nom", RegleDoublon: models.DoublonLettresPrenom}
 	identifiant, doublon, err := moteur.GenererUnique("Thomas", "Martin", ensemble("thomas.martin"))
 	if err != nil {
@@ -235,9 +235,9 @@ func TestSansDoublon(t *testing.T) {
 	}
 }
 
-// Le sAMAccountName est limité à 20 caractères par Active Directory lui-même
-// (contrainte SAM pré-Windows 2000, non configurable) — découvert en testant
-// contre un vrai AD (« Thérèse Müller-Özdemir » → 21 caractères).
+// The sAMAccountName is limited to 20 characters by Active Directory itself
+// (pre-Windows 2000 SAM constraint, not configurable), found while testing
+// against a real AD ("Thérèse Müller-Özdemir" → 21 characters).
 func TestTroncatureLimiteSAM(t *testing.T) {
 	moteur := MoteurIdentifiants{Format: "prenom.nom"}
 	identifiant := moteur.IdentifiantBase("Thérèse", "Müller-Özdemir")
@@ -262,8 +262,8 @@ func TestDoublonNumeriqueResteDansLaLimiteSAM(t *testing.T) {
 	if len(identifiant) > LongueurMaxIdentifiant {
 		t.Fatalf("longueur = %d (%q)", len(identifiant), identifiant)
 	}
-	// Le suffixe ne doit jamais être coupé par la troncature (sinon
-	// l'identifiant retomberait sur `base`, déjà pris).
+	// The suffix must never be cut by the truncation (otherwise
+	// the identifier would fall back on `base`, already taken).
 	if identifiant[len(identifiant)-1] != '2' {
 		t.Fatalf("identifiant = %q, doit se terminer par « 2 »", identifiant)
 	}
@@ -273,8 +273,8 @@ func TestDoublonNumeriqueResteDansLaLimiteSAM(t *testing.T) {
 }
 
 func TestGenererUniqueRemonteUneErreurQuandToutEstPris(t *testing.T) {
-	// Tous les candidats sont pris : le moteur doit remonter une erreur plutôt
-	// que de renvoyer un identifiant déjà utilisé.
+	// All the candidates are taken: the engine must return an error rather
+	// than an identifier already in use.
 	moteur := MoteurIdentifiants{Format: "prenom.nom"}
 	existants := ensemble("thomas.martin")
 	for n := 2; n < 1000; n++ {
@@ -290,14 +290,14 @@ func TestGenerateEmailEtIdentifiantDepuisConfig(t *testing.T) {
 	if got := cfg.GenerateIdentifiant("Thomas", "Martin", models.AccountEleve); got != "thomas.martin" {
 		t.Errorf("élève : %q", got)
 	}
-	// Le format personnel par défaut est « p.nom » (préréglage → « t.martin »).
+	// The default staff format is "p.nom" (preset → "t.martin").
 	if got := cfg.GenerateIdentifiant("Thomas", "Martin", models.AccountPersonnel); got != "t.martin" {
 		t.Errorf("personnel : %q", got)
 	}
 	if got := cfg.GenerateEmail("Thomas", "Martin", "lycee.fr"); got != "thomas.martin@lycee.fr" {
 		t.Errorf("mail : %q", got)
 	}
-	// La règle de prénom composé s'applique à l'adresse mail.
+	// The compound first name rule applies to the mail address.
 	cfg.ReglePrenomCompose = models.PrenomConcatenation
 	if got := cfg.GenerateEmail("Jean-Pierre", "Dupont", "lycee.fr"); got != "jeanpierre.dupont@lycee.fr" {
 		t.Errorf("mail composé : %q", got)

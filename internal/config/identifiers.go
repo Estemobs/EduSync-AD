@@ -11,26 +11,26 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/models"
 )
 
-// ─── Moteur de génération d'identifiants (§4 du cahier des charges) ─────────
+// ─── Identifier generation engine (§4 of the specification) ─────────────────
 //
-// Un seul moteur de modèles gère les formats prédéfinis (table p.5-6) et le
-// format personnalisé libre. Les formats prédéfinis sont eux-mêmes des modèles
-// (ex. « prenom.nom » → « {P}.{N} »), sauf « prenomNom » et « NomPrenom » qui
-// utilisent de la casse (camelCase), non exprimable avec les variables
-// documentées, et sont donc traités à part.
+// A single pattern engine handles the predefined formats (table p.5-6) and the
+// free custom format. The predefined formats are themselves patterns
+// (e.g. "prenom.nom" → "{P}.{N}"), except "prenomNom" and "NomPrenom", which
+// use letter case (camelCase), impossible to express with the documented
+// variables, and are thus handled separately.
 //
-// Portage fidèle de `core/identifiers.py` : mêmes formats, mêmes règles de
-// doublons, même limite de longueur du sAMAccountName.
+// Faithful port of `core/identifiers.py`: same formats, same duplicate
+// rules, same length limit for the sAMAccountName.
 
-// LongueurMaxIdentifiant est la limite du sAMAccountName (identifiant de
-// connexion pré-Windows 2000). Elle vient de la base SAM d'Active Directory
-// elle-même — contrainte historique non configurable : un identifiant plus
-// long est refusé par le contrôleur de domaine avec une erreur peu explicite.
-// On tronque donc ici plutôt que de laisser passer un format/nom trop long.
+// LongueurMaxIdentifiant is the limit of the sAMAccountName (pre-Windows 2000
+// logon name). It comes from the SAM database of Active Directory itself,
+// a historical constraint that cannot be configured: a longer identifier
+// is refused by the domain controller with an unhelpful error.
+// It is thus truncated here rather than letting a format/name that is too long pass.
 const LongueurMaxIdentifiant = 20
 
-// PresetsIdentifiants liste les formats prédéfinis, dans l'ordre du cahier des
-// charges (table « Génération des identifiants — Formats prédéfinis »).
+// PresetsIdentifiants lists the predefined formats, in the order of the
+// specification (table "Génération des identifiants — Formats prédéfinis").
 var PresetsIdentifiants = []string{
 	"prenom",
 	"nom",
@@ -53,10 +53,10 @@ var PresetsIdentifiants = []string{
 	"NomPrenom",
 }
 
-// PresetsIdentifiantsCamel liste les formats prédéfinis à casse camelCase.
+// PresetsIdentifiantsCamel lists the predefined camelCase formats.
 var PresetsIdentifiantsCamel = []string{"prenomNom", "NomPrenom"}
 
-// modelesIdentifiants associe chaque format prédéfini à son modèle.
+// modelesIdentifiants ties each predefined format to its pattern.
 var modelesIdentifiants = map[string]string{
 	"prenom":     "{P}",
 	"nom":        "{N}",
@@ -77,7 +77,7 @@ var modelesIdentifiants = map[string]string{
 	"nom_prenom": "{N}_{P}",
 }
 
-// presetsCamelIndex indexe les formats camelCase pour un test en O(1).
+// presetsCamelIndex indexes the camelCase formats for an O(1) test.
 var presetsCamelIndex = func() map[string]bool {
 	index := make(map[string]bool, len(PresetsIdentifiantsCamel))
 	for _, preset := range PresetsIdentifiantsCamel {
@@ -86,13 +86,13 @@ var presetsCamelIndex = func() map[string]bool {
 	return index
 }()
 
-// separatorPrenomCompose découpe un prénom composé sur les tirets et les
-// espaces (plusieurs séparateurs consécutifs comptent pour un seul).
+// separatorPrenomCompose splits a compound first name on hyphens and
+// spaces (several consecutive separators count as one).
 var separatorPrenomCompose = regexp.MustCompile(`[-\s]+`)
 
-// accentsLatinsMaj dérive les majuscules accentuées de `accentsLatins` : comme
-// côté Python (`strip_accents` passe par NFKD), la correspondance est la même
-// quelle que soit la casse.
+// accentsLatinsMaj derives the accented capitals of `accentsLatins`: as on
+// the Python side (`strip_accents` goes through NFKD), the mapping is the
+// same whatever the case.
 var accentsLatinsMaj = func() map[rune]string {
 	table := make(map[rune]string, len(accentsLatins))
 	for lettre, base := range accentsLatins {
@@ -104,8 +104,8 @@ var accentsLatinsMaj = func() map[rune]string {
 	return table
 }()
 
-// StripAccents remplace les lettres latines accentuées décomposables par leur
-// base, en conservant la casse (équivalent de `strip_accents`).
+// StripAccents replaces the decomposable accented Latin letters with their
+// base and keeps the case (equivalent of `strip_accents`).
 func StripAccents(texte string) string {
 	var b strings.Builder
 	for _, r := range texte {
@@ -121,8 +121,8 @@ func StripAccents(texte string) string {
 	return b.String()
 }
 
-// AppliquerReglePrenomCompose applique la règle de prénom composé sur le prénom
-// brut (avant nettoyage).
+// AppliquerReglePrenomCompose applies the compound first name rule to the raw
+// first name (before cleaning).
 func AppliquerReglePrenomCompose(prenomBrut string, regle models.PrenomComposeRule) string {
 	parties := []string{}
 	for _, partie := range separatorPrenomCompose.Split(strings.TrimSpace(prenomBrut), -1) {
@@ -136,13 +136,13 @@ func AppliquerReglePrenomCompose(prenomBrut string, regle models.PrenomComposeRu
 	if regle == models.PrenomConcatenation {
 		return strings.Join(parties, "")
 	}
-	// Premier prénom et troncature aboutissent tous deux à ne garder que ce qui
-	// précède le premier séparateur (tiret ou espace).
+	// First name only and truncation both end up keeping only what
+	// comes before the first separator (hyphen or space).
 	return parties[0]
 }
 
-// rendreTemplate rend un modèle en forçant éventuellement la longueur des
-// préfixes {pN} (override == "p") ou {nN} (override == "n").
+// rendreTemplate renders a pattern, optionally forcing the length of the
+// {pN} prefixes (override == "p") or {nN} (override == "n").
 func rendreTemplate(motif, prenom, nom string, annee int, override string, longueur int) string {
 	rendu := motifVarRe.ReplaceAllStringFunc(motif, func(motifTrouve string) string {
 		token := motifVarRe.FindStringSubmatch(motifTrouve)[1]
@@ -165,7 +165,7 @@ func rendreTemplate(motif, prenom, nom string, annee int, override string, longu
 	return CleanToken(rendu)
 }
 
-// longueurPrefixe calcule la longueur effective d'un préfixe {pN}/{nN}.
+// longueurPrefixe computes the effective length of a {pN}/{nN} prefix.
 func longueurPrefixe(token, famille, override string, longueur int) int {
 	if override == famille {
 		return longueur
@@ -177,7 +177,7 @@ func longueurPrefixe(token, famille, override string, longueur int) int {
 	return valeur
 }
 
-// deuxDerniersChiffres retourne les deux derniers caractères d'une année.
+// deuxDerniersChiffres returns the last two characters of a year.
 func deuxDerniersChiffres(annee string) string {
 	if len(annee) > 2 {
 		return annee[len(annee)-2:]
@@ -185,7 +185,7 @@ func deuxDerniersChiffres(annee string) string {
 	return annee
 }
 
-// premiersCaracteres retourne au plus `longueur` premiers caractères.
+// premiersCaracteres returns at most the first `longueur` characters.
 func premiersCaracteres(texte string, longueur int) string {
 	if longueur <= 0 {
 		return ""
@@ -197,7 +197,7 @@ func premiersCaracteres(texte string, longueur int) string {
 	return string(runes[:longueur])
 }
 
-// tronquerIdentifiant ramène un identifiant à la limite SAM.
+// tronquerIdentifiant brings an identifier back to the SAM limit.
 func tronquerIdentifiant(identifiant string) string {
 	if len(identifiant) <= LongueurMaxIdentifiant {
 		return identifiant
@@ -205,10 +205,10 @@ func tronquerIdentifiant(identifiant string) string {
 	return identifiant[:LongueurMaxIdentifiant]
 }
 
-// tronquerAvecSuffixe tronque `base` (pas le suffixe) pour que `base+suffixe`
-// tienne dans la limite : un suffixe de désambiguïsation ne doit jamais être
-// coupé par une troncature naïve en fin de chaîne, ce qui annulerait la
-// résolution du doublon qu'il est censé apporter.
+// tronquerAvecSuffixe truncates `base` (not the suffix) so that `base+suffixe`
+// fits within the limit: a disambiguation suffix must never be cut by a
+// naive truncation at the end of the string, which would cancel the
+// duplicate resolution it is meant to bring.
 func tronquerAvecSuffixe(base, suffixe string) string {
 	place := LongueurMaxIdentifiant - len(suffixe)
 	if place < 1 {
@@ -217,7 +217,7 @@ func tronquerAvecSuffixe(base, suffixe string) string {
 	return base[:min(place, len(base))] + suffixe
 }
 
-// majusculePremiere met en majuscule le premier caractère (chaîne vide sûre).
+// majusculePremiere capitalizes the first character (safe on an empty string).
 func majusculePremiere(texte string) string {
 	if texte == "" {
 		return ""
@@ -225,7 +225,7 @@ func majusculePremiere(texte string) string {
 	return strings.ToUpper(texte[:1]) + texte[1:]
 }
 
-// identifiantCamel applique les formats camelCase (« prenomNom », « NomPrenom »).
+// identifiantCamel applies the camelCase formats ("prenomNom", "NomPrenom").
 func identifiantCamel(format, prenom, nom string) string {
 	switch format {
 	case "prenomNom":
@@ -236,10 +236,10 @@ func identifiantCamel(format, prenom, nom string) string {
 	return prenom + nom
 }
 
-// MoteurIdentifiants génère les identifiants selon un format et une règle de
-// doublons. Les champs laissés à zéro prennent les valeurs de Python :
-// règle de doublons « suffixe_numerique », règle prénom composé
-// « premier_prenom », séparateur « - », année courante.
+// MoteurIdentifiants generates the identifiers following a format and a
+// duplicate rule. The fields left at zero take the Python values:
+// duplicate rule "suffixe_numerique", compound first name rule
+// "premier_prenom", separator "-", current year.
 type MoteurIdentifiants struct {
 	Format             string
 	RegleDoublon       models.DoublonRule
@@ -248,7 +248,7 @@ type MoteurIdentifiants struct {
 	Annee              int
 }
 
-// ReglePrenomComposeEffective retourne la règle de prénom composé appliquée.
+// ReglePrenomComposeEffective returns the compound first name rule applied.
 func (m MoteurIdentifiants) ReglePrenomComposeEffective() models.PrenomComposeRule {
 	if m.ReglePrenomCompose == "" {
 		return models.PrenomPremierPrenom
@@ -256,7 +256,7 @@ func (m MoteurIdentifiants) ReglePrenomComposeEffective() models.PrenomComposeRu
 	return m.ReglePrenomCompose
 }
 
-// regleDoublon retourne la règle de doublons appliquée.
+// regleDoublon returns the duplicate rule applied.
 func (m MoteurIdentifiants) regleDoublon() models.DoublonRule {
 	if m.RegleDoublon == "" {
 		return models.DoublonSuffixeNumerique
@@ -264,7 +264,7 @@ func (m MoteurIdentifiants) regleDoublon() models.DoublonRule {
 	return m.RegleDoublon
 }
 
-// separateur retourne le séparateur de doublon appliqué.
+// separateur returns the duplicate separator applied.
 func (m MoteurIdentifiants) separateur() string {
 	if m.SeparateurDoublon == "" {
 		return "-"
@@ -272,7 +272,7 @@ func (m MoteurIdentifiants) separateur() string {
 	return m.SeparateurDoublon
 }
 
-// anneeEffective retourne l'année utilisée par les variables {AN}/{ANNEE}.
+// anneeEffective returns the year used by the {AN}/{ANNEE} variables.
 func (m MoteurIdentifiants) anneeEffective() int {
 	if m.Annee != 0 {
 		return m.Annee
@@ -280,13 +280,13 @@ func (m MoteurIdentifiants) anneeEffective() int {
 	return time.Now().Year()
 }
 
-// estCamel indique si le format est un préréglage camelCase.
+// estCamel tells whether the format is a camelCase preset.
 func (m MoteurIdentifiants) estCamel() bool {
 	return presetsCamelIndex[m.Format]
 }
 
-// modele retourne le modèle effectif du format (le format lui-même s'il n'est
-// pas un préréglage connu : format personnalisé libre).
+// modele returns the effective pattern of the format (the format itself if it
+// is not a known preset: free custom format).
 func (m MoteurIdentifiants) modele() string {
 	if modele, ok := modelesIdentifiants[m.Format]; ok {
 		return modele
@@ -294,14 +294,14 @@ func (m MoteurIdentifiants) modele() string {
 	return m.Format
 }
 
-// parties nettoie le prénom (après règle de prénom composé) et le nom.
+// parties cleans the first name (after the compound first name rule) and the last name.
 func (m MoteurIdentifiants) parties(prenomBrut, nomBrut string) (string, string) {
 	prenom := CleanToken(AppliquerReglePrenomCompose(prenomBrut, m.ReglePrenomComposeEffective()))
 	nom := CleanToken(nomBrut)
 	return prenom, nom
 }
 
-// IdentifiantBase retourne l'identifiant sans résolution de doublon.
+// IdentifiantBase returns the identifier without duplicate resolution.
 func (m MoteurIdentifiants) IdentifiantBase(prenomBrut, nomBrut string) string {
 	prenom, nom := m.parties(prenomBrut, nomBrut)
 	if m.estCamel() {
@@ -310,8 +310,8 @@ func (m MoteurIdentifiants) IdentifiantBase(prenomBrut, nomBrut string) string {
 	return tronquerIdentifiant(rendreTemplate(m.modele(), prenom, nom, m.anneeEffective(), "", 0))
 }
 
-// GenererUnique retourne (identifiant, doublonResolu) pour un usager, en
-// évitant les identifiants déjà utilisés (existants, comparés sans casse).
+// GenererUnique returns (identifier, duplicateResolved) for a user, while
+// avoiding the identifiers already in use (`existants`, compared ignoring case).
 func (m MoteurIdentifiants) GenererUnique(prenomBrut, nomBrut string,
 	existants map[string]bool) (string, bool, error) {
 	index := make(map[string]bool, len(existants))
@@ -334,7 +334,7 @@ func (m MoteurIdentifiants) GenererUnique(prenomBrut, nomBrut string,
 		"config: impossible de générer un identifiant unique pour %s %s", prenomBrut, nomBrut)
 }
 
-// candidatsDoublon énumère les identifiants de remplacement selon la règle.
+// candidatsDoublon enumerates the replacement identifiers following the rule.
 func (m MoteurIdentifiants) candidatsDoublon(base, prenom, nom string) []string {
 	switch m.regleDoublon() {
 	case models.DoublonSuffixeNumerique:
@@ -348,8 +348,8 @@ func (m MoteurIdentifiants) candidatsDoublon(base, prenom, nom string) []string 
 	case models.DoublonPrefixeNumerique:
 		candidats := make([]string, 0, 998)
 		for n := 2; n < 1000; n++ {
-			// Préfixe : la troncature en fin de chaîne préserve le « {n}. » en
-			// tête, pas besoin de tronquerAvecSuffixe ici.
+			// Prefix: truncating the end of the string keeps the leading "{n}.",
+			// so tronquerAvecSuffixe is not needed here.
 			candidats = append(candidats, tronquerIdentifiant(strconv.Itoa(n)+"."+base))
 		}
 		return candidats
@@ -364,7 +364,7 @@ func (m MoteurIdentifiants) candidatsDoublon(base, prenom, nom string) []string 
 	return suffixesNumeriques(base)
 }
 
-// suffixesNumeriques énumère base+« 2 », base+« 3 », …
+// suffixesNumeriques enumerates base+"2", base+"3", …
 func suffixesNumeriques(base string) []string {
 	candidats := make([]string, 0, 998)
 	for n := 2; n < 1000; n++ {
@@ -373,9 +373,9 @@ func suffixesNumeriques(base string) []string {
 	return candidats
 }
 
-// candidatsLettres allonge le préfixe du prénom (« p ») ou du nom (« n ») du
-// modèle, puis retombe sur les suffixes numériques si le modèle n'a pas de
-// variable de préfixe correspondante.
+// candidatsLettres lengthens the first name ("p") or last name ("n") prefix of
+// the pattern, then falls back on numeric suffixes if the pattern has no
+// matching prefix variable.
 func (m MoteurIdentifiants) candidatsLettres(famille, base, prenom, nom string) []string {
 	motif := m.modele()
 	if m.estCamel() {

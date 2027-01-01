@@ -17,46 +17,46 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/crypto"
 )
 
-// formatISO reproduit `datetime.isoformat(timespec="seconds")` de Python
-// (UTC s'écrit « +00:00 », jamais « Z »).
+// formatISO reproduces Python's `datetime.isoformat(timespec="seconds")`
+// (UTC is written "+00:00", never "Z").
 const formatISO = "2006-01-02T15:04:05-07:00"
 
-// Niveaux de conformité utilisés par les rapports.
+// Compliance levels used by the reports.
 const (
-	// NiveauInfo signale une observation.
+	// NiveauInfo marks an observation.
 	NiveauInfo = "info"
-	// NiveauAvertissement signale un point à corriger.
+	// NiveauAvertissement marks a point to fix.
 	NiveauAvertissement = "warning"
-	// NiveauCritique signale un problème bloquant.
+	// NiveauCritique marks a blocking problem.
 	NiveauCritique = "critical"
 )
 
-// Statuts MFA (identiques à la version Python : complete/partial/none).
+// MFA statuses (identical to the Python version: complete/partial/none).
 const (
-	// MFAComplet : tous les critères sont remplis.
+	// MFAComplet: every criterion is met.
 	MFAComplet = "complete"
-	// MFAPartiel : la double authentification est activée mais incomplète.
+	// MFAPartiel: two-factor authentication is on but incomplete.
 	MFAPartiel = "partial"
-	// MFAAucun : la double authentification n'est pas activée.
+	// MFAAucun: two-factor authentication is off.
 	MFAAucun = "none"
 )
 
-// RapportMFA est le résultat de `VerifierMFAAdmin`.
+// RapportMFA is the result of `VerifierMFAAdmin`.
 type RapportMFA struct {
-	// Statut vaut MFAComplet, MFAPartiel ou MFAAucun.
+	// Statut is MFAComplet, MFAPartiel or MFAAucun.
 	Statut string `json:"mfa_status"`
-	// Details liste les éléments manquants.
+	// Details lists the missing items.
 	Details []string `json:"details"`
-	// Recommandations liste les actions à entreprendre.
+	// Recommandations lists the actions to take.
 	Recommandations []string `json:"recommandations"`
 }
 
-// MinimumCodesSecours est le nombre minimal de codes de secours attendus.
+// MinimumCodesSecours is the minimum number of recovery codes expected.
 const MinimumCodesSecours = 5
 
-// VerifierMFAAdmin contrôle que l'administration satisfait les critères de
-// double authentification, en s'appuyant sur la configuration `conformite.json`
-// (le Python lisait un attribut `mfa_config` jamais alimenté).
+// VerifierMFAAdmin checks that the administration meets the two-factor
+// authentication criteria, based on the `conformite.json` configuration
+// (Python read an `mfa_config` attribute that was never filled).
 func VerifierMFAAdmin(cfg Config) RapportMFA {
 	details := []string{}
 	recommandations := []string{}
@@ -74,8 +74,8 @@ func VerifierMFAAdmin(cfg Config) RapportMFA {
 				"Générer un secret TOTP puis l'enregistrer dans une application d'authentification")
 		}
 	case MethodeCleLog:
-		// La cérémonie WebAuthn est assurée par le poste : la configuration ne
-		// peut que déclarer la méthode.
+		// The WebAuthn ceremony is handled by the computer: the configuration can
+		// only declare the method.
 	default:
 		details = append(details, fmt.Sprintf("Méthode MFA inconnue : %q", cfg.MFAMethode))
 		recommandations = append(recommandations, "Choisir la méthode « totp » ou « cle_log »")
@@ -99,27 +99,27 @@ func VerifierMFAAdmin(cfg Config) RapportMFA {
 	return RapportMFA{Statut: statut, Details: details, Recommandations: recommandations}
 }
 
-// CleSeche est une clé de secours chiffrée pour la récupération administrateur.
+// CleSeche is an encrypted emergency key for administrator recovery.
 type CleSeche struct {
-	// AdminID identifie l'administrateur concerné.
+	// AdminID identifies the administrator concerned.
 	AdminID string `json:"admin_id"`
-	// CleChiffree est la clé de secours chiffrée en AES-256-GCM (base64).
+	// CleChiffree is the emergency key encrypted with AES-256-GCM (base64).
 	CleChiffree string `json:"cle_chiffree"`
-	// DateCreation est l'horodatage de création (ISO 8601, secondes).
+	// DateCreation is the creation timestamp (ISO 8601, seconds).
 	DateCreation string `json:"date_creation"`
-	// DateExpiration est l'horodatage d'expiration (ISO 8601, secondes).
+	// DateExpiration is the expiry timestamp (ISO 8601, seconds).
 	DateExpiration string `json:"date_expiration"`
-	// Description rappelle la finalité de la clé.
+	// Description recalls the purpose of the key.
 	Description string `json:"description"`
 }
 
-// ValiditeCleSecheJours est la durée de validité d'une clé de secours.
+// ValiditeCleSecheJours is the validity period of an emergency key.
 const ValiditeCleSecheJours = 365
 
-// GenererCleSeche génère une clé de secours aléatoire de 32 octets, chiffrée
-// avec la clé AES locale (`secret.key`). La clé en clair n'est jamais
-// persistée : elle est destinée à être imprimée puis rangée dans un coffre
-// physique.
+// GenererCleSeche generates a random 32-byte emergency key, encrypted
+// with the local AES key (`secret.key`). The key in clear text is never
+// persisted: it is meant to be printed then put away in a physical
+// safe.
 func GenererCleSeche(adminID string, cle []byte, maintenant time.Time) (CleSeche, error) {
 	if strings.TrimSpace(adminID) == "" {
 		return CleSeche{}, fmt.Errorf("compliance: identifiant administrateur requis")
@@ -145,35 +145,35 @@ func GenererCleSeche(adminID string, cle []byte, maintenant time.Time) (CleSeche
 	}, nil
 }
 
-// Session décrit une session ouverte, pour le contrôle d'unicité.
+// Session describes an open session, for the uniqueness control.
 type Session struct {
-	// Operateur est l'identifiant de l'opérateur connecté.
+	// Operateur is the identifier of the connected operator.
 	Operateur string `json:"operateur"`
-	// Domaine est le domaine AD concerné.
+	// Domaine is the AD domain concerned.
 	Domaine string `json:"domaine"`
-	// SessionID identifie la session.
+	// SessionID identifies the session.
 	SessionID string `json:"session_id"`
-	// Debut est l'horodatage d'ouverture (ISO 8601).
+	// Debut is the opening timestamp (ISO 8601).
 	Debut string `json:"debut"`
 }
 
-// RapportSessionUnique est le résultat du contrôle de session unique.
+// RapportSessionUnique is the result of the single session control.
 type RapportSessionUnique struct {
-	// Statut vaut « compliant », « violation » ou « desactive ».
+	// Statut is "compliant", "violation" or "desactive".
 	Statut string `json:"status"`
-	// SessionsActives est le nombre de sessions analysées.
+	// SessionsActives is the number of sessions analyzed.
 	SessionsActives int `json:"sessions_actives"`
-	// Doublons liste les opérateurs connectés plusieurs fois.
+	// Doublons lists the operators connected several times.
 	Doublons []string `json:"utilisateurs_connecte"`
-	// Details complète le rapport.
+	// Details completes the report.
 	Details []string `json:"details"`
-	// Recommandations liste les actions correctives.
+	// Recommandations lists the corrective actions.
 	Recommandations []string `json:"recommandations"`
 }
 
-// VerifierSessionUnique détecte les opérateurs connectés simultanément sur
-// plusieurs sessions. Le Python se contentait de signaler que la politique est
-// active ; ici, chaque doublon est nommé.
+// VerifierSessionUnique detects the operators connected on several sessions
+// at the same time. Python merely reported that the policy is on;
+// here, each duplicate is named.
 func VerifierSessionUnique(cfg Config, sessions []Session) RapportSessionUnique {
 	rapport := RapportSessionUnique{
 		SessionsActives: len(sessions),
@@ -220,51 +220,51 @@ func VerifierSessionUnique(cfg Config, sessions []Session) RapportSessionUnique 
 	return rapport
 }
 
-// PolitiqueFine décrit une politique de mot de passe à granularité fine (PSO
-// Active Directory), telle qu'elle sera publiée par `New-ADFineGrainedPasswordPolicy`.
+// PolitiqueFine describes a fine-grained password policy (Active Directory
+// PSO), as it will be published by `New-ADFineGrainedPasswordPolicy`.
 type PolitiqueFine struct {
-	// Nom est le nom de la PSO (préfixe, nom, précédence).
+	// Nom is the name of the PSO (prefix, name, precedence).
 	Nom string `json:"nom"`
-	// Profils liste les populations visées (« eleves », « personnels »).
+	// Profils lists the populations targeted ("eleves", "personnels").
 	Profils []string `json:"profils"`
-	// Longueur est la longueur minimale exigée.
+	// Longueur is the minimum length required.
 	Longueur int `json:"longueur"`
-	// Complexite indique si la complexité est exigée.
+	// Complexite tells whether complexity is required.
 	Complexite bool `json:"complexite"`
-	// Verrouillage seuil de verrouillage (nombre d'échecs).
+	// Verrouillage is the lockout threshold (number of failures).
 	Verrouillage int `json:"verrouillage"`
-	// DureeVerrouillageMin est la durée de verrouillage en minutes.
+	// DureeVerrouillageMin is the lockout duration in minutes.
 	DureeVerrouillageMin int `json:"duree_verrouillage_min"`
-	// Precedence est l'ordre d'application (plus petit = prioritaire).
+	// Precedence is the order of application (lower = takes priority).
 	Precedence int `json:"precedence"`
 }
 
-// AnalyseGranulariteMDP est le résultat de l'analyse des politiques de mots de
-// passe.
+// AnalyseGranulariteMDP is the result of the analysis of the password
+// policies.
 type AnalyseGranulariteMDP struct {
-	// Politiques liste les PSO proposées.
+	// Politiques lists the suggested PSOs.
 	Politiques []PolitiqueFine `json:"politiques"`
-	// Differences liste les écarts entre les politiques élèves et personnels.
+	// Differences lists the gaps between the student and staff policies.
 	Differences []string `json:"differences"`
-	// Recommandations liste les conseils de mise en œuvre.
+	// Recommandations lists the implementation advice.
 	Recommandations []string `json:"recommandations"`
-	// Score est une note de conformité sur 100.
+	// Score is a compliance mark out of 100.
 	Score int `json:"score_conformite"`
 }
 
-// RapportPSO est l'analyse de la granularité des politiques de mots de passe.
+// RapportPSO is the analysis of the granularity of the password policies.
 type RapportPSO = AnalyseGranulariteMDP
 
-// SeuilVerrouillageDefaut et DureeVerrouillageDefaut sont les valeurs
-// recommandées pour le verrouillage des comptes.
+// SeuilVerrouillageDefaut and DureeVerrouillageDefaut are the recommended
+// values for account lockout.
 const (
 	SeuilVerrouillageDefaut    = 5
 	DureeVerrouillageDefautMin = 15
 )
 
-// AnalyserGranulariteMDP compare les politiques élèves/personnels et propose
-// deux PSO : une par population, avec des seuils adaptés (les élèves sont plus
-// exposés au partage de mot de passe).
+// AnalyserGranulariteMDP compares the student/staff policies and suggests
+// two PSOs: one per population, with suitable thresholds (students are more
+// exposed to password sharing).
 func AnalyserGranulariteMDP(cfg config.AppConfig) AnalyseGranulariteMDP {
 	eleve := cfg.PolitiqueMDPEleve
 	personnel := cfg.PolitiqueMDPPersonnel
@@ -346,16 +346,16 @@ func AnalyserGranulariteMDP(cfg config.AppConfig) AnalyseGranulariteMDP {
 	}
 }
 
-// AnalyserPSO analyse la granularité des politiques de mots de passe.
-// Fonction d'interface pour la conformité.
+// AnalyserPSO analyzes the granularity of the password policies.
+// Interface function for compliance.
 func AnalyserPSO(cfg config.AppConfig) RapportPSO {
 	return AnalyserGranulariteMDP(cfg)
 }
 
-// ScriptPSO génère le script PowerShell de publication des PSO proposées.
+// ScriptPSO generates the PowerShell script that publishes the suggested PSOs.
 //
-// Les commandes sont idempotentes (`-ErrorAction SilentlyContinue` puis
-// modification), comme les autres scripts produits par l'application.
+// The commands are idempotent (`-ErrorAction SilentlyContinue` then
+// modification), like the other scripts produced by the application.
 func ScriptPSO(analyse AnalyseGranulariteMDP, baseDN string) string {
 	var b strings.Builder
 	b.WriteString("# PSO (politiques de mot de passe à granularité fine) — généré par EduSync AD\n")
@@ -381,7 +381,7 @@ func ScriptPSO(analyse AnalyseGranulariteMDP, baseDN string) string {
 	return b.String()
 }
 
-// titreProfil met en forme un nom de profil pour un nom de groupe.
+// titreProfil formats a profile name for a group name.
 func titreProfil(profil string) string {
 	if profil == "" {
 		return profil
@@ -389,25 +389,25 @@ func titreProfil(profil string) string {
 	return strings.ToUpper(profil[:1]) + profil[1:]
 }
 
-// SignatureExport est la signature détachée d'un export de données.
+// SignatureExport is the detached signature of a data export.
 type SignatureExport struct {
-	// Signature est le HMAC-SHA256 (hexadécimal) du JSON canonique.
+	// Signature is the HMAC-SHA256 (hexadecimal) of the canonical JSON.
 	Signature string `json:"signature"`
-	// Horodatage est l'instant de signature (ISO 8601, secondes).
+	// Horodatage is the time of signature (ISO 8601, seconds).
 	Horodatage string `json:"horodatage"`
-	// DataHash est l'empreinte SHA-256 (hexadécimale) du JSON canonique.
+	// DataHash is the SHA-256 digest (hexadecimal) of the canonical JSON.
 	DataHash string `json:"data_hash"`
-	// Algorithm nomme l'algorithme utilisé.
+	// Algorithm names the algorithm used.
 	Algorithm string `json:"algorithm"`
 }
 
-// AlgorithmeSignature nomme l'algorithme de signature des exports.
+// AlgorithmeSignature names the algorithm that signs the exports.
 const AlgorithmeSignature = "HMAC-SHA256"
 
-// SignerExport signe un export : HMAC-SHA256 du JSON canonique avec la clé AES
-// locale. L'horodatage est conservé à part, hors du calcul : l'implémentation
-// Python, elle, incluait l'instant dans la signature, ce qui la rendait
-// invérifiable.
+// SignerExport signs an export: HMAC-SHA256 of the canonical JSON with the
+// local AES key. The timestamp is kept aside, outside the computation: the
+// Python implementation included the time in the signature, which made it
+// impossible to verify.
 func SignerExport(donnees any, cle []byte, maintenant time.Time) (SignatureExport, error) {
 	if len(cle) != crypto.KeySize {
 		return SignatureExport{}, crypto.ErrInvalidKey
@@ -429,8 +429,8 @@ func SignerExport(donnees any, cle []byte, maintenant time.Time) (SignatureExpor
 	}, nil
 }
 
-// VerifierExport vérifie la signature d'un export. Retourne une erreur explicite
-// si l'empreinte ou la signature ne correspond pas.
+// VerifierExport verifies the signature of an export. Returns an explicit error
+// if the digest or the signature does not match.
 func VerifierExport(donnees any, signature SignatureExport, cle []byte) error {
 	if len(cle) != crypto.KeySize {
 		return crypto.ErrInvalidKey
@@ -453,9 +453,9 @@ func VerifierExport(donnees any, signature SignatureExport, cle []byte) error {
 	return nil
 }
 
-// jsonCanonique sérialise des données de façon déterministe : les clés des
-// cartes sont triées par `encoding/json`, les champs des structures suivent leur
-// ordre de déclaration. La même fonction sert à signer et à vérifier.
+// jsonCanonique serializes data in a deterministic way: the keys of the maps
+// are sorted by `encoding/json`, the fields of the structures follow their
+// declaration order. The same function serves to sign and to verify.
 func jsonCanonique(donnees any) ([]byte, error) {
 	canonique, err := json.Marshal(donnees)
 	if err != nil {
