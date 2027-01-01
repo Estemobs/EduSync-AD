@@ -3,7 +3,7 @@
 EduSync AD manages the life cycle of user accounts in an Active Directory. It is
 made for the network administrators of schools.
 
-This guide describes the Go version (2.x and its alphas). The interface is in
+This guide describes the Go version (2.x). The interface is in
 English or French: switch with **FR / EN** in the top bar.
 
 ---

@@ -155,7 +155,7 @@ task build:all       # cross-build → dist/ (5 CLI targets)
 
 ## Coming from version 1.x (Python)
 
-The Go version (alpha) replaces the Python version, which is no longer developed.
+The Go version (2.x) replaces the Python version, which is no longer developed.
 Its last release is `v1.18.0`. To bring over the configuration and the log:
 
 ```bash

@@ -10,7 +10,7 @@ notes.
 - [x] Windows update trial: alpha.8 updated to alpha.9 from the application,
       then sign-in (#114).
 - [x] Finish the departures: archive OU, groups, confirmed deletions (#109).
-- [ ] Publish `v2.0.0`.
+- [x] Publish `v2.0.0` (#115).
 
 ## After v2.0.0
 

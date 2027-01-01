@@ -223,6 +223,7 @@ jobs:
             echo ''
             echo '### Known limitations'
             echo '- M31 (DFS / IIS / WebDAV / FTP) is not available.'
+            echo '- The AD explorer only reads: the actions of version 1.x (edit, move, delete) will come back in a later version.'
             echo '- Tested on Samba and Windows Server 2025 test domains: start in simulation mode.'
             echo '- No Linux AppImage yet: `.tar.gz` archive (requires GTK 4 and WebKitGTK 6.0).'
             echo ''

@@ -6,14 +6,16 @@
 >
 > - **Every M1→M30 page has its routes and template** in the Wails/HTMX UI,
 >   and is reachable from the module menu. "Wired" does not mean "validated
->   on a real AD": the AD test campaign is still to do.
+>   on a real AD": see the 01/01 entry for what was.
 > - 5/12: M32 backup/restore delivered (backend fixes, CLI, UI with restores
 >   applied at the next start) and `edusync-cli migrate --from-python`.
 > - 13/12: **M31 is out of scope** (product decision: the Python version only
 >   had a stub, so there is nothing to port).
 > - 30/12: **the Python version is removed** from the repository; the Go version
 >   replaces it. Last Python release: tag `v1.18.0`.
-> - Left: the test campaign on a real AD, then a stable Go release.
+> - 01/01: AD test suite passed on a Windows Server 2025 test domain; sign-in,
+>   departures and the update tried by hand there. First stable Go release:
+>   `v2.0.0`. What comes next is in the [roadmap](ROADMAP.md).
 
 ---
 
@@ -21,7 +23,7 @@
 
 | Component | Python version (removed, tag `v1.18.0`) | Go version |
 |-----------|-----------------------------|------------------------|
-| **Core v1.x (M1-M11)** | ✅ Deployed (1.17.1) | ✅ Wired (UI + backend), to validate on a real AD |
+| **Core v1.x (M1-M11)** | ✅ Deployed (1.17.1) | ✅ Wired (UI + backend), AD tests passed on Windows Server 2025 |
 | **Advanced modules (M12-M24)** | ✅ Deployed | ✅ Backend + CLI + UI pages |
 | **v4.0 modules (M25-M32)** | 🚧 M32 in progress | ✅ M25-M30, M32 · ➖ M31 out of scope |
 | **Foundations (T0-T2)** | ✅ Delivered | ✅ Config, crypto, models, audit, AD pool, CLI, Wails UI, AD cache |
