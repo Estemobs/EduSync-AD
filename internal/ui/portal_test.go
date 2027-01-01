@@ -41,7 +41,7 @@ func ouvrirSessionLocale(t *testing.T, s *Server) *http.Cookie {
 		"domaine":     {"EDUSYNC.LOCAL"},
 		"controleur":  {"127.0.0.1"},
 		"utilisateur": {"Administrator"},
-		"motdepasse":  {"TestPass123"},
+		"motdepasse":  {"TestPass123"}, "verify_cert": {"0"},
 	}, nil)
 	if w.Code != http.StatusSeeOther {
 		t.Fatalf("connexion: code = %d (corps: %.200s)", w.Code, w.Body.String())

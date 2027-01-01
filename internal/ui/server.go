@@ -14,6 +14,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/tls"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -22,6 +23,7 @@ import (
 	"html"
 	"html/template"
 	"io/fs"
+	"log"
 	"net"
 	"net/http"
 	"net/url"
@@ -131,6 +133,10 @@ type PageData struct {
 
 	// Erreurs de formulaire (affichées sans rechargement via HTMX)
 	Erreurs []string
+
+	// Sign-in page
+	VerifyCert bool
+	CACertPath string
 
 	// Tableau de bord
 	CheminConfig  string
@@ -391,6 +397,8 @@ type session struct {
 	Domaine                   string
 	Controleur                string
 	MotDePasse                string // en mémoire seulement, jamais persisté
+	SkipCertCheck             bool   // the controller certificate is not verified
+	CACertPath                string // authority of the controller certificate, empty = the ones the computer trusts
 	LDAPFallback              bool   // true si repli LDAP 389 effectué
 	Offline                   bool   // no controller answered at sign-in: password not checked
 	DerniereSimulation        []models.GeneratedUser
@@ -787,7 +795,7 @@ func (s *Server) accueil(w http.ResponseWriter, r *http.Request) {
 		rediriger(w, r, "/app")
 		return
 	}
-	s.rendre(w, http.StatusOK, "login.html", s.donnees(r, Tr(s.langue(r), "login.titre")))
+	s.renderSignIn(w, r)
 }
 
 func (s *Server) pageLogin(w http.ResponseWriter, r *http.Request) {
@@ -795,7 +803,16 @@ func (s *Server) pageLogin(w http.ResponseWriter, r *http.Request) {
 		rediriger(w, r, "/app")
 		return
 	}
-	s.rendre(w, http.StatusOK, "login.html", s.donnees(r, Tr(s.langue(r), "login.titre")))
+	s.renderSignIn(w, r)
+}
+
+// renderSignIn shows the sign-in page with the saved certificate settings.
+func (s *Server) renderSignIn(w http.ResponseWriter, r *http.Request) {
+	d := s.donnees(r, Tr(s.langue(r), "login.titre"))
+	cfg, err := config.Load(s.opts.ConfigPath)
+	d.VerifyCert = err != nil || cfg.LDAPSVerifierCertificat
+	d.CACertPath = cfg.LDAPSCheminCertificatCA
+	s.rendre(w, http.StatusOK, "login.html", d)
 }
 
 // connexion ouvre une session administrateur et teste la liaison AD.
@@ -821,6 +838,12 @@ func (s *Server) connexion(w http.ResponseWriter, r *http.Request) {
 	if utilisateur == "" {
 		erreurs = append(erreurs, Tr(langue, "erreur.utilisateur"))
 	}
+	caPath := strings.TrimSpace(r.PostFormValue("ca_cert_path"))
+	if caPath != "" {
+		if _, err := ad.LoadCA(caPath); err != nil {
+			erreurs = append(erreurs, Tr(langue, "erreur.certificat_ca", err.Error()))
+		}
+	}
 	if len(erreurs) > 0 {
 		s.erreurs(w, erreurs)
 		return
@@ -833,6 +856,9 @@ func (s *Server) connexion(w http.ResponseWriter, r *http.Request) {
 		Controleur:  controleur,
 		MotDePasse:  motDePasse,
 		CreeLe:      time.Now(),
+
+		SkipCertCheck: certCheckUnticked(r),
+		CACertPath:    caPath,
 	}
 	pool, err := s.connectAD(r.Context(), sess)
 	if err != nil && sess.MotDePasse != "" && unreachable(err) {
@@ -860,6 +886,9 @@ func (s *Server) connexion(w http.ResponseWriter, r *http.Request) {
 		s.adPools[sess.ID] = pool
 	}
 	s.mu.Unlock()
+	if pool != nil {
+		s.saveCertSettings(sess)
+	}
 
 	http.SetCookie(w, &http.Cookie{
 		Name:     cookieSession,
@@ -888,6 +917,29 @@ func (s *Server) connexion(w http.ResponseWriter, r *http.Request) {
 	rediriger(w, r, "/app")
 }
 
+// certCheckUnticked tells whether the sign-in form asks not to verify the
+// controller certificate. A browser does not send an unticked box, so a hidden
+// field goes with it: a request without either one is verified.
+func certCheckUnticked(r *http.Request) bool {
+	values := r.PostForm["verify_cert"]
+	return len(values) > 0 && !contains(values, "1")
+}
+
+// saveCertSettings keeps the certificate settings that have just worked for the
+// next sign-in.
+func (s *Server) saveCertSettings(sess *session) {
+	cfg, err := config.Load(s.opts.ConfigPath)
+	if err != nil || (cfg.LDAPSVerifierCertificat == !sess.SkipCertCheck && cfg.LDAPSCheminCertificatCA == sess.CACertPath) {
+		return
+	}
+	if err := s.majConfig(func(c *config.AppConfig) {
+		c.LDAPSVerifierCertificat = !sess.SkipCertCheck
+		c.LDAPSCheminCertificatCA = sess.CACertPath
+	}); err != nil {
+		log.Printf("sign-in: saving the certificate settings: %v", err)
+	}
+}
+
 // signInTimeout bounds each attempt to reach the controller at sign-in.
 const signInTimeout = 5 * time.Second
 
@@ -899,7 +951,7 @@ func (s *Server) connectAD(ctx context.Context, sess *session) (*ad.Pool, error)
 		return nil, ldap.NewError(ldap.LDAPResultInvalidCredentials, errors.New("empty password"))
 	}
 	pool, err := s.openPool(ctx, sess)
-	if err == nil || refusedByDirectory(err) {
+	if err == nil || refusedByDirectory(err) || certificateError(err) {
 		return pool, err
 	}
 	var dnsErr *net.DNSError
@@ -910,7 +962,7 @@ func (s *Server) connectAD(ctx context.Context, sess *session) (*ad.Pool, error)
 			return pool, nil
 		}
 		sess.LDAPFallback = false
-		if refusedByDirectory(errLDAP) {
+		if refusedByDirectory(errLDAP) || certificateError(errLDAP) {
 			return nil, errLDAP
 		}
 	}
@@ -931,7 +983,8 @@ func (s *Server) openPool(ctx context.Context, sess *session) (*ad.Pool, error) 
 		AuthMethod:    ad.AuthSimple,
 		BindDN:        sess.Utilisateur,
 		BindPassword:  sess.MotDePasse,
-		TLSSkipVerify: true, // Phase 0 : certificats auto-signés (labo)
+		TLSSkipVerify: sess.SkipCertCheck,
+		TLSCAPath:     sess.CACertPath,
 		Timeout:       10 * time.Second,
 		MaxConns:      10,
 	})
@@ -957,9 +1010,19 @@ func refusedByDirectory(err error) bool {
 	return errors.As(err, &e) && e.ResultCode != ldap.ErrorNetwork
 }
 
+// certificateError tells whether the controller certificate was refused. The
+// LDAP library reports it as a network error, and as plain text for StartTLS.
+func certificateError(err error) bool {
+	var certErr *tls.CertificateVerificationError
+	return errors.As(err, &certErr) || strings.Contains(err.Error(), "failed to verify certificate")
+}
+
 // unreachable tells whether err comes from the network, not from the
 // controller's answer or its certificate.
 func unreachable(err error) bool {
+	if certificateError(err) {
+		return false
+	}
 	var netErr net.Error
 	return errors.As(err, &netErr) || errors.Is(err, context.DeadlineExceeded) ||
 		ldap.IsErrorWithCode(err, ldap.ErrorNetwork)

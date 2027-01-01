@@ -1,10 +1,19 @@
 package ui
 
 import (
+	"crypto/tls"
+	"encoding/pem"
+	"errors"
+	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/go-ldap/ldap/v3"
 
 	"github.com/estemobs/EduSync-AD/internal/audit"
 )
@@ -12,7 +21,7 @@ import (
 func signInForm(password string) url.Values {
 	return url.Values{
 		"domaine": {"EDUSYNC.LOCAL"}, "controleur": {"127.0.0.1"},
-		"utilisateur": {"Administrator"}, "motdepasse": {password},
+		"utilisateur": {"Administrator"}, "motdepasse": {password}, "verify_cert": {"0"},
 	}
 }
 
@@ -100,5 +109,106 @@ func TestOfflineSessionReconnectsOnRealAD(t *testing.T) {
 	demander(t, b.s, "GET", "/app", nil, map[string]string{"Cookie": cookieSession + "=" + sess.ID})
 	if len(b.s.adPools) != 0 {
 		t.Error("pool of the expired session kept")
+	}
+}
+
+// A refused certificate must stop the sign-in: it must neither open an offline
+// session nor try the other port without the verification.
+func TestCertificateErrorIsNotAnOfflineController(t *testing.T) {
+	srv := httptest.NewTLSServer(nil)
+	defer srv.Close()
+	addr := strings.TrimPrefix(srv.URL, "https://")
+	_, direct := tls.Dial("tcp", addr, &tls.Config{MinVersion: tls.VersionTLS12})
+	startTLS := ldap.NewError(ldap.ErrorNetwork, fmt.Errorf("TLS handshake failed (%v)", direct))
+	for name, err := range map[string]error{"LDAPS": fmt.Errorf("dial: %w", direct), "StartTLS": startTLS} {
+		if !certificateError(err) || unreachable(err) {
+			t.Errorf("%s: certificate error %v, unreachable %v: %v", name, certificateError(err), unreachable(err), err)
+		}
+	}
+	if refused := ldap.NewError(ldap.ErrorNetwork, errors.New("connection refused")); certificateError(refused) || !unreachable(refused) {
+		t.Error("a closed port is not a certificate error")
+	}
+}
+
+func TestSignInVerifiesTheCertificateByDefault(t *testing.T) {
+	for query, skip := range map[string]bool{"": false, "verify_cert=0&verify_cert=1": false, "verify_cert=0": true} {
+		r := httptest.NewRequest("POST", "/login", strings.NewReader(query))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		_ = r.ParseForm()
+		if got := certCheckUnticked(r); got != skip {
+			t.Errorf("%q: unticked = %v", query, got)
+		}
+	}
+	s, _ := nouveauServeur(t)
+	if body := demander(t, s, "GET", "/login", nil, nil).Body.String(); !strings.Contains(body, `value="1" checked`) {
+		t.Error("the box is not ticked on a new installation")
+	}
+}
+
+func TestSignInRefusesUnreadableCA(t *testing.T) {
+	s, _ := nouveauServeur(t)
+	form := signInForm("secret")
+	form.Set("ca_cert_path", filepath.Join(t.TempDir(), "missing.pem"))
+	w := demander(t, s, "POST", "/login", form, nil)
+	if w.Code != http.StatusUnprocessableEntity || hasSession(w.Result().Cookies()) {
+		t.Fatalf("code %d, session opened: %v", w.Code, hasSession(w.Result().Cookies()))
+	}
+}
+
+func TestSignInRefusesUnknownCertificateOnRealAD(t *testing.T) {
+	b := newADBrowser(t)
+	body := demander(t, b.s, "GET", "/login", nil, nil).Body.String()
+	if strings.Contains(body, `value="1" checked`) {
+		t.Error("the unticked box is not remembered")
+	}
+	form := signInForm("TestPass123")
+	form.Set("verify_cert", "1")
+	w := demander(t, b.s, "POST", "/login", form, nil)
+	if w.Code != http.StatusUnprocessableEntity || hasSession(w.Result().Cookies()) {
+		t.Fatalf("code %d, session opened: %v", w.Code, hasSession(w.Result().Cookies()))
+	}
+}
+
+// The certificate authority given on the sign-in page serves for the sign-in
+// and for the connections opened afterwards, and is proposed the next time.
+func TestSignInWithCertificateAuthorityOnRealAD(t *testing.T) {
+	b := newADBrowser(t)
+	conn, err := tls.Dial("tcp", "127.0.0.1:636", &tls.Config{InsecureSkipVerify: true}) //nolint:gosec // reads the self-signed certificate of the test AD
+	if err != nil {
+		t.Fatal(err)
+	}
+	chain := conn.ConnectionState().PeerCertificates
+	_ = conn.Close()
+	ca := filepath.Join(t.TempDir(), "ca.pem")
+	block := &pem.Block{Type: "CERTIFICATE", Bytes: chain[len(chain)-1].Raw}
+	if err := os.WriteFile(ca, pem.EncodeToMemory(block), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	form := signInForm("TestPass123")
+	form.Set("verify_cert", "1")
+	form.Set("ca_cert_path", ca)
+	w := demander(t, b.s, "POST", "/login", form, nil)
+	b.cookie = nil
+	for _, c := range w.Result().Cookies() {
+		if c.Name == cookieSession {
+			b.cookie = c
+		}
+	}
+	if b.cookie == nil {
+		t.Fatalf("code %d, no session: %.300s", w.Code, w.Body.String())
+	}
+	sess := b.session()
+	if sess.SkipCertCheck || sess.CACertPath != ca {
+		t.Errorf("session: skip %v, CA %q", sess.SkipCertCheck, sess.CACertPath)
+	}
+	pool, err := b.s.openPool(t.Context(), sess)
+	if err != nil {
+		t.Fatalf("pool with a verified certificate: %v", err)
+	}
+	pool.Close()
+	body := demander(t, b.s, "GET", "/login", nil, nil).Body.String()
+	if !strings.Contains(body, `value="1" checked`) || !strings.Contains(body, ca) {
+		t.Error("the certificate settings are not proposed again")
 	}
 }
