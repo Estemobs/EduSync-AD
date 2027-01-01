@@ -142,7 +142,7 @@ func TestAccountLifecycleOnRealAD(t *testing.T) {
 		t.Fatalf("import simulation: %+v", sim)
 	}
 	sam := sim[0].Identifiant
-	b.post("/app/users/execute", url.Values{"forcer_mdp": {"0"}, "skip_ad": {"0"}, champSelection: {"1"}, champLignes: {"0"}})
+	b.post("/app/users/execute", url.Values{"forcer_mdp": {"0"}, champSelection: {"1"}, champLignes: {"0"}})
 	dn := find(sam).DN
 	t.Cleanup(func() { _ = admin.Del(ldap.NewDelRequest(find(sam).DN, nil)) })
 	if !strings.HasSuffix(strings.ToLower(dn), strings.ToLower(",OU=Eleves,"+testBaseDN)) {

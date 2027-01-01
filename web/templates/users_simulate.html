@@ -83,6 +83,15 @@
       </table>
     </div>
 
+    {{if .Simulation.MissingOUs}}
+    <div class="border-t border-slate-200 p-4 text-sm text-amber-700 dark:border-slate-800 dark:text-amber-400">
+      <p>{{tr .Langue "users.ous_manquantes"}}</p>
+      <ul class="mt-1 list-disc pl-5 font-mono text-xs">
+        {{range .Simulation.MissingOUs}}<li>{{.}}</li>{{end}}
+      </ul>
+    </div>
+    {{end}}
+
     <div class="p-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
       <div class="flex items-center gap-4 text-sm">
         <label class="flex items-center gap-2">
@@ -90,11 +99,13 @@
                  class="rounded border-slate-300" {{if eq .ForcerMdp "on"}}checked{{end}}>
           {{tr .Langue "users.opt_forcer_mdp"}}
         </label>
+        {{if .Simulation.MissingOUs}}
         <label class="flex items-center gap-2">
-          <input type="checkbox" id="skip-ad" name="skip_ad" value="1" form="execute-form"
-                 class="rounded border-slate-300" {{if eq .SkipAd "on"}}checked{{end}}>
-          {{tr .Langue "users.opt_skip_ad"}}
+          <input type="checkbox" id="create-ous" name="create_ous" value="1" form="execute-form" checked
+                 class="rounded border-slate-300">
+          {{tr .Langue "users.opt_create_ous"}}
         </label>
+        {{end}}
       </div>
 
       <form id="execute-form" method="post" action="/app/users/execute"

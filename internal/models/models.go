@@ -99,15 +99,18 @@ type RawUserRow struct {
 // GeneratedUser is a preview row ready to be written to
 // the AD (result of Validate → Simulate, before Execute).
 type GeneratedUser struct {
-	Source        RawUserRow `json:"source"`
-	Identifiant   string     `json:"identifiant"`
-	MotDePasse    string     `json:"mot_de_passe"`
-	AdresseMail   string     `json:"adresse_mail"`
-	OUCible       string     `json:"ou_cible"`
-	Groupe        string     `json:"groupe,omitempty"`
-	DoublonResolu bool       `json:"doublon_resolu"`
-	DoublonAD     bool       `json:"doublon_ad"`
-	Erreur        string     `json:"erreur,omitempty"`
+	Source      RawUserRow `json:"source"`
+	Identifiant string     `json:"identifiant"`
+	MotDePasse  string     `json:"mot_de_passe"`
+	AdresseMail string     `json:"adresse_mail"`
+	OUCible     string     `json:"ou_cible"`
+	// ClassOUMissing is set when OUCible comes from the class and does not
+	// exist in the directory yet.
+	ClassOUMissing bool   `json:"class_ou_missing,omitempty"`
+	Groupe         string `json:"groupe,omitempty"`
+	DoublonResolu  bool   `json:"doublon_resolu"`
+	DoublonAD      bool   `json:"doublon_ad"`
+	Erreur         string `json:"erreur,omitempty"`
 }
 
 // NomComplet returns "first name last name".

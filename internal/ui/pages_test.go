@@ -108,8 +108,8 @@ func donneesTestCompletes() PageData {
 			}},
 			Valides: 1, Total: 1,
 		},
-		ForcerMdp: "on", SkipAd: "on",
-		Resultat: &ExecuteResult{Crees: 1, Lignes: []MigrationExecLine{ligneExec}},
+		ForcerMdp: "on",
+		Resultat:  &ExecuteResult{Crees: 1, Lignes: []MigrationExecLine{ligneExec}},
 		SimulationPwd: &PasswordSimResult{
 			Lignes: []PasswordSimLine{{
 				Prenom: "Léa", Nom: "Martin", Identifiant: "l.martin",
