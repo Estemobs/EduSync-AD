@@ -30,8 +30,6 @@
       <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <h3 class="font-medium mb-3">{{tr .Langue "explorer.search"}}</h3>
         <form id="form-recherche" hx-post="/app/explorer/search" hx-target="#explorer-results" hx-swap="innerHTML" class="space-y-3">
-          <input type="hidden" name="q" x-model="searchQuery" class="hidden">
-          
           <div>
             <label class="block text-sm font-medium mb-1">{{tr .Langue "explorer.query_placeholder"}}</label>
             <input type="text" name="q" id="search-query"
@@ -121,9 +119,13 @@ function explorerApp() {
       }
     },
 
-    loadTree() {
+    loadTree(refresh = false) {
       this.loadingTree = true;
-      fetch('/app/explorer/tree?include_groups=1', {
+      const body = new URLSearchParams({ include_groups: '1' });
+      if (refresh) body.set('refresh', '1');
+      fetch('/app/explorer/tree', {
+        method: 'POST',
+        body,
         headers: { 'HX-Request': 'true' },
         credentials: 'same-origin',
       })
@@ -143,7 +145,7 @@ function explorerApp() {
     },
 
     refreshTree() {
-      this.loadTree();
+      this.loadTree(true);
     },
 
     debouncedSearch() {

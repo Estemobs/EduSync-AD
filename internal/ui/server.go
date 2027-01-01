@@ -606,6 +606,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /app/explorer", s.requireAuth(s.pageExplorer))
 	mux.HandleFunc("POST /app/explorer/search", s.requireAuth(s.explorerSearch))
 	mux.HandleFunc("POST /app/explorer/tree", s.requireAuth(s.explorerTree))
+	mux.HandleFunc("POST /app/explorer/details", s.requireAuth(s.explorerDetails))
 
 	mux.HandleFunc("GET /app/export", s.requireAuth(s.pageExport))
 	mux.HandleFunc("POST /app/export/csv", s.requireAuth(s.exportCSV))
@@ -1329,6 +1330,10 @@ func (s *Server) requireAuth(handler func(w http.ResponseWriter, r *http.Request
 		if err != nil {
 			s.erreur(w, Tr(s.langue(r), "erreur.connexion_ad")+": "+err.Error())
 			return
+		}
+		if r.Method == http.MethodPost && !strings.HasPrefix(r.URL.Path, "/app/explorer/") {
+			// The action may change the directory: do not keep an old tree.
+			defer pool.InvalidateCache()
 		}
 		handler(w, r, sess, pool)
 	}
@@ -2656,8 +2661,12 @@ func (s *Server) pageExplorer(w http.ResponseWriter, r *http.Request, sess *sess
 	s.rendre(w, http.StatusOK, "explorer.html", d)
 }
 
+// maxSearchResults bounds one search: beyond it, the page asks to refine.
+const maxSearchResults = 500
+
 func (s *Server) explorerSearch(w http.ResponseWriter, r *http.Request, sess *session, pool *ad.Pool) {
-	if err := r.ParseForm(); err != nil {
+	// The page sends a FormData (multipart), which ParseForm ignores.
+	if err := r.ParseMultipartForm(1 << 20); err != nil && !errors.Is(err, http.ErrNotMultipart) {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
 		return
 	}
@@ -2665,11 +2674,10 @@ func (s *Server) explorerSearch(w http.ResponseWriter, r *http.Request, sess *se
 	langue := s.langue(r)
 
 	filter := ad.SearchFilter{
-		Query:           r.PostFormValue("q"),
+		Query:           strings.TrimSpace(r.PostFormValue("q")),
 		ObjectTypes:     r.Form["object_types"],
 		BaseDN:          r.FormValue("base_dn"),
-		Cookie:          r.PostFormValue("cookie"),
-		PageSize:        100,
+		PageSize:        maxSearchResults,
 		IncludeDisabled: r.FormValue("include_disabled") == "1",
 	}
 
@@ -2689,6 +2697,10 @@ func (s *Server) explorerTree(w http.ResponseWriter, r *http.Request, sess *sess
 	langue := s.langue(r)
 	parentDN := r.FormValue("parent_dn")
 	includeGroups := r.FormValue("include_groups") == "1"
+
+	if r.FormValue("refresh") == "1" {
+		pool.InvalidateCache()
+	}
 
 	if parentDN == "" {
 		tree, err := pool.BuildTree(r.Context(), pool.BaseDN(), 3, includeGroups)
