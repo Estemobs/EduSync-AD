@@ -1,121 +1,112 @@
-# EduSync AD — Contexte pour l'IA
+# EduSync AD — Context for the AI
 
-> Fichier de contexte : à lire **avant** toute modification. Conventions,
-> commandes, règles et prompts réutilisables.
-> Roadmap : `ROADMAP_GO_MIGRATION.md` et `docs/ROADMAP_python_v1.md`
-> (périmètre fonctionnel d'origine).
+> Context file: read it **before** any change. Conventions, commands, rules
+> and reusable prompts.
+> Roadmap: `ROADMAP_GO_MIGRATION.md` and `docs/ROADMAP_python_v1.md`
+> (original functional scope).
 
-## Vue d'ensemble
+## Overview
 
-Application **Go / Wails v3** : `cmd/`, `internal/`, `web/`.
+**Go / Wails v3** application: `cmd/`, `internal/`, `web/`.
 
-La version Python / PyQt6 (1.x) a été retirée le 30/12/2026, remplacée par la
-version Go. Dernière release : tag `v1.18.0`, où son code reste consultable
-(`git show v1.18.0:src/edusync_ad/...`). Les commentaires et fiches qui citent
-`src/edusync_ad/` ou `core/*.py` renvoient à ce tag.
+The Python / PyQt6 version (1.x) was removed on 30/12/2026 and replaced by the
+Go version. Last release: tag `v1.18.0`, where its code can still be read
+(`git show v1.18.0:src/edusync_ad/...`). Comments and sheets that mention
+`src/edusync_ad/` or `core/*.py` refer to that tag.
 
-## Commandes
+## Commands
 
 ```bash
-task --list            # toutes les commandes
-task dev               # lance l'application desktop (Wails v3)
-task test              # tests Go
-task lint              # gofmt (lecture seule) + go vet
+task --list            # all commands
+task dev               # starts the desktop application (Wails v3)
+task test              # Go tests
+task lint              # gofmt (read-only) + go vet
 task fmt               # gofmt -w
-task build             # binaires locaux dans bin/
-task build:all         # cross-build → dist/ (5 cibles CLI + desktop)
-task web:css           # recompile Tailwind (résultat versionné)
-task ad:start          # AD de test Samba en container (docs/AD_TEST_ENV.md)
-task cli -- paths --json   # CLI Go
+task build             # local binaries in bin/
+task build:all         # cross-build → dist/ (5 CLI targets + desktop)
+task web:css           # rebuilds Tailwind (result committed)
+task ad:start          # Samba test AD in a container (docs/AD_TEST_ENV.md)
+task cli -- paths --json   # Go CLI
 ```
 
-Sans `task` : `go test ./...`, `go vet ./...`, `gofmt -l cmd internal web`.
+Without `task`: `go test ./...`, `go vet ./...`, `gofmt -l cmd internal web`.
 
-## Règles d'or (ne jamais enfreindre)
+## Golden rules (never break them)
 
-1. **Zéro perte de données pour les utilisateurs de la 1.x** — ne jamais casser
+1. **No data loss for 1.x users**: never break
    `edusync-cli migrate --from-python`.
-2. **`Validate() → Simulate() → Execute() → Audit()`** pour toute écriture AD.
-   Le mode simulation n'est pas une option : c'est le chemin par défaut.
-3. **LDAPS en priorité** (636) ; le repli LDAP (389) doit afficher un
-   avertissement explicite.
-4. **Journal append-only** : `internal/audit` n'expose ni suppression ni mise
-   à jour, et le schéma reste celui de la 1.x.
-5. **Aucun secret en clair** : mots de passe AD jamais persistés, coffre
-   chiffré AES-256, fichiers de clé en 0600.
-6. **Compatibilité stricte avec les fichiers de la 1.x (Python)** :
-   - clés JSON en `snake_case` **français** (identiques à `AppConfig.to_dict()`) ;
-   - format de chiffrement identique : `base64(nonce(12) ‖ AES-256-GCM)` avec
-     clé brute de 32 octets dans `secret.key` (`internal/crypto`) ;
-   - chemins identiques à `platformdirs` (`internal/config`) ;
-   - schéma SQLite du journal identique (`internal/audit`).
-7. **stdlib d'abord** : une dépendance Go doit être justifiée (aujourd'hui :
-   `modernc.org/sqlite` sans CGO, `wails/v3` pour l'UI).
-8. **Tests d'abord** : écrire le test avant l'implémentation, et le rendre
-   impossible à satisfaire sans la vraie implémentation (pas de test de
-   présence de commentaire).
-9. **Rien de vert n'est laissé rouge** : `gofmt` + `go vet` + `go test ./...`
-   passent avant tout commit.
+2. **`Validate() → Simulate() → Execute() → Audit()`** for every AD write.
+   Simulation mode is not an option: it is the default path.
+3. **LDAPS first** (636); the LDAP fallback (389) must show an explicit
+   warning.
+4. **Append-only log**: `internal/audit` exposes neither deletion nor update,
+   and the schema stays the 1.x one.
+5. **No secret in clear text**: AD passwords never persisted, AES-256
+   encrypted vault, key files in 0600.
+6. **Strict compatibility with the 1.x (Python) files**:
+   - JSON keys in **French** `snake_case` (identical to `AppConfig.to_dict()`);
+   - identical encryption format: `base64(nonce(12) ‖ AES-256-GCM)` with a raw
+     32-byte key in `secret.key` (`internal/crypto`);
+   - paths identical to `platformdirs` (`internal/config`);
+   - identical SQLite schema for the log (`internal/audit`).
+7. **stdlib first**: a Go dependency must be justified (today:
+   `modernc.org/sqlite` without CGO, `wails/v3` for the UI).
+8. **Tests first**: write the test before the implementation, and make it
+   impossible to satisfy without the real implementation (no test that only
+   checks that a comment exists).
+9. **Nothing is left red**: `gofmt` + `go vet` + `go test ./...` pass before
+   every commit.
 
-## Architecture Go
+## Go architecture
 
 ```
-cmd/edusync-ad/      application desktop (Wails v3, UI HTML+HTMX embarquée)
-cmd/edusync-cli/     CLI pour scripts, CI et IA (sorties JSON)
-internal/models/     types de domaine (reflet des dataclasses Python)
-internal/config/     config.json, chemins platformdirs, écriture atomique
-internal/crypto/     AES-256-GCM compatible Python (secret.key)
-internal/audit/      journal SQLite append-only, schéma partagé avec Python
-internal/ui/         serveur HTTP, templates, i18n fr/en, sessions
-web/                 templates HTMX + assets (embeddés via //go:embed)
-tests/integration/   tests d'intégration AD (container Samba)
+cmd/edusync-ad/      desktop application (Wails v3, embedded HTML+HTMX UI)
+cmd/edusync-cli/     CLI for scripts, CI and AI (JSON output)
+internal/models/     domain types (mirror of the Python dataclasses)
+internal/config/     config.json, platformdirs paths, atomic write
+internal/crypto/     Python-compatible AES-256-GCM (secret.key)
+internal/audit/      append-only SQLite log, schema shared with Python
+internal/ui/         HTTP server, templates, fr/en i18n, sessions
+web/                 HTMX templates + assets (embedded with //go:embed)
+tests/integration/   AD integration tests (Samba container)
 ```
 
-### Ajouter une page (HTMX)
+### Add a page (HTMX)
 
-1. `web/templates/<page>.html` avec `{{define "content"}} … {{end}}` ;
-2. route dans `internal/ui/server.go` → `routes()` (`GET /x`, `POST /x`) ;
-3. clés i18n dans `internal/ui/i18n.go` (**français ET anglais**) ;
-4. modèle dans `PageData` si besoin ;
-5. test d'intégration HTTP dans `internal/ui/server_test.go`
-   (`demander(...)` simule un formulaire ou une requête HTMX).
+1. `web/templates/<page>.html` with `{{define "content"}} … {{end}}`;
+2. route in `internal/ui/server.go` → `routes()` (`GET /x`, `POST /x`);
+3. i18n keys in `internal/ui/i18n.go` (**French AND English**);
+4. model in `PageData` if needed;
+5. HTTP integration test in `internal/ui/server_test.go`
+   (`demander(...)` simulates a form or an HTMX request).
 
-N'oubliez pas `task web:css` si de nouvelles classes Tailwind sont utilisées.
+Do not forget `task web:css` when new Tailwind classes are used.
 
-### Ajouter une entrée au journal
+### Add a log entry
 
 ```go
 entree := nouvelleEntree("action", compte, resultat, detail)
-entree.Utilisateur = operateur   // ou vide → contexte de session
+entree.Utilisateur = operateur   // or empty → session context
 entree.Domaine     = domaine
-_ = s.journal.Record(entree)     // jamais de Delete ni d'UPDATE
+_ = s.journal.Record(entree)     // never a Delete nor an UPDATE
 ```
 
 ## Tests
 
-- **Go** : `go test ./...` — paquets `internal/*`, `cmd/*` (pas de réseau,
-  pas de container requis, chemins redirigés dans `t.TempDir()`).
-- **AD réel** : `task ad:start` puis `AD_TEST=1 go test ./internal/ad/...`
-  (container Samba AD DC, `docs/AD_TEST_ENV.md`) — socle livré
-  (`internal/testutil`, `tests/integration/`) ; la campagne complète est
-  déclenchée **après l'alpha** (voir la priorité 3 de la roadmap).
-- **Benchmarks** : `go test -bench=. ./internal/...`.
+- **Go**: `go test ./...` — packages `internal/*`, `cmd/*` (no network, no
+  container needed, paths redirected to `t.TempDir()`).
+- **Real AD**: `task ad:start` then `AD_TEST=1 go test ./internal/ad/...`
+  (Samba AD DC container, `docs/AD_TEST_ENV.md`) — base delivered
+  (`internal/testutil`, `tests/integration/`); the full campaign starts
+  **after the alpha** (see priority 3 of the roadmap).
+- **Benchmarks**: `go test -bench=. ./internal/...`.
 
-## État de la migration (mise à jour à chaque livraison)
+## Status of the migration
 
-Voir la section « État d'avancement » (§0) de `ROADMAP_GO_MIGRATION.md`
-(version 3.0, 15 octobre 2026).
+The up-to-date status is in `docs/STATUS.md`; the history and the detailed
+plan are in §0 of `ROADMAP_GO_MIGRATION.md`. The `task lint && task test` loop
+stays mandatory for every delivery.
 
-En résumé : **Phase 0 livrée** (config, crypto, modèles, audit, pool AD
-TLS/SASL, CLI, UI Wails/HTMX, testutil Samba) + **A1/M9 livré**
-(connexion : `BindPassword`, repli LDAPS→LDAP, erreurs fr/en). Stratégie
-décidée le 15/10/2026 : **1) finir le Core M1→M11** — câblage UI, les
-backends existent déjà dans `internal/ad/` (voir le tableau « constat
-réel dans le code » du §0) —, **2) sortir l'alpha 1 dès que M11 est
-prêt**, puis **un module avancé livré = une release** (M12→M32),
-**3) campagne de tests intégrée aux releases**. La boucle
-`task lint && task test` reste obligatoire à chaque livraison.
+## Reusable prompts
 
-## Prompts réutilisables
-
-Modèles à coller dans une session : `docs/prompts.md`.
+Templates to paste into a session: `docs/prompts.md`.

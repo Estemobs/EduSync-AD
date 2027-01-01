@@ -41,7 +41,7 @@ func ouvrirSessionLocale(t *testing.T, s *Server) *http.Cookie {
 		"domaine":     {"EDUSYNC.LOCAL"},
 		"controleur":  {"127.0.0.1"},
 		"utilisateur": {"Administrator"},
-		"motdepasse":  {"TestPass123"},
+		"motdepasse":  {"TestPass123"}, "verify_cert": {"0"},
 	}, nil)
 	if w.Code != http.StatusSeeOther {
 		t.Fatalf("connexion: code = %d (corps: %.200s)", w.Code, w.Body.String())
@@ -73,10 +73,10 @@ func preparerPortail(t *testing.T, avecPool bool) (*Server, string, map[string]s
 		if err != nil {
 			t.Fatalf("pool sans validation: %v", err)
 		}
-		// Same key as getPool ("Utilisateur@Domaine"): the pool is thus
-		// reused as is by the portal service.
+		// Same key as getPool (the session token), so the portal service
+		// picks this pool up as is.
 		s.mu.Lock()
-		s.adPools["Administrator@EDUSYNC.LOCAL"] = pool
+		s.adPools[cookie.Value] = pool
 		s.mu.Unlock()
 	}
 

@@ -1,8 +1,8 @@
-# Contribution
+# Contributing
 
-Merci de vouloir contribuer à EduSync AD !
+Thank you for wanting to contribute to EduSync AD!
 
-## Développement
+## Development
 
 ```bash
 # Go 1.27+, Task, GTK 4 and WebKitGTK 6.0 (Linux)
@@ -10,7 +10,7 @@ task setup
 task dev
 ```
 
-## Vérifications avant PR
+## Checks before a PR
 
 ```bash
 task lint && task test
@@ -18,10 +18,10 @@ task lint && task test
 
 ## Pull requests
 
-1. Décrivez le problème résolu et testez en mode simulation.
-2. Gardez la PR petite et ciblée.
-3. Référencez l'issue concernée dans la description.
+1. Describe the problem solved and test in simulation mode.
+2. Keep the PR small and focused.
+3. Mention the related issue in the description.
 
-## Licence
+## License
 
-Ce projet est sous licence MIT.
+This project is under the MIT license.

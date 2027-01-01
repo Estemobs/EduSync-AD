@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 #
-# Matrice de cross-build d'EduSync-AD.
+# Cross-build matrix of EduSync-AD.
 #
-#   ./build/cross-build.sh            # toutes les cibles possibles
-#   ./build/cross-build.sh cli        # uniquement la CLI
-#   ./build/cross-build.sh desktop    # uniquement l'application desktop
+#   ./build/cross-build.sh            # every possible target
+#   ./build/cross-build.sh cli        # the CLI only
+#   ./build/cross-build.sh desktop    # the desktop application only
 #   VERSION=0.2.0 ./build/cross-build.sh
 #
-# Philosophie (ROADMAP_GO_MIGRATION.md §9) :
-#   * la CLI est 100 % Go pur (CGO_ENABLED=0) → toutes les cibles se
-#     compilent depuis n'importe quelle machine, sans outil système ;
-#   * l'application desktop embarque WebView (cgo) → chaque cible exige sa
-#     chaîne d'outillage. Le script détecte ce qui est disponible et
-#     signale explicitement ce qu'il n'a PAS pu produire (jamais de
-#     « succès » silencieux).
+# Principles (ROADMAP_GO_MIGRATION.md §9):
+#   * the CLI is 100% pure Go (CGO_ENABLED=0) → every target can be
+#     built from any machine, without system tools;
+#   * the desktop application embeds WebView (cgo) → each target needs its
+#     own toolchain. The script detects what is available and clearly
+#     reports what it could NOT produce (never a silent
+#     "success").
 set -euo pipefail
 
 # Default version: nearest Go tag (v0.* or v2.*); v1.* tags belong to the retired Python version.
@@ -25,7 +25,7 @@ GOFLAGS_BUILD="-s -w -X main.version=${VERSION}"
 CLI="edusync-cli"
 APP="edusync-ad"
 
-# suffixe selon la cible (évite les collisions d'extension)
+# suffix of the target (avoids extension clashes)
 suffixe() {
   local goos="$1"
   case "$goos" in
@@ -34,7 +34,7 @@ suffixe() {
   esac
 }
 
-# ─── CLI : compilation croisée pure ─────────────────────────────────────
+# ─── CLI: pure cross-compilation ───────────────────────────────────────
 build_cli() {
   local goos="$1" goarch="$2"
   local sortie="${OUT}/${CLI}-${goos}-${goarch}$(suffixe "$goos")"
@@ -48,38 +48,38 @@ build_cli() {
   fi
 }
 
-# ─── Application desktop : cgo obligatoire ──────────────────────────────
+# ─── Desktop application: cgo required ────────────────────────────────
 build_desktop() {
   local goos="$1" goarch="$2"
   local sortie="${OUT}/${APP}-${goos}-${goarch}$(suffixe "$goos")"
 
-  # Détection de la chaîne d'outillage requise.
+  # Detect the required toolchain.
   case "${goos}/${goarch}" in
     linux/amd64)
       if ! command -v pkg-config >/dev/null || ! pkg-config --exists webkit2gtk-4.1; then
-        echo "⏭  Desktop linux/amd64 ignoré : libwebkit2gtk-4.1-dev absent"
-        SAUTS+=("desktop linux/amd64 (webkit2gtk manquant)")
+        echo "⏭  Desktop linux/amd64 skipped: libwebkit2gtk-4.1-dev missing"
+        SAUTS+=("desktop linux/amd64 (webkit2gtk missing)")
         return
       fi
       cgo=1
       ;;
     windows/amd64)
       if ! command -v x86_64-w64-mingw32-gcc >/dev/null; then
-        echo "⏭  Desktop windows/amd64 ignoré : mingw-w64 absent"
-        SAUTS+=("desktop windows/amd64 (mingw-w64 manquant)")
+        echo "⏭  Desktop windows/amd64 skipped: mingw-w64 missing"
+        SAUTS+=("desktop windows/amd64 (mingw-w64 missing)")
         return
       fi
       cgo=1
       export CC=x86_64-w64-mingw32-gcc
       ;;
     darwin/*)
-      echo "⏭  Desktop ${goos}/${goarch} ignoré : nécessite osxcross (build depuis macOS)"
-      SAUTS+=("desktop ${goos}/${goarch} (osxcross manquant)")
+      echo "⏭  Desktop ${goos}/${goarch} skipped: needs osxcross (build from macOS)"
+      SAUTS+=("desktop ${goos}/${goarch} (osxcross missing)")
       return
       ;;
     *)
-      echo "⏭  Desktop ${goos}/${goarch} ignoré : cible non supportée"
-      SAUTS+=("desktop ${goos}/${goarch} (non supporté)")
+      echo "⏭  Desktop ${goos}/${goarch} skipped: unsupported target"
+      SAUTS+=("desktop ${goos}/${goarch} (unsupported)")
       return
       ;;
   esac
@@ -116,19 +116,19 @@ if [ "$MODE" = "all" ] || [ "$MODE" = "desktop" ]; then
 fi
 
 echo
-echo "─── Récapitulatif (version ${VERSION}) ───────────────────────────"
+echo "─── Summary (version ${VERSION}) ───────────────────────────"
 for f in "${OK[@]:-}"; do
   [ -n "$f" ] && printf '  ✅ %10s  %s\n' "$(du -h "$f" | cut -f1)" "$f"
 done
 for f in "${SAUTS[@]:-}"; do
-  [ -n "$f" ] && printf '  ⏭  ignoré : %s\n' "$f"
+  [ -n "$f" ] && printf '  ⏭  skipped: %s\n' "$f"
 done
 for f in "${ECHECS[@]:-}"; do
-  [ -n "$f" ] && printf '  ❌ échec  : %s\n' "$f"
+  [ -n "$f" ] && printf '  ❌ failed: %s\n' "$f"
 done
 
 if [ "${#ECHECS[@]}" -gt 0 ]; then
   echo
-  echo "Au moins une cible n'a pas pu être produite." >&2
+  echo "At least one target could not be built." >&2
   exit 1
 fi

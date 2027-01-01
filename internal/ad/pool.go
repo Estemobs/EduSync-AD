@@ -340,7 +340,20 @@ func newKrb5Client(cfg Config) (*client.Client, error) {
 	return cl, nil
 }
 
-// buildTLSConfig builds the TLS configuration from the Config.
+// LoadCA reads the PEM file of a certificate authority.
+func LoadCA(path string) (*x509.CertPool, error) {
+	caData, err := readFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("ad: lecture CA %s: %w", path, err)
+	}
+	pool := x509.NewCertPool()
+	if !pool.AppendCertsFromPEM(caData) {
+		return nil, fmt.Errorf("ad: CA %s invalide (aucun certificat PEM)", path)
+	}
+	return pool, nil
+}
+
+// buildTLSConfig construit la configuration TLS à partir de la Config.
 func buildTLSConfig(cfg Config) (*tls.Config, error) {
 	tlsCfg := &tls.Config{
 		ServerName:         cfg.Controller,
@@ -349,13 +362,9 @@ func buildTLSConfig(cfg Config) (*tls.Config, error) {
 	}
 
 	if cfg.TLSCAPath != "" {
-		caData, err := readFile(cfg.TLSCAPath)
+		pool, err := LoadCA(cfg.TLSCAPath)
 		if err != nil {
-			return nil, fmt.Errorf("ad: lecture CA %s: %w", cfg.TLSCAPath, err)
-		}
-		pool := x509.NewCertPool()
-		if !pool.AppendCertsFromPEM(caData) {
-			return nil, fmt.Errorf("ad: CA %s invalide (aucun certificat PEM)", cfg.TLSCAPath)
+			return nil, err
 		}
 		tlsCfg.RootCAs = pool
 	}
@@ -515,12 +524,18 @@ func (p *Pool) Close() error {
 	p.closeMu.Lock()
 	defer p.closeMu.Unlock()
 	p.closed = true
+	p.CloseIdle()
+	return nil
+}
+
+// CloseIdle closes the connections nobody is using. The pool stays usable.
+func (p *Pool) CloseIdle() {
 	for {
 		select {
 		case conn := <-p.idle:
 			_ = conn.Close()
 		default:
-			return nil
+			return
 		}
 	}
 }

@@ -1,75 +1,75 @@
-# AGENTS.md — Instructions pour les agents
+# AGENTS.md — Instructions for agents
 
-Ce document décrit **comment travailler** dans ce dépôt. Le **quoi** (périmètre,
-priorités, statuts) est dans `ROADMAP_GO_MIGRATION.md` et
-`docs/ROADMAP_python_v1.md`. Le contexte détaillé (commandes, patterns, règles
-d'or) est dans `CLAUDE.md`.
+This document describes **how to work** in this repository. The **what** (scope,
+priorities, statuses) is in `ROADMAP_GO_MIGRATION.md` and
+`docs/ROADMAP_python_v1.md`. The detailed context (commands, patterns, golden
+rules) is in `CLAUDE.md`.
 
-## Boucle de travail
+## Work loop
 
 ```
-spec → test d'abord → implémentation → gofmt/vet/test → lint CI → revue → commit
+spec → test first → implementation → gofmt/vet/test → CI lint → review → commit
 ```
 
-1. **Comprendre** : lire `CLAUDE.md`, la roadmap, puis le code existant du
-   périmètre concerné (au moins les paquets `internal/*` voisins).
-2. **Tester d'abord** : écrire le ou les tests qui échouent aujourd'hui.
-3. **Implémenter** jusqu'à ce qu'ils passent — sans toucher à autre chose.
-4. **Vérifier** avant de déclarer :
+1. **Understand**: read `CLAUDE.md`, the roadmap, then the existing code of the
+   area concerned (at least the neighbouring `internal/*` packages).
+2. **Test first**: write the test or tests that fail today.
+3. **Implement** until they pass, without touching anything else.
+4. **Check** before declaring anything:
    ```bash
    task lint && task test
    ```
-5. **Rapporter** : fichiers créés/modifiés, décisions, commandes exécutées et
-   résultats chiffrés, limites connues.
+5. **Report**: files created/changed, decisions, commands run and measured
+   results, known limits.
 
-## Définition de « terminé »
+## Definition of done
 
-Un chantier est terminé uniquement si **tous** ces points sont vrais :
+A piece of work is done only if **all** these points are true:
 
-- [ ] `gofmt -l cmd internal web` ne retourne rien ;
-- [ ] `go vet ./...` passe ;
-- [ ] `go test ./...` est vert ;
-- [ ] les nouveaux comportements ont des tests **qui échoueraient sans eux** ;
-- [ ] les clés i18n ajoutées existent en français **et** en anglais ;
-- [ ] les fichiers de la version 1.x (`config.json`, `secret.key`,
-      `journal.db`) restent lisibles ;
-- [ ] la roadmap reflète le nouveau statut ;
-- [ ] aucune donnée sensible n'est écrite en clair, aucun secret commité.
+- [ ] `gofmt -l cmd internal web` returns nothing;
+- [ ] `go vet ./...` passes;
+- [ ] `go test ./...` is green;
+- [ ] new behaviours have tests **that would fail without them**;
+- [ ] the i18n keys added exist in French **and** in English;
+- [ ] the files of version 1.x (`config.json`, `secret.key`,
+      `journal.db`) can still be read;
+- [ ] the roadmap reflects the new status;
+- [ ] no sensitive data is written in clear text, no secret is committed.
 
-## Interdits
+## Forbidden
 
-- Supprimer ou modifier une entrée du journal d'actions (append-only).
-- Casser le format `config.json` / `secret.key` / `journal.db` hérité
-  de la 1.x sans script de migration **et** test aller-retour.
-- Ajouter une dépendance sans justification écrite dans le commit.
-- Désactiver un test pour faire passer la CI.
-- Écrire du code non couvert « pour aller plus vite » — la boucle IA en
-  dépend (les tests sont son oracle).
-- Réécrire l'UI en framework JavaScript : HTMX + Alpine, HTML rendu côté serveur.
+- Deleting or changing an entry of the action log (append-only).
+- Breaking the `config.json` / `secret.key` / `journal.db` format inherited
+  from 1.x without a migration script **and** a round-trip test.
+- Adding a dependency without a written reason in the commit.
+- Disabling a test to get the CI to pass.
+- Writing uncovered code "to go faster": the AI loop depends on it (the tests
+  are its oracle).
+- Rewriting the UI in a JavaScript framework: HTMX + Alpine, HTML rendered on the server.
 
-## Conventions de code
+## Code conventions
 
-**Langue** : commentaires, docstrings et nouveaux identifiants en anglais ; les
-identifiants français existants restent tels quels (pas de renommage de masse).
+**Language**: comments, docstrings and new identifiers in English; existing
+French identifiers stay as they are (no mass renaming).
 
-**Go** : doc sur tout symbole exporté, erreurs
-wrappées (`fmt.Errorf("paquet: contexte: %w", err)`, sentinelles `Err…`),
-pas de `panic` hors initialisation, chemins de test dans `t.TempDir()`,
-`context.Context` en premier paramètre dès qu'une annulation est possible.
+**Go**: doc on every exported symbol, wrapped errors
+(`fmt.Errorf("package: context: %w", err)`, `Err…` sentinels), no `panic`
+outside initialisation, test paths in `t.TempDir()`, `context.Context` as the
+first parameter as soon as a cancellation is possible.
 
-**Commits** : en anglais, à l'impératif, même si l'historique contient du
-français ; format `type: message` (`feat:`, `fix:`, `test:`, `docs:`, `chore:`),
-un chantier = un commit. **Ne jamais commité** sans avoir lancé la
-vérification du « Définition de terminé ».
+**Commits**: in English, imperative mood, even if the history contains some
+French; format `type: message` (`feat:`, `fix:`, `test:`, `docs:`, `chore:`),
+one piece of work = one commit. **Never commit** without having run the checks
+of the "Definition of done".
 
-## Revue
+## Review
 
-Avant merge, vérifier spécifiquement :
+Before a merge, check specifically:
 
-1. les frontières de sécurité (session, redirections, fichiers de clé,
-   validation des entrées de formulaire) ;
-2. la compatibilité avec les données 1.x (JSON, crypto, schéma SQLite, chemins) ;
-3. le comportement en échec (réseau coupé, fichier absent, corrompu) ;
-4. la lisibilité pour un relecteur humain **et** pour une IA (code explicite,
-   variables nommées, pas d'astuce) ;
-5. que la roadmap et `CLAUDE.md` reflètent encore la réalité du code.
+1. the security boundaries (session, redirects, key files, validation of form
+   input);
+2. the compatibility with 1.x data (JSON, crypto, SQLite schema, paths);
+3. the behaviour on failure (network down, file missing or corrupted);
+4. the readability for a human reviewer **and** for an AI (explicit code, named
+   variables, no tricks);
+5. that the roadmap and `CLAUDE.md` still reflect the reality of the code.

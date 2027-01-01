@@ -38,7 +38,7 @@ func newADBrowser(t *testing.T) *adBrowser {
 	s := newTestServer(t)
 	w := demander(t, s, "POST", "/login", url.Values{
 		"domaine": {"EDUSYNC.LOCAL"}, "controleur": {"127.0.0.1"},
-		"utilisateur": {"Administrator"}, "motdepasse": {"TestPass123"},
+		"utilisateur": {"Administrator"}, "motdepasse": {"TestPass123"}, "verify_cert": {"0"},
 	}, nil)
 	for _, c := range w.Result().Cookies() {
 		if c.Name == cookieSession {
