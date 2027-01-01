@@ -414,7 +414,7 @@ func TestApprouverDemande(t *testing.T) {
 
 	// Second approval: refused.
 	if _, err := b.service.ApprouverDemande(demande.ID); err == nil ||
-		!strings.Contains(err.Error(), "déjà été traitée") {
+		!strings.Contains(err.Error(), "already been processed") {
 		t.Fatalf("double validation : %v", err)
 	}
 }
@@ -443,7 +443,7 @@ func TestApprouverDemandeSansOU(t *testing.T) {
 
 	demande, _ := b.store.CreerDemande(ProfilEleve, "Léa", "Martin", "", "", "", b.moment)
 	if _, err := b.service.ApprouverDemande(demande.ID); err == nil ||
-		!strings.Contains(err.Error(), "OU d'accueil") {
+		!strings.Contains(err.Error(), "target OU") {
 		t.Fatalf("erreur = %v", err)
 	}
 }
@@ -456,7 +456,7 @@ func TestApprouverDemandeEchecAD(t *testing.T) {
 
 	demande, _ := b.store.CreerDemande(ProfilEleve, "Léa", "Martin", "", "", "", b.moment)
 	_, err := b.service.ApprouverDemande(demande.ID)
-	if err == nil || !strings.Contains(err.Error(), "Création du compte impossible") {
+	if err == nil || !strings.Contains(err.Error(), "Cannot create the account") {
 		t.Fatalf("erreur = %v", err)
 	}
 	relue, _ := b.store.DemandeParID(demande.ID)
@@ -478,11 +478,11 @@ func TestRefuserDemande(t *testing.T) {
 		t.Fatalf("demande = %+v", relue)
 	}
 	if err := b.service.RefuserDemande(demande.ID, ""); err == nil ||
-		!strings.Contains(err.Error(), "déjà été traitée") {
+		!strings.Contains(err.Error(), "already been processed") {
 		t.Fatalf("double refus : %v", err)
 	}
 	if err := b.service.RefuserDemande("inconnue", ""); err == nil ||
-		!strings.Contains(err.Error(), "n'existe plus") {
+		!strings.Contains(err.Error(), "no longer exists") {
 		t.Fatalf("demande inconnue : %v", err)
 	}
 }
@@ -541,7 +541,7 @@ func TestIdentifiantUniqueErreur(t *testing.T) {
 	}
 	b.annuaire.existants["dup"] = true
 	_, err := b.service.identifiantUnique("dup")
-	if err == nil || !strings.Contains(err.Error(), "Impossible de générer un identifiant unique") {
+	if err == nil || !strings.Contains(err.Error(), "Cannot generate a unique identifier") {
 		t.Fatalf("erreur = %v", err)
 	}
 }

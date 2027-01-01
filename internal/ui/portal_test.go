@@ -318,7 +318,7 @@ func TestPortailRefuserDemande(t *testing.T) {
 	if w.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("code = %d, attendu 422", w.Code)
 	}
-	if body := w.Body.String(); !strings.Contains(body, "existe plus") {
+	if body := w.Body.String(); !strings.Contains(body, "no longer exists") {
 		t.Fatalf("corps = %.200s", body)
 	}
 }

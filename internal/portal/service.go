@@ -151,7 +151,7 @@ func (s *Service) envoyer(dest, sujet, corps string) error {
 		return s.EnvoiDirect(dest, sujet, corps)
 	}
 	if s.SMTP == nil {
-		return &mailer.ErreurMail{Message: "Configuration SMTP renseignée requise."}
+		return &mailer.ErreurMail{Message: "A complete SMTP configuration is required."}
 	}
 	return mailer.EnvoyerMail(s.SMTP, dest, sujet, corps, s.Config.Titre, s.Envoyeur)
 }
@@ -191,7 +191,7 @@ func (s *Service) DemanderCode(requete, scope string) (string, string) {
 
 	if recents, err := s.Store.CompterCodesRecents(cible, s.maintenant()); err == nil &&
 		recents >= s.Config.EnvoisMax {
-		s.journaliser("portail_code", "-", "echec", "limitation de débit")
+		s.journaliser("portail_code", "-", "echec", "rate limit")
 		return "Trop de demandes successives : réessayez dans quelques minutes.", ""
 	}
 
@@ -200,10 +200,10 @@ func (s *Service) DemanderCode(requete, scope string) (string, string) {
 		utilisateur = nil
 	}
 	if utilisateur == nil || utilisateur.Mail == "" {
-		detail := "aucune adresse de messagerie"
+		detail := "no email address"
 		compte := "-"
 		if utilisateur == nil {
-			detail = "compte introuvable"
+			detail = "account not found"
 		} else {
 			compte = utilisateur.SAM
 		}
@@ -214,14 +214,14 @@ func (s *Service) DemanderCode(requete, scope string) (string, string) {
 	code, err := chiffresAleatoires(LongueurCode)
 	if err != nil {
 		s.journaliser("portail_code", utilisateur.SAM, "echec",
-			"génération du code impossible : "+err.Error())
+			"cannot generate the code: "+err.Error())
 		return "L'envoi du code a échoué : contactez votre administrateur.", ""
 	}
 	ticket, err := s.Store.CreerCode(scope, cible, *utilisateur, code,
 		s.Config.CodeMinutes, s.maintenant())
 	if err != nil {
 		s.journaliser("portail_code", utilisateur.SAM, "echec",
-			"enregistrement du code impossible : "+err.Error())
+			"cannot save the code: "+err.Error())
 		return "L'envoi du code a échoué : contactez votre administrateur.", ""
 	}
 
@@ -235,7 +235,7 @@ func (s *Service) DemanderCode(requete, scope string) (string, string) {
 		"— " + s.Config.Titre
 	if err := s.envoyer(utilisateur.Mail, sujet, corps); err != nil {
 		s.journaliser("portail_code", utilisateur.SAM, "echec",
-			"envoi impossible : "+err.Error())
+			"cannot send: "+err.Error())
 		return "L'envoi du code a échoué : contactez votre administrateur.", ""
 	}
 
@@ -300,7 +300,7 @@ func (s *Service) VerifierCode(ticket, code, scope, nouveauMotDePasse string) Re
 	// -- Reset ----------------------------------------------------------------
 	if utilisateur.Desactive {
 		_, _ = s.Store.ConsommerCode(ticket)
-		s.journaliser("portail_reinitialisation", utilisateur.SAM, "echec", "compte désactivé")
+		s.journaliser("portail_reinitialisation", utilisateur.SAM, "echec", "account disabled")
 		return ResultatVerification{
 			Message: "Ce compte est désactivé : contactez votre administrateur."}
 	}
@@ -326,7 +326,7 @@ func (s *Service) VerifierCode(ticket, code, scope, nouveauMotDePasse string) Re
 				"contactez votre administrateur.",
 		}
 	}
-	s.journaliser("portail_reinitialisation", utilisateur.SAM, "succes", "auto-service")
+	s.journaliser("portail_reinitialisation", utilisateur.SAM, "succes", "self-service")
 	return ResultatVerification{Succes: true, Message: "Votre mot de passe a été modifié."}
 }
 
@@ -384,20 +384,20 @@ func (s *Service) ApprouverDemande(demandeID string) (map[string]string, error) 
 		return nil, err
 	}
 	if demande == nil {
-		return nil, nouvelleErreurPortail("Cette demande n'existe plus.")
+		return nil, nouvelleErreurPortail("This request no longer exists.")
 	}
 	if demande.Statut != StatutEnAttente {
-		return nil, nouvelleErreurPortail("Cette demande a déjà été traitée.")
+		return nil, nouvelleErreurPortail("This request has already been processed.")
 	}
 	if strings.TrimSpace(s.Config.OUAccueil) == "" {
 		return nil, nouvelleErreurPortail(
-			"Renseignez l'OU d'accueil du portail avant de valider une demande.")
+			"Fill in the target OU of the portal before approving a request.")
 	}
 	if s.Annuaire == nil {
 		// Case of the API server started without an AD session: the approval stays
 		// possible from the desktop application, not from this process.
 		return nil, nouvelleErreurPortail(
-			"Aucune connexion à l'annuaire n'est disponible pour créer le compte.")
+			"No directory connection is available to create the account.")
 	}
 
 	typeCompte := models.AccountEleve
@@ -426,7 +426,7 @@ func (s *Service) ApprouverDemande(demandeID string) (map[string]string, error) 
 		demande.Prenom, demande.Nom)
 	if err != nil {
 		return nil, nouvelleErreurPortail(
-			"Génération du mot de passe impossible : %s", err)
+			"Cannot generate the password: %s", err)
 	}
 
 	cn := strings.TrimSpace(demande.Prenom + " " + demande.Nom)
@@ -443,7 +443,7 @@ func (s *Service) ApprouverDemande(demandeID string) (map[string]string, error) 
 		UPN:         upn,
 		Mail:        mail,
 	}, motDePasse); err != nil {
-		return nil, nouvelleErreurPortail("Création du compte impossible : %s", err)
+		return nil, nouvelleErreurPortail("Cannot create the account: %s", err)
 	}
 	dn := fmt.Sprintf("cn=%s,%s", ad.EchapperRDN(cn), s.Config.OUAccueil)
 
@@ -459,7 +459,7 @@ func (s *Service) ApprouverDemande(demandeID string) (map[string]string, error) 
 		"nom":          cn,
 	}
 	s.journaliser("portail_demande_compte", cn, "succes",
-		"validation, identifiant="+sam)
+		"approval, identifier="+sam)
 	if s.Config.NotificationMail && mail != "" {
 		s.notifierIdentifiants(infos)
 	}
@@ -489,7 +489,7 @@ func (s *Service) notifierIdentifiants(infos map[string]string) {
 		"— " + s.Config.Titre
 	if err := s.envoyer(infos["mail"], s.Config.Titre+" — vos identifiants", corps); err != nil {
 		s.journaliser("portail_demande_compte", infos["identifiant"], "echec",
-			"notification impossible : "+err.Error())
+			"cannot notify: "+err.Error())
 		return
 	}
 	s.journaliser("portail_demande_compte", infos["identifiant"], "succes",
@@ -503,18 +503,18 @@ func (s *Service) RefuserDemande(demandeID, note string) error {
 		return err
 	}
 	if demande == nil {
-		return nouvelleErreurPortail("Cette demande n'existe plus.")
+		return nouvelleErreurPortail("This request no longer exists.")
 	}
 	if demande.Statut != StatutEnAttente {
-		return nouvelleErreurPortail("Cette demande a déjà été traitée.")
+		return nouvelleErreurPortail("This request has already been processed.")
 	}
 	if _, err := s.Store.DefinirStatutDemande(demandeID, StatutRefusee, "interface",
 		note, s.maintenant()); err != nil {
 		return err
 	}
-	detail := "refus"
+	detail := "refusal"
 	if note != "" {
-		detail = "refus, note=" + note
+		detail = "refusal, note=" + note
 	}
 	s.journaliser("portail_demande_compte", demande.NomComplet(), "succes", detail)
 	return nil
@@ -536,7 +536,7 @@ func (s *Service) identifiantUnique(base string) (string, error) {
 		suffixe++
 		if suffixe > 100 {
 			return "", nouvelleErreurPortail(
-				"Impossible de générer un identifiant unique pour ce nom.")
+				"Cannot generate a unique identifier for this name.")
 		}
 		candidat = base + fmt.Sprintf("%d", suffixe)
 	}

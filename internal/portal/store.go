@@ -103,11 +103,11 @@ func OuvrirStore(chemin string) (*Store, error) {
 		chemin = defaut
 	}
 	if err := os.MkdirAll(filepath.Dir(chemin), 0o700); err != nil {
-		return nil, fmt.Errorf("portal: création du dossier de données: %w", err)
+		return nil, fmt.Errorf("portal: creating the data folder: %w", err)
 	}
 	db, err := sql.Open("sqlite", dsnSQLite(chemin))
 	if err != nil {
-		return nil, fmt.Errorf("portal: ouverture de %s: %w", chemin, err)
+		return nil, fmt.Errorf("portal: opening %s: %w", chemin, err)
 	}
 	// A single writer at a time, as on the Python side (sqlite3.connect).
 	db.SetMaxOpenConns(1)
@@ -137,7 +137,7 @@ func (s *Store) initialiser() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, err := s.db.Exec(schemaStore); err != nil {
-		return fmt.Errorf("portal: création du schéma: %w", err)
+		return fmt.Errorf("portal: creating the schema: %w", err)
 	}
 	return nil
 }
@@ -161,15 +161,15 @@ func (s *Store) CreerCode(scope, cible string, utilisateur Utilisateur, code str
 	ttlMinutes int, maintenant time.Time) (string, error) {
 
 	if s.db == nil {
-		return "", errors.New("portal: magasin fermé")
+		return "", errors.New("portal: store closed")
 	}
 	sel, err := octetsAleatoires(16)
 	if err != nil {
-		return "", fmt.Errorf("portal: génération du sel: %w", err)
+		return "", fmt.Errorf("portal: generating the salt: %w", err)
 	}
 	ticket, err := identifiantAleatoireHex(12)
 	if err != nil {
-		return "", fmt.Errorf("portal: génération du ticket: %w", err)
+		return "", fmt.Errorf("portal: generating the ticket: %w", err)
 	}
 	empreinte := deriverCode(code, sel)
 	expireLe := horodatageISO(maintenant.Add(time.Duration(ttlMinutes) * time.Minute))
@@ -189,12 +189,12 @@ func (s *Store) CreerCode(scope, cible string, utilisateur Utilisateur, code str
 		utilisateur.Mail, desactive, sel, empreinte, expireLe,
 	)
 	if err != nil {
-		return "", fmt.Errorf("portal: enregistrement du code: %w", err)
+		return "", fmt.Errorf("portal: saving the code: %w", err)
 	}
 	// Purge of the expired tickets: the table does not grow.
 	if _, err := s.db.Exec("DELETE FROM codes WHERE expires_at < ?",
 		horodatageISO(maintenant.Add(-time.Hour))); err != nil {
-		return "", fmt.Errorf("portal: purge des codes: %w", err)
+		return "", fmt.Errorf("portal: purging the codes: %w", err)
 	}
 	return ticket, nil
 }
@@ -203,7 +203,7 @@ func (s *Store) CreerCode(scope, cible string, utilisateur Utilisateur, code str
 // rate-limit window.
 func (s *Store) CompterCodesRecents(cible string, maintenant time.Time) (int, error) {
 	if s.db == nil {
-		return 0, errors.New("portal: magasin fermé")
+		return 0, errors.New("portal: store closed")
 	}
 	depuis := horodatageISO(maintenant.Add(-FenetreLimitationMinutes * time.Minute))
 
@@ -214,7 +214,7 @@ func (s *Store) CompterCodesRecents(cible string, maintenant time.Time) (int, er
 		"SELECT COUNT(*) FROM codes WHERE cible = ? AND expires_at >= ?",
 		cible, depuis).Scan(&nombre)
 	if err != nil {
-		return 0, fmt.Errorf("portal: comptage des codes: %w", err)
+		return 0, fmt.Errorf("portal: counting the codes: %w", err)
 	}
 	return nombre, nil
 }
@@ -236,7 +236,7 @@ func (s *Store) chargerCode(ticket string) (*ligneCode, error) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("portal: lecture du code: %w", err)
+		return nil, fmt.Errorf("portal: reading the code: %w", err)
 	}
 	moment, err := analyserISO(expire)
 	if err != nil {
@@ -256,7 +256,7 @@ func (s *Store) VerifierCode(ticket, code string, maxTentatives int,
 	moment time.Time) (bool, string, *Utilisateur, error) {
 
 	if s.db == nil {
-		return false, "", nil, errors.New("portal: magasin fermé")
+		return false, "", nil, errors.New("portal: store closed")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -279,7 +279,7 @@ func (s *Store) VerifierCode(ticket, code string, maxTentatives int,
 	}
 	if _, err := s.db.Exec("UPDATE codes SET attempts = attempts + 1 WHERE id = ?",
 		ticket); err != nil {
-		return false, "", nil, fmt.Errorf("portal: comptage des tentatives: %w", err)
+		return false, "", nil, fmt.Errorf("portal: counting the attempts: %w", err)
 	}
 
 	attendu := deriverCode(code, ligne.sel)
@@ -293,18 +293,18 @@ func (s *Store) VerifierCode(ticket, code string, maxTentatives int,
 // ConsommerCode marks the ticket as used (called after the real success).
 func (s *Store) ConsommerCode(ticket string) (bool, error) {
 	if s.db == nil {
-		return false, errors.New("portal: magasin fermé")
+		return false, errors.New("portal: store closed")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	resultat, err := s.db.Exec(
 		"UPDATE codes SET consumed = 1 WHERE id = ? AND consumed = 0", ticket)
 	if err != nil {
-		return false, fmt.Errorf("portal: consommation du code: %w", err)
+		return false, fmt.Errorf("portal: consuming the code: %w", err)
 	}
 	n, err := resultat.RowsAffected()
 	if err != nil {
-		return false, fmt.Errorf("portal: consommation du code: %w", err)
+		return false, fmt.Errorf("portal: consuming the code: %w", err)
 	}
 	return n == 1, nil
 }
@@ -316,11 +316,11 @@ func (s *Store) CreerDemande(profil, prenom, nom, mail, classe, motif string,
 	moment time.Time) (*Demande, error) {
 
 	if s.db == nil {
-		return nil, errors.New("portal: magasin fermé")
+		return nil, errors.New("portal: store closed")
 	}
 	id, err := identifiantAleatoireHex(8)
 	if err != nil {
-		return nil, fmt.Errorf("portal: génération de l'identifiant de demande: %w", err)
+		return nil, fmt.Errorf("portal: generating the request identifier: %w", err)
 	}
 	demande := Demande{
 		ID:        id,
@@ -343,7 +343,7 @@ func (s *Store) CreerDemande(profil, prenom, nom, mail, classe, motif string,
 		demande.Classe, demande.Motif, demande.Statut, demande.CreatedAt,
 	)
 	if err != nil {
-		return nil, fmt.Errorf("portal: enregistrement de la demande: %w", err)
+		return nil, fmt.Errorf("portal: saving the request: %w", err)
 	}
 	return &demande, nil
 }
@@ -362,7 +362,7 @@ func scannerDemande(scanner interface{ Scan(...any) error }) (*Demande, error) {
 // DemandeParID returns a request (nil if it does not exist).
 func (s *Store) DemandeParID(id string) (*Demande, error) {
 	if s.db == nil {
-		return nil, errors.New("portal: magasin fermé")
+		return nil, errors.New("portal: store closed")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -372,7 +372,7 @@ func (s *Store) DemandeParID(id string) (*Demande, error) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("portal: lecture de la demande: %w", err)
+		return nil, fmt.Errorf("portal: reading the request: %w", err)
 	}
 	return demande, nil
 }
@@ -381,7 +381,7 @@ func (s *Store) DemandeParID(id string) (*Demande, error) {
 // the oldest. An empty status lists all the requests.
 func (s *Store) ListerDemandes(statut string) ([]Demande, error) {
 	if s.db == nil {
-		return nil, errors.New("portal: magasin fermé")
+		return nil, errors.New("portal: store closed")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -397,7 +397,7 @@ func (s *Store) ListerDemandes(statut string) ([]Demande, error) {
 		rows, err = s.db.Query("SELECT * FROM demandes ORDER BY created_at DESC")
 	}
 	if err != nil {
-		return nil, fmt.Errorf("portal: lecture des demandes: %w", err)
+		return nil, fmt.Errorf("portal: reading the requests: %w", err)
 	}
 	defer rows.Close()
 
@@ -405,12 +405,12 @@ func (s *Store) ListerDemandes(statut string) ([]Demande, error) {
 	for rows.Next() {
 		demande, err := scannerDemande(rows)
 		if err != nil {
-			return nil, fmt.Errorf("portal: lecture d'une demande: %w", err)
+			return nil, fmt.Errorf("portal: reading a request: %w", err)
 		}
 		demandes = append(demandes, *demande)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("portal: parcours des demandes: %w", err)
+		return nil, fmt.Errorf("portal: iterating over the requests: %w", err)
 	}
 	return demandes, nil
 }
@@ -421,7 +421,7 @@ func (s *Store) DefinirStatutDemande(id, statut, traitePar, note string,
 	moment time.Time) (*Demande, error) {
 
 	if s.db == nil {
-		return nil, errors.New("portal: magasin fermé")
+		return nil, errors.New("portal: store closed")
 	}
 	s.mu.Lock()
 	if _, err := s.db.Exec(
@@ -429,7 +429,7 @@ func (s *Store) DefinirStatutDemande(id, statut, traitePar, note string,
 			"WHERE id = ?",
 		statut, horodatageISO(moment), traitePar, note, id); err != nil {
 		s.mu.Unlock()
-		return nil, fmt.Errorf("portal: mise à jour de la demande: %w", err)
+		return nil, fmt.Errorf("portal: updating the request: %w", err)
 	}
 	s.mu.Unlock()
 	return s.DemandeParID(id)
