@@ -414,6 +414,9 @@ type session struct {
 	DerniereSimPassword       []ad.PasswordResetResult
 	DerniereSimPasswordParams ad.PasswordResetParams
 	DernierPlanMigration      *ad.MigrationPlan
+	// Handouts holds the accounts just processed, by operation, with their new
+	// passwords: in memory only, never persisted.
+	Handouts map[string][]map[string]any
 	// PlanMigrationSimule is the plan restricted to the rows ticked on the
 	// plan page; execute works on it. DernierPlanMigration stays whole so the
 	// plan page indices keep matching if the user simulates again.
@@ -634,6 +637,7 @@ func (s *Server) routes() *http.ServeMux {
 
 	mux.HandleFunc("GET /app/export", s.requireAuth(s.pageExport))
 	mux.HandleFunc("POST /app/export/csv", s.requireAuth(s.exportCSV))
+	mux.HandleFunc("POST /app/export/handout", s.requireAuthSession(s.exportHandout))
 	mux.HandleFunc("POST /app/export/pdf", s.requireAuth(s.exportPDF))
 	mux.HandleFunc("POST /app/export/trombinoscope", s.requireAuth(s.exportTrombinoscope))
 
@@ -1766,6 +1770,15 @@ func (s *Server) usersExecute(w http.ResponseWriter, r *http.Request, sess *sess
 	passwords := &passwordKeeper{open: s.ouvrirCoffreUI}
 	defer passwords.close()
 	crees, echecs := 0, 0
+	var handout []map[string]any
+	// Also shown after a cancellation: the accounts already created stay.
+	showResult := func() {
+		s.setHandout(sid, handoutUsers, handout)
+		d := s.donnees(r, Tr(s.langue(r), "users.execute_titre"))
+		d.Resultat = &ExecuteResult{Crees: crees, Echecs: echecs, Lignes: resultLines}
+		d.LDAPFallback = sess.LDAPFallback
+		s.rendre(w, http.StatusOK, "users_execute.html", d)
+	}
 	failed := func(gu models.GeneratedUser, detail string) {
 		resultLines = append(resultLines, MigrationExecLine{
 			Prenom: gu.Source.Prenom, Nom: gu.Source.Nom, Identifiant: gu.Identifiant,
@@ -1788,7 +1801,7 @@ func (s *Server) usersExecute(w http.ResponseWriter, r *http.Request, sess *sess
 		// Check for a cancellation before each row (A12).
 		if progress.Annulable(opCtx) {
 			s.terminerOperation(opID, false, Tr(s.langue(r), "progress.annulee"), "")
-			s.rendre(w, http.StatusOK, "users_execute.html", s.donnees(r, Tr(s.langue(r), "users.execute_titre")))
+			showResult()
 			return
 		}
 
@@ -1885,6 +1898,7 @@ func (s *Server) usersExecute(w http.ResponseWriter, r *http.Request, sess *sess
 			Prenom: gu.Source.Prenom, Nom: gu.Source.Nom, Identifiant: gu.Identifiant,
 			Statut: "succes", Detail: detail,
 		})
+		handout = append(handout, handoutRow(createdUser.DN, createdUser.SAMAccountName, gu.NomComplet(), gu.MotDePasse))
 		crees++
 	}
 
@@ -1900,15 +1914,7 @@ func (s *Server) usersExecute(w http.ResponseWriter, r *http.Request, sess *sess
 	}
 	s.mu.Unlock()
 
-	d := s.donnees(r, Tr(s.langue(r), "users.execute_titre"))
-	d.Resultat = &ExecuteResult{
-		Crees:  crees,
-		Echecs: echecs,
-		Lignes: resultLines,
-	}
-	d.LDAPFallback = sess.LDAPFallback
-
-	s.rendre(w, http.StatusOK, "users_execute.html", d)
+	showResult()
 }
 
 // ─── Password page ─────────────────────────────────────────────────────
@@ -2178,6 +2184,7 @@ func (s *Server) passwordExecute(w http.ResponseWriter, r *http.Request, sess *s
 
 	var resultLines []MigrationExecLine
 	crees, echecs := 0, 0
+	var handout []map[string]any
 	passwords := &passwordKeeper{open: s.ouvrirCoffreUI}
 	defer passwords.close()
 
@@ -2209,9 +2216,12 @@ func (s *Server) passwordExecute(w http.ResponseWriter, r *http.Request, sess *s
 				Statut:      "succes",
 				Detail:      detail,
 			})
+			handout = append(handout, handoutRow(res.UserDN, res.SAMAccountName, res.DisplayName, res.NewPassword))
 			crees++
 		}
 	}
+
+	s.setHandout(sid, handoutPassword, handout)
 
 	// Clean up the simulation
 	s.mu.Lock()
@@ -2480,6 +2490,7 @@ func (s *Server) migrationExecute(w http.ResponseWriter, r *http.Request, sess *
 
 	var resultLines []MigrationExecLine
 	crees, echecs := 0, 0
+	var handout []map[string]any
 
 	for _, row := range plan.Rows {
 		if row.Error != "" {
@@ -2518,9 +2529,12 @@ func (s *Server) migrationExecute(w http.ResponseWriter, r *http.Request, sess *
 				Statut:      "succes",
 				Detail:      "Moved successfully",
 			})
+			handout = append(handout, handoutRow("CN="+row.SAMAccountName+","+row.TargetOU, row.SAMAccountName, row.DisplayName, ""))
 			crees++
 		}
 	}
+
+	s.setHandout(sid, handoutMigration, handout)
 
 	// Clean up the plan
 	s.mu.Lock()

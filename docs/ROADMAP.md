@@ -10,7 +10,6 @@ notes.
 - [ ] Windows update trial: install an alpha, update it from the application to
       the next one, then sign in.
 - [x] Finish the departures: archive OU, groups, confirmed deletions (#109).
-- [ ] Export of new passwords (#110).
 - [ ] Publish `v2.0.0`.
 
 ## After v2.0.0
