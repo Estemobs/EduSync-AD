@@ -8,7 +8,7 @@ on:
 jobs:
   # ── Lint : gofmt + go vet ──────────────────────────────────────────────
   lint:
-    name: Go — formatage et vet
+    name: Go — formatting and vet
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,22 +18,22 @@ jobs:
           go-version: "1.27.x"
           cache: true
 
-      - name: Vérification du formatage
+      - name: Check the formatting
         run: |
-          non_formates=$(gofmt -l cmd internal web)
-          if [ -n "$non_formates" ]; then
-            echo "Fichiers non formatés :"
-            echo "$non_formates"
-            echo "Lancez : task fmt"
+          unformatted=$(gofmt -l cmd internal web)
+          if [ -n "$unformatted" ]; then
+            echo "Unformatted files:"
+            echo "$unformatted"
+            echo "Run: task fmt"
             exit 1
           fi
 
       - name: go vet
         run: go vet ./internal/... ./cmd/edusync-cli/...
 
-  # ── Tests Go (unitaires, sans Docker) ─────────────────────────────────
+  # ── Go tests (unit, without Docker) ─────────────────────────────────
   test:
-    name: Go — tests unitaires
+    name: Go — unit tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -43,12 +43,12 @@ jobs:
           go-version: "1.27.x"
           cache: true
 
-      - name: Tests Go
+      - name: Go tests
         run: go test ./internal/... ./cmd/edusync-cli/... ./tests/...
 
-  # ── Build CLI (pur Go, CGO_ENABLED=0) ─────────────────────────────────
+  # ── CLI build (pure Go, CGO_ENABLED=0) ─────────────────────────────────
   build-cli:
-    name: Go — build CLI
+    name: Go — CLI build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -68,9 +68,9 @@ jobs:
           ./bin/edusync-cli version
           ./bin/edusync-cli paths --json
 
-  # ── Build desktop (Wails v3, nécessite WebKitGTK + X11) ───────────────
+  # ── Desktop build (Wails v3, needs WebKitGTK + X11) ───────────────
   build-desktop:
-    name: Go — build desktop (Wails)
+    name: Go — desktop build (Wails)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -80,14 +80,14 @@ jobs:
           go-version: "1.27.x"
           cache: true
 
-      # GTK 4 + WebKitGTK 6.0 sont requis par Wails v3 (cgo, sans -tags gtk3). X11 est requis par
+      # Wails v3 needs GTK 4 + WebKitGTK 6.0 (cgo, without -tags gtk3). X11 is needed by
       # wails/v3/pkg/application (global_shortcut_linux_x11.go).
-      - name: Dépendances système
+      - name: System dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev libx11-dev
 
-      - name: Build desktop
+      - name: Desktop build
         run: |
           go build -ldflags="-s -w" -o bin/edusync-ad ./cmd/edusync-ad
           ls -la bin/edusync-ad
