@@ -18,7 +18,9 @@ notes.
       enable/disable, groups, delete (issue #104).
 - [ ] Major dependency updates: gofpdf v2, Ubuntu 26.04 for the Samba test image
       (PR #15).
-- [ ] End-to-end tests of the interface and published benchmarks.
+- [x] End-to-end tests of the interface in a real browser
+      ([AD_TEST_ENV.md](AD_TEST_ENV.md#browser-tests)) and published
+      [benchmarks](BENCHMARKS.md) (#116).
 
 ## Out of scope
 

@@ -29,12 +29,12 @@ const (
 
 // adBrowser drives the UI like a logged-in browser against the test AD.
 type adBrowser struct {
-	t      *testing.T
+	t      testing.TB
 	s      *Server
 	cookie *http.Cookie
 }
 
-func newADBrowser(t *testing.T) *adBrowser {
+func newADBrowser(t testing.TB) *adBrowser {
 	t.Helper()
 	if os.Getenv("AD_TEST") == "" {
 		t.Skip("AD_TEST not set: start the test AD with `task ad:start` (docs/AD_TEST_ENV.md)")
@@ -94,7 +94,7 @@ func (b *adBrowser) session() *session {
 
 // dialAD opens a connection that does not go through the application, so the
 // checks do not rely on the code under test.
-func dialAD(t *testing.T, user, password string) (*ldap.Conn, error) {
+func dialAD(t testing.TB, user, password string) (*ldap.Conn, error) {
 	t.Helper()
 	conn, err := ldap.DialURL("ldaps://127.0.0.1:636", ldap.DialWithTLSConfig(&tls.Config{InsecureSkipVerify: true})) // local test container
 	if err != nil {

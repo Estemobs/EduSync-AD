@@ -24,7 +24,7 @@ import (
 
 // saveFrenchConfig selects French, the language the page assertions are
 // written in (English is the default).
-func saveFrenchConfig(t *testing.T, path string) {
+func saveFrenchConfig(t testing.TB, path string) {
 	t.Helper()
 	cfg := config.DefaultAppConfig()
 	cfg.Langue = "fr"
@@ -70,7 +70,7 @@ func nouveauServeur(t *testing.T) (*Server, string) {
 	return s, dir
 }
 
-func demander(t *testing.T, s *Server, methode, chemin string, form url.Values, entetes map[string]string) *httptest.ResponseRecorder {
+func demander(t testing.TB, s *Server, methode, chemin string, form url.Values, entetes map[string]string) *httptest.ResponseRecorder {
 	t.Helper()
 
 	var corps io.Reader

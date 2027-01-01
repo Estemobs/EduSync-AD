@@ -17,7 +17,8 @@ task build:all       # cross-build → dist/
 ## Where things are
 
 - [Architecture](docs/ARCHITECTURE.md): packages, UI flow, formats inherited from 1.x
-- [AD test environment](docs/AD_TEST_ENV.md): a Samba domain controller in a container
+- [AD test environment](docs/AD_TEST_ENV.md): a Samba domain controller in a container, and the browser tests
+- [Benchmarks](docs/BENCHMARKS.md): figures and how to measure them
 - [Status](docs/STATUS.md): progress of each module
 - [`CLAUDE.md`](CLAUDE.md) / [`AGENTS.md`](AGENTS.md): context for AI tools
 

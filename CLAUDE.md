@@ -98,7 +98,7 @@ _ = s.journal.Record(entree)     // never a Delete nor an UPDATE
   (Samba AD DC container, `docs/AD_TEST_ENV.md`) — base delivered
   (`internal/testutil`, `tests/integration/`); the campaign on
   a real Windows Server is still to do (`docs/ROADMAP.md`).
-- **Benchmarks**: `go test -bench=. ./internal/...`.
+- **Benchmarks**: figures and command in `docs/BENCHMARKS.md`.
 
 ## Status of the migration
 
