@@ -8,8 +8,8 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/models"
 )
 
-// TestCleanToken checks the cleaning of first/last names, aligned with
-// `clean_token` of the Python version (accents, apostrophes, spaces, case).
+// TestCleanToken checks the cleaning of first/last names: accents, letters
+// without a base, apostrophes, spaces, case.
 func TestCleanToken(t *testing.T) {
 	cas := map[string]string{
 		"Léa":         "lea",
@@ -20,7 +20,12 @@ func TestCleanToken(t *testing.T) {
 		"François":    "francois",
 		"Jean Paul":   "jeanpaul",
 		"Renée-Anne":  "renee-anne",
-		"Ørsted":      "rsted",
+		"Ørsted":      "orsted",
+		"Œuvrard":     "oeuvrard",
+		"Lætitia":     "laetitia",
+		"Michał":      "michal",
+		"Đorđe":       "dorde",
+		"Weiß":        "weiss",
 		"nom_avec._-": "nom_avec._-",
 		"a!b@c#d":     "abcd",
 	}

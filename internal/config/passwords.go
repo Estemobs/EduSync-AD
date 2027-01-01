@@ -31,10 +31,8 @@ var motifVarRe = regexp.MustCompile(`\{(P|N|AN|ANNEE|p\d+|n\d+)\}`)
 // anything that is not an ASCII lowercase letter, a digit, ".", "_" or "-".
 var caracteresTokenInterdits = regexp.MustCompile(`[^a-z0-9._-]`)
 
-// sansAccents replaces the decomposable accented Latin letters with their
-// base (equivalent of `strip_accents`, NFKD + removal of the diacritics).
-// The letters that cannot be decomposed (ø, đ, ł…) are left as is: as on
-// the Python side, the character filter then removes them.
+// sansAccents replaces the accented Latin letters with their base, and the
+// letters without a base (œ, ß…) with their usual spelling.
 func sansAccents(texte string) string {
 	var b strings.Builder
 	for _, r := range texte {
@@ -47,17 +45,17 @@ func sansAccents(texte string) string {
 	return b.String()
 }
 
-// tableAccents ties a decomposable Latin letter (lowercase) to its base.
+// tableAccents ties a Latin letter (lowercase) to its plain spelling.
 func tableAccents(r rune) (string, bool) {
 	base, ok := accentsLatins[r]
 	return base, ok
 }
 
-// accentsLatins only holds the letters that NFKD really decomposes into a
-// base letter followed by diacritics, which is what `strip_accents`
-// removes. The letters without a decomposition (ø, đ, ł, ħ, ı, ŧ) are thus
-// deliberately missing: `clean_token` removes them afterwards.
+// accentsLatins holds the letters that NFKD decomposes into a base letter
+// followed by diacritics, and the ones it does not decompose but that names
+// use. Version 1.x dropped the latter: "Œuvrard" became "uvrard".
 var accentsLatins = map[rune]string{
+	'œ': "oe", 'æ': "ae", 'ø': "o", 'ł': "l", 'đ': "d", 'ß': "ss",
 	'à': "a", 'á': "a", 'â': "a", 'ã': "a", 'ä': "a", 'å': "a", 'ā': "a", 'ă': "a", 'ą': "a",
 	'ç': "c", 'ć': "c", 'ĉ': "c", 'ċ': "c", 'č': "c",
 	'ď': "d",
