@@ -11,8 +11,8 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/portal"
 )
 
-// nouveauPortailTest isole les dossiers de configuration et de données, puis
-// retourne un chemin de base SQLite dédié.
+// nouveauPortailTest isolates the configuration and data folders, then
+// returns a dedicated SQLite database path.
 func nouveauPortailTest(t *testing.T) string {
 	t.Helper()
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
@@ -20,8 +20,8 @@ func nouveauPortailTest(t *testing.T) string {
 	return filepath.Join(t.TempDir(), "portail.db")
 }
 
-// TestPortalConfigAfficheEtEnregistre couvre la lecture, la modification ciblée
-// et l'écriture des réglages.
+// TestPortalConfigAfficheEtEnregistre covers the reading, the targeted change
+// and the writing of the settings.
 func TestPortalConfigAfficheEtEnregistre(t *testing.T) {
 	nouveauPortailTest(t)
 
@@ -44,7 +44,7 @@ func TestPortalConfigAfficheEtEnregistre(t *testing.T) {
 		t.Errorf("fichier = %q", charge.File)
 	}
 
-	// Les modifications ne sont pas écrites sans --save.
+	// The changes are not written without --save.
 	if _, err := execution(t, "portal", "config", "--port", "9123"); err != nil {
 		t.Fatalf("config --port: %v", err)
 	}
@@ -70,7 +70,7 @@ func TestPortalConfigAfficheEtEnregistre(t *testing.T) {
 		t.Fatalf("les réglages enregistrés doivent être valides : %v", erreurs)
 	}
 
-	// --reset repart des défauts.
+	// --reset starts again from the defaults.
 	out, err = execution(t, "portal", "config", "--reset", "--json")
 	if err != nil {
 		t.Fatalf("config --reset: %v", err)
@@ -79,13 +79,13 @@ func TestPortalConfigAfficheEtEnregistre(t *testing.T) {
 		t.Fatalf("réinitialisation: %s", out)
 	}
 
-	// Un port invalide est refusé à l'enregistrement.
+	// An invalid port is refused when saving.
 	if _, err := execution(t, "portal", "config", "--port", "70000", "--save"); err == nil {
 		t.Fatal("un port invalide doit être refusé")
 	}
 }
 
-// TestPortalRequestsEtRefuse couvre la file des demandes : listage puis refus.
+// TestPortalRequestsEtRefuse covers the request queue: listing then refusal.
 func TestPortalRequestsEtRefuse(t *testing.T) {
 	base := nouveauPortailTest(t)
 
@@ -114,7 +114,7 @@ func TestPortalRequestsEtRefuse(t *testing.T) {
 		t.Fatalf("demandes = %+v", demandes)
 	}
 
-	// Le listage texte et le filtre par statut fonctionnent.
+	// The text listing and the filter by status work.
 	out, err = execution(t, "portal", "requests", "--db", base, "--statut", "approuvee")
 	if err != nil {
 		t.Fatalf("requests --statut: %v", err)
@@ -123,7 +123,7 @@ func TestPortalRequestsEtRefuse(t *testing.T) {
 		t.Fatalf("liste = %q", out)
 	}
 
-	// Sans --id, le refus est refusé.
+	// Without --id, the refusal is rejected.
 	if _, err := execution(t, "portal", "refuse", "--db", base); err == nil {
 		t.Fatal("--id est obligatoire")
 	}
@@ -143,13 +143,13 @@ func TestPortalRequestsEtRefuse(t *testing.T) {
 		t.Fatalf("demande = %+v (%v)", relue, err)
 	}
 
-	// Un second refus de la même demande échoue.
+	// A second refusal of the same request fails.
 	if _, err := execution(t, "portal", "refuse", "--db", base, "--id", demande.ID); err == nil {
 		t.Fatal("une demande déjà traitée ne peut pas être refusée deux fois")
 	}
 }
 
-// TestPortalStatus couvre l'état hors ligne du portail.
+// TestPortalStatus covers the offline state of the portal.
 func TestPortalStatus(t *testing.T) {
 	base := nouveauPortailTest(t)
 
@@ -195,8 +195,8 @@ func TestPortalStatus(t *testing.T) {
 	}
 }
 
-// TestPortalApproveSansSite vérifie qu'aucun site enregistré n'ouvre une
-// connexion par accident.
+// TestPortalApproveSansSite checks that having no saved site does not open a
+// connection by accident.
 func TestPortalApproveSansSite(t *testing.T) {
 	base := nouveauPortailTest(t)
 
@@ -219,7 +219,7 @@ func TestPortalApproveSansSite(t *testing.T) {
 		t.Fatalf("erreur = %v", err)
 	}
 
-	// Le site demandé doit exister dans domaines.json.
+	// The requested site must exist in domaines.json.
 	_, err = execution(t, "portal", "approve", "--db", base, "--id", demande.ID,
 		"--site", "inconnu")
 	if err == nil || !strings.Contains(err.Error(), "aucun site enregistré") {
@@ -227,7 +227,7 @@ func TestPortalApproveSansSite(t *testing.T) {
 	}
 }
 
-// TestPortalSousCommandeInconnue vérifie les messages d'erreur d'usage.
+// TestPortalSousCommandeInconnue checks the usage error messages.
 func TestPortalSousCommandeInconnue(t *testing.T) {
 	nouveauPortailTest(t)
 

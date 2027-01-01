@@ -10,7 +10,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/ad"
 )
 
-// cmdADCache gère le cache AD local SQLite (T2).
+// cmdADCache handles the local SQLite AD cache (T2).
 func cmdADCache(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « stats », « ous », « groups », « users », « search » ou « sync »")}
@@ -33,7 +33,7 @@ func cmdADCache(args []string, stdout, _ io.Writer) error {
 	}
 }
 
-// ouvrirCacheAD ouvre le cache (chemin vide = chemin par défaut).
+// ouvrirCacheAD opens the cache (empty path = default path).
 func ouvrirCacheAD(chemin string) (*ad.ADCache, error) {
 	if chemin == "" {
 		defaut, err := ad.CheminCacheParDefaut()
@@ -229,7 +229,7 @@ func cmdADCacheSync(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// formaterHorodatage formate un horodatage Unix (secondes) pour l'affichage.
+// formaterHorodatage formats a Unix timestamp (seconds) for display.
 func formaterHorodatage(secondes float64) string {
 	if secondes <= 0 {
 		return "jamais"

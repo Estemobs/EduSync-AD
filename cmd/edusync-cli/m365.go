@@ -13,7 +13,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/m365"
 )
 
-// cmdM365 gère les commandes Microsoft 365 / Entra ID (M19).
+// cmdM365 handles the Microsoft 365 / Entra ID commands (M19).
 func cmdM365(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « config », « user-plans », « group-plans », « photo-mapping » ou « hybrid »")}
@@ -34,7 +34,7 @@ func cmdM365(args []string, stdout, _ io.Writer) error {
 	}
 }
 
-// optionsGraph déclare les options de connexion Microsoft 365.
+// optionsGraph declares the Microsoft 365 connection options.
 func optionsGraph(fs *flag.FlagSet) func(graph.Config) graph.Config {
 	tenant := fs.String("tenant-id", "", "tenant ID (GUID)")
 	client := fs.String("client-id", "", "client ID de l'app registration")
@@ -88,7 +88,7 @@ func cmdM365Config(args []string, stdout io.Writer) error {
 		}
 	}
 	if *jsonOut {
-		// Le secret n'est jamais recopié en sortie.
+		// The secret is never copied to the output.
 		return ecrireJSON(stdout, map[string]any{
 			"tenant_id":        cfg.TenantID,
 			"client_id":        cfg.ClientID,
@@ -109,7 +109,7 @@ func cmdM365Config(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// lireComptesM365 décode une liste de comptes AD depuis un fichier JSON.
+// lireComptesM365 decodes a list of AD accounts from a JSON file.
 func lireComptesM365(src string) ([]m365.CompteAD, error) {
 	if src == "" {
 		return nil, &codeSortie{code: 2, err: errors.New("l'option --src est obligatoire")}
@@ -213,7 +213,7 @@ func cmdM365PhotoMapping(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// trierCles retourne les clés d'une map triées (sortie déterministe).
+// trierCles returns the sorted keys of a map (deterministic output).
 func trierCles(m map[string]string) []string {
 	cles := make([]string, 0, len(m))
 	for k := range m {

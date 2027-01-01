@@ -54,7 +54,7 @@ func TestRBACAddListRemovePolicy(t *testing.T) {
 		t.Fatalf("grant = %+v", grant)
 	}
 
-	// La politique résolue reflète le délégué.
+	// The resolved policy reflects the delegate.
 	outPolitique, err := execution(t, "rbac", "policy", "--operateur", "alice",
 		"--domain", "lycee.local", "--file", fichier, "--json")
 	if err != nil {
@@ -68,7 +68,7 @@ func TestRBACAddListRemovePolicy(t *testing.T) {
 		t.Errorf("policy = %+v", policy)
 	}
 
-	// Un opérateur non référencé est en lecture seule.
+	// An operator who is not listed is read-only.
 	outBob, err := execution(t, "rbac", "policy", "--operateur", "bob", "--file", fichier, "--json")
 	if err != nil {
 		t.Fatal(err)
@@ -110,11 +110,11 @@ func TestRBACAddValideLesChamps(t *testing.T) {
 	if _, err := execution(t, "rbac", "add", "--role", "admin_site", "--file", fichier); err == nil {
 		t.Error("opérateur manquant accepté")
 	}
-	// Rôle scopé sans portée.
+	// Scoped role without a scope.
 	if _, err := execution(t, "rbac", "add", "--operateur", "alice", "--role", "helpdesk", "--file", fichier); err == nil {
 		t.Error("rôle scopé sans portée accepté")
 	}
-	// Portée sans « = ».
+	// Scope without "=".
 	if _, err := execution(t, "rbac", "add", "--operateur", "alice", "--role", "admin_classe",
 		"--ou", "pas-un-dn", "--file", fichier); err == nil {
 		t.Error("portée invalide acceptée")

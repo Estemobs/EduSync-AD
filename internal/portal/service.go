@@ -13,62 +13,62 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/models"
 )
 
-// CompteCreation décrit le compte à créer lors de la validation d'une demande.
+// CompteCreation describes the account to create when a request is approved.
 type CompteCreation struct {
-	// OU est le DN de l'OU d'accueil du compte.
+	// OU is the DN of the OU that will hold the account.
 	OU string
-	// Nom est le nom complet (« Prénom Nom ») servant de cn et de displayName.
+	// Nom is the full name ("First Last") used as cn and displayName.
 	Nom string
 	// Famille alimente sn (nom de famille).
 	Famille string
 	// Prenom alimente givenName.
 	Prenom string
-	// Identifiant est le sAMAccountName retenu (unique).
+	// Identifiant is the sAMAccountName chosen (unique).
 	Identifiant string
-	// UPN est le userPrincipalName.
+	// UPN is the userPrincipalName.
 	UPN string
-	// Mail est l'adresse de messagerie (peut être vide).
+	// Mail is the mail address (may be empty).
 	Mail string
 }
 
-// Annuaire est la vue minimale du portail sur l'annuaire Active Directory.
-// L'interface permet de tester toute la logique métier sans contrôleur de
-// domaine ; l'adaptateur concret est fourni dans adapter.go.
+// Annuaire is the minimal view the portal has of the Active Directory.
+// The interface makes it possible to test all the business logic without a domain
+// controller; the concrete adapter is provided in adapter.go.
 type Annuaire interface {
-	// TrouverUtilisateur résout un identifiant ou une adresse de messagerie.
-	// Retourne (nil, nil) si aucun compte ne correspond.
+	// TrouverUtilisateur resolves an identifier or a mail address.
+	// Returns (nil, nil) if no account matches.
 	TrouverUtilisateur(requete string) (*Utilisateur, error)
-	// DefinirMotDePasse écrit un mot de passe (le garde-fou RBAC s'applique).
+	// DefinirMotDePasse writes a password (the RBAC safeguard applies).
 	DefinirMotDePasse(dn, motDePasse string) error
-	// IdentifiantsExistants retourne les sAMAccountName déjà pris (minuscules).
+	// IdentifiantsExistants returns the sAMAccountName values already taken (lowercase).
 	IdentifiantsExistants() (map[string]bool, error)
-	// CreerCompte crée un compte et demande le changement du mot de passe à la
-	// première connexion.
+	// CreerCompte creates an account and requires a password change at the
+	// first login.
 	CreerCompte(compte CompteCreation, motDePasse string) error
 }
 
-// InfoConsultation accompagne une consultation d'identifiant réussie.
+// InfoConsultation goes with a successful identifier lookup.
 type InfoConsultation struct {
 	Identifiant string
 	Mail        string
 	Nom         string
 }
 
-// ResultatVerification décrit l'issue de VerifierCode.
+// ResultatVerification describes the outcome of VerifierCode.
 type ResultatVerification struct {
-	// Succes indique que l'action demandée a abouti.
+	// Succes tells that the requested action succeeded.
 	Succes bool
-	// Message est le texte à afficher à l'usager (français).
+	// Message is the text to show to the user (French).
 	Message string
-	// Consultation est renseignée pour une consultation d'identifiant réussie.
+	// Consultation is filled in for a successful identifier lookup.
 	Consultation *InfoConsultation
-	// ErreursMDP liste les exigences non satisfaites par le mot de passe
-	// proposé (le code reste alors valable).
+	// ErreursMDP lists the requirements the proposed password does not
+	// meet (the code then stays valid).
 	ErreursMDP []string
 }
 
-// Service porte la logique métier du portail, appelée par le serveur HTTP et
-// par l'interface d'administration.
+// Service holds the business logic of the portal, called by the HTTP server and
+// by the administration interface.
 type Service struct {
 	Config        Config
 	AppConfig     config.AppConfig
@@ -80,15 +80,15 @@ type Service struct {
 	Domaine       string
 	SessionID     string
 
-	// Maintenant permet d'injecter une horloge dans les tests (nil = time.Now).
+	// Maintenant allows injecting a clock in the tests (nil = time.Now).
 	Maintenant func() time.Time
-	// EnvoiDirect court-circuite l'envoi SMTP (tests, envoi délégué).
+	// EnvoiDirect bypasses the SMTP sending (tests, delegated sending).
 	EnvoiDirect func(dest, sujet, corps string) error
 
 	mu sync.Mutex
 }
 
-// NouveauService construit le service avec un magasin existant.
+// NouveauService builds the service with an existing store.
 func NouveauService(cfg Config, appConfig config.AppConfig, annuaire Annuaire,
 	store *Store, domaine, cheminJournal string) *Service {
 	return &Service{
@@ -102,7 +102,7 @@ func NouveauService(cfg Config, appConfig config.AppConfig, annuaire Annuaire,
 	}
 }
 
-// maintenant retourne l'instant courant (horloge injectable).
+// maintenant returns the current instant (injectable clock).
 func (s *Service) maintenant() time.Time {
 	if s.Maintenant != nil {
 		return s.Maintenant()
@@ -110,8 +110,8 @@ func (s *Service) maintenant() time.Time {
 	return time.Now()
 }
 
-// politique retourne la politique de mot de passe appliquée aux
-// réinitialisations.
+// politique returns the password policy applied to the
+// resets.
 func (s *Service) politique() models.PasswordPolicy {
 	if s.Config.Politique == ProfilPersonnel {
 		return s.AppConfig.PolitiqueMDPPersonnel
@@ -119,9 +119,9 @@ func (s *Service) politique() models.PasswordPolicy {
 	return s.AppConfig.PolitiqueMDPEleve
 }
 
-// journaliser ajoute une entrée au journal d'actions. Le portail écrit depuis
-// les goroutines du serveur HTTP : une connexion SQLite est ouverte puis
-// refermée à chaque écriture, comme côté Python.
+// journaliser adds an entry to the action log. The portal writes from
+// the goroutines of the HTTP server: an SQLite connection is opened then
+// closed again on each write, as on the Python side.
 func (s *Service) journaliser(action, compte, resultat, detail string) {
 	if strings.TrimSpace(s.CheminJournal) == "" {
 		return
@@ -145,7 +145,7 @@ func (s *Service) journaliser(action, compte, resultat, detail string) {
 	})
 }
 
-// envoyer transmet un courriel (SMTP réel ou envoyeur injecté).
+// envoyer delivers a mail (real SMTP or injected sender).
 func (s *Service) envoyer(dest, sujet, corps string) error {
 	if s.EnvoiDirect != nil {
 		return s.EnvoiDirect(dest, sujet, corps)
@@ -156,7 +156,7 @@ func (s *Service) envoyer(dest, sujet, corps string) error {
 	return mailer.EnvoyerMail(s.SMTP, dest, sujet, corps, s.Config.Titre, s.Envoyeur)
 }
 
-// masquerMail ne conserve que le domaine d'une adresse (journal d'actions).
+// masquerMail only keeps the domain of an address (action log).
 func masquerMail(adresse string) string {
 	_, domaine, trouve := strings.Cut(adresse, "@")
 	if !trouve || domaine == "" {
@@ -165,7 +165,7 @@ func masquerMail(adresse string) string {
 	return "…@" + domaine
 }
 
-// scopeValide normalise une portée inconnue vers la réinitialisation.
+// scopeValide normalizes an unknown scope to the reset.
 func scopeValide(scope string) string {
 	for _, candidat := range Scopes {
 		if scope == candidat {
@@ -175,13 +175,13 @@ func scopeValide(scope string) string {
 	return ScopeReinitialisation
 }
 
-// ─── Envoi des codes ──────────────────────────────────────────────────────
+// ─── Sending the codes ────────────────────────────────────────────────────
 
-// DemanderCode émet un code pour `requete`. Retourne (message, ticket).
+// DemanderCode issues a code for `requete`. Returns (message, ticket).
 //
-// Le ticket est vide si aucun code n'a pu être émis — le message affiché reste
-// identique dans tous les cas (anti-énumération), sauf pour la limitation de
-// débit.
+// The ticket is empty if no code could be issued; the message displayed stays
+// the same in every case (anti-enumeration), except for the rate
+// limit.
 func (s *Service) DemanderCode(requete, scope string) (string, string) {
 	scope = scopeValide(scope)
 	cible := strings.ToLower(strings.TrimSpace(requete))
@@ -244,10 +244,10 @@ func (s *Service) DemanderCode(requete, scope string) (string, string) {
 	return MessageCodeGenerique, ticket
 }
 
-// ─── Vérification ─────────────────────────────────────────────────────────
+// ─── Verification ─────────────────────────────────────────────────────────
 
-// VerifierCode vérifie le code puis réalise l'action demandée
-// (réinitialisation ou consultation).
+// VerifierCode checks the code then performs the requested action
+// (reset or lookup).
 func (s *Service) VerifierCode(ticket, code, scope, nouveauMotDePasse string) ResultatVerification {
 	scope = scopeValide(scope)
 	valide, raison, utilisateur, err := s.Store.VerifierCode(ticket, code,
@@ -259,7 +259,7 @@ func (s *Service) VerifierCode(ticket, code, scope, nouveauMotDePasse string) Re
 	}
 	if !valide || utilisateur == nil {
 		if raison == raisonExpire || raison == raisonTropDeTentatives {
-			// Le ticket est à bout : il faut en redemander un.
+			// The ticket is exhausted: a new one must be requested.
 			_, _ = s.Store.ConsommerCode(ticket)
 		}
 		message := "Code incorrect ou expiré : demandez un nouveau code."
@@ -297,7 +297,7 @@ func (s *Service) VerifierCode(ticket, code, scope, nouveauMotDePasse string) Re
 		}
 	}
 
-	// -- Réinitialisation -----------------------------------------------------
+	// -- Reset ----------------------------------------------------------------
 	if utilisateur.Desactive {
 		_, _ = s.Store.ConsommerCode(ticket)
 		s.journaliser("portail_reinitialisation", utilisateur.SAM, "echec", "compte désactivé")
@@ -308,7 +308,7 @@ func (s *Service) VerifierCode(ticket, code, scope, nouveauMotDePasse string) Re
 	erreurs := config.ValiderMotDePasse(s.politique(), nouveauMotDePasse,
 		utilisateur.SAM, utilisateur.CN, utilisateur.NomAffichage())
 	if len(erreurs) > 0 {
-		// Le code reste valable : l'usager corrige son mot de passe.
+		// The code stays valid: the user corrects their password.
 		return ResultatVerification{
 			Message:    strings.Join(erreurs, " "),
 			ErreursMDP: erreurs,
@@ -330,9 +330,9 @@ func (s *Service) VerifierCode(ticket, code, scope, nouveauMotDePasse string) Re
 	return ResultatVerification{Succes: true, Message: "Votre mot de passe a été modifié."}
 }
 
-// ─── Demandes de création de compte ───────────────────────────────────────
+// ─── Account creation requests ────────────────────────────────────────────
 
-// estProfil indique si le profil est accepté.
+// estProfil tells whether the profile is accepted.
 func estProfil(valeur string) bool {
 	for _, profil := range Profils {
 		if valeur == profil {
@@ -342,7 +342,7 @@ func estProfil(valeur string) bool {
 	return false
 }
 
-// SoumettreDemande enregistre une pré-inscription.
+// SoumettreDemande records a pre-registration.
 func (s *Service) SoumettreDemande(champs map[string]string) (bool, string) {
 	profil := strings.TrimSpace(champs["profil"])
 	prenom := strings.TrimSpace(champs["prenom"])
@@ -371,13 +371,13 @@ func (s *Service) SoumettreDemande(champs map[string]string) (bool, string) {
 		"les identifiants une fois le compte créé."
 }
 
-// ListerDemandes retourne les demandes d'un statut donné (vide = toutes).
+// ListerDemandes returns the requests with a given status (empty = all).
 func (s *Service) ListerDemandes(statut string) ([]Demande, error) {
 	return s.Store.ListerDemandes(statut)
 }
 
-// ApprouverDemande crée le compte demandé et retourne les identifiants générés.
-// Retourne une *ErreurPortail avec un message affichable en cas d'échec.
+// ApprouverDemande creates the requested account and returns the generated identifiers.
+// Returns an *ErreurPortail with a displayable message on failure.
 func (s *Service) ApprouverDemande(demandeID string) (map[string]string, error) {
 	demande, err := s.Store.DemandeParID(demandeID)
 	if err != nil {
@@ -394,8 +394,8 @@ func (s *Service) ApprouverDemande(demandeID string) (map[string]string, error) 
 			"Renseignez l'OU d'accueil du portail avant de valider une demande.")
 	}
 	if s.Annuaire == nil {
-		// Cas du serveur d'API démarré sans session AD : la validation reste
-		// possible depuis l'application desktop, pas depuis ce processus.
+		// Case of the API server started without an AD session: the approval stays
+		// possible from the desktop application, not from this process.
 		return nil, nouvelleErreurPortail(
 			"Aucune connexion à l'annuaire n'est disponible pour créer le compte.")
 	}
@@ -404,7 +404,7 @@ func (s *Service) ApprouverDemande(demandeID string) (map[string]string, error) 
 	if demande.Profil == ProfilPersonnel {
 		typeCompte = models.AccountPersonnel
 	}
-	// Comme côté Python, le format configuré est utilisé tel quel.
+	// As on the Python side, the configured format is used as is.
 	base := s.AppConfig.GenerateIdentifiant(demande.Prenom, demande.Nom, typeCompte)
 	sam, err := s.identifiantUnique(base)
 	if err != nil {
@@ -466,8 +466,8 @@ func (s *Service) ApprouverDemande(demandeID string) (map[string]string, error) 
 	return infos, nil
 }
 
-// politiqueProfil retourne la politique de mot de passe d'un profil de
-// demande (élève ou personnel).
+// politiqueProfil returns the password policy of a request
+// profile (student or staff).
 func (s *Service) politiqueProfil(profil string) models.PasswordPolicy {
 	if profil == ProfilPersonnel {
 		return s.AppConfig.PolitiqueMDPPersonnel
@@ -475,10 +475,10 @@ func (s *Service) politiqueProfil(profil string) models.PasswordPolicy {
 	return s.AppConfig.PolitiqueMDPEleve
 }
 
-// notifierIdentifiants transmet les identifiants générés (option
-// `notification_mail`). Un échec d'envoi ne remet jamais en cause la création
-// du compte : il est seulement journalisé, l'administrateur pouvant
-// communiquer les identifiants autrement.
+// notifierIdentifiants sends the generated identifiers
+// (`notification_mail` option). A sending failure never calls the creation
+// of the account into question: it is only logged, since the administrator can
+// pass on the identifiers in another way.
 func (s *Service) notifierIdentifiants(infos map[string]string) {
 	corps := "Bonjour,\n\n" +
 		"Votre compte a été créé.\n\n" +
@@ -496,7 +496,7 @@ func (s *Service) notifierIdentifiants(infos map[string]string) {
 		"notification="+masquerMail(infos["mail"]))
 }
 
-// RefuserDemande marque une demande comme refusée.
+// RefuserDemande marks a request as refused.
 func (s *Service) RefuserDemande(demandeID, note string) error {
 	demande, err := s.Store.DemandeParID(demandeID)
 	if err != nil {
@@ -520,7 +520,7 @@ func (s *Service) RefuserDemande(demandeID, note string) error {
 	return nil
 }
 
-// identifiantUnique suffixe un identifiant jusqu'à ce qu'il soit libre.
+// identifiantUnique adds a suffix to an identifier until it is free.
 func (s *Service) identifiantUnique(base string) (string, error) {
 	base = strings.TrimSpace(base)
 	if base == "" {

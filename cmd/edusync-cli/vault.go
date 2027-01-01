@@ -11,7 +11,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/vault"
 )
 
-// cmdVault gère le coffre-fort local des mots de passe.
+// cmdVault handles the local password vault.
 func cmdVault(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « set », « get », « has », « delete », « list », « count » ou « clear »")}
@@ -36,7 +36,7 @@ func cmdVault(args []string, stdout, _ io.Writer) error {
 	}
 }
 
-// ouvrirCoffre ouvre le coffre partagé (ou un chemin explicite).
+// ouvrirCoffre opens the shared vault (or an explicit path).
 func ouvrirCoffre(chemin, cle string) (*vault.Vault, error) {
 	v, err := vault.New(chemin, cle)
 	if err != nil {
@@ -45,7 +45,7 @@ func ouvrirCoffre(chemin, cle string) (*vault.Vault, error) {
 	return v, nil
 }
 
-// cheminVault retourne le chemin du coffre : option explicite sinon défaut.
+// cheminVault returns the path of the vault: explicit option or else the default.
 func cheminVault(explicite string) (string, error) {
 	if explicite != "" {
 		return explicite, nil

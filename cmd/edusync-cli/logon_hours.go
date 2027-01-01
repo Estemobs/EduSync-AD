@@ -9,7 +9,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/ad"
 )
 
-// cmdLogonHours gère les commandes liées aux heures de connexion (M16).
+// cmdLogonHours handles the commands related to the logon hours (M16).
 func cmdLogonHours(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « simulate » ou « execute »")}
@@ -24,7 +24,7 @@ func cmdLogonHours(args []string, stdout, _ io.Writer) error {
 	}
 }
 
-// cmdLogonHoursSimulate simule l'application des heures de connexion (sans écriture AD).
+// cmdLogonHoursSimulate simulates applying the logon hours (without an AD write).
 func cmdLogonHoursSimulate(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("logon-hours simulate", flag.ContinueOnError)
 	userDN := fs.String("user-dn", "", "DN de l'utilisateur (obligatoire)")
@@ -73,7 +73,7 @@ func cmdLogonHoursSimulate(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// cmdLogonHoursExecute applique les heures de connexion (écrit logonHours dans l'AD).
+// cmdLogonHoursExecute applies the logon hours (writes logonHours to the AD).
 func cmdLogonHoursExecute(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("logon-hours execute", flag.ContinueOnError)
 	userDN := fs.String("user-dn", "", "DN de l'utilisateur (obligatoire)")

@@ -10,7 +10,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/multisite"
 )
 
-// cmdMultisite gère les commandes multi-site / multi-domaine (M25).
+// cmdMultisite handles the multi-site / multi-domain commands (M25).
 func cmdMultisite(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « list », « add », « remove », « import-legacy » ou « ensure »")}
@@ -31,7 +31,7 @@ func cmdMultisite(args []string, stdout, _ io.Writer) error {
 	}
 }
 
-// optionsMultisite déclare les chemins du fichier de sites et de la clé.
+// optionsMultisite declares the paths of the sites file and of the key.
 func optionsMultisite(fs *flag.FlagSet) (*string, *string) {
 	fichier := fs.String("file", "", "chemin de domaines.json (défaut : partagé)")
 	cle := fs.String("key", "", "chemin de la clé secret.key (défaut : partagé)")

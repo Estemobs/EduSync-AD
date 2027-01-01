@@ -14,7 +14,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/m365"
 )
 
-// comptesM365JSON écrit un fichier de comptes AD minimal.
+// comptesM365JSON writes a minimal AD accounts file.
 func comptesM365JSON(t *testing.T, dir string) string {
 	t.Helper()
 	chemin := filepath.Join(dir, "users.json")
@@ -28,7 +28,7 @@ func comptesM365JSON(t *testing.T, dir string) string {
 	return chemin
 }
 
-// ecrirePNG crée une petite photo de test.
+// ecrirePNG creates a small test photo.
 func ecrirePNG(t *testing.T, chemin string) {
 	t.Helper()
 	img := image.NewRGBA(image.Rect(0, 0, 50, 50))
@@ -81,7 +81,7 @@ func TestM365ConfigChiffreLeSecret(t *testing.T) {
 		t.Error("le secret apparaît en clair dans le fichier")
 	}
 
-	// Relecture : le secret doit être correctement déchiffré.
+	// Read back: the secret must be decrypted correctly.
 	relu := graph.ChargerConfig(chemin)
 	if relu.ClientSecret != "super-secret" {
 		t.Errorf("secret relu = %q", relu.ClientSecret)

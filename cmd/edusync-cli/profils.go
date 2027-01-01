@@ -9,7 +9,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/ad"
 )
 
-// cmdProfils gère les commandes liées aux profils utilisateurs (M13).
+// cmdProfils handles the commands related to the user profiles (M13).
 func cmdProfils(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « simulate » ou « execute »")}
@@ -24,7 +24,7 @@ func cmdProfils(args []string, stdout, _ io.Writer) error {
 	}
 }
 
-// cmdProfilsSimulate simule l'application d'un profil utilisateur (sans écriture AD).
+// cmdProfilsSimulate simulates applying a user profile (without an AD write).
 func cmdProfilsSimulate(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("profils simulate", flag.ContinueOnError)
 	userDN := fs.String("user-dn", "", "DN de l'utilisateur (obligatoire)")
@@ -44,8 +44,8 @@ func cmdProfilsSimulate(args []string, stdout io.Writer) error {
 		Chemin: *chemin,
 	}
 
-	// Sans pool AD, on ne peut pas vérifier l'existence de l'utilisateur.
-	// On signale que la simulation nécessite une connexion AD.
+	// Without an AD pool, the existence of the user cannot be checked.
+	// Report that the simulation needs an AD connection.
 	result := ad.ProfileResult{
 		UserDN:        params.UserDN,
 		Type:          params.Type,
@@ -65,7 +65,7 @@ func cmdProfilsSimulate(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// cmdProfilsExecute applique un profil utilisateur (écrit profilePath dans l'AD).
+// cmdProfilsExecute applies a user profile (writes profilePath to the AD).
 func cmdProfilsExecute(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("profils execute", flag.ContinueOnError)
 	userDN := fs.String("user-dn", "", "DN de l'utilisateur (obligatoire)")
@@ -85,7 +85,7 @@ func cmdProfilsExecute(args []string, stdout io.Writer) error {
 		Chemin: *chemin,
 	}
 
-	// Sans pool AD, on ne peut pas exécuter sur l'AD.
+	// Without an AD pool, nothing can be executed on the AD.
 	result := ad.ProfileResult{
 		UserDN:        params.UserDN,
 		Type:          params.Type,
@@ -105,10 +105,10 @@ func cmdProfilsExecute(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// resoudreVariablesCLI remplace %USERNAME%, %SAM% et %OU% dans un chemin.
-// Sans contexte AD (pas de pool), %OU% et %USERNAME% restent tels quels.
+// resoudreVariablesCLI replaces %USERNAME%, %SAM% and %OU% in a path.
+// Without an AD context (no pool), %OU% and %USERNAME% stay as they are.
 func resoudreVariablesCLI(chemin string) string {
-	// Sans pool AD, on ne peut pas résoudre %USERNAME%, %SAM% ni %OU%.
-	// On retourne le chemin tel quel pour que l'UI l'affiche.
+	// Without an AD pool, %USERNAME%, %SAM% and %OU% cannot be resolved.
+	// The path is returned as is so that the UI displays it.
 	return chemin
 }

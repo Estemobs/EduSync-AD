@@ -13,8 +13,8 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/models"
 )
 
-// annuaireFactice remplace Active Directory dans les tests : comptes en
-// mémoire, aucun réseau.
+// annuaireFactice replaces Active Directory in the tests: in-memory
+// accounts, no network.
 type annuaireFactice struct {
 	utilisateurs map[string]*Utilisateur
 	existants    map[string]bool
@@ -66,7 +66,7 @@ func (a *annuaireFactice) CreerCompte(compte CompteCreation, motDePasse string) 
 	return nil
 }
 
-// bouchonTest regroupe le service et ses dépendances observables.
+// bouchonTest groups the service and its observable dependencies.
 type bouchonTest struct {
 	service  *Service
 	annuaire *annuaireFactice
@@ -114,7 +114,7 @@ func nouveauBouchonTest(t *testing.T) *bouchonTest {
 	return bouchon
 }
 
-// dernierCode retourne le code contenu dans le dernier courriel envoyé.
+// dernierCode returns the code held in the last mail sent.
 func (b *bouchonTest) dernierCode(t *testing.T) string {
 	t.Helper()
 	if len(b.envois) == 0 {
@@ -131,7 +131,7 @@ func (b *bouchonTest) dernierCode(t *testing.T) string {
 	return strings.TrimSpace(ligne)
 }
 
-// entreesJournal relit le journal d'actions du portail.
+// entreesJournal reads back the action log of the portal.
 func (b *bouchonTest) entreesJournal(t *testing.T) []audit.Entry {
 	t.Helper()
 	journal, err := audit.Open(b.journal)
@@ -146,8 +146,8 @@ func (b *bouchonTest) entreesJournal(t *testing.T) []audit.Entry {
 	return entrees
 }
 
-// TestDemanderCodeCompteInconnu vérifie qu'aucun code n'est émis et que la
-// réponse est la même que pour un compte existant (anti-énumération).
+// TestDemanderCodeCompteInconnu checks that no code is issued and that the
+// response is the same as for an existing account (anti-enumeration).
 func TestDemanderCodeCompteInconnu(t *testing.T) {
 	b := nouveauBouchonTest(t)
 
@@ -162,13 +162,13 @@ func TestDemanderCodeCompteInconnu(t *testing.T) {
 		t.Fatalf("courriel envoyé à tort : %+v", b.envois)
 	}
 
-	// Compte sans adresse de messagerie : même réponse, aucun envoi.
+	// Account without a mail address: same response, nothing sent.
 	message, ticket = b.service.DemanderCode("q.sansmail", ScopeReinitialisation)
 	if ticket != "" || message != MessageCodeGenerique {
 		t.Fatalf("compte sans mail : %q %q", message, ticket)
 	}
 
-	// Requête vide : message spécifique.
+	// Empty request: specific message.
 	if message, ticket := b.service.DemanderCode("   ", ScopeReinitialisation); ticket != "" ||
 		!strings.Contains(message, "Saisissez votre identifiant") {
 		t.Fatalf("requête vide : %q %q", message, ticket)
@@ -185,8 +185,8 @@ func TestDemanderCodeCompteInconnu(t *testing.T) {
 	}
 }
 
-// TestDemanderCodePuisVerificationConsultation couvre le parcours nominal de
-// consultation d'identifiant.
+// TestDemanderCodePuisVerificationConsultation covers the nominal path of the
+// identifier lookup.
 func TestDemanderCodePuisVerificationConsultation(t *testing.T) {
 	b := nouveauBouchonTest(t)
 
@@ -219,28 +219,28 @@ func TestDemanderCodePuisVerificationConsultation(t *testing.T) {
 		t.Fatalf("consultation = %+v", resultat.Consultation)
 	}
 
-	// Le code ne sert qu'une fois.
+	// The code can only be used once.
 	resultat = b.service.VerifierCode(ticket, code, ScopeConsultation, "")
 	if resultat.Succes || !strings.Contains(resultat.Message, "déjà été utilisé") {
 		t.Fatalf("rejeu : %+v", resultat)
 	}
 
-	// La recherche par adresse de messagerie fonctionne aussi.
+	// The search by mail address works too.
 	if _, ticket2 := b.service.DemanderCode("lea.martin@college.fr",
 		ScopeConsultation); ticket2 == "" {
 		t.Fatal("aucun ticket pour la recherche par adresse")
 	}
 }
 
-// TestVerifierCodeReinitialisation vérifie la réinitialisation de mot de passe
-// et la validation de la politique.
+// TestVerifierCodeReinitialisation checks the password reset
+// and the validation of the policy.
 func TestVerifierCodeReinitialisation(t *testing.T) {
 	b := nouveauBouchonTest(t)
 
 	_, ticket := b.service.DemanderCode("l.martin", ScopeReinitialisation)
 	code := b.dernierCode(t)
 
-	// Mot de passe trop faible : refusé, mais le code reste utilisable.
+	// Password too weak: rejected, but the code can still be used.
 	resultat := b.service.VerifierCode(ticket, code, ScopeReinitialisation, "court")
 	if resultat.Succes || len(resultat.ErreursMDP) == 0 {
 		t.Fatalf("mot de passe faible : %+v", resultat)
@@ -252,7 +252,7 @@ func TestVerifierCodeReinitialisation(t *testing.T) {
 		t.Fatal("aucun mot de passe ne doit être écrit pour un refus")
 	}
 
-	// Mot de passe valide.
+	// Valid password.
 	resultat = b.service.VerifierCode(ticket, code, ScopeReinitialisation, "Voyage2026!")
 	if !resultat.Succes {
 		t.Fatalf("réinitialisation : %+v", resultat)
@@ -275,8 +275,8 @@ func TestVerifierCodeReinitialisation(t *testing.T) {
 	}
 }
 
-// TestVerifierCodeCompteDesactive vérifie qu'un compte désactivé ne peut pas
-// réinitialiser son mot de passe.
+// TestVerifierCodeCompteDesactive checks that a disabled account cannot
+// reset its password.
 func TestVerifierCodeCompteDesactive(t *testing.T) {
 	b := nouveauBouchonTest(t)
 	_, ticket := b.service.DemanderCode("p.desactive", ScopeReinitialisation)
@@ -289,14 +289,14 @@ func TestVerifierCodeCompteDesactive(t *testing.T) {
 	if len(b.annuaire.mdpDefinis) != 0 {
 		t.Fatal("aucun mot de passe ne doit être écrit")
 	}
-	// Le ticket a été consommé.
+	// The ticket was consumed.
 	if resultat = b.service.VerifierCode(ticket, code, ScopeReinitialisation,
 		"Voyage2026!"); resultat.Succes {
 		t.Fatalf("le ticket devait être épuisé : %+v", resultat)
 	}
 }
 
-// TestDemanderCodeLimitation vérifie le plafond d'envois par identifiant.
+// TestDemanderCodeLimitation checks the sending cap per identifier.
 func TestDemanderCodeLimitation(t *testing.T) {
 	b := nouveauBouchonTest(t)
 	for i := 0; i < b.service.Config.EnvoisMax; i++ {
@@ -311,8 +311,8 @@ func TestDemanderCodeLimitation(t *testing.T) {
 	}
 }
 
-// TestDemanderCodeEchecEnvoi vérifie qu'un échec SMTP ne laisse pas de code
-// utilisable.
+// TestDemanderCodeEchecEnvoi checks that an SMTP failure leaves no usable
+// code behind.
 func TestDemanderCodeEchecEnvoi(t *testing.T) {
 	b := nouveauBouchonTest(t)
 	b.erreur = errors.New("smtp indisponible")
@@ -323,7 +323,7 @@ func TestDemanderCodeEchecEnvoi(t *testing.T) {
 	}
 }
 
-// TestSoumettreDemande couvre les contrôles de saisie et l'enregistrement.
+// TestSoumettreDemande covers the input checks and the recording.
 func TestSoumettreDemande(t *testing.T) {
 	b := nouveauBouchonTest(t)
 
@@ -361,8 +361,8 @@ func TestSoumettreDemande(t *testing.T) {
 	}
 }
 
-// TestApprouverDemande couvre la création du compte, l'unicité de
-// l'identifiant et la notification.
+// TestApprouverDemande covers the creation of the account, the uniqueness of
+// the identifier and the notification.
 func TestApprouverDemande(t *testing.T) {
 	b := nouveauBouchonTest(t)
 	b.service.AppConfig.IdentifiantFormatEleve = "prenom.nom"
@@ -391,7 +391,7 @@ func TestApprouverDemande(t *testing.T) {
 	if compte.UPN != "lea.martin@college.fr" {
 		t.Fatalf("UPN = %q", compte.UPN)
 	}
-	// Adresse reconstruite depuis format_mail et le domaine.
+	// Address rebuilt from format_mail and the domain.
 	if compte.Mail != "lea.martin@college.fr" {
 		t.Fatalf("mail = %q", compte.Mail)
 	}
@@ -406,21 +406,21 @@ func TestApprouverDemande(t *testing.T) {
 		t.Fatal("le courriel doit contenir le mot de passe généré")
 	}
 
-	// La demande est marquée approuvée.
+	// The request is marked as approved.
 	relue, _ := b.store.DemandeParID(demande.ID)
 	if relue.Statut != StatutApprouvee || relue.TraitePar != "interface" {
 		t.Fatalf("demande = %+v", relue)
 	}
 
-	// Deuxième validation : refusée.
+	// Second approval: refused.
 	if _, err := b.service.ApprouverDemande(demande.ID); err == nil ||
 		!strings.Contains(err.Error(), "déjà été traitée") {
 		t.Fatalf("double validation : %v", err)
 	}
 }
 
-// TestApprouverDemandeIdentifiantUnique vérifie que l'identifiant déjà pris est
-// suffixé.
+// TestApprouverDemandeIdentifiantUnique checks that an identifier already taken
+// gets a suffix.
 func TestApprouverDemandeIdentifiantUnique(t *testing.T) {
 	b := nouveauBouchonTest(t)
 	b.service.AppConfig.IdentifiantFormatEleve = "l.martin"
@@ -435,8 +435,8 @@ func TestApprouverDemandeIdentifiantUnique(t *testing.T) {
 	}
 }
 
-// TestApprouverDemandeSansOU vérifie qu'une OU d'accueil absente bloque la
-// validation.
+// TestApprouverDemandeSansOU checks that a missing target OU blocks the
+// approval.
 func TestApprouverDemandeSansOU(t *testing.T) {
 	b := nouveauBouchonTest(t)
 	b.service.Config.OUAccueil = ""
@@ -448,8 +448,8 @@ func TestApprouverDemandeSansOU(t *testing.T) {
 	}
 }
 
-// TestApprouverDemandeEchecAD vérifie qu'un échec de création annulaire
-// remonte un message affichable sans marquer la demande traitée.
+// TestApprouverDemandeEchecAD checks that a creation failure in the directory
+// returns a displayable message without marking the request as processed.
 func TestApprouverDemandeEchecAD(t *testing.T) {
 	b := nouveauBouchonTest(t)
 	b.annuaire.errCreation = errors.New("LDAP indisponible")
@@ -465,7 +465,7 @@ func TestApprouverDemandeEchecAD(t *testing.T) {
 	}
 }
 
-// TestRefuserDemande vérifie le refus et sa journalisation.
+// TestRefuserDemande checks the refusal and its logging.
 func TestRefuserDemande(t *testing.T) {
 	b := nouveauBouchonTest(t)
 	demande, _ := b.store.CreerDemande(ProfilPersonnel, "Jean", "Durand", "", "", "", b.moment)
@@ -487,8 +487,8 @@ func TestRefuserDemande(t *testing.T) {
 	}
 }
 
-// TestPolitiqueParProfil vérifie que la politique de mot de passe suit le
-// profil de la demande.
+// TestPolitiqueParProfil checks that the password policy follows the
+// profile of the request.
 func TestPolitiqueParProfil(t *testing.T) {
 	b := nouveauBouchonTest(t)
 	b.service.AppConfig.PolitiqueMDPEleve = models.PasswordPolicy{Longueur: 8}
@@ -501,15 +501,15 @@ func TestPolitiqueParProfil(t *testing.T) {
 		t.Errorf("personnel = %d", got.Longueur)
 	}
 
-	// La politique de vérification suit `config.politique`.
+	// The verification policy follows `config.politique`.
 	b.service.Config.Politique = ProfilPersonnel
 	if got := b.service.politique(); got.Longueur != 12 {
 		t.Errorf("vérification = %d", got.Longueur)
 	}
 }
 
-// TestScopeValideNormalise vérifie qu'une portée inconnue retombe sur la
-// réinitialisation.
+// TestScopeValideNormalise checks that an unknown scope falls back to the
+// reset.
 func TestScopeValideNormalise(t *testing.T) {
 	if got := scopeValide("n'importe quoi"); got != ScopeReinitialisation {
 		t.Errorf("scope = %q", got)
@@ -519,7 +519,7 @@ func TestScopeValideNormalise(t *testing.T) {
 	}
 }
 
-// TestMasquerMail vérifie qu'une adresse de journal ne conserve que le domaine.
+// TestMasquerMail checks that a logged address only keeps the domain.
 func TestMasquerMail(t *testing.T) {
 	if got := masquerMail("lea.martin@college.fr"); got != "…@college.fr" {
 		t.Errorf("masquerMail = %q", got)
@@ -532,8 +532,8 @@ func TestMasquerMail(t *testing.T) {
 	}
 }
 
-// TestIdentifiantUniqueErreur vérifie le message d'erreur quand aucun
-// identifiant libre n'est trouvé.
+// TestIdentifiantUniqueErreur checks the error message when no
+// free identifier is found.
 func TestIdentifiantUniqueErreur(t *testing.T) {
 	b := nouveauBouchonTest(t)
 	for i := 1; i <= 101; i++ {

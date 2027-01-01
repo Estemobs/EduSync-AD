@@ -10,7 +10,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/audit"
 )
 
-// resultatDepart est le rapport structuré d'une opération de départ.
+// resultatDepart is the structured report of a departure operation.
 type resultatDepart struct {
 	UserDN         string `json:"user_dn"`
 	SAMAccountName string `json:"sam_account_name,omitempty"`
@@ -21,8 +21,8 @@ type resultatDepart struct {
 	Detail         string `json:"detail"`
 }
 
-// cmdDepart simule ou exécute un départ (désactivation / réactivation).
-// Sans connexion AD réelle, seule la validation des paramètres est possible.
+// cmdDepart simulates or executes a departure (disable / enable again).
+// Without a real AD connection, only the validation of the parameters is possible.
 func cmdDepart(args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « simulate » ou « pending »")}
@@ -38,7 +38,7 @@ func cmdDepart(args []string, stdout, stderr io.Writer) error {
 	}
 }
 
-// cmdDepartSimulate valide les paramètres d'un départ sans toucher à l'AD.
+// cmdDepartSimulate validates the parameters of a departure without touching the AD.
 func cmdDepartSimulate(args []string, stdout, _ io.Writer) error {
 	fs := flag.NewFlagSet("departs simulate", flag.ContinueOnError)
 	userDN := fs.String("user-dn", "", "DN de l'utilisateur (obligatoire)")
@@ -63,8 +63,8 @@ func cmdDepartSimulate(args []string, stdout, _ io.Writer) error {
 		return &codeSortie{code: 2, err: err}
 	}
 
-	// Sans pool AD, on ne peut pas vérifier l'existence du compte.
-	// On signale que la simulation nécessite une connexion AD.
+	// Without an AD pool, the existence of the account cannot be checked.
+	// Report that the simulation needs an AD connection.
 	res := resultatDepart{
 		UserDN:     params.UserDN,
 		Mode:       string(params.Mode),
@@ -86,7 +86,7 @@ func cmdDepartSimulate(args []string, stdout, _ io.Writer) error {
 	return nil
 }
 
-// cmdDepartPending gère les suppressions planifiées du journal audit.
+// cmdDepartPending handles the planned deletions of the audit log.
 func cmdDepartPending(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « list » ou « purge »")}
@@ -102,7 +102,7 @@ func cmdDepartPending(args []string, stdout, _ io.Writer) error {
 	}
 }
 
-// cmdDepartPendingList liste les suppressions planifiées en attente.
+// cmdDepartPendingList lists the pending planned deletions.
 func cmdDepartPendingList(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("departs pending list", flag.ContinueOnError)
 	chemin := fs.String("f", "", "chemin d'un journal.db alternatif")
@@ -139,7 +139,7 @@ func cmdDepartPendingList(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// cmdDepartPendingPurge purge les suppressions planifiées expirées.
+// cmdDepartPendingPurge purges the expired planned deletions.
 func cmdDepartPendingPurge(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("departs pending purge", flag.ContinueOnError)
 	chemin := fs.String("f", "", "chemin d'un journal.db alternatif")

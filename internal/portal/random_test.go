@@ -6,9 +6,9 @@ import (
 	"testing"
 )
 
-// TestDeriverCodeParitePython verrouille l'accord entre PBKDF2-HMAC-SHA256 Go
-// et `hashlib.pbkdf2_hmac("sha256", code, sel, 60000)` : le vecteur ci-dessous
-// a été calculé avec la version Python du projet.
+// TestDeriverCodeParitePython locks the agreement between Go's PBKDF2-HMAC-SHA256
+// and `hashlib.pbkdf2_hmac("sha256", code, sel, 60000)`: the vector below
+// was computed with the Python version of the project.
 func TestDeriverCodeParitePython(t *testing.T) {
 	sel := make([]byte, 16)
 	for i := range sel {
@@ -25,8 +25,8 @@ func TestDeriverCodeParitePython(t *testing.T) {
 	}
 }
 
-// TestPbkdf2SHA256VecteurComplementaire vérifie une seconde dérivation (sel et
-// code différents), elle aussi calculée avec la version Python.
+// TestPbkdf2SHA256VecteurComplementaire checks a second derivation (different
+// salt and code), also computed with the Python version.
 func TestPbkdf2SHA256VecteurComplementaire(t *testing.T) {
 	attendu := "95abefbc37c2569f135a34dc49f1c883f900c7663173cbf4c83eb8839c81e219"
 	got := deriverCode("000000", []byte("edusync"))

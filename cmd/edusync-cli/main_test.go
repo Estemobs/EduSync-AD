@@ -70,8 +70,8 @@ func TestVersion(t *testing.T) {
 	}
 }
 
-// TestPathsIsole gere des chemins personnels : les variables XDG sont
-// redirigées vers un dossier temporaire pour ne pas toucher au poste.
+// TestPathsIsole handles personal paths: the XDG variables are
+// redirected to a temporary folder so as not to touch the computer.
 func TestPathsIsole(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "config"))
@@ -101,7 +101,7 @@ func TestPathsIsole(t *testing.T) {
 }
 
 func TestConfigShow(t *testing.T) {
-	// Isole le test de la configuration réelle de l'utilisateur.
+	// Isolates the test from the user's real configuration.
 	dir := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "config"))
 	t.Setenv("APPDATA", filepath.Join(dir, "config"))
@@ -128,8 +128,8 @@ func TestConfigShowFichierInvalide(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Un fichier illisible ne doit pas faire échouer la commande : on
-	// affiche les valeurs par défaut, avec un avertissement.
+	// An unreadable file must not make the command fail: the default
+	// values are displayed, with a warning.
 	out, err := execution(t, "config", "show", "-f", chemin)
 	if err != nil {
 		t.Fatalf("config show: %v", err)
@@ -158,14 +158,14 @@ func TestAuditListSansSousCommande(t *testing.T) {
 	}
 }
 
-// ─── Commande « connect » ───────────────────────────────────────────────
+// ─── "connect" command ──────────────────────────────────────────────────
 
-// serveurTLS fabrique une autorité de certification et un serveur LDAPS
-// de test signé par cette autorité (IP 127.0.0.1).
+// serveurTLS builds a certificate authority and a test LDAPS server
+// signed by this authority (IP 127.0.0.1).
 func serveurTLS(t *testing.T) (net.Listener, string) {
 	t.Helper()
 
-	// Autorité de certification.
+	// Certificate authority.
 	racinePub, racinePrive, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -184,7 +184,7 @@ func serveurTLS(t *testing.T) (net.Listener, string) {
 		t.Fatal(err)
 	}
 
-	// Certificat de serveur signé par l'autorité.
+	// Server certificate signed by the authority.
 	serveurPub, serveurPrive, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -219,13 +219,13 @@ func serveurTLS(t *testing.T) (net.Listener, string) {
 			if err != nil {
 				return
 			}
-			// Laisse le client entamer la poignée puis referme.
+			// Lets the client start the handshake then closes.
 			_ = conn.(*tls.Conn).Handshake()
 			_ = conn.Close()
 		}
 	}()
 
-	// PEM de l'autorité pour l'option --ca.
+	// PEM of the authority for the --ca option.
 	cheminCA := filepath.Join(t.TempDir(), "ca.pem")
 	pemCA := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: racineDER})
 	if err := os.WriteFile(cheminCA, pemCA, 0o600); err != nil {
@@ -276,8 +276,8 @@ func TestConnectAvecCABon(t *testing.T) {
 	}
 }
 
-// TestConnectSansCAValide : sans ancre de confiance, la vérification doit
-// échouer — et être signalée comme telle, jamais masquée.
+// TestConnectSansCAValide: without a trust anchor, the verification must
+// fail, and be reported as such, never hidden.
 func TestConnectSansCAValide(t *testing.T) {
 	ln, _ := serveurTLS(t)
 	_, port, _ := net.SplitHostPort(ln.Addr().String())
@@ -302,8 +302,8 @@ func TestConnectSansCAValide(t *testing.T) {
 	}
 }
 
-// TestConnectVerificationDesactivee : l'option explicite --verify=false doit
-// fonctionner (certificat auto-signé d'un labo) tout en le signalant.
+// TestConnectVerificationDesactivee: the explicit --verify=false option must
+// work (self-signed certificate of a lab) while reporting it.
 func TestConnectVerificationDesactivee(t *testing.T) {
 	ln, _ := serveurTLS(t)
 	_, port, _ := net.SplitHostPort(ln.Addr().String())
@@ -327,7 +327,7 @@ func TestConnectVerificationDesactivee(t *testing.T) {
 }
 
 func TestConnectPortFerme(t *testing.T) {
-	// Un port à fermeture rapide : on prend un port ouvert puis fermé.
+	// A port that closes quickly: take an open port then close it.
 	ln, _ := serveurTLS(t)
 	addr := ln.Addr().String()
 	_, port, _ := net.SplitHostPort(addr)

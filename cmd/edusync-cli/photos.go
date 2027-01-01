@@ -9,7 +9,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/ad"
 )
 
-// cmdPhotos gère les commandes liées aux photos d'identité (M12).
+// cmdPhotos handles the commands related to the ID photos (M12).
 func cmdPhotos(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « simulate » ou « execute »")}
@@ -24,7 +24,7 @@ func cmdPhotos(args []string, stdout, _ io.Writer) error {
 	}
 }
 
-// cmdPhotosSimulate simule l'application d'une photo (sans écriture AD).
+// cmdPhotosSimulate simulates applying a photo (without an AD write).
 func cmdPhotosSimulate(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("photos simulate", flag.ContinueOnError)
 	userDN := fs.String("user-dn", "", "DN de l'utilisateur (obligatoire)")
@@ -66,7 +66,7 @@ func cmdPhotosSimulate(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// cmdPhotosExecute applique une photo (écrit thumbnailPhoto/jpegPhoto dans l'AD).
+// cmdPhotosExecute applies a photo (writes thumbnailPhoto/jpegPhoto to the AD).
 func cmdPhotosExecute(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("photos execute", flag.ContinueOnError)
 	userDN := fs.String("user-dn", "", "DN de l'utilisateur (obligatoire)")

@@ -9,7 +9,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/ad"
 )
 
-// cmdLogonScripts gère les commandes liées aux scripts de connexion (M15).
+// cmdLogonScripts handles the commands related to the logon scripts (M15).
 func cmdLogonScripts(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « simulate » ou « execute »")}
@@ -24,7 +24,7 @@ func cmdLogonScripts(args []string, stdout, _ io.Writer) error {
 	}
 }
 
-// cmdLogonScriptsSimulate simule l'application d'un script (sans écriture AD).
+// cmdLogonScriptsSimulate simulates applying a script (without an AD write).
 func cmdLogonScriptsSimulate(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("logon-scripts simulate", flag.ContinueOnError)
 	userDN := fs.String("user-dn", "", "DN de l'utilisateur (obligatoire)")
@@ -62,7 +62,7 @@ func cmdLogonScriptsSimulate(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// cmdLogonScriptsExecute applique un script (écrit scriptPath dans l'AD).
+// cmdLogonScriptsExecute applies a script (writes scriptPath to the AD).
 func cmdLogonScriptsExecute(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("logon-scripts execute", flag.ContinueOnError)
 	userDN := fs.String("user-dn", "", "DN de l'utilisateur (obligatoire)")

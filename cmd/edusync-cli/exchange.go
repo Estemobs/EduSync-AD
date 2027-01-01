@@ -12,7 +12,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/exchange"
 )
 
-// cmdExchange gère les commandes Microsoft Exchange (M20).
+// cmdExchange handles the Microsoft Exchange commands (M20).
 func cmdExchange(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « config », « plans », « onprem-script », « online-script », « policy-script » ou « report »")}
@@ -35,7 +35,7 @@ func cmdExchange(args []string, stdout, _ io.Writer) error {
 	}
 }
 
-// optionsExchange déclare les options de configuration Exchange.
+// optionsExchange declares the Exchange configuration options.
 func optionsExchange(fs *flag.FlagSet) func(exchange.Config) exchange.Config {
 	mode := fs.String("mode", "", "onprem | online")
 	smtp := fs.String("smtp-domain", "", "domaine SMTP (ex : lycee.fr)")
@@ -123,8 +123,8 @@ func cmdExchangeConfig(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// lirePlansExchange lit les comptes (et groupes) depuis des fichiers JSON puis
-// construit les plans.
+// lirePlansExchange reads the accounts (and groups) from JSON files then
+// builds the plans.
 func lirePlansExchange(src, groupsSrc, domain string, cfg exchange.Config) ([]exchange.PlanBal, error) {
 	if src == "" {
 		return nil, &codeSortie{code: 2, err: errors.New("l'option --src est obligatoire")}
@@ -240,7 +240,7 @@ func cmdExchangeReport(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// ecrireScriptExchange écrit le script sur disque (avec BOM) ou sur la sortie.
+// ecrireScriptExchange writes the script to disk (with a BOM) or to the output.
 func ecrireScriptExchange(dest, script string, stdout io.Writer) error {
 	if dest == "" {
 		fmt.Fprint(stdout, script)

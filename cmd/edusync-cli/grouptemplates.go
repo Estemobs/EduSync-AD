@@ -12,7 +12,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/grouptemplates"
 )
 
-// cmdGroupTemplates gère les modèles de groupes (M23).
+// cmdGroupTemplates handles the group templates (M23).
 func cmdGroupTemplates(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « list », « show », « validate », « duplicate », « remove », « export », « import », « builtins » ou « plan »")}
@@ -41,7 +41,7 @@ func cmdGroupTemplates(args []string, stdout, _ io.Writer) error {
 	}
 }
 
-// chargerModelesGT charge les modèles depuis le dossier de configuration.
+// chargerModelesGT loads the templates from the configuration folder.
 func chargerModelesGT() (string, []grouptemplates.ModeleGroupe, error) {
 	dossier, err := config.ConfigDir()
 	if err != nil {
@@ -50,7 +50,7 @@ func chargerModelesGT() (string, []grouptemplates.ModeleGroupe, error) {
 	return dossier, grouptemplates.ChargerModeles(grouptemplates.CheminParDefaut(dossier)), nil
 }
 
-// trouverModeleGT retourne le modèle d'identifiant donné.
+// trouverModeleGT returns the template with the given identifier.
 func trouverModeleGT(modeles []grouptemplates.ModeleGroupe, id string) (grouptemplates.ModeleGroupe, bool) {
 	for _, modele := range modeles {
 		if modele.ID == id {
@@ -60,7 +60,7 @@ func trouverModeleGT(modeles []grouptemplates.ModeleGroupe, id string) (grouptem
 	return grouptemplates.ModeleGroupe{}, false
 }
 
-// analyserValeurs transforme « cle=valeur » en dictionnaire de motifs.
+// analyserValeurs turns "cle=valeur" into a dictionary of patterns.
 func analyserValeurs(entrees []string) (map[string]string, error) {
 	valeurs := map[string]string{}
 	for _, entree := range entrees {
@@ -431,7 +431,7 @@ func cmdGroupTemplatesBuiltins(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// annuairePlan simule un annuaire vide : rien n'existe et rien n'est écrit.
+// annuairePlan simulates an empty directory: nothing exists and nothing is written.
 type annuairePlan struct {
 	creationsOU     []string
 	creationsGroupe []string

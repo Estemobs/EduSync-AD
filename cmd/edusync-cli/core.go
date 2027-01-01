@@ -14,7 +14,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/models"
 )
 
-// resultatUsersImport est le résultat d'une simulation d'import d'utilisateurs.
+// resultatUsersImport is the result of a user import simulation.
 type resultatUsersImport struct {
 	Lignes  []ligneImport `json:"lignes"`
 	Valides int           `json:"valides"`
@@ -32,12 +32,12 @@ type ligneImport struct {
 	Erreur      string `json:"erreur,omitempty"`
 }
 
-// NomComplet retourne "prénom nom".
+// NomComplet returns "first name last name".
 func (l ligneImport) NomComplet() string {
 	return l.Prenom + " " + l.Nom
 }
 
-// resultatPasswordSim est le résultat d'une simulation de génération MDP.
+// resultatPasswordSim is the result of a password generation simulation.
 type resultatPasswordSim struct {
 	Lignes    []lignePassword `json:"lignes"`
 	Valides   int             `json:"valides"`
@@ -54,7 +54,7 @@ type lignePassword struct {
 	Erreur      string `json:"erreur,omitempty"`
 }
 
-// resultatExportFields liste les champs d'export disponibles.
+// resultatExportFields lists the available export fields.
 type resultatExportFields struct {
 	Champs    []champExport `json:"champs"`
 	Templates []string      `json:"templates"`
@@ -65,7 +65,7 @@ type champExport struct {
 	Description string `json:"description"`
 }
 
-// containsStr indique si une chaîne est présente dans un slice.
+// containsStr tells whether a string is present in a slice.
 func containsStr(slice []string, item string) bool {
 	for _, s := range slice {
 		if s == item {
@@ -75,7 +75,7 @@ func containsStr(slice []string, item string) bool {
 	return false
 }
 
-// cmdUsers gère les commandes liées aux utilisateurs (M1).
+// cmdUsers handles the commands related to the users (M1).
 func cmdUsers(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « import-simulate »")}
@@ -88,7 +88,7 @@ func cmdUsers(args []string, stdout, _ io.Writer) error {
 	}
 }
 
-// cmdUsersImportSimulate lit un CSV et génère la simulation d'import (sans écriture AD).
+// cmdUsersImportSimulate reads a CSV and generates the import simulation (without an AD write).
 func cmdUsersImportSimulate(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("users import-simulate", flag.ContinueOnError)
 	fichier := fs.String("f", "", "chemin du fichier CSV d'import (obligatoire)")
@@ -162,8 +162,8 @@ func cmdUsersImportSimulate(args []string, stdout io.Writer) error {
 			continue
 		}
 
-		// Génération identifiant + résolution des doublons du lot (même moteur
-		// que la version Python).
+		// Identifier generation + resolution of the duplicates in the batch (same engine
+		// as the Python version).
 		existant := make(map[string]bool, len(usedIdents))
 		for _, precedent := range usedIdents {
 			existant[precedent] = true
@@ -178,7 +178,7 @@ func cmdUsersImportSimulate(args []string, stdout io.Writer) error {
 		usedIdents = append(usedIdents, ident)
 		l.Identifiant = ident
 
-		// Génération mail
+		// Mail generation
 		domaineMail := cfg.DomaineMail
 		if domaineMail == "" {
 			domaineMail = "edusync.local"
@@ -193,7 +193,7 @@ func cmdUsersImportSimulate(args []string, stdout io.Writer) error {
 		usedMails = append(usedMails, adrMail)
 		l.Mail = adrMail
 
-		// OU cible
+		// Target OU
 		if ou == "" && classe != "" {
 			l.OUCible = config.BuildUserDN(config.SanitizeDNPart(classe), "OU=Eleves,"+config.DomaineToBaseDN("EDUSYNC.LOCAL"))
 		} else if ou == "" {
@@ -210,7 +210,7 @@ func cmdUsersImportSimulate(args []string, stdout io.Writer) error {
 			l.Groupe = "CN=" + config.SanitizeDNPart(classe) + ",OU=Groupes," + config.DomaineToBaseDN("EDUSYNC.LOCAL")
 		}
 
-		// Vérifier que le MDP peut être généré (pas stocké en clair en CLI)
+		// Check that the password can be generated (not stored in clear text in the CLI)
 		if _, err := cfg.GeneratePassword(cfg.PolitiqueMDPEleve); err != nil {
 			l.Erreur = fmt.Sprintf("génération MDP: %v", err)
 			erreurs++
@@ -241,7 +241,7 @@ func cmdUsersImportSimulate(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// cmdPassword gère les commandes liées aux mots de passe (M4).
+// cmdPassword handles the commands related to the passwords (M4).
 func cmdPassword(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « simulate »")}
@@ -254,7 +254,7 @@ func cmdPassword(args []string, stdout, _ io.Writer) error {
 	}
 }
 
-// cmdPasswordSimulate génère des mots de passe selon une politique (sans écriture AD).
+// cmdPasswordSimulate generates passwords following a policy (without an AD write).
 func cmdPasswordSimulate(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("password simulate", flag.ContinueOnError)
 	nb := fs.Int("n", 1, "nombre de mots de passe à générer")
@@ -308,7 +308,7 @@ func cmdPasswordSimulate(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// cmdMigration gère les commandes liées à la migration (M2).
+// cmdMigration handles the commands related to the migration (M2).
 func cmdMigration(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « plan »")}
@@ -321,7 +321,7 @@ func cmdMigration(args []string, stdout, _ io.Writer) error {
 	}
 }
 
-// cmdMigrationPlan lit un CSV de migration et retourne le plan (sans écriture AD).
+// cmdMigrationPlan reads a migration CSV and returns the plan (without an AD write).
 func cmdMigrationPlan(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("migration plan", flag.ContinueOnError)
 	fichier := fs.String("f", "", "chemin du fichier CSV de migration (obligatoire)")
@@ -432,7 +432,7 @@ func cmdMigrationPlan(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// cmdExport liste les champs d'export disponibles (M6).
+// cmdExport lists the available export fields (M6).
 func cmdExport(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
 		return cmdExportFields(stdout)
@@ -445,7 +445,7 @@ func cmdExport(args []string, stdout, _ io.Writer) error {
 	}
 }
 
-// cmdExportFields liste les champs d'export disponibles (M6).
+// cmdExportFields lists the available export fields (M6).
 func cmdExportFields(stdout io.Writer) error {
 	champs := []champExport{
 		{Nom: string(ad.FieldSAMAccountName), Description: "Identifiant de compte (sAMAccountName)"},

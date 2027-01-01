@@ -1,13 +1,13 @@
-// Commande edusync-cli — interface en ligne de commande d'EduSync-AD.
+// Command edusync-cli is the command line interface of EduSync-AD.
 //
-// Destinée aux scripts, à l'intégration continue et à l'IA : toutes les
-// commandes parlent JSON, sortent un code de retour explicite et ne dépendent
-// d'aucune interface graphique. Le cœur partagé est celui de l'application
-// desktop (internal/…), conformément à ROADMAP_GO_MIGRATION.md §3.
+// Meant for scripts, continuous integration and AI: all the
+// commands speak JSON, return an explicit exit code and do not depend
+// on any graphical interface. The shared core is the one of the desktop
+// application (internal/…), in line with ROADMAP_GO_MIGRATION.md §3.
 //
-// État : la connexion AD réelle (bind LDAP/GSSAPI) arrive avec le pool de
-// connexions de la Phase 0 (jours 5-6) ; la commande « connect » valide
-// dès à présent la résolution, la TCP et la poignée de main TLS/LDAPS.
+// Status: the real AD connection (LDAP/GSSAPI bind) comes with the connection
+// pool of Phase 0 (days 5-6); the "connect" command already validates
+// the resolution, the TCP connection and the TLS/LDAPS handshake.
 package main
 
 import (
@@ -22,7 +22,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/config"
 )
 
-// version est renseignée au build :
+// version is set at build time:
 //
 //	go build -ldflags "-X main.version=0.1.0" ./cmd/edusync-cli
 var version = "dev"
@@ -38,7 +38,7 @@ func main() {
 	}
 }
 
-// codeSortie porte un code de retour d'erreur métier (2 = usage invalide).
+// codeSortie holds a business error exit code (2 = invalid usage).
 type codeSortie struct {
 	code int
 	err  error
@@ -268,8 +268,8 @@ func run(args []string, stdout, stderr io.Writer) error {
 	}
 }
 
-// cmdPaths expose les emplacements utilisés par l'application — indispensable
-// pour sauvegarder, migrer ou diagnostiquer un poste.
+// cmdPaths exposes the locations used by the application, which is essential
+// to back up, migrate or diagnose a computer.
 func cmdPaths(args []string, stdout, _ io.Writer) error {
 	fs := flag.NewFlagSet("paths", flag.ContinueOnError)
 	jsonOut := fs.Bool("json", false, "sortie JSON")
@@ -318,7 +318,7 @@ func cmdPaths(args []string, stdout, _ io.Writer) error {
 	return nil
 }
 
-// cmdConfig affiche la configuration effective.
+// cmdConfig displays the effective configuration.
 func cmdConfig(args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « show »")}
@@ -340,7 +340,7 @@ func cmdConfig(args []string, stdout, stderr io.Writer) error {
 	return ecrireJSON(stdout, cfg)
 }
 
-// cmdAudit liste le journal d'actions avec filtres (mêmes critères que l'UI).
+// cmdAudit lists the action log with filters (same criteria as the UI).
 func cmdAudit(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « list »")}
@@ -397,7 +397,7 @@ func cmdAudit(args []string, stdout, _ io.Writer) error {
 	return nil
 }
 
-// ecrireJSON sérialise avec une indentation stable (compatibilité outils).
+// ecrireJSON serializes with a stable indentation (tool compatibility).
 func ecrireJSON(w io.Writer, valeur any) error {
 	enc := json.NewEncoder(w)
 	enc.SetEscapeHTML(false)

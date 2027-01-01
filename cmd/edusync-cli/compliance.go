@@ -21,9 +21,9 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/vault"
 )
 
-// cmdCompliance gère le module M30 « Conformité & sécurité » : MFA admin,
-// session unique, granularité des mots de passe, signature des exports et
-// rapport RGPD.
+// cmdCompliance handles the M30 module "Compliance & security": admin MFA,
+// single session, password granularity, signature of the exports and
+// GDPR report.
 func cmdCompliance(args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New(
@@ -49,13 +49,13 @@ func cmdCompliance(args []string, stdout, stderr io.Writer) error {
 	}
 }
 
-// chargerConfigConformite lit `conformite.json` (chemin par défaut si vide).
+// chargerConfigConformite reads `conformite.json` (default path if empty).
 func chargerConfigConformite(chemin string) compliance.Config {
 	return compliance.ChargerConfig(chemin)
 }
 
-// cmdComplianceMFA vérifie que la configuration de double authentification est
-// complète.
+// cmdComplianceMFA checks that the two-factor authentication configuration is
+// complete.
 func cmdComplianceMFA(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("compliance mfa", flag.ContinueOnError)
 	fichier := fs.String("config", "", "chemin de conformite.json (défaut : partagé)")
@@ -84,9 +84,9 @@ func cmdComplianceMFA(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// cmdComplianceSecret génère un secret TOTP et des codes de secours. Seules les
-// empreintes des codes de secours sont affichées en plus des codes en clair :
-// l'opérateur doit les conserver hors ligne, ils ne sont plus affichés ensuite.
+// cmdComplianceSecret generates a TOTP secret and backup codes. Only the
+// hashes of the backup codes are displayed in addition to the clear-text codes:
+// the operator must keep them offline, they are never displayed again.
 func cmdComplianceSecret(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("compliance secret", flag.ContinueOnError)
 	jsonOut := fs.Bool("json", false, "sortie JSON")
@@ -120,8 +120,8 @@ func cmdComplianceSecret(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// cmdComplianceSession contrôle la politique de session unique à partir du
-// journal d'actions (sessions distinctes par opérateur).
+// cmdComplianceSession checks the single-session policy from the
+// action log (distinct sessions per operator).
 func cmdComplianceSession(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("compliance session", flag.ContinueOnError)
 	fichier := fs.String("config", "", "chemin de conformite.json (défaut : partagé)")
@@ -152,7 +152,7 @@ func cmdComplianceSession(args []string, stdout io.Writer) error {
 		return &codeSortie{code: 1, err: err}
 	}
 
-	// Une entrée par session : les sessions distinctes de chaque opérateur.
+	// One entry per session: the distinct sessions of each operator.
 	vues := map[string]bool{}
 	sessions := []compliance.Session{}
 	for _, entree := range entrees {
@@ -184,8 +184,8 @@ func cmdComplianceSession(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// cmdCompliancePSO analyse la granularité des politiques de mots de passe et
-// génère le script PowerShell de publication.
+// cmdCompliancePSO analyses the granularity of the password policies and
+// generates the PowerShell publication script.
 func cmdCompliancePSO(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("compliance pso", flag.ContinueOnError)
 	fichierConfig := fs.String("config", "", "chemin de config.json (défaut : partagé)")
@@ -237,7 +237,7 @@ func cmdCompliancePSO(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// cmdComplianceSign signe un export JSON avec la clé AES locale.
+// cmdComplianceSign signs a JSON export with the local AES key.
 func cmdComplianceSign(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("compliance sign", flag.ContinueOnError)
 	fichier := fs.String("fichier", "", "fichier JSON à signer (obligatoire)")
@@ -286,7 +286,7 @@ func cmdComplianceSign(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// cmdComplianceVerify vérifie la signature d'un export JSON.
+// cmdComplianceVerify checks the signature of a JSON export.
 func cmdComplianceVerify(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("compliance verify", flag.ContinueOnError)
 	fichier := fs.String("fichier", "", "fichier JSON signé (obligatoire)")
@@ -336,8 +336,8 @@ func cmdComplianceVerify(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// cmdComplianceRGPD génère le rapport RGPD à partir du journal, du portail, du
-// coffre et, si un site est enregistré, de l'annuaire.
+// cmdComplianceRGPD generates the GDPR report from the log, the portal, the
+// vault and, if a site is saved, the directory.
 func cmdComplianceRGPD(args []string, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("compliance rgpd", flag.ContinueOnError)
 	fichierSites := fs.String("sites-file", "", "chemin de domaines.json (défaut : partagé)")
@@ -362,8 +362,8 @@ func cmdComplianceRGPD(args []string, stdout, stderr io.Writer) error {
 
 	sources := compliance.SourcesRGPD{}
 
-	// Comptes de l'annuaire : la collecte est facultative (l'annuaire peut
-	// être injoignable) mais son échec est signalé.
+	// Directory accounts: the collection is optional (the directory may
+	// be unreachable) but its failure is reported.
 	profils, err := multisite.ChargerSites(*fichierSites, *cleSites)
 	if err == nil && len(profils) > 0 {
 		profil := multisite.TrouverProfil(profils, *site)
@@ -377,7 +377,7 @@ func cmdComplianceRGPD(args []string, stdout, stderr io.Writer) error {
 		}
 	}
 
-	// Journal d'actions.
+	// Action log.
 	cheminJournal := strings.TrimSpace(*journal)
 	if cheminJournal == "" {
 		cheminJournal, err = audit.DefaultPath()
@@ -392,7 +392,7 @@ func cmdComplianceRGPD(args []string, stdout, stderr io.Writer) error {
 		}
 	}
 
-	// Pré-inscriptions du portail.
+	// Pre-registrations of the portal.
 	cheminPortail := strings.TrimSpace(*basePortail)
 	if cheminPortail == "" {
 		cheminPortail, err = portal.CheminBaseDefaut()
@@ -407,7 +407,7 @@ func cmdComplianceRGPD(args []string, stdout, stderr io.Writer) error {
 		}
 	}
 
-	// Secrets du coffre local.
+	// Secrets of the local vault.
 	if cheminCoffre, errCoffre := vault.CheminParDefaut(); errCoffre == nil {
 		if _, errStat := os.Stat(cheminCoffre); errStat == nil {
 			cheminCle, errCle := vault.CheminCleParDefaut()
@@ -462,8 +462,8 @@ func cmdComplianceRGPD(args []string, stdout, stderr io.Writer) error {
 	return nil
 }
 
-// collecterComptesRGPD collecte les comptes d'un site en projetant l'inventaire
-// de l'assistant sur les champs attendus par le rapport RGPD.
+// collecterComptesRGPD collects the accounts of a site by projecting the inventory
+// of the assistant onto the fields expected by the GDPR report.
 func collecterComptesRGPD(profil multisite.ProfilDomaine, ldaps bool) ([]compliance.CompteRGPD, error) {
 	pool, err := poolDepuisProfil(profil, ldaps)
 	if err != nil {
@@ -492,7 +492,7 @@ func collecterComptesRGPD(profil multisite.ProfilDomaine, ldaps bool) ([]complia
 	return comptes, nil
 }
 
-// cheminCle retourne le chemin effectif de secret.key.
+// cheminCle returns the effective path of secret.key.
 func cheminCle(chemin string) (string, error) {
 	if strings.TrimSpace(chemin) != "" {
 		return chemin, nil
@@ -500,7 +500,7 @@ func cheminCle(chemin string) (string, error) {
 	return compliance.CheminCleDefaut()
 }
 
-// lireJSONFichier lit un fichier JSON et retourne son contenu décodé.
+// lireJSONFichier reads a JSON file and returns its decoded content.
 func lireJSONFichier(chemin string) (any, error) {
 	donnees, err := os.ReadFile(chemin)
 	if err != nil {

@@ -12,33 +12,33 @@ import (
 	"github.com/go-ldap/ldap/v3"
 )
 
-// errAnnuaireAbsent est retournée quand aucun pool LDAP n'est fourni.
+// errAnnuaireAbsent is returned when no LDAP pool is provided.
 var errAnnuaireAbsent = errors.New("portal: aucun annuaire configuré")
 
-// attributsUtilisateur liste les attributs lus pour identifier un compte
-// (mêmes attributs que `core/portal.py::AdDirectory`).
+// attributsUtilisateur lists the attributes read to identify an account
+// (same attributes as `core/portal.py::AdDirectory`).
 var attributsUtilisateur = []string{
 	"cn", "sAMAccountName", "displayName", "mail", "userAccountControl",
 }
 
-// PoolAnnuaire adapte un pool LDAP du paquet ad à l'interface Annuaire.
+// PoolAnnuaire adapts an LDAP pool of the ad package to the Annuaire interface.
 //
-// Toutes les écritures passent par le pool : le garde-fou RBAC
-// (`Pool.SetPolicy`) s'applique donc automatiquement, comme pour les autres
-// modules. C'est l'annuaire injecté en production ; les tests utilisent une
-// implémentation en mémoire.
+// All the writes go through the pool: the RBAC safeguard
+// (`Pool.SetPolicy`) therefore applies automatically, as for the other
+// modules. This is the directory injected in production; the tests use an
+// in-memory implementation.
 type PoolAnnuaire struct {
-	// Pool est le pool LDAP partagé avec l'application.
+	// Pool is the LDAP pool shared with the application.
 	Pool *ad.Pool
-	// BaseDN restreint les recherches ; vide = racine configurée du pool.
+	// BaseDN restricts the searches; empty = configured root of the pool.
 	BaseDN string
 	// ConfigDir holds the settings saved by the group templates; empty = none.
 	ConfigDir string
-	// Contexte est le contexte des appels LDAP ; nil = context.Background().
+	// Contexte is the context of the LDAP calls; nil = context.Background().
 	Contexte context.Context
 }
 
-// contexte retourne le contexte à utiliser.
+// contexte returns the context to use.
 func (a *PoolAnnuaire) contexte() context.Context {
 	if a.Contexte != nil {
 		return a.Contexte
@@ -46,7 +46,7 @@ func (a *PoolAnnuaire) contexte() context.Context {
 	return context.Background()
 }
 
-// racine retourne la base de recherche.
+// racine returns the search base.
 func (a *PoolAnnuaire) racine() string {
 	if a.BaseDN != "" {
 		return a.BaseDN
@@ -57,7 +57,7 @@ func (a *PoolAnnuaire) racine() string {
 	return ""
 }
 
-// nomComplet retourne le cn du compte, à défaut son displayName.
+// nomComplet returns the cn of the account, or else its displayName.
 func nomComplet(u *ad.User) string {
 	if u.CN != "" {
 		return u.CN
@@ -65,10 +65,10 @@ func nomComplet(u *ad.User) string {
 	return u.DisplayName
 }
 
-// TrouverUtilisateur résout un identifiant ou une adresse de messagerie.
+// TrouverUtilisateur resolves an identifier or a mail address.
 //
-// Une valeur contenant « @ » est cherchée sur l'attribut mail, sinon sur
-// sAMAccountName — comme `find_user` côté Python.
+// A value holding "@" is searched on the mail attribute, otherwise on
+// sAMAccountName, like `find_user` on the Python side.
 func (a *PoolAnnuaire) TrouverUtilisateur(requete string) (*Utilisateur, error) {
 	if a.Pool == nil {
 		return nil, errAnnuaireAbsent
@@ -106,7 +106,7 @@ func (a *PoolAnnuaire) TrouverUtilisateur(requete string) (*Utilisateur, error) 
 	}, nil
 }
 
-// DefinirMotDePasse réinitialise le mot de passe d'un compte.
+// DefinirMotDePasse resets the password of an account.
 func (a *PoolAnnuaire) DefinirMotDePasse(dn, motDePasse string) error {
 	if a.Pool == nil {
 		return errAnnuaireAbsent
@@ -114,8 +114,8 @@ func (a *PoolAnnuaire) DefinirMotDePasse(dn, motDePasse string) error {
 	return a.Pool.UserResetPassword(a.contexte(), dn, motDePasse)
 }
 
-// IdentifiantsExistants retourne les sAMAccountName déjà attribués, en
-// minuscules (comparaison insensible à la casse).
+// IdentifiantsExistants returns the sAMAccountName values already assigned, in
+// lowercase (case-insensitive comparison).
 func (a *PoolAnnuaire) IdentifiantsExistants() (map[string]bool, error) {
 	if a.Pool == nil {
 		return nil, errAnnuaireAbsent
@@ -134,12 +134,12 @@ func (a *PoolAnnuaire) IdentifiantsExistants() (map[string]bool, error) {
 	return existants, nil
 }
 
-// CreerCompte crée le compte validé puis exige le changement du mot de passe à
-// la première connexion (pwdLastSet = 0), comme
-// `create_user(..., force_password_change=True)` côté Python.
+// CreerCompte creates the approved account then requires a password change at
+// the first login (pwdLastSet = 0), like
+// `create_user(..., force_password_change=True)` on the Python side.
 //
-// Si le compte a bien été créé mais que la suite échoue, il est supprimé :
-// mieux vaut un échec net qu'un compte orphelin sans mot de passe.
+// If the account was created but the next steps fail, it is deleted:
+// a clear failure is better than an orphan account without a password.
 func (a *PoolAnnuaire) CreerCompte(compte CompteCreation, motDePasse string) error {
 	if a.Pool == nil {
 		return errAnnuaireAbsent
@@ -159,8 +159,8 @@ func (a *PoolAnnuaire) CreerCompte(compte CompteCreation, motDePasse string) err
 		return err
 	}
 	if err := a.Pool.PasswordExpire(a.contexte(), utilisateur.DN); err != nil {
-		// Suppression du compte orphelin (échec possible si le rôle délégué
-		// n'autorise pas la suppression : le journal le signalera).
+		// Deletion of the orphan account (may fail if the delegated role does not
+		// allow deletion: the log will report it).
 		_ = a.Pool.UserDelete(a.contexte(), utilisateur.DN)
 		return err
 	}

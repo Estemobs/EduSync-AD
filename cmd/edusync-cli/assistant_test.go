@@ -10,9 +10,9 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/models"
 )
 
-// configIsolee isole la configuration utilisateur dans un dossier temporaire :
-// l'assistant lit `config.json` pour connaître la charte d'identifiants, les
-// tests ne doivent donc pas dépendre du poste qui les exécute.
+// configIsolee isolates the user configuration in a temporary folder:
+// the assistant reads `config.json` to know the identifier naming rules, so the
+// tests must not depend on the computer that runs them.
 func configIsolee(t *testing.T) {
 	t.Helper()
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
@@ -152,8 +152,8 @@ func TestAssistantJournal(t *testing.T) {
 func TestAssistantAnomaliesSansSite(t *testing.T) {
 	configIsolee(t)
 
-	// Aucun site enregistré : la commande doit expliquer quoi faire plutôt que
-	// de tenter une connexion.
+	// No saved site: the command must explain what to do rather than
+	// try a connection.
 	_, err := execution(t, "assistant", "anomalies")
 	if err == nil || !strings.Contains(err.Error(), "aucun site enregistré") {
 		t.Fatalf("erreur = %v", err)
