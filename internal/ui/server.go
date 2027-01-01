@@ -2519,7 +2519,7 @@ func (s *Server) rendreDepartResultat(w http.ResponseWriter, langue string, resu
 	b.WriteString(`<div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">`)
 	b.WriteString(`<h2 class="text-lg font-semibold">Deactivation / Reactivation</h2>`)
 	b.WriteString(`<div class="mt-2 space-y-2">`)
-	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>Identifiant:</strong> %s</p>`, html.EscapeString(result.SAMAccountName)))
+	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>Identifier:</strong> %s</p>`, html.EscapeString(result.SAMAccountName)))
 	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>Name:</strong> %s</p>`, html.EscapeString(result.DisplayName)))
 	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>Mode:</strong> %s</p>`, html.EscapeString(string(result.Mode))))
 	if result.DelaiJours > 0 {

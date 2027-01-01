@@ -404,7 +404,7 @@ func TestAPIEtatFragment(t *testing.T) {
 		t.Fatalf("code = %d", w.Code)
 	}
 	if body := w.Body.String(); !strings.Contains(body, `id="api-etat"`) ||
-		!strings.Contains(body, "stopped") {
+		!strings.Contains(body, "arrêté") {
 		t.Fatalf("fragment = %.200s", body)
 	}
 }

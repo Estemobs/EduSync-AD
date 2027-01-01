@@ -31,7 +31,7 @@ func TestHelp(t *testing.T) {
 	if err != nil {
 		t.Fatalf("help: %v", err)
 	}
-	for _, attendu := range []string{"Commandes :", "connect", "audit list"} {
+	for _, attendu := range []string{"Commands:", "connect", "audit list"} {
 		if !strings.Contains(out, attendu) {
 			t.Errorf("aide incomplète: %q absent", attendu)
 		}

@@ -640,16 +640,16 @@ func ExportVCards(entrees []EntreeLDAP, dest string, inclurePhoto bool) (string,
 	return dest, nil
 }
 
-// ─── Publipostage HTML ────────────────────────────────────────────────────
+// ─── HTML mail merge ────────────────────────────────────────────────────
 
 var placeholderRe = regexp.MustCompile(`\{\{\s*([A-Za-z0-9_]+)\s*\}\}`)
 
 // GabaritHTMLDefaut is the agreement template provided by default.
 const GabaritHTMLDefaut = `<!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Convention — {{cn}}</title>
+  <title>Agreement — {{cn}}</title>
   <style>
     body { font-family: Georgia, serif; margin: 3cm; line-height: 1.6; }
     h1 { border-bottom: 2px solid #1B4F91; padding-bottom: .3em; }
@@ -658,16 +658,16 @@ const GabaritHTMLDefaut = `<!doctype html>
   </style>
 </head>
 <body>
-  <h1>Convention de poste</h1>
-  <p>Entre l'établissement et :</p>
+  <h1>Workstation agreement</h1>
+  <p>Between the school and:</p>
   <table>
-    <tr><td>Nom</td><td>{{sn}} {{givenName}}</td></tr>
-    <tr><td>Identifiant</td><td>{{sAMAccountName}}</td></tr>
-    <tr><td>Adresse mail</td><td>{{mail}}</td></tr>
-    <tr><td>Service</td><td>{{department}}</td></tr>
-    <tr><td>Fonction</td><td>{{title}}</td></tr>
+    <tr><td>Name</td><td>{{sn}} {{givenName}}</td></tr>
+    <tr><td>Identifier</td><td>{{sAMAccountName}}</td></tr>
+    <tr><td>Email address</td><td>{{mail}}</td></tr>
+    <tr><td>Department</td><td>{{department}}</td></tr>
+    <tr><td>Position</td><td>{{title}}</td></tr>
   </table>
-  <p>Fait à __________________, le ____________</p>
+  <p>Signed at __________________, on ____________</p>
 </body>
 </html>
 `

@@ -50,141 +50,141 @@ func (c *codeSortie) Unwrap() error { return c.err }
 func usage(sortie io.Writer) {
 	fmt.Fprint(sortie, `EduSync AD — CLI
 
-Utilisation :
-  edusync-cli <commande> [options]
+Usage:
+  edusync-cli <command> [options]
 
-Commandes :
-  version                 Affiche la version
-  paths                   Affiche les chemins locaux (config, données, journal)
-  config show             Affiche la configuration au format JSON
-  audit list              Liste le journal d'actions
-  users import-simulate   Simule l'import d'utilisateurs depuis un CSV (JSON)
-  password simulate       Génère des mots de passe selon une politique (JSON)
-  migration plan          Construit un plan de migration depuis un CSV (JSON)
-  export fields           Liste les champs d'export disponibles (JSON)
-  departs simulate        Simule un départ (sans écriture AD)
-  departs pending list    Liste les suppressions planifiées
-  departs pending purge   Purge les suppressions expirées
-  profils simulate        Simule l'application d'un profil utilisateur (JSON)
-  profils execute         Applique un profil utilisateur (JSON)
-  logon-hours simulate    Simule les heures de connexion (JSON)
-  logon-hours execute     Applique les heures de connexion (JSON)
-  logon-scripts simulate  Simule l'application d'un script (JSON)
-  logon-scripts execute   Applique un script (JSON)
-  homedirs simulate       Simule un dossier personnel (JSON)
-  homedirs execute        Applique un dossier personnel (JSON)
-  photos simulate         Simule l'application d'une photo (JSON)
-  photos execute          Applique une photo (JSON)
-  class-spaces plan             Simule un espace partagé de classe
-  class-spaces creation-script  Génère le script PowerShell de création
-  class-spaces sync-script      Génère le script PowerShell de synchro
-  class-spaces notify           Enregistre un espace en attente (hook)
-  class-spaces config           Affiche la configuration des espaces
-  ad-cache stats           Affiche les statistiques du cache AD
-  ad-cache ous             Liste les OUs du cache
-  ad-cache groups          Liste les groupes du cache
-  ad-cache users           Liste les utilisateurs d'une OU (cache)
-  ad-cache search          Recherche des utilisateurs dans le cache
-  ad-cache sync            Synchronise le cache (AD requis)
-  advanced-io validate-filter  Valide un filtre LDAP
-  advanced-io source       Construit/valide une source LDAP d'import
-  advanced-io import       Importe depuis AD (AD requis)
-  advanced-io export       Exporte en CSV/LDIF/vCard
-  advanced-io merge-html   Publipostage HTML (un fichier par objet)
-  advanced-io gep          Import GEP (mapping, parse, conversion)
-  advanced-io config       Configure l'outil tiers GEP
-  advanced-io run-tool     Lance l'outil tiers GEP
-  rds config               Affiche/enregistre la configuration RDS
-  rds collection-script    Script de collections de sessions RDS
-  rds remoteapp-script     Script de publication des RemoteApp
-  rds fslogix-script       Script de configuration FSLogix
-  rds plans                Affiche les plans RDS enregistrés
-  exchange config          Affiche/enregistre la configuration Exchange
-  exchange plans           Construit les plans de boîtes depuis des comptes
-  exchange onprem-script   Script Exchange sur site (Remote PowerShell)
-  exchange online-script   Script Exchange Online (app-only)
-  exchange policy-script   Script de politique d'adresses (on-prem)
-  exchange report          Rapport CSV des adresses
-  m365 config              Affiche/enregistre la configuration Microsoft 365
-  m365 user-plans          Prépare les comptes cloud depuis des comptes AD
-  m365 group-plans         Prépare les groupes Entra depuis des groupes AD
-  m365 photo-mapping       Associe les photos d'identité aux comptes cloud
-  m365 hybrid              Check-list d'identité hybride (PHS/ADFS/PTA)
-  migrate --from-python    Reprend les données de la version Python (validation,
-                           sauvegarde chiffrée, migrations ; --dry-run pour simuler)
-  vault set                Enregistre un mot de passe positionné (coffre local)
-  vault get                Réaffiche le mot de passe enregistré d'un compte
-  vault list               Liste les comptes présents dans le coffre
-  vault count              Nombre d'entrées du coffre
-  vault clear              Purge le coffre (— force : --yes)
-  backup create            Sauvegarde configuration, journal, coffre… (M32)
-  backup verify            Vérifie l'intégrité d'une archive de sauvegarde
-  backup restore           Restaure une archive (--dest ou --yes)
-  multisite list           Liste les domaines/sites enregistrés
-  multisite add            Ajoute un profil de domaine (chiffré)
-  multisite remove         Supprime un profil de domaine
-  multisite import-legacy  Importe la connexion mémorisée (M9)
-  multisite ensure         Charge/migre les sites (jamais bloquant)
-  rbac roles               Affiche les rôles et leurs permissions
-  rbac list                Liste les délégués enregistrés
-  rbac add                 Ajoute un délégué (rôle + portées OU/groupe)
-  rbac remove              Supprime un délégué
-  rbac policy              Résout la politique d'un opérateur
-  label templates          Liste les modèles d'étiquettes
-  label render             Génère une planche d'étiquettes PDF
-  label trombinoscope      Génère un trombinoscope PDF (A4/A3)
-  label send               Envoie une étiquette par mail (SMTP)
-  group-templates list     Liste les modèles de groupes
-  group-templates show     Affiche un modèle de groupe (JSON)
-  group-templates validate Valide un ou tous les modèles (JSON)
-  group-templates duplicate Duplique un modèle
-  group-templates remove   Supprime un modèle
-  group-templates export   Exporte un modèle (JSON ou XML)
-  group-templates import   Importe un modèle (JSON ou XML)
-  group-templates builtins Restaure/écrit les modèles intégrés
-  group-templates plan     Calcule OU + groupes + artefacts (sans écriture AD)
-  portal config            Affiche/enregistre les réglages du portail (M27)
-  portal requests          Liste les demandes de création de compte
-  portal status            État du portail (JSON)
-  portal refuse            Refuse une demande de création de compte
-  portal approve           Valide une demande (crée le compte dans l'AD)
-  api config               Affiche/enregistre les réglages de l'API REST (M28)
-  api keys list            Liste les clés d'API enregistrées
-  api keys create          Crée une clé d'API (affichée une seule fois)
-  api keys revoke          Révoque une clé d'API
-  api keys remove          Supprime une clé d'API
-  api keys permissions     Liste les permissions disponibles
-  api routes               Liste les routes de l'API (JSON)
-  api spec                 Écrit le document OpenAPI (api-spec.json)
-  api webhooks list        Liste les webhooks enregistrés
-  api webhooks add         Ajoute un webhook (secret chiffré)
-  api webhooks remove      Supprime un webhook
-  api webhooks deliveries  Liste le journal des livraisons
-  api webhooks test        Envoie un événement de test à un webhook
-  api webhooks events      Liste les événements disponibles
-  api serve                Démarre le serveur de l'API (Ctrl-C pour arrêter)
-  assistant anomalies      Détecte les anomalies de l'annuaire (M29, AD requis)
-  assistant cleanup        Suggère le nettoyage de fin d'année (M29, AD requis)
-  assistant smart-id       Génère un identifiant unique (M29)
-  assistant security       Analyse de sécurité (recommandations + score, M29)
-  assistant journal        Analyse le journal d'actions (M29)
-  compliance mfa           Vérifie la double authentification admin (M30)
-  compliance secret        Génère un secret TOTP et des codes de secours (M30)
-  compliance session       Contrôle la politique de session unique (M30)
-  compliance pso           Analyse les politiques de mot de passe (M30)
-  compliance sign          Signe un export JSON (M30)
-  compliance verify        Vérifie la signature d'un export (M30)
-  compliance rgpd          Génère le rapport RGPD (M30)
-  connect                 Teste l'accessibilité d'un contrôleur (TCP + TLS)
+Commands:
+  version                 Show the version
+  paths                   Show the local paths (config, data, journal)
+  config show             Show the configuration as JSON
+  audit list              List the action log
+  users import-simulate   Simulate a user import from a CSV (JSON)
+  password simulate       Generate passwords following a policy (JSON)
+  migration plan          Build a migration plan from a CSV (JSON)
+  export fields           List the available export fields (JSON)
+  departs simulate        Simulate a departure (nothing written to the AD)
+  departs pending list    List the scheduled deletions
+  departs pending purge   Purge the expired deletions
+  profils simulate        Simulate the assignment of a user profile (JSON)
+  profils execute         Assign a user profile (JSON)
+  logon-hours simulate    Simulate the logon hours (JSON)
+  logon-hours execute     Apply the logon hours (JSON)
+  logon-scripts simulate  Simulate the assignment of a script (JSON)
+  logon-scripts execute   Assign a script (JSON)
+  homedirs simulate       Simulate a home folder (JSON)
+  homedirs execute        Apply a home folder (JSON)
+  photos simulate         Simulate the assignment of a photo (JSON)
+  photos execute          Apply a photo (JSON)
+  class-spaces plan             Simulate a shared class space
+  class-spaces creation-script  Generate the PowerShell creation script
+  class-spaces sync-script      Generate the PowerShell sync script
+  class-spaces notify           Record a pending space (hook)
+  class-spaces config           Show the configuration of the spaces
+  ad-cache stats           Show the statistics of the AD cache
+  ad-cache ous             List the OUs of the cache
+  ad-cache groups          List the groups of the cache
+  ad-cache users           List the users of an OU (cache)
+  ad-cache search          Search for users in the cache
+  ad-cache sync            Synchronise the cache (AD required)
+  advanced-io validate-filter  Validate an LDAP filter
+  advanced-io source       Build/validate an LDAP import source
+  advanced-io import       Import from the AD (AD required)
+  advanced-io export       Export to CSV/LDIF/vCard
+  advanced-io merge-html   HTML mail merge (one file per object)
+  advanced-io gep          GEP import (mapping, parse, conversion)
+  advanced-io config       Configure the third-party GEP tool
+  advanced-io run-tool     Run the third-party GEP tool
+  rds config               Show/save the RDS configuration
+  rds collection-script    Script for the RDS session collections
+  rds remoteapp-script     Script publishing the RemoteApps
+  rds fslogix-script       FSLogix configuration script
+  rds plans                Show the saved RDS plans
+  exchange config          Show/save the Exchange configuration
+  exchange plans           Build the mailbox plans from accounts
+  exchange onprem-script   On-premises Exchange script (Remote PowerShell)
+  exchange online-script   Exchange Online script (app-only)
+  exchange policy-script   Address policy script (on-prem)
+  exchange report          CSV report of the addresses
+  m365 config              Show/save the Microsoft 365 configuration
+  m365 user-plans          Prepare the cloud accounts from AD accounts
+  m365 group-plans         Prepare the Entra groups from AD groups
+  m365 photo-mapping       Match the ID photos with the cloud accounts
+  m365 hybrid              Hybrid identity checklist (PHS/ADFS/PTA)
+  migrate --from-python    Import the data of the Python version (validation,
+                           encrypted backup, migrations; --dry-run to simulate)
+  vault set                Save a password that was set (local vault)
+  vault get                Show the saved password of an account again
+  vault list               List the accounts present in the vault
+  vault count              Number of entries in the vault
+  vault clear              Purge the vault (force: --yes)
+  backup create            Back up configuration, journal, vault… (M32)
+  backup verify            Check the integrity of a backup archive
+  backup restore           Restore an archive (--dest or --yes)
+  multisite list           List the saved domains/sites
+  multisite add            Add a domain profile (encrypted)
+  multisite remove         Delete a domain profile
+  multisite import-legacy  Import the remembered connection (M9)
+  multisite ensure         Load/migrate the sites (never blocking)
+  rbac roles               Show the roles and their permissions
+  rbac list                List the saved delegates
+  rbac add                 Add a delegate (role + OU/group scopes)
+  rbac remove              Delete a delegate
+  rbac policy              Resolve the policy of an operator
+  label templates          List the label templates
+  label render             Generate a PDF sheet of labels
+  label trombinoscope      Generate a PDF photo directory (A4/A3)
+  label send               Send a label by email (SMTP)
+  group-templates list     List the group templates
+  group-templates show     Show a group template (JSON)
+  group-templates validate Validate one or all templates (JSON)
+  group-templates duplicate Duplicate a template
+  group-templates remove   Delete a template
+  group-templates export   Export a template (JSON or XML)
+  group-templates import   Import a template (JSON or XML)
+  group-templates builtins Restore/write the built-in templates
+  group-templates plan     Compute OU + groups + artefacts (nothing written to the AD)
+  portal config            Show/save the portal settings (M27)
+  portal requests          List the account creation requests
+  portal status            Portal status (JSON)
+  portal refuse            Refuse an account creation request
+  portal approve           Approve a request (creates the account in the AD)
+  api config               Show/save the REST API settings (M28)
+  api keys list            List the saved API keys
+  api keys create          Create an API key (shown only once)
+  api keys revoke          Revoke an API key
+  api keys remove          Delete an API key
+  api keys permissions     List the available permissions
+  api routes               List the API routes (JSON)
+  api spec                 Write the OpenAPI document (api-spec.json)
+  api webhooks list        List the saved webhooks
+  api webhooks add         Add a webhook (encrypted secret)
+  api webhooks remove      Delete a webhook
+  api webhooks deliveries  List the delivery log
+  api webhooks test        Send a test event to a webhook
+  api webhooks events      List the available events
+  api serve                Start the API server (Ctrl-C to stop)
+  assistant anomalies      Detect the anomalies of the directory (M29, AD required)
+  assistant cleanup        Suggest the end-of-year cleanup (M29, AD required)
+  assistant smart-id       Generate a unique identifier (M29)
+  assistant security       Security analysis (recommendations + score, M29)
+  assistant journal        Analyse the action log (M29)
+  compliance mfa           Check the admin two-factor authentication (M30)
+  compliance secret        Generate a TOTP secret and backup codes (M30)
+  compliance session       Check the single session policy (M30)
+  compliance pso           Analyse the password policies (M30)
+  compliance sign          Sign a JSON export (M30)
+  compliance verify        Check the signature of an export (M30)
+  compliance rgpd          Generate the GDPR report (M30)
+  connect                 Test the reachability of a controller (TCP + TLS)
 
-Exemples :
+Examples:
   edusync-cli paths
   edusync-cli config show
   edusync-cli audit list --limit 20 --json
   edusync-cli connect --server dc1.edusync.local --port 636
   edusync-cli connect --server dc1.local --ca /etc/ssl/adcs-root.pem
 
-Toutes les commandes --json produisent une sortie stable pour scripts/IA.
+Every --json command produces a stable output for scripts and AI tools.
 `)
 }
 
