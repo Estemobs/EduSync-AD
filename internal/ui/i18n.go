@@ -2,15 +2,15 @@ package ui
 
 import "fmt"
 
-// Dictionnaire de l'interface (français par défaut, anglais en secours).
+// Dictionary of the interface (French by default, English as a fallback).
 //
-// Conventions :
-//   - une clé est en « point.case » (namespace.élément) ;
-//   - toute clé absente de la langue demandée retombe sur le français,
-//     puis sur la clé elle-même (jamais de texte vide à l'écran).
+// Conventions:
+//   - a key is in "point.case" (namespace.element);
+//   - any key missing from the requested language falls back to French,
+//     then to the key itself (never an empty text on screen).
 //
-// Ajouter une clé = l'ajouter aux deux langues (vérifié par le test
-// TestDictionnaireComplet).
+// Adding a key = adding it to both languages (checked by the
+// TestDictionnaireComplet test).
 var messages = map[string]map[string]string{
 	"fr": {
 		"app.nom":                   "EduSync AD",
@@ -72,7 +72,7 @@ var messages = map[string]map[string]string{
 		"users.liste_titre":   "Liste des utilisateurs",
 		"users.liste_bientot": "Disponible prochainement.",
 
-		// Arrivées — prévisualisation et exécution
+		// Arrivals: preview and execution
 		"users.col_prenom":         "Prénom",
 		"users.col_nom":            "Nom",
 		"users.col_identifiant":    "Identifiant",
@@ -207,7 +207,7 @@ var messages = map[string]map[string]string{
 		"audit.recherche":     "Recherche",
 		"audit.reinitialiser": "Réinitialiser",
 
-		// Password (détail — compléments)
+		// Password (detail, additions)
 		"pwd.mode_titre":          "Choisir le mode",
 		"pwd.mode_ou_desc":        "Tous les utilisateurs d'une unité d'organisation",
 		"pwd.mode_groupe_desc":    "Tous les membres d'un groupe de sécurité",
@@ -222,7 +222,7 @@ var messages = map[string]map[string]string{
 		"pwd.politique_eleve":     "Élèves (8 chars, 1 chiffre)",
 		"pwd.politique_personnel": "Personnel (12 chars, complexe)",
 
-		// Password — simulation & exécution
+		// Password: simulation & execution
 		"pwd.simulate_titre":     "Simulation réinitialisation MDP",
 		"pwd.simulate_desc":      "Vérifiez les nouveaux mots de passe. Modifiez si nécessaire, puis confirmez.",
 		"pwd.simulation_preview": "Prévisualisation",
@@ -300,7 +300,7 @@ var messages = map[string]map[string]string{
 		"erreur.journal":                    "Erreur lors de la lecture du journal",
 		"erreur.config":                     "Erreur lors de l'enregistrement de la configuration",
 
-		// Mise à jour intégrée (M10)
+		// Built-in update (M10)
 		"updater.titre":                   "Mises à jour",
 		"updater.verifier":                "Vérifier les mises à jour",
 		"updater.a_jour":                  "Vous utilisez déjà la dernière version",
@@ -386,7 +386,7 @@ var messages = map[string]map[string]string{
 		"homedirs.simuler":           "Simuler",
 		"homedirs.executer":          "Exécuter",
 
-		// Photos d'identité (M12)
+		// ID photos (M12)
 		"photos.titre":          "Photos d'identité",
 		"photos.sous_titre":     "Gestion des photos d'identité pour les comptes utilisateurs.",
 		"photos.action":         "Définir une photo",
@@ -407,7 +407,7 @@ var messages = map[string]map[string]string{
 		"photos.simuler":        "Simuler",
 		"photos.executer":       "Exécuter",
 
-		// Espaces partagés par classe (M18)
+		// Shared class spaces (M18)
 		"classspaces.titre":                  "Espaces partagés par classe",
 		"classspaces.sous_titre":             "Partage SMB et droits NTFS par groupe de classe, avec synchronisation membres AD ↔ droits.",
 		"classspaces.config_titre":           "1. Configuration",
@@ -605,7 +605,7 @@ var messages = map[string]map[string]string{
 		"m365.plans":                "plan(s)",
 		"m365.aucun":                "Aucun plan.",
 
-		// Coffre-fort local des mots de passe
+		// Local password vault
 		"vault.titre":            "Coffre-fort des mots de passe",
 		"nav.court.vault":        "Coffre-fort",
 		"vault.sous_titre":       "Mots de passe de comptes élèves/personnels positionnés par EduSync AD (chiffrés AES-256-GCM, jamais sur l'AD).",
@@ -646,7 +646,7 @@ var messages = map[string]map[string]string{
 		"multisite.id_obligatoire": "Identifiant de site manquant.",
 		"multisite.introuvable":    "Site introuvable.",
 
-		// RBAC — délégation d'administration (M26)
+		// RBAC: delegation of administration (M26)
 		"rbac.titre":           "Délégation d'administration (RBAC)",
 		"rbac.refuse":          "Action refusée par la délégation d'administration.",
 		"rbac.perte_admin":     "Refusé : après ce changement, vous perdriez vous-même le droit d'administrer la délégation. Ajoutez-vous d'abord comme super-admin.",
@@ -674,7 +674,7 @@ var messages = map[string]map[string]string{
 		"rbac.id_obligatoire":  "Identifiant de délégué manquant.",
 		"rbac.introuvable":     "Délégué introuvable.",
 
-		// Étiquettes avancées (M24)
+		// Advanced labels (M24)
 		"label.titre":                "Étiquettes & trombinoscopes avancés",
 		"nav.court.label":            "Trombinoscopes",
 		"label.sous_titre":           "Modèles positionnés librement, badges/cartes, trombinoscope photo et envoi par mail.",
@@ -709,7 +709,7 @@ var messages = map[string]map[string]string{
 		"label.modele_introuvable":   "Modèle d'étiquette introuvable.",
 		"label.trombi_titre_defaut":  "Trombinoscope",
 
-		// Modèles de groupes (M23)
+		// Group templates (M23)
 		"gt.titre":              "Modèles de groupes",
 		"gt.sous_titre":         "Structure AD (OU + groupes), politiques associées, artefacts et instanciation 1-clic.",
 		"gt.modeles":            "Modèles disponibles",
@@ -797,7 +797,7 @@ var messages = map[string]map[string]string{
 		"portal.aide_3":                   "Le portail utilise le même annuaire et la même configuration SMTP que le reste de l'application.",
 		"portal.aide_4":                   "Le fichier de réglages et la base sont partagés avec la version Python : les deux applications peuvent être utilisées en alternance.",
 
-		// API REST et webhooks (M28)
+		// REST API and webhooks (M28)
 		"api.titre":              "API REST et webhooks",
 		"api.sous_titre":         "Ouvrez l'annuaire aux scripts et aux outils avec une API à clé, et notifiez vos applications par webhooks signés.",
 		"api.service":            "Service de l'API",
@@ -949,7 +949,7 @@ var messages = map[string]map[string]string{
 		"departs.executer":       "Exécuter",
 		"departs.simulate_titre": "Simulation de départ",
 
-		// Paramètres globaux (M8)
+		// Global settings (M8)
 		"parametres.titre":                  "Paramètres globaux",
 		"parametres.sous_titre":             "Configurer la génération de comptes, les politiques de mot de passe et l'apparence.",
 		"parametres.onglets":                "Onglets",
@@ -1315,7 +1315,7 @@ var messages = map[string]map[string]string{
 		"migration.will_move":          "To move",
 		"migration.will_skip":          "Unchanged",
 
-		// Password (detail — compléments)
+		// Password (detail, additions)
 		"pwd.mode_titre":          "Choose mode",
 		"pwd.mode_ou_desc":        "All users in an organizational unit",
 		"pwd.mode_groupe_desc":    "All members of a security group",
@@ -1369,7 +1369,7 @@ var messages = map[string]map[string]string{
 		"erreur.journal":                    "Error reading the journal",
 		"erreur.config":                     "Error saving configuration",
 
-		// Mise à jour intégrée (M10)
+		// Built-in update (M10)
 		"updater.titre":                   "Updates",
 		"updater.verifier":                "Check for updates",
 		"updater.a_jour":                  "You are using the latest version",
@@ -1455,7 +1455,7 @@ var messages = map[string]map[string]string{
 		"homedirs.simuler":           "Simulate",
 		"homedirs.executer":          "Execute",
 
-		// Photos d'identite (M12)
+		// ID photos (M12)
 		"photos.titre":          "ID Photos",
 		"photos.sous_titre":     "Manage ID photos for user accounts.",
 		"photos.action":         "Define photo",
@@ -2003,7 +2003,7 @@ var messages = map[string]map[string]string{
 		"logonscripts.simuler":      "Simulate",
 		"logonscripts.executer":     "Execute",
 
-		// Départs (M3)
+		// Departures (M3)
 		"departs.titre":          "Departures",
 		"departs.sous_titre":     "Disable, archive or reactivate a user account.",
 		"departs.action":         "Departure action",
@@ -2019,7 +2019,7 @@ var messages = map[string]map[string]string{
 		"departs.executer":       "Execute",
 		"departs.simulate_titre": "Departure simulation",
 
-		// Paramètres globaux (M8)
+		// Global settings (M8)
 		"parametres.titre":                  "Global settings",
 		"parametres.sous_titre":             "Configure account generation, password policies and appearance.",
 		"parametres.onglets":                "Tabs",
@@ -2153,9 +2153,9 @@ var messages = map[string]map[string]string{
 	},
 }
 
-// Tr retourne la traduction d'une clé pour la langue demandée.
-// Repli : langue demandée → français → clé. Des arguments optionnels
-// sont interpolés via fmt.Sprintf si la valeur de la clé contient %s/%d.
+// Tr returns the translation of a key for the requested language.
+// Fallback: requested language → French → key. Optional arguments
+// are interpolated through fmt.Sprintf if the value of the key holds %s/%d.
 func Tr(langue, cle string, args ...any) string {
 	var texte string
 	if dico, ok := messages[langue]; ok {

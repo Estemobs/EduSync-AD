@@ -14,9 +14,9 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/models"
 )
 
-// preparerAssistant ouvre un serveur d'interface et une session locale.
-// `avecPool` installe un pool AD sans validation (contrôleur injoignable) pour
-// exercer les routes qui ont besoin de l'annuaire.
+// preparerAssistant opens a UI server and a local session.
+// `avecPool` installs an AD pool without validation (unreachable controller) to
+// exercise the routes that need the directory.
 func preparerAssistant(t *testing.T, avecPool bool) (*Server, string, map[string]string) {
 	t.Helper()
 	s, dir := nouveauServeur(t)
@@ -39,8 +39,8 @@ func preparerAssistant(t *testing.T, avecPool bool) (*Server, string, map[string
 	return s, dir, entetesSession(cookie)
 }
 
-// TestAssistantPage vérifie le rendu de la page : formats proposés et
-// avertissement AD quand aucun pool n'est disponible.
+// TestAssistantPage checks the rendering of the page: formats offered and
+// AD warning when no pool is available.
 func TestAssistantPage(t *testing.T) {
 	s, _, entetes := preparerAssistant(t, false)
 
@@ -56,8 +56,8 @@ func TestAssistantPage(t *testing.T) {
 	}
 }
 
-// TestAssistantPageAvecAD vérifie que l'avertissement disparaît dès qu'un pool
-// est disponible pour la session.
+// TestAssistantPageAvecAD checks that the warning disappears as soon as a pool
+// is available for the session.
 func TestAssistantPageAvecAD(t *testing.T) {
 	s, _, entetes := preparerAssistant(t, true)
 
@@ -70,8 +70,8 @@ func TestAssistantPageAvecAD(t *testing.T) {
 	}
 }
 
-// TestAssistantIdentifiant vérifie la génération d'identifiant et la résolution
-// de doublon depuis le formulaire.
+// TestAssistantIdentifiant checks the identifier generation and the duplicate
+// resolution from the form.
 func TestAssistantIdentifiant(t *testing.T) {
 	s, _, entetes := preparerAssistant(t, false)
 
@@ -100,7 +100,7 @@ func TestAssistantIdentifiant(t *testing.T) {
 	}
 }
 
-// TestAssistantIdentifiantDoublon vérifie l'affichage du message de doublon.
+// TestAssistantIdentifiantDoublon checks the display of the duplicate message.
 func TestAssistantIdentifiantDoublon(t *testing.T) {
 	s, _, entetes := preparerAssistant(t, false)
 
@@ -119,7 +119,7 @@ func TestAssistantIdentifiantDoublon(t *testing.T) {
 	}
 }
 
-// TestAssistantIdentifiantRequis refuse une saisie incomplète.
+// TestAssistantIdentifiantRequis refuses an incomplete input.
 func TestAssistantIdentifiantRequis(t *testing.T) {
 	s, _, entetes := preparerAssistant(t, false)
 
@@ -137,7 +137,7 @@ func TestAssistantIdentifiantRequis(t *testing.T) {
 	}
 }
 
-// TestAssistantSecurite vérifie l'analyse de sécurité depuis la page.
+// TestAssistantSecurite checks the security analysis from the page.
 func TestAssistantSecurite(t *testing.T) {
 	s, _, entetes := preparerAssistant(t, false)
 
@@ -156,11 +156,11 @@ func TestAssistantSecurite(t *testing.T) {
 	}
 }
 
-// TestAssistantJournal vérifie l'analyse du journal injecté dans le serveur.
+// TestAssistantJournal checks the analysis of the log injected into the server.
 func TestAssistantJournal(t *testing.T) {
 	s, dir, entetes := preparerAssistant(t, false)
 
-	// Une entrée hors horaires et en échec pour déclencher des recommandations.
+	// An entry that is out of hours and failed, to trigger recommendations.
 	journal, err := audit.Open(filepath.Join(dir, "journal.db"))
 	if err != nil {
 		t.Fatalf("ouverture du journal: %v", err)
@@ -188,8 +188,8 @@ func TestAssistantJournal(t *testing.T) {
 	}
 }
 
-// TestAssistantAnomaliesSansAD vérifie le message d'erreur quand l'annuaire
-// n'est pas joignable.
+// TestAssistantAnomaliesSansAD checks the error message when the directory
+// is not reachable.
 func TestAssistantAnomaliesSansAD(t *testing.T) {
 	s, _, entetes := preparerAssistant(t, true)
 
@@ -202,9 +202,9 @@ func TestAssistantAnomaliesSansAD(t *testing.T) {
 	}
 }
 
-// TestAssistantRendus vérifie les fragments HTML produits à partir de données
-// forgées : c'est ici que sont couvertes les branches d'affichage, sans
-// dépendre d'un annuaire réel.
+// TestAssistantRendus checks the HTML fragments produced from forged
+// data: this is where the display branches are covered, without
+// depending on a real directory.
 func TestAssistantRendus(t *testing.T) {
 	anomalies := []assistant.Anomalie{{
 		Type: assistant.AnomalieIdentifiantsDoubles, Gravite: assistant.GraviteCritique,
@@ -256,7 +256,7 @@ func TestAssistantRendus(t *testing.T) {
 		t.Errorf("journal = %s", got)
 	}
 
-	// Les libellés de gravité sont traduits dans les deux langues.
+	// The severity labels are translated in both languages.
 	if got := libelleGravite("en", assistant.GraviteCritique); got != "critical" {
 		t.Errorf("libellé en = %q", got)
 	}
@@ -264,7 +264,7 @@ func TestAssistantRendus(t *testing.T) {
 		t.Errorf("libellé par défaut = %q", got)
 	}
 
-	// Les formats proposés couvrent les préréglages et les variantes camelCase.
+	// The formats offered cover the presets and the camelCase variants.
 	if formats := formatsAssistant(); len(formats) < 20 {
 		t.Errorf("formatsAssistant = %d entrées", len(formats))
 	}

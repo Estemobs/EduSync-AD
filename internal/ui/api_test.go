@@ -16,9 +16,9 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/webhooks"
 )
 
-// preparerAPI ouvre un serveur d'interface et une session locale, puis crée
-// une clé d'API dans le dossier de test. Le pool AD n'est pas installé : le
-// serveur de l'API doit démarrer malgré tout (routes AD en 503).
+// preparerAPI opens a UI server and a local session, then creates
+// an API key in the test folder. The AD pool is not installed: the
+// API server must start all the same (AD routes answer 503).
 func preparerAPI(t *testing.T) (*Server, string, map[string]string, string) {
 	t.Helper()
 	s, dir := nouveauServeur(t)
@@ -35,8 +35,8 @@ func preparerAPI(t *testing.T) (*Server, string, map[string]string, string) {
 	return s, dir, entetesSession(cookie), cle
 }
 
-// TestAPIPageEtConfig vérifie le rendu de la page et l'enregistrement des
-// réglages, y compris le refus des valeurs invalides.
+// TestAPIPageEtConfig checks the rendering of the page and the saving of the
+// settings, including the rejection of invalid values.
 func TestAPIPageEtConfig(t *testing.T) {
 	s, dir, entetes, _ := preparerAPI(t)
 
@@ -55,12 +55,12 @@ func TestAPIPageEtConfig(t *testing.T) {
 			t.Errorf("page sans %q", attendu)
 		}
 	}
-	// La clé complète n'apparaît jamais dans la page : seul le préfixe.
+	// The full key never appears in the page: only the prefix.
 	if !strings.Contains(body, "edusync_") {
 		t.Error("le préfixe de la clé devrait apparaître")
 	}
 
-	// Les réglages enregistrés par le formulaire sont relus depuis le disque.
+	// The settings saved by the form are read back from the disk.
 	w = demander(t, s, "POST", "/app/api/config", url.Values{
 		"hote":           {"127.0.0.1"},
 		"port":           {"18788"},
@@ -78,7 +78,7 @@ func TestAPIPageEtConfig(t *testing.T) {
 		t.Fatalf("réglages enregistrés = %+v", cfg)
 	}
 
-	// Un réglage invalide est refusé et n'écrase pas le fichier.
+	// An invalid setting is refused and does not overwrite the file.
 	w = demander(t, s, "POST", "/app/api/config", url.Values{
 		"hote": {"127.0.0.1"}, "port": {"0"}, "cors_origins": {"*"},
 		"rate_limit_rpm": {"60"}, "titre": {"API"},
@@ -93,18 +93,18 @@ func TestAPIPageEtConfig(t *testing.T) {
 		t.Fatalf("le fichier ne doit pas être écrasé : port = %d", relu.Port)
 	}
 
-	// Sans session, la page est protégée.
+	// Without a session, the page is protected.
 	if w := demander(t, s, "GET", "/app/api", nil, nil); w.Code != http.StatusSeeOther {
 		t.Fatalf("code = %d, attendu 303 vers /login", w.Code)
 	}
 }
 
-// TestAPIClesInterface vérifie la création, la révocation et la suppression
-// d'une clé depuis l'interface.
+// TestAPIClesInterface checks the creation, revocation and deletion
+// of a key from the interface.
 func TestAPIClesInterface(t *testing.T) {
 	s, dir, entetes, _ := preparerAPI(t)
 
-	// Sans permission : refusé, rien n'est créé.
+	// Without a permission: refused, nothing is created.
 	w := demander(t, s, "POST", "/app/api/cles/creer", url.Values{
 		"nom": {"Script"}, "jours": {"30"},
 	}, entetes)
@@ -115,7 +115,7 @@ func TestAPIClesInterface(t *testing.T) {
 		t.Fatalf("corps = %.300s", body)
 	}
 
-	// Sans nom : refusé par le magasin.
+	// Without a name: refused by the store.
 	w = demander(t, s, "POST", "/app/api/cles/creer", url.Values{
 		"nom": {"  "}, "permissions": {"audit:read"},
 	}, entetes)
@@ -123,7 +123,7 @@ func TestAPIClesInterface(t *testing.T) {
 		t.Fatalf("code = %d (corps: %.200s)", w.Code, w.Body.String())
 	}
 
-	// Création réussie : la clé complète est affichée une fois.
+	// Successful creation: the full key is displayed once.
 	w = demander(t, s, "POST", "/app/api/cles/creer", url.Values{
 		"nom": {"Script de sauvegarde"}, "jours": {"30"},
 		"permissions": {"audit:read", "users:read"},
@@ -135,7 +135,7 @@ func TestAPIClesInterface(t *testing.T) {
 	if !strings.Contains(body, "Clé créée") || !strings.Contains(body, "edusync_") {
 		t.Fatalf("corps = %.300s", body)
 	}
-	// Extraire la clé affichée pour vérifier qu'elle est bien unique sur disque.
+	// Extract the displayed key to check that it is unique on disk.
 	debut := strings.Index(body, "edusync_")
 	if debut < 0 {
 		t.Fatal("clé absente du fragment")
@@ -161,7 +161,7 @@ func TestAPIClesInterface(t *testing.T) {
 		t.Fatal("la clé complète ne doit jamais être écrite sur disque")
 	}
 
-	// Révocation puis suppression.
+	// Revocation then deletion.
 	w = demander(t, s, "POST", "/app/api/cles/revoquer", url.Values{"id": {info.ID}}, entetes)
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "révoquée") {
 		t.Fatalf("révocation = %d (corps: %.200s)", w.Code, w.Body.String())
@@ -170,7 +170,7 @@ func TestAPIClesInterface(t *testing.T) {
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "supprimée") {
 		t.Fatalf("suppression = %d (corps: %.200s)", w.Code, w.Body.String())
 	}
-	// Une seconde suppression remonte une erreur affichable.
+	// A second deletion returns a displayable error.
 	w = demander(t, s, "POST", "/app/api/cles/supprimer", url.Values{"id": {info.ID}}, entetes)
 	if w.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("code = %d", w.Code)
@@ -178,15 +178,15 @@ func TestAPIClesInterface(t *testing.T) {
 	if body := w.Body.String(); !strings.Contains(body, "Clé inconnue") {
 		t.Fatalf("corps = %.200s", body)
 	}
-	// Une révocation inconnue également.
+	// So does an unknown revocation.
 	if w := demander(t, s, "POST", "/app/api/cles/revoquer",
 		url.Values{"id": {"inconnue"}}, entetes); w.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("code = %d", w.Code)
 	}
 }
 
-// TestAPIWebhooksInterface vérifie l'ajout, le test et la suppression d'un
-// webhook depuis l'interface.
+// TestAPIWebhooksInterface checks adding, testing and deleting a
+// webhook from the interface.
 func TestAPIWebhooksInterface(t *testing.T) {
 	s, dir, entetes, _ := preparerAPI(t)
 
@@ -195,7 +195,7 @@ func TestAPIWebhooksInterface(t *testing.T) {
 	}))
 	defer receveur.Close()
 
-	// Nom ou URL manquants.
+	// Missing name or URL.
 	w := demander(t, s, "POST", "/app/api/webhooks/ajouter",
 		url.Values{"events": {"*"}}, entetes)
 	if w.Code != http.StatusUnprocessableEntity {
@@ -204,14 +204,14 @@ func TestAPIWebhooksInterface(t *testing.T) {
 	if body := w.Body.String(); !strings.Contains(body, "obligatoires") {
 		t.Fatalf("corps = %.200s", body)
 	}
-	// Sans événement : la validation du magasin refuse.
+	// Without an event: the validation of the store refuses.
 	w = demander(t, s, "POST", "/app/api/webhooks/ajouter",
 		url.Values{"nom": {"Vide"}, "url": {receveur.URL}}, entetes)
 	if w.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("code = %d (corps: %.200s)", w.Code, w.Body.String())
 	}
 
-	// Ajout complet, avec secret chiffré.
+	// Complete addition, with an encrypted secret.
 	w = demander(t, s, "POST", "/app/api/webhooks/ajouter", url.Values{
 		"nom":          {"Supervision"},
 		"url":          {receveur.URL},
@@ -241,14 +241,14 @@ func TestAPIWebhooksInterface(t *testing.T) {
 	}
 	identifiant := liste[0].ID
 
-	// La page affiche l'abonnement.
+	// The page displays the subscription.
 	w = demander(t, s, "GET", "/app/api", nil, entetes)
 	if body := w.Body.String(); !strings.Contains(body, identifiant) ||
 		!strings.Contains(body, "user.created") {
 		t.Fatalf("page = %.300s", body)
 	}
 
-	// Envoi de test : une livraison est journalisée.
+	// Test sending: a delivery is logged.
 	w = demander(t, s, "POST", "/app/api/webhooks/tester", url.Values{
 		"id": {identifiant}, "event": {"system.startup"},
 	}, entetes)
@@ -281,7 +281,7 @@ func TestAPIWebhooksInterface(t *testing.T) {
 	}
 }
 
-// TestAPIDemarrageSansCle vérifie qu'aucun serveur ne peut démarrer sans clé.
+// TestAPIDemarrageSansCle checks that no server can start without a key.
 func TestAPIDemarrageSansCle(t *testing.T) {
 	s, dir, entetes, _ := preparerAPI(t)
 	if err := os.Remove(filepath.Join(dir, api.NomFichierCles)); err != nil {
@@ -300,7 +300,7 @@ func TestAPIDemarrageSansCle(t *testing.T) {
 	}
 }
 
-// TestAPICycleDeVieServeur vérifie le démarrage et l'arrêt réels du serveur.
+// TestAPICycleDeVieServeur checks the real start and stop of the server.
 func TestAPICycleDeVieServeur(t *testing.T) {
 	s, _, entetes, cle := preparerAPI(t)
 	port := portLibre(t)
@@ -321,7 +321,7 @@ func TestAPICycleDeVieServeur(t *testing.T) {
 	if !strings.Contains(body, "API démarrée") {
 		t.Fatalf("corps = %.300s", body)
 	}
-	// Sans connexion AD, l'avertissement accompagne le démarrage.
+	// Without an AD connection, the warning goes with the start.
 	if !strings.Contains(body, "Aucune connexion AD") {
 		t.Errorf("avertissement AD absent : %.300s", body)
 	}
@@ -330,7 +330,7 @@ func TestAPICycleDeVieServeur(t *testing.T) {
 		t.Fatalf("état = %v %q", enEcoute, adresse)
 	}
 
-	// Le serveur répond réellement : santé avec la clé, refus sans clé.
+	// The server really answers: health with the key, refusal without a key.
 	requete, err := http.NewRequest(http.MethodGet, adresse+"/api/v1/health", nil)
 	if err != nil {
 		t.Fatalf("requête: %v", err)
@@ -354,8 +354,8 @@ func TestAPICycleDeVieServeur(t *testing.T) {
 	if anonyme.StatusCode != http.StatusUnauthorized {
 		t.Errorf("statut sans clé = %d", anonyme.StatusCode)
 	}
-	// La publication (routes AD) répond 503 tant qu'aucune connexion AD n'est
-	// disponible : le serveur reste stable.
+	// Publishing (AD routes) answers 503 as long as no AD connection is
+	// available: the server stays stable.
 	requete, _ = http.NewRequest(http.MethodGet, adresse+"/api/v1/users", nil)
 	requete.Header.Set("X-API-Key", cle)
 	reponse, err = (&http.Client{Timeout: 5 * time.Second}).Do(requete)
@@ -367,14 +367,14 @@ func TestAPICycleDeVieServeur(t *testing.T) {
 		t.Errorf("statut /users sans AD = %d", reponse.StatusCode)
 	}
 
-	// La page reflète l'écoute en cours.
+	// The page reflects that the server is listening.
 	w = demander(t, s, "GET", "/app/api", nil, entetes)
 	if body := w.Body.String(); !strings.Contains(body, "en écoute") ||
 		!strings.Contains(body, adresse) {
 		t.Fatalf("la page doit refléter l'écoute : %.300s", body)
 	}
 
-	// Un second démarrage ne crée pas de second serveur.
+	// A second start does not create a second server.
 	w = demander(t, s, "POST", "/app/api/demarrer", url.Values{}, entetes)
 	if body := w.Body.String(); !strings.Contains(body, "déjà en écoute") {
 		t.Fatalf("second démarrage : %.300s", body)
@@ -387,7 +387,7 @@ func TestAPICycleDeVieServeur(t *testing.T) {
 	if enEcoute, _ := s.etatAPI(); enEcoute {
 		t.Fatal("l'API doit être arrêtée")
 	}
-	// Le port est libéré : les ressources ont bien été refermées.
+	// The port is released: the resources were properly closed.
 	if ecoute, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(port)); err != nil {
 		t.Fatalf("le port devrait être libéré : %v", err)
 	} else {
@@ -395,7 +395,7 @@ func TestAPICycleDeVieServeur(t *testing.T) {
 	}
 }
 
-// TestAPIEtatFragment vérifie le fragment d'état.
+// TestAPIEtatFragment checks the state fragment.
 func TestAPIEtatFragment(t *testing.T) {
 	s, _, entetes, _ := preparerAPI(t)
 
@@ -409,8 +409,8 @@ func TestAPIEtatFragment(t *testing.T) {
 	}
 }
 
-// TestAPIArretSansServeur vérifie qu'arrêter un serveur inexistant reste sans
-// effet.
+// TestAPIArretSansServeur checks that stopping a server that does not exist has
+// no effect.
 func TestAPIArretSansServeur(t *testing.T) {
 	s, _, entetes, _ := preparerAPI(t)
 	w := demander(t, s, "POST", "/app/api/arreter", url.Values{}, entetes)

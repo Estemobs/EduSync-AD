@@ -1,13 +1,13 @@
-// Package ui sert l'interface graphique d'EduSync-AD : pages HTML rendues
-// côté serveur (html/template) + HTMX pour les mises à jour partielles.
+// Package ui serves the graphical interface of EduSync-AD: HTML pages rendered
+// on the server side (html/template) + HTMX for the partial updates.
 //
-// Principe : le serveur fait le travail, le navigateur ne contient que le
-// strict minimum (thème, langue). Aucun framework JavaScript, aucune API
-// REST parallèle à maintenir.
+// Principle: the server does the work, the browser only holds the
+// bare minimum (theme, language). No JavaScript framework, no parallel
+// REST API to maintain.
 //
-// Toutes les routes sont accessibles en navigation normale (formulaire
-// classique) : l'application reste utilisable sans JavaScript, ce qui
-// facilite les tests automatisés (Go) et les tests pilotés par l'IA.
+// All the routes can be reached by normal navigation (classic
+// form): the application stays usable without JavaScript, which
+// makes the automated tests (Go) and the AI-driven tests easier.
 package ui
 
 import (
@@ -59,46 +59,46 @@ import (
 )
 
 const (
-	// cookieSession transporte l'identifiant de session (HttpOnly).
+	// cookieSession carries the session identifier (HttpOnly).
 	cookieSession = "edusync_sid"
-	// cookieLangue / cookieTheme gardent les préférences d'affichage
-	// même hors session (page de connexion).
+	// cookieLangue / cookieTheme keep the display preferences
+	// even outside a session (login page).
 	cookieLangue = "edusync_langue"
 	cookieTheme  = "edusync_theme"
 
-	// dureeSession est la durée de validité d'une session administrateur.
+	// dureeSession is the validity period of an administrator session.
 	dureeSession = 12 * time.Hour
 )
 
-// Options permet d'injecter des chemins alternatifs (tests) et la version.
+// Options allows injecting alternative paths (tests) and the version.
 type Options struct {
-	// ConfigPath vide = chemin par défaut (~/.config/EduSyncAD/config.json).
+	// Empty ConfigPath = default path (~/.config/EduSyncAD/config.json).
 	ConfigPath string
-	// AuditPath vide = chemin par défaut (~/.local/share/EduSyncAD/journal.db).
+	// Empty AuditPath = default path (~/.local/share/EduSyncAD/journal.db).
 	AuditPath string
-	// Version est affichée dans l'en-tête et le tableau de bord.
+	// Version is displayed in the header and the dashboard.
 	Version string
-	// UpdaterAPIURL est l'URL de l'API GitHub releases (vide = défaut GitHub).
+	// UpdaterAPIURL is the URL of the GitHub releases API (empty = GitHub default).
 	UpdaterAPIURL string
 }
 
-// noeudArbre enveloppe un nœud de l'arbre AD avec la langue de la page. Les
-// gabarits imbriqués ({{template}}) repartent avec un contexte propre ($ est
-// rebindé sur l'argument du gabarit appelé) : la langue doit donc voyager
-// avec le nœud pour que {{tr}} fonctionne dans explorer_tree_node.
-// Les champs de ExplorerNode sont promus : la syntaxe du gabarit reste
-// identique ({{.DN}}, {{.Children}}…).
+// noeudArbre wraps a node of the AD tree with the language of the page. The
+// nested templates ({{template}}) start again with their own context ($ is
+// bound to the argument of the called template): the language must therefore travel
+// with the node for {{tr}} to work in explorer_tree_node.
+// The fields of ExplorerNode are promoted: the template syntax stays
+// the same ({{.DN}}, {{.Children}}…).
 type noeudArbre struct {
 	*ad.ExplorerNode
 	Langue string
 }
 
-// noeudArbreConstruct fabrique l'enveloppe pour le gabarit explorer_tree_node.
+// noeudArbreConstruct builds the wrapper for the explorer_tree_node template.
 func noeudArbreConstruct(langue string, n *ad.ExplorerNode) noeudArbre {
 	return noeudArbre{ExplorerNode: n, Langue: langue}
 }
 
-// PageData est le modèle transmis aux templates.
+// PageData is the model passed to the templates.
 type PageData struct {
 	CheminCourant string // request path, highlights the active menu entry
 	Titre         string
@@ -106,7 +106,7 @@ type PageData struct {
 	Theme         string
 	Version       string
 	Connecte      bool
-	LDAPFallback  bool // true si repli LDAP 389 effectué
+	LDAPFallback  bool // true if the LDAP 389 fallback was used
 
 	// Updates page: nil Update means up to date, unless the check failed.
 	Update       *updater.UpdateInfo
@@ -117,14 +117,14 @@ type PageData struct {
 	Domaine     string
 	Controleur  string
 
-	// Fragment est vrai pour une requête HTMX : rendre() n'émet alors que la
-	// racine du gabarit, sans layout (sinon une page entière est imbriquée
-	// dans la cible HTMX).
+	// Fragment is true for an HTMX request: rendre() then only emits the
+	// root of the template, without a layout (otherwise a whole page is nested
+	// in the HTMX target).
 	Fragment bool
-	// ModePwd sélectionne le formulaire affiché sur la page mot de passe.
+	// ModePwd selects the form displayed on the password page.
 	ModePwd string
 
-	// Erreurs de formulaire (affichées sans rechargement via HTMX)
+	// Form errors (displayed without a reload through HTMX)
 	Erreurs []string
 
 	// Tableau de bord
@@ -134,19 +134,19 @@ type PageData struct {
 	Actions       []audit.Entry
 	StatutAD      string
 
-	// Arrivées — simulation
+	// Arrivals: simulation
 	Simulation *SimulationResult
 	ForcerMdp  string
 	SkipAd     string
 
-	// Arrivées — exécution
+	// Arrivals: execution
 	Resultat *ExecuteResult
 
 	// Password — simulation
 	SimulationPwd *PasswordSimResult
 	ForceChange   bool
 
-	// Password — exécution
+	// Password: execution
 	ResultatPwd *PasswordExecResult
 
 	// Migration — plan
@@ -155,7 +155,7 @@ type PageData struct {
 	// Migration — simulation
 	SimulationMigration *MigrationSimResult
 
-	// Migration — exécution
+	// Migration: execution
 	MigrationExecute *MigrationExecResult
 
 	// Explorer
@@ -167,11 +167,11 @@ type PageData struct {
 	ExplorerOU    *ad.OU
 
 	// Export (M6)
-	ExportOU  string   // OU pré-remplie du formulaire
-	ExportOUs []*ad.OU // OU de premier niveau pour le datalist
+	ExportOU  string   // pre-filled OU of the form
+	ExportOUs []*ad.OU // first-level OUs for the datalist
 
 	// Progression (A12)
-	Operations []*progress.Operation // opérations de masse en cours
+	Operations []*progress.Operation // mass operations in progress
 
 	// Espaces de classe (M18)
 	ConfigClassSpaces classspaces.Config
@@ -183,10 +183,10 @@ type PageData struct {
 	ResultatCacheOUs   []ad.CacheOU
 	ResultatCacheUsers []ad.CacheUser
 
-	// Import/Export avancés (M22)
+	// Advanced import/export (M22)
 	ConfigAdvIO ad.ConfigAdvIO
 
-	// RDS / Bureau à distance (M21)
+	// RDS / Remote Desktop (M21)
 	ConfigRDS rds.Config
 
 	// Microsoft Exchange (M20)
@@ -195,7 +195,7 @@ type PageData struct {
 	// Microsoft 365 / Entra ID (M19)
 	ConfigM365 ConfigM365UI
 
-	// Coffre-fort local des mots de passe
+	// Local password vault
 	NombreCoffre int
 	CoffreSAMs   []string
 
@@ -209,15 +209,15 @@ type PageData struct {
 	Sites           []multisite.ProfilDomaine
 	DomainesJournal []string
 
-	// RBAC — délégation d'administration (M26)
+	// RBAC: delegation of administration (M26)
 	Grants    []rbac.Grant
 	RolesRBAC []RoleRBACUI
 
-	// Étiquettes avancées (M24)
+	// Advanced labels (M24)
 	ModelesLabel []label.ModeleLabel
 	MailLabel    mailer.MailConfig
 
-	// Modèles de groupes (M23)
+	// Group templates (M23)
 	ModelesGT []grouptemplates.ModeleGroupe
 
 	// Portail auto-service (M27)
@@ -228,7 +228,7 @@ type PageData struct {
 	PortailCheminConfig string
 	PortailCheminBase   string
 
-	// API REST et webhooks (M28)
+	// REST API and webhooks (M28)
 	APIConfig           api.Config
 	APICles             []CleAPIVue
 	APIWebhooks         []WebhookVue
@@ -249,17 +249,17 @@ type PageData struct {
 	AssistantADDisponible  bool
 	AssistantAvertissement string
 
-	// Conformité & sécurité (M30)
+	// Compliance & security (M30)
 	ComplianceConfig       compliance.Config
 	ComplianceCheminConfig string
 }
 
-// importRow représente une ligne du CSV d'import (niveau paquet pour réutilisation).
+// importRow represents a row of the import CSV (package level, for reuse).
 type importRow struct {
 	Prenom, Nom, OU, Classe, Email string
 }
 
-// SimulationResult contient le résultat complet de la simulation
+// SimulationResult holds the complete result of the simulation
 type SimulationResult struct {
 	Lignes  []SimulatedUserLine
 	Valides int
@@ -267,7 +267,7 @@ type SimulationResult struct {
 	Total   int
 }
 
-// SimulatedUserLine représente une ligne de simulation pour le template
+// SimulatedUserLine represents a simulation row for the template
 type SimulatedUserLine struct {
 	Prenom        string
 	Nom           string
@@ -281,22 +281,22 @@ type SimulatedUserLine struct {
 	Erreur        string
 }
 
-// ExecuteResult contient le résultat de l'exécution
+// ExecuteResult holds the result of the execution
 type ExecuteResult struct {
 	Crees  int
 	Echecs int
 	Lignes []MigrationExecLine
 }
 
-// ExecuteLine représente une ligne du résultat d'exécution
+// ExecuteLine represents a row of the execution result
 type ExecuteLine struct {
 	Prenom, Nom, Identifiant string
 	NouveauMDP               string
-	Statut                   string // "succes" ou "echec"
+	Statut                   string // "succes" or "echec"
 	Detail                   string
 }
 
-// PasswordSimLine représente une ligne de simulation MDP
+// PasswordSimLine represents a password simulation row
 type PasswordSimLine struct {
 	Prenom      string
 	Nom         string
@@ -307,7 +307,7 @@ type PasswordSimLine struct {
 	Erreur      string
 }
 
-// PasswordSimResult contient le résultat de la simulation MDP
+// PasswordSimResult holds the result of the password simulation
 type PasswordSimResult struct {
 	Lignes  []PasswordSimLine
 	Valides int
@@ -315,14 +315,14 @@ type PasswordSimResult struct {
 	Total   int
 }
 
-// PasswordExecResult contient le résultat de l'exécution MDP
+// PasswordExecResult holds the result of the password execution
 type PasswordExecResult struct {
 	Crees  int
 	Echecs int
 	Lignes []MigrationExecLine
 }
 
-// MigrationPlanLine représente une ligne du plan de migration
+// MigrationPlanLine represents a row of the migration plan
 type MigrationPlanLine struct {
 	Identifiant string
 	NomComplet  string
@@ -332,7 +332,7 @@ type MigrationPlanLine struct {
 	Erreur      string
 }
 
-// MigrationPlanResult contient le plan de migration
+// MigrationPlanResult holds the migration plan
 type MigrationPlanResult struct {
 	Lignes   []MigrationPlanLine
 	Total    int
@@ -340,7 +340,7 @@ type MigrationPlanResult struct {
 	WillSkip int
 }
 
-// MigrationSimLine représente une ligne de simulation migration
+// MigrationSimLine represents a migration simulation row
 type MigrationSimLine struct {
 	Identifiant string
 	NomComplet  string
@@ -350,7 +350,7 @@ type MigrationSimLine struct {
 	Erreur      string
 }
 
-// MigrationSimResult contient le résultat de la simulation migration
+// MigrationSimResult holds the result of the migration simulation
 type MigrationSimResult struct {
 	Lignes  []MigrationSimLine
 	Total   int
@@ -358,9 +358,9 @@ type MigrationSimResult struct {
 	Erreurs int
 }
 
-// MigrationExecResult contient le résultat d'exécution migration
+// MigrationExecResult holds the migration execution result
 
-// MigrationExecLine représente une ligne de résultat exécution migration
+// MigrationExecLine represents a row of the migration execution result
 type MigrationExecLine struct {
 	NouveauMDP  string
 	Prenom      string
@@ -373,7 +373,7 @@ type MigrationExecLine struct {
 	Detail      string
 }
 
-// MigrationExecResult contient le résultat d'exécution migration
+// MigrationExecResult holds the migration execution result
 type MigrationExecResult struct {
 	Crees  int
 	Echecs int
@@ -384,8 +384,8 @@ type session struct {
 	Utilisateur               string
 	Domaine                   string
 	Controleur                string
-	MotDePasse                string // en mémoire seulement, jamais persisté
-	LDAPFallback              bool   // true si repli LDAP 389 effectué
+	MotDePasse                string // in memory only, never persisted
+	LDAPFallback              bool   // true if the LDAP 389 fallback was used
 	DerniereSimulation        []models.GeneratedUser
 	DerniereSimPassword       []ad.PasswordResetResult
 	DerniereSimPasswordParams ad.PasswordResetParams
@@ -397,24 +397,24 @@ type session struct {
 	CreeLe              time.Time
 }
 
-// Server implémente http.Handler.
+// Server implements http.Handler.
 type Server struct {
 	pages   map[string]*template.Template
-	racines map[string]string // fichier → nom du premier {{define}} du fichier
+	racines map[string]string // file → name of the first {{define}} of the file
 	mux     *http.ServeMux
 	journal *audit.Log
 	opts    Options
 
 	mu       sync.Mutex
 	sessions map[string]*session
-	adPools  map[string]*ad.Pool // clé = sessionID
-	progress *progress.Tracker   // suivi des opérations de masse
+	adPools  map[string]*ad.Pool // key = sessionID
+	progress *progress.Tracker   // tracking of the mass operations
 
-	// Serveur HTTP du portail auto-service (M27), partagé par l'application.
+	// HTTP server of the self-service portal (M27), shared by the application.
 	portailMu sync.Mutex
 	portail   *portailEnCours
 
-	// Serveur de l'API REST et dispatcher des webhooks (M28).
+	// REST API server and webhook dispatcher (M28).
 	apiMu sync.Mutex
 	api   *apiEnCours
 
@@ -422,7 +422,7 @@ type Server struct {
 	delegationsMu sync.Mutex
 }
 
-// New prépare le serveur d'interface (templates, assets, journal).
+// New prepares the UI server (templates, assets, log).
 func New(opts Options) (*Server, error) {
 	// A restore staged from the UI is applied now, before the journal and
 	// the vault are opened (M32).
@@ -462,10 +462,10 @@ func New(opts Options) (*Server, error) {
 		return nil, fmt.Errorf("ui: lecture du gabarit layout: %w", err)
 	}
 
-	// Découverte de tous les gabarits : les fichiers définissant « content »
-	// sont des pages complètes (rendues dans le layout), les autres sont des
-	// fragments partagés (explorer_tree, explorer_results…) référencés par
-	// les pages via {{template}} et rendus seuls dans les cibles HTMX.
+	// Discovery of all the templates: the files that define "content"
+	// are complete pages (rendered in the layout), the others are
+	// shared fragments (explorer_tree, explorer_results…) referenced by
+	// the pages through {{template}} and rendered alone in the HTMX targets.
 	chemins, err := fs.Glob(web.FS, "templates/*.html")
 	if err != nil {
 		_ = journal.Close()
@@ -495,9 +495,9 @@ func New(opts Options) (*Server, error) {
 		return nil, fmt.Errorf("ui: aucun gabarit de page trouvé")
 	}
 
-	// Chaque jeu = layout + fragments partagés + le fichier courant. Les
-	// fragments ne définissent jamais « content » : aucune collision possible
-	// avec la page du jeu.
+	// Each set = layout + shared fragments + the current file. The
+	// fragments never define "content": no clash is possible
+	// with the page of the set.
 	pages := make(map[string]*template.Template, len(fichiersPages)+len(fichiersFragments))
 	jeu := func(nom, fichier string) error {
 		page, err := base.Clone()
@@ -517,7 +517,7 @@ func New(opts Options) (*Server, error) {
 		pages[nom] = page
 		return nil
 	}
-	// …puis un jeu par page (contenant déjà les fragments, + sa page).
+	// …then one set per page (already holding the fragments, + its page).
 	for _, chemin := range fichiersPages {
 		nom := filepath.Base(chemin)
 		if err := jeu(nom, chemin); err != nil {
@@ -552,7 +552,7 @@ func New(opts Options) (*Server, error) {
 	return s, nil
 }
 
-// Close libère la base du journal.
+// Close releases the log database.
 func (s *Server) Close() error {
 	s.fermerPortail()
 	s.fermerAPI()
@@ -562,8 +562,8 @@ func (s *Server) Close() error {
 	return s.journal.Close()
 }
 
-// routes déclare les points d'entrée. Chaque route existe en GET et/ou POST
-// pour rester utilisable avec des formulaires HTML purs.
+// routes declares the entry points. Each route exists in GET and/or POST
+// to stay usable with pure HTML forms.
 func (s *Server) routes() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", s.accueil)
@@ -574,7 +574,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /theme", s.changerTheme)
 	mux.HandleFunc("POST /langue", s.changerLangue)
 
-	// AD Modules (protégés par session)
+	// AD modules (protected by a session)
 	mux.HandleFunc("GET /app/users", s.requireAuth(s.pageUsers))
 	mux.HandleFunc("POST /app/users/import", s.requireAuth(s.usersImport))
 	mux.HandleFunc("POST /app/users/simulate", s.requireAuth(s.usersSimulate))
@@ -589,12 +589,12 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /app/migration/simulate", s.requireAuth(s.migrationSimulate))
 	mux.HandleFunc("POST /app/migration/execute", s.requireAuth(s.migrationExecute))
 
-	// Départs (M3)
+	// Departures (M3)
 	mux.HandleFunc("GET /app/departs", s.requireAuth(s.pageDeparts))
 	mux.HandleFunc("POST /app/departs/simulate", s.requireAuth(s.departsSimulate))
 	mux.HandleFunc("POST /app/departs/execute", s.requireAuth(s.departsExecute))
 
-	// Paramètres globaux (M8)
+	// Global settings (M8)
 	mux.HandleFunc("GET /app/parametres", s.requireAuth(s.exigerAD("admin", s.pageParametres)))
 	mux.HandleFunc("POST /app/parametres/comptes", s.requireAuth(s.exigerAD("admin", s.parametresComptes)))
 	mux.HandleFunc("POST /app/parametres/mots_de_passe", s.requireAuth(s.exigerAD("admin", s.parametresMotsDePasse)))
@@ -613,11 +613,11 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /app/audit", s.requireAuth(s.pageAudit))
 	mux.HandleFunc("POST /app/audit/filter", s.requireAuth(s.auditFilter))
 
-	// Mise à jour intégrée (M10)
+	// Built-in update (M10)
 	mux.HandleFunc("GET /app/updater/check", s.requireAuth(s.pageUpdaterCheck))
 	mux.HandleFunc("POST /app/updater/install", s.requireAuth(s.exigerAD("admin", s.pageUpdaterInstall)))
 
-	// Progression / annulation des opérations de masse (A12)
+	// Progress / cancellation of the mass operations (A12)
 	mux.HandleFunc("GET /app/progress", s.requireAuthSession(s.pageProgress))
 	mux.HandleFunc("GET /app/progress/list", s.requireAuthSession(s.progressList))
 	mux.HandleFunc("POST /app/progress/cancel", s.requireAuthSession(s.progressCancel))
@@ -642,12 +642,12 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /app/homedirs/simulate", s.requireAuthSession(s.homeDirsSimulate))
 	mux.HandleFunc("POST /app/homedirs/execute", s.requireAuthSession(s.homeDirsExecute))
 
-	// Photos d'identite (M12)
+	// ID photos (M12)
 	mux.HandleFunc("GET /app/photos", s.requireAuthSession(s.pagePhotos))
 	mux.HandleFunc("POST /app/photos/simulate", s.requireAuthSession(s.photosSimulate))
 	mux.HandleFunc("POST /app/photos/execute", s.requireAuthSession(s.photosExecute))
 
-	// Espaces partages par classe (M18)
+	// Shared class spaces (M18)
 	mux.HandleFunc("GET /app/class-spaces", s.requireAuthSession(s.pageClassSpaces))
 	mux.HandleFunc("POST /app/class-spaces/config", s.requireAuthSession(s.classSpacesConfig))
 	mux.HandleFunc("POST /app/class-spaces/plan", s.requireAuthSession(s.classSpacesPlan))
@@ -661,7 +661,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /app/ad-cache/search", s.requireAuthSession(s.adCacheSearch))
 	mux.HandleFunc("POST /app/ad-cache/ous", s.requireAuthSession(s.adCacheOUs))
 
-	// Import/Export avancés (M22)
+	// Advanced import/export (M22)
 	mux.HandleFunc("GET /app/advanced-io", s.requireAuthSession(s.pageAdvancedIO))
 	mux.HandleFunc("POST /app/advanced-io/validate-filter", s.requireAuthSession(s.advioValidateFilter))
 	mux.HandleFunc("POST /app/advanced-io/source", s.requireAuthSession(s.advioSource))
@@ -669,7 +669,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /app/advanced-io/gep-mapping", s.requireAuthSession(s.advioGEPMapping))
 	mux.HandleFunc("POST /app/advanced-io/config", s.requireAuthSession(s.advioConfig))
 
-	// RDS / Bureau à distance (M21)
+	// RDS / Remote Desktop (M21)
 	mux.HandleFunc("GET /app/rds", s.requireAuthSession(s.pageRDS))
 	mux.HandleFunc("POST /app/rds/config", s.requireAuthSession(s.rdsConfigForm))
 	mux.HandleFunc("POST /app/rds/collection-script", s.requireAuthSession(s.rdsCollectionScript))
@@ -696,7 +696,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /app/backup/verify", s.requireAuthSession(s.exiger("admin", s.backupVerify)))
 	mux.HandleFunc("POST /app/backup/restore", s.requireAuthSession(s.exiger("admin", s.backupRestore)))
 
-	// Coffre-fort local des mots de passe
+	// Local password vault
 	mux.HandleFunc("GET /app/vault", s.requireAuthSession(s.exiger("reset_password", s.pageVault)))
 	mux.HandleFunc("POST /app/vault/rechercher", s.requireAuthSession(s.exiger("reset_password", s.vaultRechercher)))
 	mux.HandleFunc("POST /app/vault/supprimer", s.requireAuthSession(s.exiger("admin", s.vaultSupprimer)))
@@ -707,19 +707,19 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /app/multisite/ajouter", s.requireAuthSession(s.exiger("admin", s.multisiteAjouter)))
 	mux.HandleFunc("POST /app/multisite/supprimer", s.requireAuthSession(s.exiger("admin", s.multisiteSupprimer)))
 
-	// RBAC — délégation d'administration (M26)
+	// RBAC: delegation of administration (M26)
 	mux.HandleFunc("GET /app/rbac", s.requireAuthSession(s.exiger("admin", s.pageRBAC)))
 	mux.HandleFunc("POST /app/rbac/ajouter", s.requireAuthSession(s.exiger("admin", s.rbacAjouter)))
 	mux.HandleFunc("POST /app/rbac/supprimer", s.requireAuthSession(s.exiger("admin", s.rbacSupprimer)))
 
-	// Étiquettes avancées (M24)
+	// Advanced labels (M24)
 	mux.HandleFunc("GET /app/label", s.requireAuthSession(s.pageLabel))
 	mux.HandleFunc("POST /app/label/apercu", s.requireAuthSession(s.labelApercu))
 	mux.HandleFunc("POST /app/label/trombinoscope", s.requireAuthSession(s.labelTrombinoscope))
 	mux.HandleFunc("POST /app/label/mail", s.requireAuthSession(s.labelMail))
 	mux.HandleFunc("POST /app/label/supprimer", s.requireAuthSession(s.labelSupprimer))
 
-	// Modèles de groupes (M23)
+	// Group templates (M23)
 	mux.HandleFunc("GET /app/group-templates", s.requireAuthSession(s.pageGroupTemplates))
 	mux.HandleFunc("POST /app/group-templates/apercu", s.requireAuthSession(s.groupTemplatesApercu))
 	mux.HandleFunc("POST /app/group-templates/instancier", s.requireAuthSession(s.groupTemplatesInstancier))
@@ -756,7 +756,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /app/assistant/securite", s.requireAuthSession(s.assistantSecurite))
 	mux.HandleFunc("POST /app/assistant/journal", s.requireAuthSession(s.assistantJournal))
 
-	// Conformité & sécurité (M30)
+	// Compliance & security (M30)
 	mux.HandleFunc("GET /app/compliance", s.requireAuthSession(s.exiger("admin", s.pageCompliance)))
 	mux.HandleFunc("POST /app/compliance/config", s.requireAuthSession(s.exiger("admin", s.complianceConfigForm)))
 	mux.HandleFunc("POST /app/compliance/mfa/status", s.requireAuthSession(s.exiger("admin", s.complianceMFAStatus)))
@@ -772,8 +772,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mux.ServeHTTP(w, r)
 }
 
-// accueil renvoie vers le tableau de bord si la session est ouverte,
-// vers la connexion sinon.
+// accueil redirects to the dashboard if the session is open,
+// to the login page otherwise.
 func (s *Server) accueil(w http.ResponseWriter, r *http.Request) {
 	if s.session(r) != nil {
 		rediriger(w, r, "/app")
@@ -790,7 +790,7 @@ func (s *Server) pageLogin(w http.ResponseWriter, r *http.Request) {
 	s.rendre(w, http.StatusOK, "login.html", s.donnees(r, Tr(s.langue(r), "login.titre")))
 }
 
-// connexion ouvre une session administrateur et teste la liaison AD.
+// connexion opens an administrator session and tests the AD link.
 func (s *Server) connexion(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -801,7 +801,7 @@ func (s *Server) connexion(w http.ResponseWriter, r *http.Request) {
 	domaine := strings.TrimSpace(r.PostFormValue("domaine"))
 	controleur := strings.TrimSpace(r.PostFormValue("controleur"))
 	utilisateur := strings.TrimSpace(r.PostFormValue("utilisateur"))
-	motDePasse := r.PostFormValue("motdepasse") // jamais logué, jamais persisté sur disque
+	motDePasse := r.PostFormValue("motdepasse") // never logged, never persisted to disk
 
 	var erreurs []string
 	if domaine == "" {
@@ -818,8 +818,8 @@ func (s *Server) connexion(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Tentative de création du pool AD (sans validation immédiate).
-	// La validation réelle aura lieu lors de l'accès aux routes protégées (requireAuth).
+	// Try to create the AD pool (without immediate validation).
+	// The real validation takes place when the protected routes are accessed (requireAuth).
 	ldapFallback := false
 	pool, err := s.creerPoolADSansValidation(domaine, controleur, utilisateur, motDePasse, true)
 	if err != nil {
@@ -827,7 +827,7 @@ func (s *Server) connexion(w http.ResponseWriter, r *http.Request) {
 		ldapFallback = true
 		pool, err = s.creerPoolADSansValidation(domaine, controleur, utilisateur, motDePasse, false)
 		if err != nil {
-			// Impossible de créer le pool même en no-validate : erreur de config
+			// The pool cannot be created even in no-validate mode: configuration error
 			msg := formaterErreurConnexion(err, langue)
 			s.erreurs(w, []string{msg})
 			return
@@ -844,7 +844,7 @@ func (s *Server) connexion(w http.ResponseWriter, r *http.Request) {
 		LDAPFallback: ldapFallback,
 		CreeLe:       time.Now(),
 	}
-	// Stocker le pool pour cette session (validation différée)
+	// Store the pool for this session (deferred validation)
 	s.adPools[sid] = pool
 	s.mu.Unlock()
 
@@ -857,7 +857,7 @@ func (s *Server) connexion(w http.ResponseWriter, r *http.Request) {
 		MaxAge:   int(dureeSession.Seconds()),
 	})
 
-	// Traçabilité : toute connexion est journalisée (append-only).
+	// Traceability: every login is logged (append-only).
 	if s.journal != nil {
 		detail := fmt.Sprintf("Domaine %s, contrôleur %s", domaine, controleur)
 		if ldapFallback {
@@ -872,8 +872,8 @@ func (s *Server) connexion(w http.ResponseWriter, r *http.Request) {
 	rediriger(w, r, "/app")
 }
 
-// creerPoolAD tente de créer un pool de connexions AD (avec validation immédiate).
-// Si useLDAPS est true, essaie sur le port 636 (LDAPS), sinon sur 389 (LDAP + StartTLS).
+// creerPoolAD tries to create an AD connection pool (with immediate validation).
+// If useLDAPS is true, tries port 636 (LDAPS), otherwise 389 (LDAP + StartTLS).
 func (s *Server) creerPoolAD(domaine, controleur, utilisateur, motDePasse string, useLDAPS bool) (*ad.Pool, error) {
 	port := 636
 	if !useLDAPS {
@@ -887,14 +887,14 @@ func (s *Server) creerPoolAD(domaine, controleur, utilisateur, motDePasse string
 		AuthMethod:    ad.AuthSimple,
 		BindDN:        utilisateur,
 		BindPassword:  motDePasse,
-		TLSSkipVerify: true, // Phase 0 : certificats auto-signés (labo)
+		TLSSkipVerify: true, // Phase 0: self-signed certificates (lab)
 		Timeout:       10 * time.Second,
 		MaxConns:      10,
 	})
 }
 
-// creerPoolADSansValidation crée un pool sans pré-validation de la connexion.
-// Utile pour la phase de login : on ne bloque pas l'utilisateur si l'AD est inaccessible.
+// creerPoolADSansValidation creates a pool without pre-validating the connection.
+// Useful for the login phase: the user is not blocked if the AD is unreachable.
 func (s *Server) creerPoolADSansValidation(domaine, controleur, utilisateur, motDePasse string, useLDAPS bool) (*ad.Pool, error) {
 	port := 636
 	if !useLDAPS {
@@ -908,13 +908,13 @@ func (s *Server) creerPoolADSansValidation(domaine, controleur, utilisateur, mot
 		AuthMethod:    ad.AuthSimple,
 		BindDN:        utilisateur,
 		BindPassword:  motDePasse,
-		TLSSkipVerify: true, // Phase 0 : certificats auto-signés (labo)
+		TLSSkipVerify: true, // Phase 0: self-signed certificates (lab)
 		Timeout:       10 * time.Second,
 		MaxConns:      10,
 	})
 }
 
-// formaterErreurConnexion transforme une erreur AD en message utilisateur localisé.
+// formaterErreurConnexion turns an AD error into a localized user message.
 func formaterErreurConnexion(err error, langue string) string {
 	msg := err.Error()
 	msgLower := strings.ToLower(msg)
@@ -931,7 +931,7 @@ func formaterErreurConnexion(err error, langue string) string {
 	}
 }
 
-// tableauBord affiche la page d'accueil de l'application.
+// tableauBord displays the home page of the application.
 func (s *Server) tableauBord(w http.ResponseWriter, r *http.Request) {
 	sess := s.session(r)
 	if sess == nil {
@@ -947,7 +947,7 @@ func (s *Server) tableauBord(w http.ResponseWriter, r *http.Request) {
 	d.Controleur = sess.Controleur
 	d.LDAPFallback = sess.LDAPFallback
 
-	// Statut AD avec avertissement si repli LDAP
+	// AD status with a warning if the LDAP fallback was used
 	if sess.LDAPFallback {
 		d.StatutAD = Tr(langue, "avertissement.ldap_fallback")
 	} else {
@@ -967,12 +967,12 @@ func (s *Server) tableauBord(w http.ResponseWriter, r *http.Request) {
 	s.rendre(w, http.StatusOK, "dashboard.html", d)
 }
 
-// deconnexion ferme la session.
+// deconnexion closes the session.
 func (s *Server) deconnexion(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie(cookieSession); err == nil && c.Value != "" {
 		s.mu.Lock()
 		sess := s.sessions[c.Value]
-		// Nettoyer le pool AD associé
+		// Clean up the associated AD pool
 		poolKey := sess.Utilisateur + "@" + sess.Domaine
 		if sess.LDAPFallback {
 			poolKey += ":ldap"
@@ -995,7 +995,7 @@ func (s *Server) deconnexion(w http.ResponseWriter, r *http.Request) {
 	rediriger(w, r, "/login")
 }
 
-// changerTheme persiste le thème choisi (l'UI est basculée côté client par Alpine).
+// changerTheme persists the chosen theme (the UI is switched on the client side by Alpine).
 func (s *Server) changerTheme(w http.ResponseWriter, r *http.Request) {
 	_ = r.ParseForm()
 	valeur := strings.TrimSpace(r.PostFormValue("theme"))
@@ -1011,7 +1011,7 @@ func (s *Server) changerTheme(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// changerLangue change la langue de l'interface et recharge la page courante.
+// changerLangue changes the language of the interface and reloads the current page.
 func (s *Server) changerLangue(w http.ResponseWriter, r *http.Request) {
 	_ = r.ParseForm()
 	valeur := strings.TrimSpace(r.PostFormValue("langue"))
@@ -1035,9 +1035,9 @@ func (s *Server) changerLangue(w http.ResponseWriter, r *http.Request) {
 	rediriger(w, r, vers)
 }
 
-// cheminSeul réduit une URL (absolue ou relative) à son chemin local :
-// seule la page courante est une cible de redirection valide, ce qui écarte
-// toute redirection ouverte (open redirect) venue des en-têtes client.
+// cheminSeul reduces a URL (absolute or relative) to its local path:
+// only the current page is a valid redirection target, which rules out
+// any open redirect coming from the client headers.
 func cheminSeul(u string) string {
 	if u == "" {
 		return ""
@@ -1052,7 +1052,7 @@ func cheminSeul(u string) string {
 	return parsed.Path
 }
 
-// majConfig applique une modification sur la configuration persistée.
+// majConfig applies a change to the persisted configuration.
 func (s *Server) majConfig(maj func(*config.AppConfig)) error {
 	cfg, err := config.Load(s.opts.ConfigPath)
 	if err != nil {
@@ -1062,7 +1062,7 @@ func (s *Server) majConfig(maj func(*config.AppConfig)) error {
 	return config.Save(cfg, s.opts.ConfigPath)
 }
 
-// donnees construit le modèle de base d'une page.
+// donnees builds the base model of a page.
 func (s *Server) donnees(r *http.Request, titre string) PageData {
 	langue := s.langue(r)
 	theme := s.themeCourant(r)
@@ -1079,8 +1079,8 @@ func (s *Server) donnees(r *http.Request, titre string) PageData {
 	if chemin, err := s.cheminConfig(); err == nil {
 		d.CheminConfig = chemin
 	}
-	// Le journal injecté (tests, CLI) prime sur le chemin par défaut : ce qui
-	// s'affiche est ce qui est réellement lu.
+	// The injected log (tests, CLI) takes priority over the default path: what is
+	// displayed is what is actually read.
 	if s.opts.AuditPath != "" {
 		d.CheminDonnees = s.opts.AuditPath
 	} else if dir, err := config.DataDir(); err == nil {
@@ -1096,12 +1096,12 @@ func (s *Server) cheminConfig() (string, error) {
 	return config.DefaultPath()
 }
 
-// getPool retourne le pool AD pour la session courante, ou le crée si nécessaire.
+// getPool returns the AD pool for the current session, or creates it if needed.
 func (s *Server) getPool(sess *session) (*ad.Pool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	// Clé unique incluant le fallback LDAP (port différent)
+	// Unique key including the LDAP fallback (different port)
 	poolKey := sess.Utilisateur + "@" + sess.Domaine
 	if sess.LDAPFallback {
 		poolKey += ":ldap"
@@ -1127,7 +1127,7 @@ func (s *Server) getPool(sess *session) (*ad.Pool, error) {
 		BindDN:        sess.Utilisateur,
 		BindPassword:  sess.MotDePasse,
 		BaseDN:        "",
-		TLSSkipVerify: true, // Phase 0 : certificats auto-signés
+		TLSSkipVerify: true, // Phase 0: self-signed certificates
 		Timeout:       10 * time.Second,
 		MaxConns:      10,
 	})
@@ -1140,7 +1140,7 @@ func (s *Server) getPool(sess *session) (*ad.Pool, error) {
 	return pool, nil
 }
 
-// session retourne la session liée à la requête, ou nil.
+// session returns the session tied to the request, or nil.
 func (s *Server) session(r *http.Request) *session {
 	c, err := r.Cookie(cookieSession)
 	if err != nil || c.Value == "" {
@@ -1159,7 +1159,7 @@ func (s *Server) session(r *http.Request) *session {
 	return sess
 }
 
-// langue lit le cookie de langue puis la configuration.
+// langue reads the language cookie then the configuration.
 func (s *Server) langue(r *http.Request) string {
 	if c, err := r.Cookie(cookieLangue); err == nil {
 		if c.Value == "fr" || c.Value == "en" {
@@ -1172,7 +1172,7 @@ func (s *Server) langue(r *http.Request) string {
 	return "fr"
 }
 
-// themeCourant lit le cookie de thème puis la configuration.
+// themeCourant reads the theme cookie then the configuration.
 func (s *Server) themeCourant(r *http.Request) string {
 	if c, err := r.Cookie(cookieTheme); err == nil {
 		if c.Value == "clair" || c.Value == "sombre" {
@@ -1185,7 +1185,7 @@ func (s *Server) themeCourant(r *http.Request) string {
 	return "clair"
 }
 
-// rendre exécute un gabarit de page (avec layout complet).
+// rendre executes a page template (with the complete layout).
 func (s *Server) rendre(w http.ResponseWriter, status int, page string, d PageData) {
 	t, ok := s.pages[page]
 	if !ok {
@@ -1199,16 +1199,16 @@ func (s *Server) rendre(w http.ResponseWriter, status int, page string, d PageDa
 		nom = s.racines[page]
 	}
 	if err := t.ExecuteTemplate(w, nom, d); err != nil {
-		// Le flux est déjà parti : on trace plutôt que de planter.
+		// The stream has already started: trace rather than crash.
 		fmt.Fprintf(os.Stderr, "ui: rendu de %s: %v\n", page, err)
 	}
 }
 
-// rendreFragment exécute uniquement le gabarit racine d'un fichier (premier
-// {{define}} : « content » pour une page, le nom du fragment sinon), sans
-// layout. C'est le rendu destiné aux cibles HTMX (innerHTML) et au fetch()
-// de l'explorateur : la réponse doit être un fragment autonome, jamais un
-// document complet imbriqué.
+// rendreFragment only executes the root template of a file (first
+// {{define}}: "content" for a page, the name of the fragment otherwise), without
+// a layout. This is the rendering meant for the HTMX targets (innerHTML) and the fetch()
+// of the explorer: the response must be a standalone fragment, never a
+// complete nested document.
 func (s *Server) rendreFragment(w http.ResponseWriter, status int, fichier string, d PageData) {
 	t, ok := s.pages[fichier]
 	if !ok {
@@ -1227,23 +1227,23 @@ func (s *Server) rendreFragment(w http.ResponseWriter, status int, fichier strin
 	}
 }
 
-// regexpDefine extrait les {{define "nom"}} d'un gabarit.
+// regexpDefine extracts the {{define "nom"}} of a template.
 var regexpDefine = regexp.MustCompile(`{{\s*define\s+"([^"]+)"\s*}}`)
 
-// premierDefine retourne le nom du premier {{define}} d'un fichier gabarit
-// (racine de ce fichier). Retourne "" si le fichier n'en définit aucun.
+// premierDefine returns the name of the first {{define}} of a template file
+// (root of this file). Returns "" if the file defines none.
 func premierDefine(brut []byte) string {
-	// Ignorer les {{define}} imbriqués dans un commentaire Go — non applicable
-	// ici : les gabarits du dépôt ne commentent pas leurs définitions.
+	// Ignoring the {{define}} nested in a Go comment does not apply
+	// here: the templates of the repository do not comment out their definitions.
 	if m := regexpDefine.FindSubmatch(brut); m != nil {
 		return string(m[1])
 	}
 	return ""
 }
 
-// erreurs renvoie un fragment HTML de validation (usage HTMX, cible #erreurs).
-// Le statut 422 est interprété par HTMX grâce au correctif
-// « htmx:beforeSwap » du gabarit layout.
+// erreurs returns an HTML validation fragment (HTMX use, #erreurs target).
+// The 422 status is interpreted by HTMX thanks to the
+// "htmx:beforeSwap" fix of the layout template.
 func (s *Server) erreurs(w http.ResponseWriter, messages []string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusUnprocessableEntity)
@@ -1254,13 +1254,13 @@ func (s *Server) erreurs(w http.ResponseWriter, messages []string) {
 	_, _ = w.Write([]byte(b.String()))
 }
 
-// erreur renvoie un message unique (variant simple de erreurs).
+// erreur returns a single message (simple variant of erreurs).
 func (s *Server) erreur(w http.ResponseWriter, message string) {
 	s.erreurs(w, []string{message})
 }
 
-// rediriger répond en HX-Redirect quand la requête vient d'HTMX, sinon par
-// une redirection 303 classique (navigation de formulaire).
+// rediriger answers with HX-Redirect when the request comes from HTMX, otherwise with
+// a classic 303 redirection (form navigation).
 func rediriger(w http.ResponseWriter, r *http.Request, vers string) {
 	if r.Header.Get("HX-Request") == "true" {
 		w.Header().Set("HX-Redirect", vers)
@@ -1270,7 +1270,7 @@ func rediriger(w http.ResponseWriter, r *http.Request, vers string) {
 	http.Redirect(w, r, vers, http.StatusSeeOther)
 }
 
-// nouvelleEntree fabrique une entrée de journal horodatée en UTC.
+// nouvelleEntree builds a log entry timestamped in UTC.
 func nouvelleEntree(action, compte, resultat, detail string) models.ActionLogEntry {
 	return models.ActionLogEntry{
 		Timestamp:  time.Now().UTC().Format(time.RFC3339),
@@ -1281,7 +1281,7 @@ func nouvelleEntree(action, compte, resultat, detail string) models.ActionLogEnt
 	}
 }
 
-// nouveauJeton produit un identifiant de session aléatoire (128 bits).
+// nouveauJeton produces a random session identifier (128 bits).
 func nouveauJeton() string {
 	var b [16]byte
 	if _, err := rand.Read(b[:]); err != nil {
@@ -1290,8 +1290,8 @@ func nouveauJeton() string {
 	return hex.EncodeToString(b[:])
 }
 
-// horodatage formate un horodatage ISO 8601 pour l'affichage
-// (locales non prises en charge : format numérique explicite).
+// horodatage formats an ISO 8601 timestamp for display
+// (locales not supported: explicit numeric format).
 func horodatage(valeur string) string {
 	t, err := time.Parse(time.RFC3339, valeur)
 	if err != nil {
@@ -1308,7 +1308,7 @@ func mustSub(name string) fs.FS {
 	return sub
 }
 
-// requireAuth vérifie la session et injecte le pool AD dans le contexte.
+// requireAuth checks the session and injects the AD pool into the context.
 func (s *Server) requireAuth(handler func(w http.ResponseWriter, r *http.Request, sess *session, pool *ad.Pool)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		sess := s.session(r)
@@ -1331,8 +1331,8 @@ func (s *Server) requireAuth(handler func(w http.ResponseWriter, r *http.Request
 	}
 }
 
-// requireAuthSession vérifie seulement la session, sans exiger de pool AD.
-// Utile pour les routes qui n'ont pas besoin d'AD (progression, etc.).
+// requireAuthSession only checks the session, without requiring an AD pool.
+// Useful for the routes that do not need the AD (progress, etc.).
 func (s *Server) requireAuthSession(handler func(w http.ResponseWriter, r *http.Request, sess *session)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		sess := s.session(r)
@@ -1358,7 +1358,7 @@ func (s *Server) pageUsers(w http.ResponseWriter, r *http.Request, sess *session
 	d.Domaine = sess.Domaine
 	d.Controleur = sess.Controleur
 
-	// OU par défaut pour l'import
+	// Default OU for the import
 	if cfg, err := config.Load(s.opts.ConfigPath); err == nil && cfg.OUParenteClasses != "" {
 		d.CheminConfig = cfg.OUParenteClasses
 	}
@@ -1366,7 +1366,7 @@ func (s *Server) pageUsers(w http.ResponseWriter, r *http.Request, sess *session
 	s.rendre(w, http.StatusOK, "users.html", d)
 }
 
-// usersImport charge un CSV et construit le plan d'import (simulation).
+// usersImport loads a CSV and builds the import plan (simulation).
 func (s *Server) usersImport(w http.ResponseWriter, r *http.Request, sess *session, pool *ad.Pool) {
 	if err := r.ParseMultipartForm(10 << 20); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.fichier_trop_gros"))
@@ -1380,7 +1380,7 @@ func (s *Server) usersImport(w http.ResponseWriter, r *http.Request, sess *sessi
 	}
 	defer file.Close()
 
-	// Parser CSV (auto-détection séparateur)
+	// Parse the CSV (automatic separator detection)
 	reader := csv.NewReader(file)
 	reader.Comma = s.detectCSVSeparator(file)
 	reader.FieldsPerRecord = -1
@@ -1411,7 +1411,7 @@ func (s *Server) usersImport(w http.ResponseWriter, r *http.Request, sess *sessi
 		return ""
 	}
 
-	// Construire les lignes brutes
+	// Build the raw rows
 	var rows []importRow
 	for _, rec := range records[1:] {
 		rows = append(rows, importRow{
@@ -1423,13 +1423,13 @@ func (s *Server) usersImport(w http.ResponseWriter, r *http.Request, sess *sessi
 		})
 	}
 
-	// Charger la config pour génération identifiants/MDP/mail
+	// Load the config for the identifier/password/mail generation
 	cfg, _ := config.Load(s.opts.ConfigPath)
 
-	// Simulation complète : génération + détection doublons + vérification AD
+	// Complete simulation: generation + duplicate detection + AD check
 	simulated := s.simulerCreationUsers(sess, pool, rows, cfg, s.langue(r))
 
-	// Stocker la simulation en session pour l'exécution ultérieure
+	// Store the simulation in the session for the later execution
 	sid := s.getSessionID(r)
 	if sid != "" {
 		s.mu.Lock()
@@ -1440,11 +1440,11 @@ func (s *Server) usersImport(w http.ResponseWriter, r *http.Request, sess *sessi
 		s.mu.Unlock()
 	}
 
-	// Rendre le template de simulation (fragment HTMX ou page complète).
+	// Render the simulation template (HTMX fragment or complete page).
 	s.rendreSimulationUsers(w, r, sess, simulated)
 }
 
-// detectCSVSeparator détecte automatiquement le séparateur (; ou ,)
+// detectCSVSeparator automatically detects the separator (; or ,)
 func (s *Server) detectCSVSeparator(file interface {
 	Seek(int64, int) (int64, error)
 	Read([]byte) (int, error)
@@ -1462,17 +1462,17 @@ func (s *Server) detectCSVSeparator(file interface {
 	return ','
 }
 
-// simulerCreationUsers effectue la simulation complète de création d'utilisateurs
+// simulerCreationUsers performs the complete simulation of the user creation
 func (s *Server) simulerCreationUsers(sess *session, pool *ad.Pool, rows []importRow, cfg config.AppConfig, langue string) []models.GeneratedUser {
 	var simulated []models.GeneratedUser
 	var usedIdents []string
 	var usedEmails []string
 
-	// Déterminer le type de compte (par défaut élève)
+	// Determine the account type (student by default)
 	accountType := models.AccountEleve
 
-	// Charger les identifiants existants dans l'AD si pas skip_ad
-	skipAD := false // TODO: lire depuis config ou paramètre
+	// Load the identifiers existing in the AD unless skip_ad
+	skipAD := false // TODO: read from the config or a parameter
 	var existingIdents map[string]bool
 	if !skipAD {
 		existingIdents = s.getExistingSAMAccountNames(sess, pool)
@@ -1492,9 +1492,9 @@ func (s *Server) simulerCreationUsers(sess *session, pool *ad.Pool, rows []impor
 			continue
 		}
 
-		// Génération identifiant + résolution des doublons du lot (même
-		// moteur que la version Python : formats, règles de doublons, limite
-		// de 20 caractères du sAMAccountName).
+		// Identifier generation + resolution of the duplicates in the batch (same
+		// engine as the Python version: formats, duplicate rules, 20-character
+		// limit of the sAMAccountName).
 		existant := make(map[string]bool, len(usedIdents))
 		for _, ident := range usedIdents {
 			existant[ident] = true
@@ -1509,24 +1509,24 @@ func (s *Server) simulerCreationUsers(sess *session, pool *ad.Pool, rows []impor
 		gu.Identifiant, gu.DoublonResolu = identifiant, doublon
 		usedIdents = append(usedIdents, gu.Identifiant)
 
-		// Vérification AD existant
+		// Check against the existing AD accounts
 		if existingIdents != nil && existingIdents[strings.ToLower(gu.Identifiant)] {
 			gu.DoublonAD = true
 			gu.Erreur = Tr(langue, "users.doublon_ad")
 		}
 
-		// Génération mot de passe
+		// Password generation
 		mdp, _ := cfg.GeneratePassword(cfg.PolitiqueMDPEleve)
 		gu.MotDePasse = mdp
 
-		// Génération mail
+		// Mail generation
 		domaineMail := cfg.DomaineMail
 		if domaineMail == "" {
 			domaineMail = strings.ToLower(sess.Domaine)
 		}
 		gu.AdresseMail = cfg.GenerateEmail(row.Prenom, row.Nom, domaineMail)
 		if contains(usedEmails, gu.AdresseMail) {
-			// Résoudre doublon mail
+			// Resolve a duplicate mail
 			base := strings.Split(gu.AdresseMail, "@")[0]
 			domain := strings.Split(gu.AdresseMail, "@")[1]
 			resolved, _ := cfg.ResolveDuplicate(base, usedEmails, cfg.RegleDoublons)
@@ -1534,7 +1534,7 @@ func (s *Server) simulerCreationUsers(sess *session, pool *ad.Pool, rows []impor
 		}
 		usedEmails = append(usedEmails, gu.AdresseMail)
 
-		// OU cible
+		// Target OU
 		gu.OUCible = normaliserOU(row.OU, config.DomaineToBaseDN(sess.Domaine))
 		if gu.OUCible == "" && row.Classe != "" {
 			gu.OUCible = config.BuildUserDN(config.SanitizeDNPart(row.Classe), "OU=Eleves,"+config.DomaineToBaseDN(sess.Domaine))
@@ -1553,10 +1553,10 @@ func (s *Server) simulerCreationUsers(sess *session, pool *ad.Pool, rows []impor
 	return simulated
 }
 
-// getExistingSAMAccountNames récupère tous les sAMAccountName existants dans l'AD
+// getExistingSAMAccountNames gets all the sAMAccountName values existing in the AD
 func (s *Server) getExistingSAMAccountNames(sess *session, pool *ad.Pool) map[string]bool {
 	result := make(map[string]bool)
-	// Recherche dans la base du domaine
+	// Search in the domain base
 	baseDN := config.DomaineToBaseDN(sess.Domaine)
 	users, err := pool.UserSearch(context.Background(), baseDN, "", nil, 1000)
 	if err != nil {
@@ -1568,7 +1568,7 @@ func (s *Server) getExistingSAMAccountNames(sess *session, pool *ad.Pool) map[st
 	return result
 }
 
-// contains vérifie si une chaîne est dans un slice
+// contains checks whether a string is in a slice
 func contains(slice []string, item string) bool {
 	for _, s := range slice {
 		if strings.EqualFold(s, item) {
@@ -1578,7 +1578,7 @@ func contains(slice []string, item string) bool {
 	return false
 }
 
-// getSessionID extrait l'ID de session depuis la requête
+// getSessionID extracts the session ID from the request
 func (s *Server) getSessionID(r *http.Request) string {
 	c, err := r.Cookie(cookieSession)
 	if err != nil || c.Value == "" {
@@ -1587,10 +1587,10 @@ func (s *Server) getSessionID(r *http.Request) string {
 	return c.Value
 }
 
-// ─── Users : simulation & exécution ────────────────────────────────────
+// ─── Users: simulation & execution ─────────────────────────────────────
 
 func (s *Server) usersSimulate(w http.ResponseWriter, r *http.Request, sess *session, pool *ad.Pool) {
-	// Récupérer la simulation stockée en session
+	// Get the simulation stored in the session
 	sid := s.getSessionID(r)
 	if sid == "" {
 		s.erreur(w, Tr(s.langue(r), "users.aucune_simulation"))
@@ -1616,7 +1616,7 @@ func (s *Server) usersExecute(w http.ResponseWriter, r *http.Request, sess *sess
 		return
 	}
 
-	// Récupérer la simulation
+	// Get the simulation
 	s.mu.Lock()
 	sessionData, ok := s.sessions[sid]
 	s.mu.Unlock()
@@ -1626,14 +1626,14 @@ func (s *Server) usersExecute(w http.ResponseWriter, r *http.Request, sess *sess
 		return
 	}
 
-	// Parser le formulaire
+	// Parse the form
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
 		return
 	}
 
 	forcerMdp := r.FormValue("forcer_mdp") == "1"
-	_ = r.FormValue("skip_ad") // lu pour compatibilité future
+	_ = r.FormValue("skip_ad") // read for future compatibility
 
 	// Only the rows left ticked in the simulation table are executed.
 	sel, err := lignesSelectionnees(r, len(sessionData.DerniereSimulation))
@@ -1650,7 +1650,7 @@ func (s *Server) usersExecute(w http.ResponseWriter, r *http.Request, sess *sess
 		return
 	}
 
-	// Créer une opération de suivi avec contexte annulable (A12).
+	// Create a tracking operation with a cancellable context (A12).
 	opID, opCtx := s.nouvelOperation("users")
 	total := len(sessionData.DerniereSimulation)
 
@@ -1659,7 +1659,7 @@ func (s *Server) usersExecute(w http.ResponseWriter, r *http.Request, sess *sess
 	crees, echecs := 0, 0
 
 	for i, gu := range sessionData.DerniereSimulation {
-		// Vérifier l'annulation avant chaque ligne (A12).
+		// Check for a cancellation before each row (A12).
 		if progress.Annulable(opCtx) {
 			s.terminerOperation(opID, false, Tr(s.langue(r), "progress.annulee"), "")
 			s.rendre(w, http.StatusOK, "users_execute.html", s.donnees(r, Tr(s.langue(r), "users.execute_titre")))
@@ -1669,7 +1669,7 @@ func (s *Server) usersExecute(w http.ResponseWriter, r *http.Request, sess *sess
 		s.majProgression(opID, i, fmt.Sprintf("%s %s", gu.Identifiant, gu.NomComplet()))
 
 		if gu.Erreur != "" {
-			// Ligne en erreur, ne pas tenter de créer
+			// Row in error, do not try to create it
 			resultLines = append(resultLines, MigrationExecLine{
 				Prenom: gu.Source.Prenom, Nom: gu.Source.Nom, Identifiant: gu.Identifiant,
 				Statut: "echec", Detail: gu.Erreur,
@@ -1681,7 +1681,7 @@ func (s *Server) usersExecute(w http.ResponseWriter, r *http.Request, sess *sess
 			continue
 		}
 
-		// Construire les paramètres de création
+		// Build the creation parameters
 		params := ad.UserCreateParams{
 			SAMAccountName:    gu.Identifiant,
 			UserPrincipalName: gu.Identifiant + "@" + sess.Domaine,
@@ -1709,7 +1709,7 @@ func (s *Server) usersExecute(w http.ResponseWriter, r *http.Request, sess *sess
 			params.Groups = []string{gu.Groupe}
 		}
 
-		// Simulation AD (vérification finale)
+		// AD simulation (final check)
 		simResult, err := pool.UserCreateSimulate(opCtx, params)
 		if err != nil || !simResult.WouldSucceed {
 			resultLines = append(resultLines, MigrationExecLine{
@@ -1720,7 +1720,7 @@ func (s *Server) usersExecute(w http.ResponseWriter, r *http.Request, sess *sess
 			continue
 		}
 
-		// Exécution réelle
+		// Real execution
 		createdUser, err := pool.UserCreate(opCtx, params)
 		if err != nil {
 			resultLines = append(resultLines, MigrationExecLine{
@@ -1731,7 +1731,7 @@ func (s *Server) usersExecute(w http.ResponseWriter, r *http.Request, sess *sess
 			continue
 		}
 
-		// Forcer changement MDP si demandé
+		// Force a password change if requested
 		if forcerMdp {
 			_ = pool.UserResetPassword(opCtx, createdUser.DN, gu.MotDePasse)
 		}
@@ -1762,11 +1762,11 @@ func (s *Server) usersExecute(w http.ResponseWriter, r *http.Request, sess *sess
 		crees++
 	}
 
-	// Marquer l'opération comme terminée.
+	// Mark the operation as finished.
 	s.majProgression(opID, total, Tr(s.langue(r), "progress.termine"))
 	s.terminerOperation(opID, true, Tr(s.langue(r), "progress.termine"), "")
 
-	// Nettoyer la simulation
+	// Clean up the simulation
 	s.mu.Lock()
 	if sessionData, ok := s.sessions[sid]; ok {
 		sessionData.DerniereSimulation = nil
@@ -1785,7 +1785,7 @@ func (s *Server) usersExecute(w http.ResponseWriter, r *http.Request, sess *sess
 	s.rendre(w, http.StatusOK, "users_execute.html", d)
 }
 
-// ─── Page Mot de passe ─────────────────────────────────────────────────
+// ─── Password page ─────────────────────────────────────────────────────
 
 func (s *Server) pagePassword(w http.ResponseWriter, r *http.Request, sess *session, pool *ad.Pool) {
 	d := s.donnees(r, Tr(s.langue(r), "pwd.titre"))
@@ -1816,13 +1816,13 @@ func (s *Server) passwordSimulate(w http.ResponseWriter, r *http.Request, sess *
 
 	cfg, _ := config.Load(s.opts.ConfigPath)
 
-	// Déterminer la politique
+	// Determine the policy
 	policy := cfg.PolitiqueMDPEleve
 	if policyName == "personnel" {
 		policy = cfg.PolitiqueMDPPersonnel
 	}
 
-	// Paramètres de réinitialisation
+	// Reset parameters
 	params := ad.PasswordResetParams{
 		OU:          ou,
 		GroupDN:     groupDN,
@@ -1902,7 +1902,7 @@ func (s *Server) passwordSimulate(w http.ResponseWriter, r *http.Request, sess *
 			return
 		}
 
-		// Pour chaque DN, faire une simulation individuelle
+		// For each DN, run an individual simulation
 		results = make([]ad.PasswordResetResult, 0, len(targetDNs))
 		for _, dn := range targetDNs {
 			singleParams := params
@@ -1928,18 +1928,18 @@ func (s *Server) passwordSimulate(w http.ResponseWriter, r *http.Request, sess *
 		return
 	}
 
-	// Convertir pour le template
+	// Convert for the template
 	lines := make([]PasswordSimLine, len(results))
 	valides, erreurs := 0, 0
 	for i, res := range results {
 		generated := res.Generated
 		if res.NewPassword == "" && generated {
-			// Générer un MDP pour l'affichage (simulation)
+			// Generate a password for display (simulation)
 			pwd, _ := params.Policy.Generate()
 			res.NewPassword = pwd
 		}
 		lines[i] = PasswordSimLine{
-			Prenom:      res.DisplayName, // On n'a pas le prénom/nom séparés ici
+			Prenom:      res.DisplayName, // The first/last names are not available separately here
 			Nom:         "",
 			Identifiant: res.SAMAccountName,
 			Mail:        "",
@@ -1954,7 +1954,7 @@ func (s *Server) passwordSimulate(w http.ResponseWriter, r *http.Request, sess *
 		}
 	}
 
-	// Stocker la simulation en session
+	// Store the simulation in the session
 	sid := s.getSessionID(r)
 	if sid != "" {
 		s.mu.Lock()
@@ -2089,7 +2089,7 @@ func (s *Server) passwordExecute(w http.ResponseWriter, r *http.Request, sess *s
 		}
 	}
 
-	// Nettoyer la simulation
+	// Clean up the simulation
 	s.mu.Lock()
 	if sessionData, ok := s.sessions[sid]; ok {
 		sessionData.DerniereSimPassword = nil
@@ -2191,7 +2191,7 @@ func (s *Server) migrationPlan(w http.ResponseWriter, r *http.Request, sess *ses
 		})
 	}
 
-	// Construire le plan de migration
+	// Build the migration plan
 	var adRows []ad.MigrationRow
 	for _, row := range rows {
 		adRows = append(adRows, ad.MigrationRow{
@@ -2207,7 +2207,7 @@ func (s *Server) migrationPlan(w http.ResponseWriter, r *http.Request, sess *ses
 		return
 	}
 
-	// Convertir pour le template
+	// Convert for the template
 	lines := make([]MigrationPlanLine, len(plan.Rows))
 	for i, row := range plan.Rows {
 		lines[i] = MigrationPlanLine{
@@ -2220,7 +2220,7 @@ func (s *Server) migrationPlan(w http.ResponseWriter, r *http.Request, sess *ses
 		}
 	}
 
-	// Stocker le plan en session
+	// Store the plan in the session
 	sid := s.getSessionID(r)
 	if sid != "" {
 		s.mu.Lock()
@@ -2281,7 +2281,7 @@ func (s *Server) migrationSimulate(w http.ResponseWriter, r *http.Request, sess 
 		return
 	}
 
-	// Convertir pour le template
+	// Convert for the template
 	lines := make([]MigrationSimLine, len(plan.Rows))
 	valides, erreurs := 0, 0
 	for i, row := range plan.Rows {
@@ -2298,7 +2298,7 @@ func (s *Server) migrationSimulate(w http.ResponseWriter, r *http.Request, sess 
 		} else if row.SourceOU != row.TargetOU {
 			valides++
 		} else {
-			valides++ // skip aussi compté comme valide
+			valides++ // skip is also counted as valid
 		}
 	}
 
@@ -2350,7 +2350,7 @@ func (s *Server) migrationExecute(w http.ResponseWriter, r *http.Request, sess *
 	// Groupes de classe auto (post-migration)
 	cfg, _ := config.Load(s.opts.ConfigPath)
 	if cfg.GroupesClasseAuto {
-		// Pour chaque OU cible qui a reçu des élèves, sync le groupe
+		// For each target OU that received students, sync the group
 		targetOUs := make(map[string]bool)
 		for _, row := range plan.Rows {
 			if row.Error == "" && row.SourceOU != row.TargetOU {
@@ -2406,7 +2406,7 @@ func (s *Server) migrationExecute(w http.ResponseWriter, r *http.Request, sess *
 		}
 	}
 
-	// Nettoyer le plan
+	// Clean up the plan
 	s.mu.Lock()
 	if sessionData, ok := s.sessions[sid]; ok {
 		sessionData.DernierPlanMigration = nil
@@ -2426,7 +2426,7 @@ func (s *Server) migrationExecute(w http.ResponseWriter, r *http.Request, sess *
 	s.rendre(w, http.StatusOK, "migration_execute.html", d)
 }
 
-// ─── Page Départs ──────────────────────────────────────────────────────
+// ─── Departures page ───────────────────────────────────────────────────
 
 func (s *Server) pageDeparts(w http.ResponseWriter, r *http.Request, sess *session, pool *ad.Pool) {
 	d := s.donnees(r, Tr(s.langue(r), "departs.titre"))
@@ -2494,7 +2494,7 @@ func (s *Server) departsExecute(w http.ResponseWriter, r *http.Request, sess *se
 		return
 	}
 
-	// Journaliser le départ
+	// Log the departure
 	if s.journal != nil {
 		entree := nouvelleEntree("depart", result.SAMAccountName, result.Statut,
 			fmt.Sprintf("Mode: %s, délai: %d jours, motif: %s", params.Mode, params.DelaiJours, params.Motif))
@@ -2503,7 +2503,7 @@ func (s *Server) departsExecute(w http.ResponseWriter, r *http.Request, sess *se
 		_ = s.journal.Record(entree)
 	}
 
-	// Si mode différé, enregistrer la suppression planifiée dans le journal
+	// In deferred mode, record the planned deletion in the log
 	if params.Mode == ad.DepartModeDiffere && result.Statut == "succes" && s.journal != nil {
 		sid := s.getSessionID(r)
 		_ = s.journal.RecordPendingDeletion(result.UserDN, result.SAMAccountName, result.DisplayName, sid, params.DelaiJours)
@@ -2512,7 +2512,7 @@ func (s *Server) departsExecute(w http.ResponseWriter, r *http.Request, sess *se
 	s.rendreDepartResultat(w, langue, result)
 }
 
-// rendreDepartResultat affiche le résultat d'un départ (simulation ou exécution).
+// rendreDepartResultat displays the result of a departure (simulation or execution).
 func (s *Server) rendreDepartResultat(w http.ResponseWriter, langue string, result *ad.DepartResult) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	var b strings.Builder
@@ -2531,7 +2531,7 @@ func (s *Server) rendreDepartResultat(w http.ResponseWriter, langue string, resu
 	w.Write([]byte(b.String()))
 }
 
-// ─── Page Paramètres globaux ───────────────────────────────────────────
+// ─── Global settings page ──────────────────────────────────────────────
 
 func (s *Server) pageParametres(w http.ResponseWriter, r *http.Request, sess *session, pool *ad.Pool) {
 	d := s.donnees(r, Tr(s.langue(r), "parametres.titre"))
@@ -2543,8 +2543,8 @@ func (s *Server) pageParametres(w http.ResponseWriter, r *http.Request, sess *se
 	s.rendre(w, http.StatusOK, "parametres.html", d)
 }
 
-// parametresComptes sauvegarde l'onglet Comptes (génération identifiants,
-// doublons, groupes de classe, OU).
+// parametresComptes saves the Accounts tab (identifier generation,
+// duplicates, class groups, OUs).
 func (s *Server) parametresComptes(w http.ResponseWriter, r *http.Request, sess *session, pool *ad.Pool) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -2584,7 +2584,7 @@ func (s *Server) parametresComptes(w http.ResponseWriter, r *http.Request, sess 
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// parametresMotsDePasse sauvegarde l'onglet Mots de passe (politiques).
+// parametresMotsDePasse saves the Passwords tab (policies).
 func (s *Server) parametresMotsDePasse(w http.ResponseWriter, r *http.Request, sess *session, pool *ad.Pool) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -2592,7 +2592,7 @@ func (s *Server) parametresMotsDePasse(w http.ResponseWriter, r *http.Request, s
 	}
 
 	maj := func(cfg *config.AppConfig) {
-		// Politique élèves
+		// Student policy
 		if v := r.FormValue("pwd_eleve_longueur"); v != "" {
 			fmt.Sscanf(v, "%d", &cfg.PolitiqueMDPEleve.Longueur)
 		}
@@ -2619,7 +2619,7 @@ func (s *Server) parametresMotsDePasse(w http.ResponseWriter, r *http.Request, s
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// parametresApparence sauvegarde l'onglet Apparence (thème, langue).
+// parametresApparence saves the Appearance tab (theme, language).
 func (s *Server) parametresApparence(w http.ResponseWriter, r *http.Request, sess *session, pool *ad.Pool) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -2645,7 +2645,7 @@ func (s *Server) parametresApparence(w http.ResponseWriter, r *http.Request, ses
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// actionLabel retourne le libellé d'action pour une ligne de migration
+// actionLabel returns the action label for a migration row
 func (s *Server) actionLabel(row ad.MigrationRow, langue string) string {
 	if row.Error != "" {
 		return Tr(langue, "migration.action.erreur")
@@ -2665,8 +2665,8 @@ func (s *Server) pageExplorer(w http.ResponseWriter, r *http.Request, sess *sess
 	d.Domaine = sess.Domaine
 	d.Controleur = sess.Controleur
 
-	// Arbre rendu côté serveur (affichage immédiat, utilisable sans JS) ;
-	// en cas d'échec, le client retente un chargement à vide.
+	// Tree rendered on the server side (immediate display, usable without JS);
+	// on failure, the client retries an empty load.
 	tree, err := pool.BuildTree(r.Context(), pool.BaseDN(), 3, true)
 	if err != nil {
 		d.Erreurs = append(d.Erreurs, Tr(s.langue(r), "erreur.connexion_ad")+": "+err.Error())
@@ -2761,8 +2761,8 @@ func (s *Server) explorerDetails(w http.ResponseWriter, r *http.Request, sess *s
 		return
 	}
 
-	// Ni utilisateur ni groupe : peut-être une OU (cas des résultats de
-	// recherche qui incluent les OU).
+	// Neither a user nor a group: maybe an OU (case of the search
+	// results that include the OUs).
 	ou, err := pool.OUGet(r.Context(), dn)
 	if err == nil {
 		d := s.donnees(r, Tr(langue, "explorer.details_title"))
@@ -2784,8 +2784,8 @@ func (s *Server) pageExport(w http.ResponseWriter, r *http.Request, sess *sessio
 	d.Domaine = sess.Domaine
 	d.Controleur = sess.Controleur
 
-	// Pré-remplissage OU + liste de premier niveau pour le datalist
-	// (meilleure chance que la saisie libre, sans dépendre d'un arbre complet).
+	// Pre-filled OU + first-level list for the datalist
+	// (better odds than free typing, without depending on a complete tree).
 	d.ExportOU = "OU=Eleves," + pool.BaseDN()
 	if ous, err := pool.OUSearch(r.Context(), pool.BaseDN(), ""); err == nil {
 		d.ExportOUs = ous
@@ -2793,10 +2793,10 @@ func (s *Server) pageExport(w http.ResponseWriter, r *http.Request, sess *sessio
 	s.rendre(w, http.StatusOK, "export.html", d)
 }
 
-// champsExport convertit les valeurs de formulaire en champs d'export valides.
-// Le mot de passe et le QR code sont écartés ici : le premier n'est jamais
-// lisible depuis l'AD (attribut en écriture seule), le second n'a de sens que
-// dans un PDF (exportPDF l'ajoute explicitement).
+// champsExport converts the form values to valid export fields.
+// The password and the QR code are left out here: the first can never be
+// read from the AD (write-only attribute), the second only makes sense
+// in a PDF (exportPDF adds it explicitly).
 func champsExport(valeurs, defauts []string) []ad.ExportField {
 	permis := map[ad.ExportField]bool{}
 	for _, f := range ad.AllExportFields {
@@ -2817,7 +2817,7 @@ func champsExport(valeurs, defauts []string) []ad.ExportField {
 	return out
 }
 
-// chercheUsersExport charge les utilisateurs d'une OU (sous-OU incluses).
+// chercheUsersExport loads the users of an OU (sub-OUs included).
 func chercheUsersExport(r *http.Request, pool *ad.Pool, ou string) ([]*ad.User, error) {
 	return pool.UserSearch(r.Context(), ou,
 		"(&(objectClass=user)(objectCategory=person))",
@@ -2827,7 +2827,7 @@ func chercheUsersExport(r *http.Request, pool *ad.Pool, ou string) ([]*ad.User, 
 		0)
 }
 
-// journaliseExport écrit une entrée de traçabilité pour un export généré.
+// journaliseExport writes a traceability entry for a generated export.
 func (s *Server) journaliseExport(sess *session, action, ou string, nb, nbChamps int) {
 	if s.journal == nil {
 		return
@@ -2884,7 +2884,7 @@ func (s *Server) exportCSV(w http.ResponseWriter, r *http.Request, sess *session
 	nom := "export_" + time.Now().Format("20060102-1504") + ".csv"
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", `attachment; filename="`+nom+`"`)
-	// BOM UTF-8 : Excel (Windows) ouvre alors les accents correctement.
+	// UTF-8 BOM: Excel (Windows) then opens the accents correctly.
 	_, _ = w.Write([]byte("\xEF\xBB\xBF"))
 	_, _ = w.Write(data)
 }
@@ -2928,7 +2928,7 @@ func (s *Server) exportPDF(w http.ResponseWriter, r *http.Request, sess *session
 	_, _ = w.Write(data)
 }
 
-// exportTrombinoscope génère un PDF trombinoscope (grille de photos+noms).
+// exportTrombinoscope generates a photo directory PDF (grid of photos + names).
 func (s *Server) exportTrombinoscope(w http.ResponseWriter, r *http.Request, sess *session, pool *ad.Pool) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -3019,7 +3019,7 @@ func (s *Server) auditFilter(w http.ResponseWriter, r *http.Request, sess *sessi
 	s.rendreFragment(w, http.StatusOK, "audit_results.html", d)
 }
 
-// updaterAPIURLDefault est l'URL par défaut de l'API GitHub releases. The list
+// updaterAPIURLDefault is the default URL of the GitHub releases API. The list
 // is needed: releases/latest skips prereleases and returns the last Python one.
 const updaterAPIURLDefault = "https://api.github.com/repos/estemobs/EduSync-AD/releases?per_page=100"
 
@@ -3152,10 +3152,10 @@ func (s *Server) profilsSimulate(w http.ResponseWriter, r *http.Request, sess *s
 		Chemin: chemin,
 	}
 
-	// Récupérer le pool AD (peut être nil en dehors d'une session AD valide).
+	// Get the AD pool (may be nil outside a valid AD session).
 	pool, err := s.getPool(sess)
 	if err != nil {
-		// Pas de connexion AD : retourner un résultat en attente.
+		// No AD connection: return a pending result.
 		s.profilsResultatFragment(w, langue, &ad.ProfileResult{
 			UserDN:        params.UserDN,
 			Type:          params.Type,
@@ -3192,7 +3192,7 @@ func (s *Server) profilsExecute(w http.ResponseWriter, r *http.Request, sess *se
 		Chemin: chemin,
 	}
 
-	// Récupérer le pool AD (peut être nil en dehors d'une session AD valide).
+	// Get the AD pool (may be nil outside a valid AD session).
 	pool, err := s.getPool(sess)
 	if err != nil {
 		s.profilsResultatFragment(w, langue, &ad.ProfileResult{
@@ -3211,7 +3211,7 @@ func (s *Server) profilsExecute(w http.ResponseWriter, r *http.Request, sess *se
 		return
 	}
 
-	// Journaliser l'application du profil
+	// Log the application of the profile
 	if s.journal != nil {
 		entree := nouvelleEntree("profil_utilisateur", result.SAMAccountName, result.Statut,
 			fmt.Sprintf("Type: %s, chemin: %s", params.Type, result.CheminResolve))
@@ -3223,7 +3223,7 @@ func (s *Server) profilsExecute(w http.ResponseWriter, r *http.Request, sess *se
 	s.profilsResultatFragment(w, langue, result)
 }
 
-// profilsResultatFragment rend le fragment HTML du résultat d'un profil.
+// profilsResultatFragment renders the HTML fragment of a profile result.
 func (s *Server) profilsResultatFragment(w http.ResponseWriter, langue string, result *ad.ProfileResult) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	var b strings.Builder
@@ -3270,7 +3270,7 @@ func (s *Server) logonHoursSimulate(w http.ResponseWriter, r *http.Request, sess
 		h := ad.HeuresAdmin()
 		heures = &h
 	case "personnalise":
-		// Construire la grille depuis le formulaire
+		// Build the grid from the form
 		h := ad.LogonHours{}
 		for jour := 0; jour < 7; jour++ {
 			for heure := 0; heure < 24; heure++ {
@@ -3280,7 +3280,7 @@ func (s *Server) logonHoursSimulate(w http.ResponseWriter, r *http.Request, sess
 		}
 		heures = &h
 	case "":
-		// Pas de preset : rien à appliquer
+		// No preset: nothing to apply
 	default:
 		s.erreur(w, Tr(langue, "logonhours.preset_invalide"))
 		return
@@ -3376,7 +3376,7 @@ func (s *Server) logonHoursExecute(w http.ResponseWriter, r *http.Request, sess 
 	s.logonHoursResultatFragment(w, langue, result)
 }
 
-// logonHoursResultatFragment rend le fragment HTML du résultat.
+// logonHoursResultatFragment renders the HTML fragment of the result.
 func (s *Server) logonHoursResultatFragment(w http.ResponseWriter, langue string, result *ad.LogonHoursResult) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	var b strings.Builder
@@ -3495,7 +3495,7 @@ func (s *Server) logonScriptsExecute(w http.ResponseWriter, r *http.Request, ses
 	s.logonScriptsResultatFragment(w, langue, result)
 }
 
-// logonScriptsResultatFragment rend le fragment HTML du résultat.
+// logonScriptsResultatFragment renders the HTML fragment of the result.
 func (s *Server) logonScriptsResultatFragment(w http.ResponseWriter, langue string, result *ad.ScriptResult) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	var b strings.Builder
@@ -3610,7 +3610,7 @@ func (s *Server) homeDirsExecute(w http.ResponseWriter, r *http.Request, sess *s
 	s.homeDirsResultatFragment(w, langue, result)
 }
 
-// homeDirsResultatFragment rend le fragment HTML du résultat.
+// homeDirsResultatFragment renders the HTML fragment of the result.
 func (s *Server) homeDirsResultatFragment(w http.ResponseWriter, langue string, result *ad.HomeDirResult) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	var b strings.Builder
@@ -3631,7 +3631,7 @@ func (s *Server) homeDirsResultatFragment(w http.ResponseWriter, langue string, 
 	w.Write([]byte(b.String()))
 }
 
-// ─── Photos d'identite (M12) ──────────────────────────────────────
+// ─── ID photos (M12) ──────────────────────────────────────────────
 
 func (s *Server) pagePhotos(w http.ResponseWriter, r *http.Request, sess *session) {
 	d := s.donnees(r, Tr(s.langue(r), "photos.titre"))
@@ -3724,7 +3724,7 @@ func (s *Server) photosExecute(w http.ResponseWriter, r *http.Request, sess *ses
 	s.photosResultatFragment(w, langue, result)
 }
 
-// photosResultatFragment rend le fragment HTML du résultat.
+// photosResultatFragment renders the HTML fragment of the result.
 func (s *Server) photosResultatFragment(w http.ResponseWriter, langue string, result *ad.PhotoResult) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	var b strings.Builder
@@ -3740,10 +3740,10 @@ func (s *Server) photosResultatFragment(w http.ResponseWriter, langue string, re
 	w.Write([]byte(b.String()))
 }
 
-// ─── Espaces partagés par classe (M18) ────────────────────────────────────
+// ─── Shared class spaces (M18) ────────────────────────────────────────────
 
-// dossierClassSpaces retourne le dossier de configuration des espaces : à côté
-// de config.json (cohérent en test et avec Python), sinon dossier utilisateur.
+// dossierClassSpaces returns the configuration folder of the spaces: next
+// to config.json (consistent in tests and with Python), otherwise the user folder.
 func (s *Server) dossierClassSpaces() string {
 	if s.opts.ConfigPath != "" {
 		return filepath.Dir(s.opts.ConfigPath)
@@ -3764,7 +3764,7 @@ func (s *Server) pageClassSpaces(w http.ResponseWriter, r *http.Request, sess *s
 	s.rendre(w, http.StatusOK, "class_spaces.html", d)
 }
 
-// classSpacesConfig enregistre la configuration des espaces de classe.
+// classSpacesConfig saves the configuration of the class spaces.
 func (s *Server) classSpacesConfig(w http.ResponseWriter, r *http.Request, sess *session) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -3797,7 +3797,7 @@ func (s *Server) classSpacesConfig(w http.ResponseWriter, r *http.Request, sess 
 	s.classSpacesMessage(w, langue, Tr(langue, "classspaces.config_enregistree"), false)
 }
 
-// planClassSpaces complète un plan (membres classés profs/élèves) via l'annuaire.
+// planClassSpaces completes a plan (members sorted into teachers/students) through the directory.
 func (s *Server) planClassSpaces(r *http.Request, pool *ad.Pool, cfg classspaces.Config, plan classspaces.Plan) classspaces.Plan {
 	g, err := pool.GroupGet(r.Context(), plan.GroupDN)
 	if err != nil {
@@ -3817,7 +3817,7 @@ func (s *Server) planClassSpaces(r *http.Request, pool *ad.Pool, cfg classspaces
 	return plan
 }
 
-// classSpacesPlan construit et affiche le plan d'un espace de classe.
+// classSpacesPlan builds and displays the plan of a class space.
 func (s *Server) classSpacesPlan(w http.ResponseWriter, r *http.Request, sess *session) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -3849,8 +3849,8 @@ func (s *Server) classSpacesPlan(w http.ResponseWriter, r *http.Request, sess *s
 	s.classSpacesPlanFragment(w, langue, plan, "succes", detail)
 }
 
-// classSpacesMarkSynced enregistre l'appartenance AD courante comme état de
-// référence synchronisé pour un espace de classe.
+// classSpacesMarkSynced records the current AD membership as the synchronized
+// reference state of a class space.
 func (s *Server) classSpacesMarkSynced(w http.ResponseWriter, r *http.Request, sess *session) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -3883,7 +3883,7 @@ func (s *Server) classSpacesMarkSynced(w http.ResponseWriter, r *http.Request, s
 		fmt.Sprintf("%s (%d membre(s))", Tr(langue, "classspaces.marque_sync"), len(plan.Membres())), false)
 }
 
-// classSpacesCreationScript génère le script de création (dossier + partage + droits).
+// classSpacesCreationScript generates the creation script (folder + share + permissions).
 func (s *Server) classSpacesCreationScript(w http.ResponseWriter, r *http.Request, sess *session) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -3899,7 +3899,7 @@ func (s *Server) classSpacesCreationScript(w http.ResponseWriter, r *http.Reques
 
 	cfg := classspaces.ChargerConfig(s.dossierClassSpaces())
 	plan := classspaces.Plan{GroupDN: groupDN, GroupName: groupName, Path: cfg.ResolvePath(groupName)}
-	// Les membres ne sont chargés que si le groupe est identifié (DN fourni).
+	// The members are only loaded if the group is identified (DN given).
 	if groupDN != "" {
 		if pool, err := s.getPool(sess); err == nil {
 			plan = s.planClassSpaces(r, pool, cfg, plan)
@@ -3911,7 +3911,7 @@ func (s *Server) classSpacesCreationScript(w http.ResponseWriter, r *http.Reques
 	s.auditClassSpaces(sess, "class_spaces_creation_script", plan)
 }
 
-// classSpacesSyncScript génère le script de synchronisation membres AD ↔ droits.
+// classSpacesSyncScript generates the script that synchronizes AD members ↔ permissions.
 func (s *Server) classSpacesSyncScript(w http.ResponseWriter, r *http.Request, sess *session) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -3937,7 +3937,7 @@ func (s *Server) classSpacesSyncScript(w http.ResponseWriter, r *http.Request, s
 	s.auditClassSpaces(sess, "class_spaces_sync_script", plan)
 }
 
-// auditClassSpaces journalise la génération d'un script d'espace de classe.
+// auditClassSpaces logs the generation of a class space script.
 func (s *Server) auditClassSpaces(sess *session, action string, plan classspaces.Plan) {
 	if s.journal == nil {
 		return
@@ -3949,7 +3949,7 @@ func (s *Server) auditClassSpaces(sess *session, action string, plan classspaces
 	_ = s.journal.Record(entree)
 }
 
-// classSpacesMessage rend un message simple (succès ou erreur).
+// classSpacesMessage renders a simple message (success or error).
 func (s *Server) classSpacesMessage(w http.ResponseWriter, langue, message string, erreur bool) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	classe := "text-emerald-600 dark:text-emerald-400"
@@ -3959,7 +3959,7 @@ func (s *Server) classSpacesMessage(w http.ResponseWriter, langue, message strin
 	fmt.Fprintf(w, `<p class="text-sm %s">%s</p>`, classe, html.EscapeString(message))
 }
 
-// classSpacesPlanFragment rend le fragment HTML du plan d'un espace.
+// classSpacesPlanFragment renders the HTML fragment of a space plan.
 func (s *Server) classSpacesPlanFragment(w http.ResponseWriter, langue string, plan classspaces.Plan, statut, detail string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	var b strings.Builder
@@ -3975,7 +3975,7 @@ func (s *Server) classSpacesPlanFragment(w http.ResponseWriter, langue string, p
 	w.Write([]byte(b.String()))
 }
 
-// classSpacesScriptFragment rend le script PowerShell généré.
+// classSpacesScriptFragment renders the generated PowerShell script.
 func (s *Server) classSpacesScriptFragment(w http.ResponseWriter, langue string, plan classspaces.Plan, script string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	var b strings.Builder
@@ -3990,7 +3990,7 @@ func (s *Server) classSpacesScriptFragment(w http.ResponseWriter, langue string,
 
 // ─── Microsoft Exchange (M20) ─────────────────────────────────────────────
 
-// dossierExchange retourne le dossier de configuration Exchange.
+// dossierExchange returns the Exchange configuration folder.
 func (s *Server) dossierExchange() string {
 	if s.opts.ConfigPath != "" {
 		return filepath.Dir(s.opts.ConfigPath)
@@ -4011,7 +4011,7 @@ func (s *Server) pageExchange(w http.ResponseWriter, r *http.Request, sess *sess
 	s.rendre(w, http.StatusOK, "exchange.html", d)
 }
 
-// exchangeConfigDepuisForm construit la configuration Exchange depuis le formulaire.
+// exchangeConfigDepuisForm builds the Exchange configuration from the form.
 func exchangeConfigDepuisForm(r *http.Request) exchange.Config {
 	def := exchange.ConfigParDefaut()
 	cfg := def
@@ -4030,9 +4030,9 @@ func exchangeConfigDepuisForm(r *http.Request) exchange.Config {
 	return cfg
 }
 
-// valeurFormulaireOu retourne la valeur du formulaire, ou le défaut si vide
-// (les champs à choix contraint — mode, motif d'alias, quota — n'ont pas de
-// valeur vide valide).
+// valeurFormulaireOu returns the form value, or the default if empty
+// (the constrained-choice fields, such as mode, alias pattern and quota, have no
+// valid empty value).
 func valeurFormulaireOu(valeur, defaut string) string {
 	if strings.TrimSpace(valeur) == "" {
 		return defaut
@@ -4040,7 +4040,7 @@ func valeurFormulaireOu(valeur, defaut string) string {
 	return strings.TrimSpace(valeur)
 }
 
-// exchangeConfigForm enregistre la configuration Exchange.
+// exchangeConfigForm saves the Exchange configuration.
 func (s *Server) exchangeConfigForm(w http.ResponseWriter, r *http.Request, sess *session) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -4062,8 +4062,8 @@ func (s *Server) exchangeConfigForm(w http.ResponseWriter, r *http.Request, sess
 	s.exchangeMessage(w, langue, Tr(langue, "exchange.config_enregistree"), false)
 }
 
-// lireComptesFormulaire lit la liste des comptes saisie (une ligne par compte,
-// champs séparés par « ; » : sam ; cn ; dn).
+// lireComptesFormulaire reads the typed list of accounts (one line per account,
+// fields separated by ";": sam ; cn ; dn).
 func lireComptesFormulaire(r *http.Request) []exchange.UtilisateurBal {
 	var comptes []exchange.UtilisateurBal
 	for _, ligne := range strings.Split(r.FormValue("comptes"), "\n") {
@@ -4087,7 +4087,7 @@ func lireComptesFormulaire(r *http.Request) []exchange.UtilisateurBal {
 	return comptes
 }
 
-// exchangePlansDepuisForm construit les plans depuis le formulaire.
+// exchangePlansDepuisForm builds the plans from the form.
 func (s *Server) exchangePlansDepuisForm(r *http.Request, cfg exchange.Config) []exchange.PlanBal {
 	return exchange.ConstruirePlansBals(lireComptesFormulaire(r), cfg, strings.TrimSpace(r.FormValue("domain")))
 }
@@ -4110,7 +4110,7 @@ func (s *Server) exchangeOnlineScript(w http.ResponseWriter, r *http.Request, _ 
 	s.exchangeScript(w, r, "online")
 }
 
-// exchangeScript génère un script de boîtes (sur site ou en ligne).
+// exchangeScript generates a mailbox script (on-premises or online).
 func (s *Server) exchangeScript(w http.ResponseWriter, r *http.Request, mode string) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -4139,7 +4139,7 @@ func (s *Server) exchangePolicyScript(w http.ResponseWriter, r *http.Request, _ 
 	s.exchangeScriptFragment(w, langue, exchange.ScriptPolitiqueAdresses(cfg))
 }
 
-// exchangeMessage rend un message simple (succès ou erreur).
+// exchangeMessage renders a simple message (success or error).
 func (s *Server) exchangeMessage(w http.ResponseWriter, langue, message string, erreur bool) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	classe := "text-emerald-600 dark:text-emerald-400"
@@ -4149,7 +4149,7 @@ func (s *Server) exchangeMessage(w http.ResponseWriter, langue, message string, 
 	fmt.Fprintf(w, `<p class="text-sm %s">%s</p>`, classe, html.EscapeString(message))
 }
 
-// exchangePlansFragment rend le tableau des plans de boîtes.
+// exchangePlansFragment renders the table of the mailbox plans.
 func (s *Server) exchangePlansFragment(w http.ResponseWriter, langue string, plans []exchange.PlanBal) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	var b strings.Builder
@@ -4179,7 +4179,7 @@ func (s *Server) exchangePlansFragment(w http.ResponseWriter, langue string, pla
 	w.Write([]byte(b.String()))
 }
 
-// exchangeScriptFragment rend un script PowerShell généré.
+// exchangeScriptFragment renders a generated PowerShell script.
 func (s *Server) exchangeScriptFragment(w http.ResponseWriter, langue, script string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	var b strings.Builder
@@ -4191,9 +4191,9 @@ func (s *Server) exchangeScriptFragment(w http.ResponseWriter, langue, script st
 	w.Write([]byte(b.String()))
 }
 
-// ─── RBAC — délégation d'administration (M26) ────────────────────────────
+// ─── RBAC: delegation of administration (M26) ────────────────────────────
 
-// RoleRBACUI expose un rôle et ses permissions au gabarit.
+// RoleRBACUI exposes a role and its permissions to the template.
 type RoleRBACUI struct {
 	Role        string
 	Label       string
@@ -4201,9 +4201,9 @@ type RoleRBACUI struct {
 	Permissions []string
 }
 
-// dossierConfig retourne le dossier des fichiers partagés (config.json,
-// delegations.json, label_templates.json…) : à côté de config.json en test,
-// sinon dossier de configuration utilisateur (partagé avec Python).
+// dossierConfig returns the folder of the shared files (config.json,
+// delegations.json, label_templates.json…): next to config.json in tests,
+// otherwise the user configuration folder (shared with Python).
 func (s *Server) dossierConfig() string { return dossierConfigOpts(s.opts) }
 
 func dossierConfigOpts(opts Options) string {
@@ -4216,7 +4216,7 @@ func dossierConfigOpts(opts Options) string {
 	return "."
 }
 
-// cheminDelegations retourne le chemin de delegations.json.
+// cheminDelegations returns the path of delegations.json.
 func (s *Server) cheminDelegations() string {
 	return filepath.Join(s.dossierConfig(), rbac.NomFichier)
 }
@@ -4249,7 +4249,7 @@ func (s *Server) pageRBAC(w http.ResponseWriter, r *http.Request, sess *session)
 	s.rendre(w, http.StatusOK, "rbac.html", d)
 }
 
-// rbacAjouter enregistre un nouveau délégué.
+// rbacAjouter saves a new delegate.
 func (s *Server) rbacAjouter(w http.ResponseWriter, r *http.Request, sess *session) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -4293,7 +4293,7 @@ func (s *Server) rbacAjouter(w http.ResponseWriter, r *http.Request, sess *sessi
 	s.rbacMessage(w, langue, fmt.Sprintf(Tr(langue, "rbac.ajoute"), grant.Operateur), false)
 }
 
-// rbacSupprimer retire un délégué.
+// rbacSupprimer removes a delegate.
 func (s *Server) rbacSupprimer(w http.ResponseWriter, r *http.Request, sess *session) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -4336,7 +4336,7 @@ func (s *Server) rbacSupprimer(w http.ResponseWriter, r *http.Request, sess *ses
 	s.rbacMessage(w, langue, Tr(langue, "rbac.supprime"), false)
 }
 
-// rbacMessage rend un message simple (succès ou erreur).
+// rbacMessage renders a simple message (success or error).
 func (s *Server) rbacMessage(w http.ResponseWriter, langue, message string, erreur bool) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	classe := "text-emerald-600 dark:text-emerald-400"
@@ -4346,8 +4346,8 @@ func (s *Server) rbacMessage(w http.ResponseWriter, langue, message string, erre
 	fmt.Fprintf(w, `<p class="text-sm %s">%s</p>`, classe, html.EscapeString(message))
 }
 
-// lignesSimples découpe une zone de texte en lignes non vides (une DN par
-// ligne), sans découpage supplémentaire.
+// lignesSimples splits a text area into non-empty lines (one DN per
+// line), without any further splitting.
 func lignesSimples(valeur string) []string {
 	var lignes []string
 	for _, ligne := range strings.Split(valeur, "\n") {
@@ -4358,24 +4358,24 @@ func lignesSimples(valeur string) []string {
 	return lignes
 }
 
-// ─── Étiquettes avancées (M24) ───────────────────────────────────────────
+// ─── Advanced labels (M24) ───────────────────────────────────────────────
 
-// cheminModelesLabel retourne le chemin de label_templates.json.
+// cheminModelesLabel returns the path of label_templates.json.
 func (s *Server) cheminModelesLabel() string {
 	return filepath.Join(s.dossierConfig(), label.NomFichier)
 }
 
-// cheminMailLabel retourne le chemin de label_mail.json.
+// cheminMailLabel returns the path of label_mail.json.
 func (s *Server) cheminMailLabel() string {
 	return filepath.Join(s.dossierConfig(), mailer.NomFichier)
 }
 
-// cheminCleLabel retourne le chemin de la clé locale (secret.key).
+// cheminCleLabel returns the path of the local key (secret.key).
 func (s *Server) cheminCleLabel() string {
 	return filepath.Join(s.dossierConfig(), mailer.NomFichierCle)
 }
 
-// trouverModeleLabel retourne un modèle d'étiquette par identifiant.
+// trouverModeleLabel returns a label template by identifier.
 func trouverModeleLabel(modeles []label.ModeleLabel, id string) (label.ModeleLabel, bool) {
 	for _, m := range modeles {
 		if m.ID == id {
@@ -4385,7 +4385,7 @@ func trouverModeleLabel(modeles []label.ModeleLabel, id string) (label.ModeleLab
 	return label.ModeleLabel{}, false
 }
 
-// lignesDemonstration construit des comptes fictifs pour l'aperçu d'un modèle.
+// lignesDemonstration builds fictitious accounts to preview a template.
 func lignesDemonstration(nombre int) []map[string]any {
 	lignes := make([]map[string]any, 0, nombre)
 	for i := 1; i <= nombre; i++ {
@@ -4413,7 +4413,7 @@ func (s *Server) pageLabel(w http.ResponseWriter, r *http.Request, sess *session
 	s.rendre(w, http.StatusOK, "label.html", d)
 }
 
-// labelApercu génère une planche d'étiquettes de démonstration (téléchargement).
+// labelApercu generates a demonstration label sheet (download).
 func (s *Server) labelApercu(w http.ResponseWriter, r *http.Request, _ *session) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -4433,7 +4433,7 @@ func (s *Server) labelApercu(w http.ResponseWriter, r *http.Request, _ *session)
 	s.telechargerPDF(w, "apercu_"+modele.ID+".pdf", donnees)
 }
 
-// labelTrombinoscope génère un trombinoscope de démonstration.
+// labelTrombinoscope generates a demonstration photo directory.
 func (s *Server) labelTrombinoscope(w http.ResponseWriter, r *http.Request, _ *session) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -4459,7 +4459,7 @@ func (s *Server) labelTrombinoscope(w http.ResponseWriter, r *http.Request, _ *s
 	s.telechargerPDF(w, "trombinoscope.pdf", donnees)
 }
 
-// labelMail enregistre la configuration SMTP des étiquettes.
+// labelMail saves the SMTP configuration of the labels.
 func (s *Server) labelMail(w http.ResponseWriter, r *http.Request, _ *session) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -4491,7 +4491,7 @@ func (s *Server) labelMail(w http.ResponseWriter, r *http.Request, _ *session) {
 	http.Redirect(w, r, "/app/label", http.StatusSeeOther)
 }
 
-// labelSupprimer retire un modèle personnalisé.
+// labelSupprimer removes a custom template.
 func (s *Server) labelSupprimer(w http.ResponseWriter, r *http.Request, _ *session) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -4519,14 +4519,14 @@ func (s *Server) labelSupprimer(w http.ResponseWriter, r *http.Request, _ *sessi
 	http.Redirect(w, r, "/app/label", http.StatusSeeOther)
 }
 
-// telechargerPDF prépare une réponse de téléchargement PDF.
+// telechargerPDF prepares a PDF download response.
 func (s *Server) telechargerPDF(w http.ResponseWriter, nom string, donnees []byte) {
 	w.Header().Set("Content-Type", "application/pdf")
 	w.Header().Set("Content-Disposition", `attachment; filename="`+nom+`"`)
 	_, _ = w.Write(donnees)
 }
 
-// bornesInt convertit une valeur de formulaire en entier borné.
+// bornesInt converts a form value to a bounded integer.
 func bornesInt(valeur string, defaut, min, max int) int {
 	n, err := strconv.Atoi(strings.TrimSpace(valeur))
 	if err != nil {
@@ -4543,8 +4543,8 @@ func bornesInt(valeur string, defaut, min, max int) int {
 
 // ─── Multisite / multi-domaine (M25) ─────────────────────────────────────
 
-// dossierMultisite retourne le dossier de domaines.json : à côté de config.json
-// en test, sinon dossier de configuration utilisateur (partagé avec Python).
+// dossierMultisite returns the folder of domaines.json: next to config.json
+// in tests, otherwise the user configuration folder (shared with Python).
 func (s *Server) dossierMultisite() string {
 	if s.opts.ConfigPath != "" {
 		return filepath.Dir(s.opts.ConfigPath)
@@ -4555,12 +4555,12 @@ func (s *Server) dossierMultisite() string {
 	return "."
 }
 
-// cheminSites retourne le chemin de domaines.json.
+// cheminSites returns the path of domaines.json.
 func (s *Server) cheminSites() string {
 	return filepath.Join(s.dossierMultisite(), multisite.NomFichier)
 }
 
-// cheminCleSites retourne le chemin de la clé locale (secret.key).
+// cheminCleSites returns the path of the local key (secret.key).
 func (s *Server) cheminCleSites() string {
 	return filepath.Join(s.dossierMultisite(), multisite.NomFichierCle)
 }
@@ -4583,7 +4583,7 @@ func (s *Server) pageMultisite(w http.ResponseWriter, r *http.Request, sess *ses
 	s.rendre(w, http.StatusOK, "multisite.html", d)
 }
 
-// multisiteAjouter enregistre un nouveau profil de domaine.
+// multisiteAjouter saves a new domain profile.
 func (s *Server) multisiteAjouter(w http.ResponseWriter, r *http.Request, _ *session) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -4622,7 +4622,7 @@ func (s *Server) multisiteAjouter(w http.ResponseWriter, r *http.Request, _ *ses
 	s.multisiteMessage(w, langue, fmt.Sprintf(Tr(langue, "multisite.ajoute"), profil.DisplayName()), false)
 }
 
-// multisiteSupprimer retire un profil de domaine.
+// multisiteSupprimer removes a domain profile.
 func (s *Server) multisiteSupprimer(w http.ResponseWriter, r *http.Request, _ *session) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -4659,7 +4659,7 @@ func (s *Server) multisiteSupprimer(w http.ResponseWriter, r *http.Request, _ *s
 	s.multisiteMessage(w, langue, Tr(langue, "multisite.supprime"), false)
 }
 
-// multisiteMessage rend un message simple (succès ou erreur).
+// multisiteMessage renders a simple message (success or error).
 func (s *Server) multisiteMessage(w http.ResponseWriter, langue, message string, erreur bool) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	classe := "text-emerald-600 dark:text-emerald-400"
@@ -4669,7 +4669,7 @@ func (s *Server) multisiteMessage(w http.ResponseWriter, langue, message string,
 	fmt.Fprintf(w, `<p class="text-sm %s">%s</p>`, classe, html.EscapeString(message))
 }
 
-// valeurCaseACocher indique si une case à cocher de formulaire est cochée.
+// valeurCaseACocher tells whether a form checkbox is ticked.
 func valeurCaseACocher(valeur string) bool {
 	switch strings.ToLower(strings.TrimSpace(valeur)) {
 	case "1", "on", "true", "oui", "yes":
@@ -4679,10 +4679,10 @@ func valeurCaseACocher(valeur string) bool {
 	}
 }
 
-// ─── Coffre-fort local des mots de passe ──────────────────────────────────
+// ─── Local password vault ─────────────────────────────────────────────────
 
-// dossierCoffre retourne le dossier du coffre : à côté de config.json en test,
-// sinon dossier de données utilisateur (partagé avec Python).
+// dossierCoffre returns the vault folder: next to config.json in tests,
+// otherwise the user data folder (shared with Python).
 func (s *Server) dossierCoffre() string { return dossierCoffreOpts(s.opts) }
 
 func dossierCoffreOpts(opts Options) string {
@@ -4695,7 +4695,7 @@ func dossierCoffreOpts(opts Options) string {
 	return "."
 }
 
-// ouvrirCoffreUI ouvre le coffre partagé (ou celui du dossier de test).
+// ouvrirCoffreUI opens the shared vault (or the one of the test folder).
 func (s *Server) ouvrirCoffreUI() (*vault.Vault, error) {
 	chemin := filepath.Join(s.dossierCoffre(), vault.NomFichier)
 	if s.opts.ConfigPath == "" {
@@ -4732,7 +4732,7 @@ func (s *Server) pageVault(w http.ResponseWriter, r *http.Request, sess *session
 	s.rendre(w, http.StatusOK, "vault.html", d)
 }
 
-// vaultRechercher réaffiche le mot de passe enregistré d'un compte.
+// vaultRechercher displays the saved password of an account again.
 func (s *Server) vaultRechercher(w http.ResponseWriter, r *http.Request, _ *session) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -4762,7 +4762,7 @@ func (s *Server) vaultRechercher(w http.ResponseWriter, r *http.Request, _ *sess
 		html.EscapeString(sam), html.EscapeString(motDePasse))
 }
 
-// vaultSupprimer supprime l'entrée d'un compte.
+// vaultSupprimer deletes the entry of an account.
 func (s *Server) vaultSupprimer(w http.ResponseWriter, r *http.Request, _ *session) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -4787,7 +4787,7 @@ func (s *Server) vaultSupprimer(w http.ResponseWriter, r *http.Request, _ *sessi
 	s.vaultMessage(w, langue, fmt.Sprintf(Tr(langue, "vault.supprime"), sam), false)
 }
 
-// vaultPurger vide complètement le coffre.
+// vaultPurger empties the vault completely.
 func (s *Server) vaultPurger(w http.ResponseWriter, r *http.Request, _ *session) {
 	langue := s.langue(r)
 	v, err := s.ouvrirCoffreUI()
@@ -4804,7 +4804,7 @@ func (s *Server) vaultPurger(w http.ResponseWriter, r *http.Request, _ *session)
 	s.vaultMessage(w, langue, fmt.Sprintf(Tr(langue, "vault.purge"), supprimes), false)
 }
 
-// vaultMessage rend un message simple (succès ou erreur).
+// vaultMessage renders a simple message (success or error).
 func (s *Server) vaultMessage(w http.ResponseWriter, langue, message string, erreur bool) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	classe := "text-emerald-600 dark:text-emerald-400"
@@ -4816,8 +4816,8 @@ func (s *Server) vaultMessage(w http.ResponseWriter, langue, message string, err
 
 // ─── Microsoft 365 / Entra ID (M19) ──────────────────────────────────────
 
-// ConfigM365UI expose la configuration Microsoft 365 lisible par le gabarit :
-// le secret (même chiffré) n'y figure jamais.
+// ConfigM365UI exposes the Microsoft 365 configuration readable by the template:
+// the secret (even encrypted) never appears in it.
 type ConfigM365UI struct {
 	TenantID        string
 	ClientID        string
@@ -4827,7 +4827,7 @@ type ConfigM365UI struct {
 	SecretDefini    bool
 }
 
-// dossierM365 retourne le dossier de configuration Microsoft 365.
+// dossierM365 returns the Microsoft 365 configuration folder.
 func (s *Server) dossierM365() string {
 	if s.opts.ConfigPath != "" {
 		return filepath.Dir(s.opts.ConfigPath)
@@ -4838,7 +4838,7 @@ func (s *Server) dossierM365() string {
 	return "."
 }
 
-// cheminM365 retourne le chemin du fichier m365.json partagé avec Python.
+// cheminM365 returns the path of the m365.json file shared with Python.
 func (s *Server) cheminM365() string {
 	return filepath.Join(s.dossierM365(), graph.FichierConfig)
 }
@@ -4861,9 +4861,9 @@ func (s *Server) pageM365(w http.ResponseWriter, r *http.Request, sess *session)
 	s.rendre(w, http.StatusOK, "m365.html", d)
 }
 
-// m365ConfigDepuisForm applique le formulaire à une configuration de base (le
-// secret n'est remplacé que si le champ est renseigné : il n'est jamais
-// réaffiché dans le gabarit).
+// m365ConfigDepuisForm applies the form to a base configuration (the
+// secret is only replaced if the field is filled in: it is never
+// displayed again in the template).
 func m365ConfigDepuisForm(r *http.Request, base graph.Config) graph.Config {
 	def := graph.ConfigParDefaut()
 	base.TenantID = strings.TrimSpace(r.FormValue("tenant_id"))
@@ -4877,7 +4877,7 @@ func m365ConfigDepuisForm(r *http.Request, base graph.Config) graph.Config {
 	return base
 }
 
-// m365ConfigForm enregistre la configuration Microsoft 365.
+// m365ConfigForm saves the Microsoft 365 configuration.
 func (s *Server) m365ConfigForm(w http.ResponseWriter, r *http.Request, sess *session) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -4899,8 +4899,8 @@ func (s *Server) m365ConfigForm(w http.ResponseWriter, r *http.Request, sess *se
 	s.m365Message(w, langue, Tr(langue, "m365.config_enregistree"), false)
 }
 
-// lignesFormulaire découpe une zone de texte en lignes, chaque ligne en champs
-// séparés par « ; » (espaces retirés, lignes vides ignorées).
+// lignesFormulaire splits a text area into lines, and each line into fields
+// separated by ";" (spaces trimmed, empty lines ignored).
 func lignesFormulaire(valeur string) [][]string {
 	var resultat [][]string
 	for _, ligne := range strings.Split(valeur, "\n") {
@@ -4917,7 +4917,7 @@ func lignesFormulaire(valeur string) [][]string {
 	return resultat
 }
 
-// m365UserPlans prépare les comptes cloud depuis les comptes AD saisis.
+// m365UserPlans prepares the cloud accounts from the AD accounts typed.
 func (s *Server) m365UserPlans(w http.ResponseWriter, r *http.Request, _ *session) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -4948,7 +4948,7 @@ func (s *Server) m365UserPlans(w http.ResponseWriter, r *http.Request, _ *sessio
 	s.m365PlansFragment(w, langue, libelles)
 }
 
-// m365GroupPlans prépare les groupes Entra depuis les groupes AD saisis.
+// m365GroupPlans prepares the Entra groups from the AD groups typed.
 func (s *Server) m365GroupPlans(w http.ResponseWriter, r *http.Request, _ *session) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -4980,7 +4980,7 @@ func (s *Server) m365GroupPlans(w http.ResponseWriter, r *http.Request, _ *sessi
 	s.m365PlansFragment(w, langue, libelles)
 }
 
-// m365Message rend un message simple (succès ou erreur).
+// m365Message renders a simple message (success or error).
 func (s *Server) m365Message(w http.ResponseWriter, langue, message string, erreur bool) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	classe := "text-emerald-600 dark:text-emerald-400"
@@ -4990,7 +4990,7 @@ func (s *Server) m365Message(w http.ResponseWriter, langue, message string, erre
 	fmt.Fprintf(w, `<p class="text-sm %s">%s</p>`, classe, html.EscapeString(message))
 }
 
-// m365PlansFragment rend une liste de plans (comptes ou groupes).
+// m365PlansFragment renders a list of plans (accounts or groups).
 func (s *Server) m365PlansFragment(w http.ResponseWriter, langue string, libelles []string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	var b strings.Builder
@@ -5010,10 +5010,10 @@ func (s *Server) m365PlansFragment(w http.ResponseWriter, langue string, libelle
 	w.Write([]byte(b.String()))
 }
 
-// ─── RDS / Bureau à distance (M21) ────────────────────────────────────────
+// ─── RDS / Remote Desktop (M21) ───────────────────────────────────────────
 
-// dossierRDS retourne le dossier de configuration RDS : à côté de config.json
-// (cohérent en test et avec Python), sinon dossier utilisateur.
+// dossierRDS returns the RDS configuration folder: next to config.json
+// (consistent in tests and with Python), otherwise the user folder.
 func (s *Server) dossierRDS() string {
 	if s.opts.ConfigPath != "" {
 		return filepath.Dir(s.opts.ConfigPath)
@@ -5034,7 +5034,7 @@ func (s *Server) pageRDS(w http.ResponseWriter, r *http.Request, sess *session) 
 	s.rendre(w, http.StatusOK, "rds.html", d)
 }
 
-// rdsConfigDepuisForm construit une configuration RDS depuis le formulaire.
+// rdsConfigDepuisForm builds an RDS configuration from the form.
 func rdsConfigDepuisForm(r *http.Request) rds.Config {
 	cfg := rds.ChargerConfig("")
 	cfg.Broker = strings.TrimSpace(r.FormValue("broker"))
@@ -5056,7 +5056,7 @@ func rdsConfigDepuisForm(r *http.Request) rds.Config {
 	return cfg
 }
 
-// rdsConfigForm enregistre la configuration RDS.
+// rdsConfigForm saves the RDS configuration.
 func (s *Server) rdsConfigForm(w http.ResponseWriter, r *http.Request, sess *session) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -5078,7 +5078,7 @@ func (s *Server) rdsConfigForm(w http.ResponseWriter, r *http.Request, sess *ses
 	s.rdsMessage(w, langue, Tr(langue, "rds.config_enregistree"), false)
 }
 
-// rdsCollectionScript génère le script PowerShell des collections de sessions.
+// rdsCollectionScript generates the PowerShell script of the session collections.
 func (s *Server) rdsCollectionScript(w http.ResponseWriter, r *http.Request, _ *session) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -5102,7 +5102,7 @@ func (s *Server) rdsCollectionScript(w http.ResponseWriter, r *http.Request, _ *
 	s.rdsScriptFragment(w, langue, script)
 }
 
-// rdsRemoteAppScript génère le script PowerShell de publication des RemoteApp.
+// rdsRemoteAppScript generates the PowerShell script that publishes the RemoteApps.
 func (s *Server) rdsRemoteAppScript(w http.ResponseWriter, r *http.Request, _ *session) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -5142,7 +5142,7 @@ func (s *Server) rdsRemoteAppScript(w http.ResponseWriter, r *http.Request, _ *s
 	s.rdsScriptFragment(w, langue, script)
 }
 
-// rdsFSLogixScript génère le script PowerShell de configuration FSLogix.
+// rdsFSLogixScript generates the PowerShell script that configures FSLogix.
 func (s *Server) rdsFSLogixScript(w http.ResponseWriter, r *http.Request, _ *session) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -5158,7 +5158,7 @@ func (s *Server) rdsFSLogixScript(w http.ResponseWriter, r *http.Request, _ *ses
 	s.rdsScriptFragment(w, langue, script)
 }
 
-// normaliserGroupesUI applique le préfixe DOMAINE aux groupes sans domaine.
+// normaliserGroupesUI applies the DOMAINE prefix to the groups without a domain.
 func normaliserGroupesUI(groupes []string, domaine string) []string {
 	resultat := []string{}
 	for _, groupe := range groupes {
@@ -5170,7 +5170,7 @@ func normaliserGroupesUI(groupes []string, domaine string) []string {
 	return resultat
 }
 
-// contientValeur indique si un slice de chaînes contient une valeur.
+// contientValeur tells whether a slice of strings holds a value.
 func contientValeur(valeurs []string, cible string) bool {
 	for _, v := range valeurs {
 		if v == cible {
@@ -5180,7 +5180,7 @@ func contientValeur(valeurs []string, cible string) bool {
 	return false
 }
 
-// rdsMessage rend un message simple (succès ou erreur).
+// rdsMessage renders a simple message (success or error).
 func (s *Server) rdsMessage(w http.ResponseWriter, langue, message string, erreur bool) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	classe := "text-emerald-600 dark:text-emerald-400"
@@ -5190,7 +5190,7 @@ func (s *Server) rdsMessage(w http.ResponseWriter, langue, message string, erreu
 	fmt.Fprintf(w, `<p class="text-sm %s">%s</p>`, classe, html.EscapeString(message))
 }
 
-// rdsScriptFragment rend un script PowerShell généré.
+// rdsScriptFragment renders a generated PowerShell script.
 func (s *Server) rdsScriptFragment(w http.ResponseWriter, langue, script string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	var b strings.Builder
@@ -5204,8 +5204,8 @@ func (s *Server) rdsScriptFragment(w http.ResponseWriter, langue, script string)
 
 // ─── Cache AD SQLite (T2) ─────────────────────────────────────────────────
 
-// cheminCacheAD retourne le chemin du cache AD (à côté de config.json en test,
-// sinon chemin partagé avec la version Python).
+// cheminCacheAD returns the path of the AD cache (next to config.json in tests,
+// otherwise the path shared with the Python version).
 func (s *Server) cheminCacheAD() string {
 	if s.opts.ConfigPath != "" {
 		return filepath.Join(filepath.Dir(s.opts.ConfigPath), ad.NomFichierCache)
@@ -5216,7 +5216,7 @@ func (s *Server) cheminCacheAD() string {
 	return filepath.Join(".", ad.NomFichierCache)
 }
 
-// ouvrirCacheAD ouvre le cache AD pour l'UI.
+// ouvrirCacheAD opens the AD cache for the UI.
 func (s *Server) ouvrirCacheAD() (*ad.ADCache, error) {
 	return ad.NewADCache(s.cheminCacheAD(), ad.CacheTTLDefaut)
 }
@@ -5236,7 +5236,7 @@ func (s *Server) pageADCache(w http.ResponseWriter, r *http.Request, sess *sessi
 	s.rendre(w, http.StatusOK, "ad_cache.html", d)
 }
 
-// adCacheSync synchronise le cache depuis l'annuaire.
+// adCacheSync synchronizes the cache from the directory.
 func (s *Server) adCacheSync(w http.ResponseWriter, r *http.Request, sess *session) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -5277,7 +5277,7 @@ func (s *Server) adCacheSync(w http.ResponseWriter, r *http.Request, sess *sessi
 	s.adCacheStatsFragment(w, langue, stats, s.cheminCacheAD())
 }
 
-// adCacheSearch recherche des utilisateurs dans le cache.
+// adCacheSearch searches for users in the cache.
 func (s *Server) adCacheSearch(w http.ResponseWriter, r *http.Request, _ *session) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -5305,7 +5305,7 @@ func (s *Server) adCacheSearch(w http.ResponseWriter, r *http.Request, _ *sessio
 	s.adCacheUsersFragment(w, langue, users)
 }
 
-// adCacheOUs liste les OUs du cache.
+// adCacheOUs lists the OUs of the cache.
 func (s *Server) adCacheOUs(w http.ResponseWriter, r *http.Request, _ *session) {
 	if err := r.ParseForm(); err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
@@ -5328,7 +5328,7 @@ func (s *Server) adCacheOUs(w http.ResponseWriter, r *http.Request, _ *session) 
 	s.adCacheOUsFragment(w, langue, ous)
 }
 
-// adCacheMessage rend un message simple (succès ou erreur).
+// adCacheMessage renders a simple message (success or error).
 func (s *Server) adCacheMessage(w http.ResponseWriter, langue, message string, erreur bool) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	classe := "text-emerald-600 dark:text-emerald-400"
@@ -5338,7 +5338,7 @@ func (s *Server) adCacheMessage(w http.ResponseWriter, langue, message string, e
 	fmt.Fprintf(w, `<p class="text-sm %s">%s</p>`, classe, html.EscapeString(message))
 }
 
-// adCacheStatsFragment rend les statistiques du cache.
+// adCacheStatsFragment renders the statistics of the cache.
 func (s *Server) adCacheStatsFragment(w http.ResponseWriter, langue string, stats ad.CacheStats, chemin string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	var b strings.Builder
@@ -5353,7 +5353,7 @@ func (s *Server) adCacheStatsFragment(w http.ResponseWriter, langue string, stat
 	w.Write([]byte(b.String()))
 }
 
-// adCacheUsersFragment rend la liste des utilisateurs trouvés.
+// adCacheUsersFragment renders the list of users found.
 func (s *Server) adCacheUsersFragment(w http.ResponseWriter, langue string, users []ad.CacheUser) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	var b strings.Builder
@@ -5381,7 +5381,7 @@ func (s *Server) adCacheUsersFragment(w http.ResponseWriter, langue string, user
 	w.Write([]byte(b.String()))
 }
 
-// adCacheOUsFragment rend la liste des OUs.
+// adCacheOUsFragment renders the list of OUs.
 func (s *Server) adCacheOUsFragment(w http.ResponseWriter, langue string, ous []ad.CacheOU) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	var b strings.Builder
@@ -5400,7 +5400,7 @@ func (s *Server) adCacheOUsFragment(w http.ResponseWriter, langue string, ous []
 	w.Write([]byte(b.String()))
 }
 
-// ─── Import/Export avancés (M22) ──────────────────────────────────────────
+// ─── Advanced import/export (M22) ─────────────────────────────────────────
 
 func (s *Server) pageAdvancedIO(w http.ResponseWriter, r *http.Request, sess *session) {
 	d := s.donnees(r, Tr(s.langue(r), "advio.titre"))
@@ -5414,7 +5414,7 @@ func (s *Server) pageAdvancedIO(w http.ResponseWriter, r *http.Request, sess *se
 	s.rendre(w, http.StatusOK, "advanced_io.html", d)
 }
 
-// advioSourceDepuisForm construit une source LDAP depuis le formulaire.
+// advioSourceDepuisForm builds an LDAP source from the form.
 func advioSourceDepuisForm(r *http.Request) ad.SourceLDAP {
 	mode := r.FormValue("mode")
 	if mode == "" {
@@ -5522,7 +5522,7 @@ func (s *Server) advioConfig(w http.ResponseWriter, r *http.Request, _ *session)
 	s.advioMessage(w, langue, Tr(langue, "advio.config_enregistree"), false)
 }
 
-// advioMessage rend un message simple.
+// advioMessage renders a simple message.
 func (s *Server) advioMessage(w http.ResponseWriter, langue, message string, erreur bool) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	classe := "text-emerald-600 dark:text-emerald-400"
@@ -5532,7 +5532,7 @@ func (s *Server) advioMessage(w http.ResponseWriter, langue, message string, err
 	fmt.Fprintf(w, `<p class="text-sm %s">%s</p>`, classe, html.EscapeString(message))
 }
 
-// advioFiltreFragment rend le résultat de la validation d'un filtre.
+// advioFiltreFragment renders the result of a filter validation.
 func (s *Server) advioFiltreFragment(w http.ResponseWriter, langue, filtre string, erreurs []string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	var b strings.Builder
@@ -5551,7 +5551,7 @@ func (s *Server) advioFiltreFragment(w http.ResponseWriter, langue, filtre strin
 	w.Write([]byte(b.String()))
 }
 
-// advioSourceFragment rend la requête LDAP construite et sa validation.
+// advioSourceFragment renders the LDAP query built and its validation.
 func (s *Server) advioSourceFragment(w http.ResponseWriter, langue, base, filtre string, erreurs []string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	var b strings.Builder
@@ -5571,7 +5571,7 @@ func (s *Server) advioSourceFragment(w http.ResponseWriter, langue, base, filtre
 	w.Write([]byte(b.String()))
 }
 
-// advioImportFragment rend un aperçu (limité) des entrées importées.
+// advioImportFragment renders a (limited) preview of the imported entries.
 func (s *Server) advioImportFragment(w http.ResponseWriter, langue string, entrees []ad.EntreeLDAP) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	const maxAffiche = 50
@@ -5595,7 +5595,7 @@ func (s *Server) advioImportFragment(w http.ResponseWriter, langue string, entre
 	w.Write([]byte(b.String()))
 }
 
-// advioMappingFragment rend l'association automatique des colonnes GEP.
+// advioMappingFragment renders the automatic mapping of the GEP columns.
 func (s *Server) advioMappingFragment(w http.ResponseWriter, langue string, mapping map[string]string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	var b strings.Builder
@@ -5609,19 +5609,19 @@ func (s *Server) advioMappingFragment(w http.ResponseWriter, langue string, mapp
 	w.Write([]byte(b.String()))
 }
 
-// nouvelOperation enregistre une opération de masse et retourne son ID
-// ainsi qu'un contexte annulable. Le serveur suit la progression via ce ID.
+// nouvelOperation registers a mass operation and returns its ID
+// and a cancellable context. The server follows the progress through this ID.
 func (s *Server) nouvelOperation(typeOp string) (string, context.Context) {
 	return s.progress.NouvelID(typeOp)
 }
 
-// majProgression met à jour la progression d'une opération. Retourne faux
-// si l'opération n'existe plus ou a été annulée.
+// majProgression updates the progress of an operation. Returns false
+// if the operation no longer exists or was cancelled.
 func (s *Server) majProgression(id string, actuel int, message string) bool {
 	return s.progress.MiseAJour(id, actuel, message)
 }
 
-// terminerOperation marque une opération comme terminée.
+// terminerOperation marks an operation as finished.
 func (s *Server) terminerOperation(id string, succes bool, message, erreur string) {
 	s.progress.Terminer(id, succes, message, erreur)
 }

@@ -15,8 +15,8 @@ import (
 
 // ─── Assistant IA (M29) ───────────────────────────────────────────────────
 
-// formatsAssistant retourne les formats d'identifiant proposés dans le
-// formulaire : préréglages du cahier des charges puis variantes camelCase.
+// formatsAssistant returns the identifier formats offered in the
+// form: presets of the specification then camelCase variants.
 func formatsAssistant() []string {
 	formats := make([]string, 0, len(config.PresetsIdentifiants)+len(config.PresetsIdentifiantsCamel))
 	formats = append(formats, config.PresetsIdentifiants...)
@@ -24,8 +24,8 @@ func formatsAssistant() []string {
 	return formats
 }
 
-// pageAssistant affiche la page de l'assistant : identifiant intelligent,
-// anomalies, nettoyage, sécurité et journal.
+// pageAssistant displays the assistant page: smart identifier,
+// anomalies, cleanup, security and log.
 func (s *Server) pageAssistant(w http.ResponseWriter, r *http.Request, sess *session) {
 	langue := s.langue(r)
 	d := s.donnees(r, Tr(langue, "assistant.titre"))
@@ -44,7 +44,7 @@ func (s *Server) pageAssistant(w http.ResponseWriter, r *http.Request, sess *ses
 	s.rendre(w, http.StatusOK, "assistant.html", d)
 }
 
-// inventaireAssistant collecte l'inventaire de l'annuaire de la session.
+// inventaireAssistant collects the inventory of the session's directory.
 func (s *Server) inventaireAssistant(sess *session) (assistant.Inventaire, error) {
 	pool, err := s.getPool(sess)
 	if err != nil {
@@ -55,7 +55,7 @@ func (s *Server) inventaireAssistant(sess *session) (assistant.Inventaire, error
 	return assistant.NouveauCollecteurAD(pool).Collecter(ctx, "")
 }
 
-// assistantAnomalies détecte les anomalies de l'annuaire.
+// assistantAnomalies detects the anomalies of the directory.
 func (s *Server) assistantAnomalies(w http.ResponseWriter, r *http.Request, sess *session) {
 	langue := s.langue(r)
 	inventaire, err := s.inventaireAssistant(sess)
@@ -68,7 +68,7 @@ func (s *Server) assistantAnomalies(w http.ResponseWriter, r *http.Request, sess
 		assistantListeAnomalies(langue, anomalies), false)
 }
 
-// assistantCleanup suggère le nettoyage de fin d'année.
+// assistantCleanup suggests the end-of-year cleanup.
 func (s *Server) assistantCleanup(w http.ResponseWriter, r *http.Request, sess *session) {
 	langue := s.langue(r)
 	inventaire, err := s.inventaireAssistant(sess)
@@ -81,7 +81,7 @@ func (s *Server) assistantCleanup(w http.ResponseWriter, r *http.Request, sess *
 		assistantListeSuggestions(langue, suggestions), false)
 }
 
-// assistantSecurite analyse la politique de mots de passe et le rôle RBAC.
+// assistantSecurite analyses the password policy and the RBAC role.
 func (s *Server) assistantSecurite(w http.ResponseWriter, r *http.Request, _ *session) {
 	langue := s.langue(r)
 	if err := r.ParseForm(); err != nil {
@@ -101,7 +101,7 @@ func (s *Server) assistantSecurite(w http.ResponseWriter, r *http.Request, _ *se
 		assistantRapportSecurite(langue, rapport), false)
 }
 
-// assistantJournal analyse le journal d'actions.
+// assistantJournal analyses the action log.
 func (s *Server) assistantJournal(w http.ResponseWriter, r *http.Request, _ *session) {
 	langue := s.langue(r)
 
@@ -130,7 +130,7 @@ func (s *Server) assistantJournal(w http.ResponseWriter, r *http.Request, _ *ses
 		assistantRapportJournal(langue, rapport), false)
 }
 
-// assistantIdentifiant génère un identifiant unique pour un usager.
+// assistantIdentifiant generates a unique identifier for a user.
 func (s *Server) assistantIdentifiant(w http.ResponseWriter, r *http.Request, _ *session) {
 	langue := s.langue(r)
 	if err := r.ParseForm(); err != nil {
@@ -173,7 +173,7 @@ func (s *Server) assistantIdentifiant(w http.ResponseWriter, r *http.Request, _ 
 	s.assistantReponse(w, Tr(langue, "assistant.identifiant_titre"), b.String(), false)
 }
 
-// assistantReponse écrit un fragment HTML de résultat pour HTMX.
+// assistantReponse writes an HTML result fragment for HTMX.
 func (s *Server) assistantReponse(w http.ResponseWriter, titre, corps string, erreur bool) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	classe := "text-slate-700 dark:text-slate-200"
@@ -184,7 +184,7 @@ func (s *Server) assistantReponse(w http.ResponseWriter, titre, corps string, er
 		classe, html.EscapeString(titre), corps)
 }
 
-// libelleGravite traduit un niveau de gravité.
+// libelleGravite translates a severity level.
 func libelleGravite(langue, gravite string) string {
 	switch gravite {
 	case assistant.GraviteCritique:
@@ -196,7 +196,7 @@ func libelleGravite(langue, gravite string) string {
 	}
 }
 
-// assistantPuces rend une liste de puces à partir d'éléments déjà échappés.
+// assistantPuces renders a bullet list from elements that are already escaped.
 func assistantPuces(elements []string) string {
 	if len(elements) == 0 {
 		return ""
@@ -210,7 +210,7 @@ func assistantPuces(elements []string) string {
 	return b.String()
 }
 
-// assistantListeAnomalies rend la liste des anomalies.
+// assistantListeAnomalies renders the list of anomalies.
 func assistantListeAnomalies(langue string, anomalies []assistant.Anomalie) string {
 	if len(anomalies) == 0 {
 		return `<p class="text-sm">` + html.EscapeString(Tr(langue, "assistant.aucune_anomalie")) + `</p>`
@@ -229,7 +229,7 @@ func assistantListeAnomalies(langue string, anomalies []assistant.Anomalie) stri
 	return assistantPuces(elements)
 }
 
-// assistantListeSuggestions rend la liste des suggestions de nettoyage.
+// assistantListeSuggestions renders the list of cleanup suggestions.
 func assistantListeSuggestions(langue string, suggestions []assistant.Suggestion) string {
 	if len(suggestions) == 0 {
 		return `<p class="text-sm">` + html.EscapeString(Tr(langue, "assistant.aucun_nettoyage")) + `</p>`
@@ -244,7 +244,7 @@ func assistantListeSuggestions(langue string, suggestions []assistant.Suggestion
 	return assistantPuces(elements)
 }
 
-// assistantRapportSecurite rend le rapport de sécurité.
+// assistantRapportSecurite renders the security report.
 func assistantRapportSecurite(langue string, rapport assistant.RapportSecurite) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, `<p class="mb-2">%s : <span class="font-semibold">%d/100</span></p>`,
@@ -263,7 +263,7 @@ func assistantRapportSecurite(langue string, rapport assistant.RapportSecurite) 
 	return b.String()
 }
 
-// assistantRapportJournal rend le résumé du journal.
+// assistantRapportJournal renders the summary of the log.
 func assistantRapportJournal(langue string, rapport assistant.RapportJournal) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, `<p class="mb-2">%s : %d · %s : %d · %s : %d · %s : %d</p>`,
