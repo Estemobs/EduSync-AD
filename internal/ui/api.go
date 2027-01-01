@@ -212,6 +212,7 @@ func (s *Server) dependancesAPI(sess *session, langue string, magasinWebhooks *w
 	} else {
 		annuaire := api.NewAnnuaireAD(pool)
 		annuaire.ConfigDir = s.dossierConfig()
+		annuaire.Forget = s.forgetPassword
 		deps.Annuaire = annuaire
 	}
 
