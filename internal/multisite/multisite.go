@@ -85,16 +85,16 @@ func (p ProfilDomaine) StoredPassword() string {
 func (p ProfilDomaine) Validate() []string {
 	var erreurs []string
 	if strings.TrimSpace(p.Label) == "" {
-		erreurs = append(erreurs, "Le libellé du site est obligatoire.")
+		erreurs = append(erreurs, "The label of the site is required.")
 	}
 	domaine := strings.TrimSpace(p.Domain)
 	if domaine == "" {
-		erreurs = append(erreurs, "Le nom de domaine est obligatoire.")
+		erreurs = append(erreurs, "The domain name is required.")
 	} else if !domaineRe.MatchString(domaine) {
-		erreurs = append(erreurs, fmt.Sprintf("Nom de domaine invalide : « %s ».", p.Domain))
+		erreurs = append(erreurs, fmt.Sprintf("Invalid domain name: \"%s\".", p.Domain))
 	}
 	if p.RememberPassword && p.Password == "" {
-		erreurs = append(erreurs, "Le mot de passe à mémoriser est vide.")
+		erreurs = append(erreurs, "The password to remember is empty.")
 	}
 	return erreurs
 }
@@ -239,30 +239,30 @@ func ChargerSites(chemin, clePath string) ([]ProfilDomaine, error) {
 	}
 	cle, err := chargerCle(clePath)
 	if err != nil {
-		return nil, &MultisiteError{Message: fmt.Sprintf("domaines.json illisible : %v", err)}
+		return nil, &MultisiteError{Message: fmt.Sprintf("unreadable domaines.json: %v", err)}
 	}
 
 	donnees, err := os.ReadFile(chemin)
 	if err != nil {
-		return nil, &MultisiteError{Message: fmt.Sprintf("domaines.json illisible : %v", err)}
+		return nil, &MultisiteError{Message: fmt.Sprintf("unreadable domaines.json: %v", err)}
 	}
 	var enveloppe struct {
 		Version *int   `json:"version"`
 		Payload string `json:"payload"`
 	}
 	if err := json.Unmarshal(donnees, &enveloppe); err != nil {
-		return nil, &MultisiteError{Message: fmt.Sprintf("domaines.json illisible : %v", err)}
+		return nil, &MultisiteError{Message: fmt.Sprintf("unreadable domaines.json: %v", err)}
 	}
 	version := VersionFormat
 	if enveloppe.Version != nil {
 		version = *enveloppe.Version
 	}
 	if version != VersionFormat {
-		return nil, &MultisiteError{Message: fmt.Sprintf("Version de fichier de domaines non gérée : %d", version)}
+		return nil, &MultisiteError{Message: fmt.Sprintf("Unsupported version of the domains file: %d", version)}
 	}
 	clair, err := crypto.Decrypt(cle, enveloppe.Payload)
 	if err != nil {
-		return nil, &MultisiteError{Message: fmt.Sprintf("domaines.json illisible : %v", err)}
+		return nil, &MultisiteError{Message: fmt.Sprintf("unreadable domaines.json: %v", err)}
 	}
 	return profilsDepuisPayload([]byte(clair))
 }
@@ -271,7 +271,7 @@ func ChargerSites(chemin, clePath string) ([]ProfilDomaine, error) {
 func profilsDepuisPayload(donnees []byte) ([]ProfilDomaine, error) {
 	var bruts []map[string]any
 	if err := json.Unmarshal(donnees, &bruts); err != nil {
-		return nil, &MultisiteError{Message: fmt.Sprintf("domaines.json illisible : %v", err)}
+		return nil, &MultisiteError{Message: fmt.Sprintf("unreadable domaines.json: %v", err)}
 	}
 	profils := make([]ProfilDomaine, 0, len(bruts))
 	for _, brut := range bruts {
@@ -344,22 +344,22 @@ func SauvegarderSites(profils []ProfilDomaine, chemin, clePath string) error {
 	}
 	blob, err := json.Marshal(nettoyes)
 	if err != nil {
-		return fmt.Errorf("multisite: encodage des profils: %w", err)
+		return fmt.Errorf("multisite: encoding the profiles: %w", err)
 	}
 	jeton, err := crypto.Encrypt(cle, string(blob))
 	if err != nil {
-		return fmt.Errorf("multisite: chiffrement: %w", err)
+		return fmt.Errorf("multisite: encryption: %w", err)
 	}
 	enveloppe, err := json.Marshal(map[string]any{"version": VersionFormat, "payload": jeton})
 	if err != nil {
-		return fmt.Errorf("multisite: encodage de l'enveloppe: %w", err)
+		return fmt.Errorf("multisite: encoding the envelope: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(chemin), 0o700); err != nil {
-		return fmt.Errorf("multisite: création du dossier: %w", err)
+		return fmt.Errorf("multisite: creating the folder: %w", err)
 	}
 	if err := os.WriteFile(chemin, enveloppe, 0o600); err != nil {
-		return fmt.Errorf("multisite: écriture %s: %w", chemin, err)
+		return fmt.Errorf("multisite: writing %s: %w", chemin, err)
 	}
 	// os.WriteFile does not enforce the permissions of an existing file.
 	_ = os.Chmod(chemin, 0o600)
@@ -478,7 +478,7 @@ func AssurerSites(chemin, clePath, cheminHerite string, journal func(string)) []
 	profils, err := ChargerSites(chemin, clePath)
 	if err != nil {
 		if journal != nil {
-			journal("Fichier de domaines ignoré : " + err.Error())
+			journal("Domains file ignored: " + err.Error())
 		}
 		return []ProfilDomaine{}
 	}
@@ -488,7 +488,7 @@ func AssurerSites(chemin, clePath, cheminHerite string, journal func(string)) []
 	herite, err := ImporterConnexionHeritee(chemin, clePath, cheminHerite)
 	if err != nil {
 		if journal != nil {
-			journal("Fichier de domaines ignoré : " + err.Error())
+			journal("Domains file ignored: " + err.Error())
 		}
 		return []ProfilDomaine{}
 	}
@@ -497,7 +497,7 @@ func AssurerSites(chemin, clePath, cheminHerite string, journal func(string)) []
 	}
 	if err := SauvegarderSites([]ProfilDomaine{*herite}, chemin, clePath); err != nil {
 		if journal != nil {
-			journal("Impossible d'enregistrer le site migré : " + err.Error())
+			journal("Cannot save the migrated site: " + err.Error())
 		}
 	}
 	return []ProfilDomaine{*herite}

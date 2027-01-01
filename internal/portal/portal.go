@@ -140,7 +140,7 @@ func ConfigDefaut() Config {
 		Politique:        ProfilEleve,
 		OUAccueil:        "",
 		NotificationMail: true,
-		Titre:            "Portail auto-service",
+		Titre:            "Self-service portal",
 	}
 }
 
@@ -148,10 +148,10 @@ func ConfigDefaut() Config {
 func (c Config) Valider() []string {
 	var erreurs []string
 	if strings.TrimSpace(c.Hote) == "" {
-		erreurs = append(erreurs, "Interface d'écoute requise (ex. 127.0.0.1).")
+		erreurs = append(erreurs, "Listening interface required (e.g. 127.0.0.1).")
 	}
 	if c.Port < 1 || c.Port > 65535 {
-		erreurs = append(erreurs, "Port invalide (1-65535).")
+		erreurs = append(erreurs, "Invalid port (1-65535).")
 	}
 	if c.CodeMinutes < 1 || c.CodeMinutes > 60 {
 		erreurs = append(erreurs, "Durée de validité du code invalide (1-60 minutes).")

@@ -246,9 +246,9 @@ func (s *Server) portailEtat(w http.ResponseWriter, _ *http.Request, _ *session)
 // portalEtatTexte renders the state of the server as escaped HTML.
 func portalEtatTexte(enEcoute bool, adresse string) string {
 	if !enEcoute {
-		return `<span class="text-rose-600 dark:text-rose-400">arrêté</span>`
+		return `<span class="text-rose-600 dark:text-rose-400">stopped</span>`
 	}
-	return `<span class="text-emerald-600 dark:text-emerald-400">en écoute</span> — <a class="font-mono underline" href="` +
+	return `<span class="text-emerald-600 dark:text-emerald-400">listening</span> — <a class="font-mono underline" href="` +
 		html.EscapeString(adresse) + `">` + html.EscapeString(adresse) + `</a>`
 }
 

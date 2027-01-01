@@ -261,7 +261,7 @@ func ChercherDroitOubli(sources SourcesRGPD, personne string) []ReferencePersonn
 		if strings.ToLower(strings.TrimSpace(secret)) == cible {
 			references = append(references, ReferencePersonne{
 				Source: "coffre", Reference: secret, Champ: "mot_de_passe",
-				Valeur: "(secret chiffré)",
+				Valeur: "(encrypted secret)",
 			})
 		}
 	}
@@ -295,33 +295,33 @@ func correspond(cible string, champs ...string) bool {
 func sectionsRGPD(conservation int) []SectionDonnees {
 	return []SectionDonnees{
 		{
-			Categorie: "comptes annuaire", Source: "Active Directory",
-			Champs:            []string{"nom", "prénom", "identifiant", "adresse mail", "OU", "appartenances aux groupes"},
-			Finalite:          "gestion du cycle de vie des comptes scolaires",
+			Categorie: "directory accounts", Source: "Active Directory",
+			Champs:            []string{"nom", "prénom", "identifiant", "adresse mail", "OU", "group memberships"},
+			Finalite:          "life cycle management of school accounts",
 			ConservationJours: conservation,
 		},
 		{
-			Categorie: "journal d'actions", Source: "journal.db",
-			Champs:            []string{"opérateur", "compte visé", "horodatage", "détail"},
-			Finalite:          "traçabilité des opérations et sécurité (append-only)",
+			Categorie: "action log", Source: "journal.db",
+			Champs:            []string{"operator", "target account", "horodatage", "detail"},
+			Finalite:          "traceability of the operations and security (append-only)",
 			ConservationJours: conservation,
 		},
 		{
-			Categorie: "pré-inscriptions portail", Source: "portail.db",
+			Categorie: "portal pre-registrations", Source: "portail.db",
 			Champs:            []string{"nom", "prénom", "adresse mail", "classe", "motif"},
-			Finalite:          "demande de création de compte par l'usager",
+			Finalite:          "account creation request by the user",
 			ConservationJours: conservation,
 		},
 		{
-			Categorie: "coffre de mots de passe", Source: "password_vault.sqlite3",
-			Champs:            []string{"identifiant", "mot de passe (chiffré AES-256)"},
-			Finalite:          "restitution des mots de passe positionnés par l'application",
+			Categorie: "password vault", Source: "password_vault.sqlite3",
+			Champs:            []string{"identifiant", "password (AES-256 encrypted)"},
+			Finalite:          "return of the passwords set by the application",
 			ConservationJours: conservation,
 		},
 		{
-			Categorie: "sites et secrets locaux", Source: "domaines.json, secret.key, api_keys.json",
-			Champs:            []string{"contrôleurs", "identifiants techniques", "empreintes de clés"},
-			Finalite:          "connexions multi-domaine et accès à l'API",
+			Categorie: "local sites and secrets", Source: "domaines.json, secret.key, api_keys.json",
+			Champs:            []string{"controllers", "technical identifiers", "key digests"},
+			Finalite:          "multi-domain connections and access to the API",
 			ConservationJours: conservation,
 		},
 	}
@@ -337,7 +337,7 @@ func recommandationsRGPD(rapport RapportRGPD, conservation int) []Recommandation
 		recommandations = append(recommandations, RecommandationRGPD{
 			Type: "conservation", Niveau: NiveauAvertissement,
 			Message: fmt.Sprintf(
-				"%d compte(s) créés il y a plus de %d jours : vérifier leur utilité et archiver les comptes inactifs.",
+				"%d account(s) created more than %d days ago: check that they are still useful and archive the inactive ones.",
 				inventaire.ComptesAnciens, conservation),
 		})
 	}
@@ -345,7 +345,7 @@ func recommandationsRGPD(rapport RapportRGPD, conservation int) []Recommandation
 		recommandations = append(recommandations, RecommandationRGPD{
 			Type: "anonymisation", Niveau: NiveauInfo,
 			Message: fmt.Sprintf(
-				"%d compte(s) désactivé(s) : planifier leur anonymisation ou leur suppression après le délai de conservation.",
+				"%d disabled account(s): plan their anonymization or deletion after the retention period.",
 				inventaire.ComptesDesactives),
 		})
 	}
@@ -353,7 +353,7 @@ func recommandationsRGPD(rapport RapportRGPD, conservation int) []Recommandation
 		recommandations = append(recommandations, RecommandationRGPD{
 			Type: "conservation", Niveau: NiveauAvertissement,
 			Message: fmt.Sprintf(
-				"%d entrée(s) de journal dépassent la durée de conservation : exporter puis purger (`audit purge`).",
+				"%d log entry(ies) exceed the retention period: export, then purge (`audit purge`).",
 				inventaire.EntreesAnciennes),
 		})
 	}
@@ -361,7 +361,7 @@ func recommandationsRGPD(rapport RapportRGPD, conservation int) []Recommandation
 		recommandations = append(recommandations, RecommandationRGPD{
 			Type: "securite", Niveau: NiveauInfo,
 			Message: fmt.Sprintf(
-				"%d compte(s) sans adresse de messagerie : la notification aux usagers ne peut pas être assurée.",
+				"%d account(s) without an email address: notifying the users cannot be guaranteed.",
 				inventaire.ComptesSansMail),
 		})
 	}
@@ -369,14 +369,14 @@ func recommandationsRGPD(rapport RapportRGPD, conservation int) []Recommandation
 		recommandations = append(recommandations, RecommandationRGPD{
 			Type: "securite", Niveau: NiveauInfo,
 			Message: fmt.Sprintf(
-				"%d secret(s) conservés localement : le coffre ne doit pas quitter la machine d'administration (chiffrement AES-256, permissions 0600).",
+				"%d secret(s) kept locally: the vault must not leave the administration machine (AES-256 encryption, 0600 permissions).",
 				inventaire.SecretsCoffre),
 		})
 	}
 	if len(recommandations) == 0 {
 		recommandations = append(recommandations, RecommandationRGPD{
 			Type: "conservation", Niveau: NiveauInfo,
-			Message: "Aucun écart de conservation détecté sur la période analysée.",
+			Message: "No retention gap detected over the analysed period.",
 		})
 	}
 	return recommandations
@@ -387,17 +387,17 @@ func recommandationsRGPD(rapport RapportRGPD, conservation int) []Recommandation
 // it holds personal data.
 func ExporterRapportRGPDCSV(rapport RapportRGPD, chemin string) (string, error) {
 	if strings.TrimSpace(chemin) == "" {
-		return "", fmt.Errorf("compliance: chemin d'export vide")
+		return "", fmt.Errorf("compliance: empty export path")
 	}
 	if dir := filepath.Dir(chemin); dir != "" && dir != "." {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
-			return "", fmt.Errorf("compliance: création du dossier d'export: %w", err)
+			return "", fmt.Errorf("compliance: creating the export folder: %w", err)
 		}
 	}
 
 	fichier, err := os.OpenFile(chemin, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
-		return "", fmt.Errorf("compliance: création de %s: %w", chemin, err)
+		return "", fmt.Errorf("compliance: creating %s: %w", chemin, err)
 	}
 	defer fichier.Close() //nolint:errcheck // the close error brings nothing here
 
@@ -433,11 +433,11 @@ func ExporterRapportRGPDCSV(rapport RapportRGPD, chemin string) (string, error) 
 	}
 
 	if err := writer.WriteAll(lignes); err != nil {
-		return "", fmt.Errorf("compliance: écriture de %s: %w", chemin, err)
+		return "", fmt.Errorf("compliance: writing %s: %w", chemin, err)
 	}
 	writer.Flush()
 	if err := writer.Error(); err != nil {
-		return "", fmt.Errorf("compliance: écriture de %s: %w", chemin, err)
+		return "", fmt.Errorf("compliance: writing %s: %w", chemin, err)
 	}
 	return chemin, nil
 }

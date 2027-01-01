@@ -75,7 +75,7 @@ func TestGroupTemplatesDuplicateEtRemove(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &copie); err != nil {
 		t.Fatalf("JSON: %v", err)
 	}
-	if copie["id"] != "classe_eleve-2" || copie["name"] != "Classe élève (copie)" {
+	if copie["id"] != "classe_eleve-2" || copie["name"] != "Student class (copy)" {
 		t.Fatalf("copie inattendue : %v", copie)
 	}
 

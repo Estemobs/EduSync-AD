@@ -31,12 +31,12 @@ type DepartParams struct {
 // Validate checks that the parameters are consistent.
 func (p *DepartParams) Validate() error {
 	if p.UserDN == "" {
-		return errors.New("ad: user DN obligatoire pour un départ")
+		return errors.New("ad: user DN required for a departure")
 	}
 	switch p.Mode {
 	case DepartModeImmediat, DepartModeDiffere, DepartModeRestaurer:
 	default:
-		return errors.New("ad: mode de départ invalide")
+		return errors.New("ad: invalid departure mode")
 	}
 	if p.Mode == DepartModeDiffere && p.DelaiJours <= 0 {
 		p.DelaiJours = 30 // default: 30 days
@@ -81,7 +81,7 @@ func (p *Pool) DepartSimulate(ctx context.Context, params DepartParams) (*Depart
 				DisplayName:    u.DisplayName,
 				Mode:           params.Mode,
 				Statut:         "skip",
-				Detail:         "compte déjà désactivé",
+				Detail:         "account already disabled",
 			}, nil
 		}
 		return &DepartResult{
@@ -90,7 +90,7 @@ func (p *Pool) DepartSimulate(ctx context.Context, params DepartParams) (*Depart
 			DisplayName:    u.DisplayName,
 			Mode:           params.Mode,
 			Statut:         "succes",
-			Detail:         "désactivation immédiate",
+			Detail:         "immediate deactivation",
 		}, nil
 
 	case DepartModeDiffere:
@@ -102,7 +102,7 @@ func (p *Pool) DepartSimulate(ctx context.Context, params DepartParams) (*Depart
 				Mode:           params.Mode,
 				DelaiJours:     params.DelaiJours,
 				Statut:         "skip",
-				Detail:         "compte déjà désactivé",
+				Detail:         "account already disabled",
 			}, nil
 		}
 		return &DepartResult{
@@ -112,7 +112,7 @@ func (p *Pool) DepartSimulate(ctx context.Context, params DepartParams) (*Depart
 			Mode:           params.Mode,
 			DelaiJours:     params.DelaiJours,
 			Statut:         "succes",
-			Detail:         fmt.Sprintf("désactivation + purge dans %d jours", params.DelaiJours),
+			Detail:         fmt.Sprintf("deactivation + purge in %d days", params.DelaiJours),
 		}, nil
 
 	case DepartModeRestaurer:
@@ -123,7 +123,7 @@ func (p *Pool) DepartSimulate(ctx context.Context, params DepartParams) (*Depart
 				DisplayName:    u.DisplayName,
 				Mode:           params.Mode,
 				Statut:         "skip",
-				Detail:         "compte déjà actif",
+				Detail:         "account already active",
 			}, nil
 		}
 		return &DepartResult{
@@ -132,14 +132,14 @@ func (p *Pool) DepartSimulate(ctx context.Context, params DepartParams) (*Depart
 			DisplayName:    u.DisplayName,
 			Mode:           params.Mode,
 			Statut:         "succes",
-			Detail:         "réactivation du compte",
+			Detail:         "reactivation of the account",
 		}, nil
 	}
 
 	return &DepartResult{
 		UserDN: params.UserDN,
 		Statut: "echec",
-		Detail: "mode non géré",
+		Detail: "mode not handled",
 	}, nil
 }
 
@@ -157,7 +157,7 @@ func (p *Pool) DepartExecute(ctx context.Context, params DepartParams) (*DepartR
 		return sim, nil
 	}
 	if sim.Statut == "echec" {
-		return sim, fmt.Errorf("simulation échouée: %s", sim.Detail)
+		return sim, fmt.Errorf("simulation failed: %s", sim.Detail)
 	}
 
 	switch params.Mode {
@@ -205,12 +205,12 @@ type DepartBulkParams struct {
 // Validate checks the bulk parameters.
 func (p *DepartBulkParams) Validate() error {
 	if len(p.UserDNs) == 0 && p.OU == "" {
-		return errors.New("ad: au moins un user DN ou une OU est obligatoire")
+		return errors.New("ad: at least one user DN or one OU is required")
 	}
 	switch p.Mode {
 	case DepartModeImmediat, DepartModeDiffere, DepartModeRestaurer:
 	default:
-		return errors.New("ad: mode de départ invalide")
+		return errors.New("ad: invalid departure mode")
 	}
 	if p.Mode == DepartModeDiffere && p.DelaiJours <= 0 {
 		p.DelaiJours = 30
@@ -239,7 +239,7 @@ func (p *Pool) DepartBulkExecute(ctx context.Context, params DepartBulkParams) (
 			"(&(objectClass=user)(objectCategory=person))",
 			[]string{"dn", "sAMAccountName", "displayName", "userAccountControl"}, 0)
 		if err != nil {
-			return nil, fmt.Errorf("recherche utilisateurs dans %s: %w", params.OU, err)
+			return nil, fmt.Errorf("searching for users in %s: %w", params.OU, err)
 		}
 	}
 
@@ -254,7 +254,7 @@ func (p *Pool) DepartBulkExecute(ctx context.Context, params DepartBulkParams) (
 				DisplayName:    u.DisplayName,
 				Mode:           params.Mode,
 				Statut:         "skip",
-				Detail:         "déjà désactivé",
+				Detail:         "already disabled",
 			})
 			continue
 		}
@@ -265,7 +265,7 @@ func (p *Pool) DepartBulkExecute(ctx context.Context, params DepartBulkParams) (
 				DisplayName:    u.DisplayName,
 				Mode:           params.Mode,
 				Statut:         "skip",
-				Detail:         "déjà actif",
+				Detail:         "already active",
 			})
 			continue
 		}

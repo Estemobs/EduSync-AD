@@ -131,7 +131,7 @@ func TestExchangeReport(t *testing.T) {
 	}
 	contenu := strings.TrimPrefix(string(donnees), "\xEF\xBB\xBF")
 	lignes := strings.Split(strings.TrimRight(contenu, "\n"), "\n")
-	if lignes[0] != "Identifiant;Type;SMTP principal;Aliases" {
+	if lignes[0] != "Identifier;Type;Primary SMTP;Aliases" {
 		t.Errorf("en-tête = %q", lignes[0])
 	}
 	if !strings.Contains(lignes[1], "jdurand;user;jdurand@lycee.fr;jean.durand@lycee.fr") {

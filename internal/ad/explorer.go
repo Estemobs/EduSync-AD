@@ -166,7 +166,7 @@ func (p *Pool) BuildTree(ctx context.Context, baseDN string, maxDepth int, inclu
 
 	root := &ExplorerNode{
 		DN:       baseDN,
-		Name:     "Racine",
+		Name:     "Root",
 		Type:     "container",
 		Children: []*ExplorerNode{},
 		Expanded: true,
@@ -192,7 +192,7 @@ func (p *Pool) buildTreeRecursive(ctx context.Context, conn *ldap.Conn, parent *
 		[]string{"dn", "ou", "description"}, nil)
 	res, err := conn.Search(req)
 	if err != nil {
-		return fmt.Errorf("recherche OU sous %s: %w", parent.DN, err)
+		return fmt.Errorf("searching for OUs under %s: %w", parent.DN, err)
 	}
 
 	for _, entry := range res.Entries {
@@ -221,7 +221,7 @@ func (p *Pool) buildTreeRecursive(ctx context.Context, conn *ldap.Conn, parent *
 			[]string{"dn", "cn", "description", "groupType"}, nil)
 		res, err := conn.Search(req)
 		if err != nil {
-			return fmt.Errorf("recherche groupes sous %s: %w", parent.DN, err)
+			return fmt.Errorf("searching for groups under %s: %w", parent.DN, err)
 		}
 		for _, entry := range res.Entries {
 			child := &ExplorerNode{
@@ -287,7 +287,7 @@ func (p *Pool) Search(ctx context.Context, filter SearchFilter) (*SearchResult, 
 
 		res, err := conn.Search(req)
 		if err != nil {
-			return nil, fmt.Errorf("recherche: %w", err)
+			return nil, fmt.Errorf("search: %w", err)
 		}
 
 		for _, entry := range res.Entries {

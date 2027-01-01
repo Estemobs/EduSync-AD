@@ -153,7 +153,7 @@ func TestRoutesUtilisateurModification(t *testing.T) {
 		t.Fatalf("statut = %d", enregistreur.Code)
 	}
 	bloc = charge(t, enregistreur)
-	if !strings.Contains(bloc["error"].(map[string]any)["message"].(string), "Aucun champ") {
+	if !strings.Contains(bloc["error"].(map[string]any)["message"].(string), "No editable field") {
 		t.Errorf("erreur = %v", bloc["error"])
 	}
 

@@ -135,13 +135,13 @@ func TestValidationModele(t *testing.T) {
 
 	mauvaisID := base.Clone()
 	mauvaisID.ID = "Mauvais ID"
-	if !contientFragment(mauvaisID.Validate(), "Identifiant") {
+	if !contientFragment(mauvaisID.Validate(), "Invalid identifier") {
 		t.Fatal("identifiant invalide non détecté")
 	}
 
 	nomVide := base.Clone()
 	nomVide.Nom = " "
-	if !contientFragment(nomVide.Validate(), "vide") {
+	if !contientFragment(nomVide.Validate(), "Empty") {
 		t.Fatal("nom vide non détecté")
 	}
 
@@ -290,7 +290,7 @@ func TestDuplication(t *testing.T) {
 	if clone.ID != "classe_eleve-2" {
 		t.Fatalf("identifiant de copie inattendu : %s", clone.ID)
 	}
-	if clone.Nom != "Classe élève (copie)" {
+	if clone.Nom != "Student class (copy)" {
 		t.Fatalf("nom de copie inattendu : %s", clone.Nom)
 	}
 	if jsonTexte(t, clone.ToDict()) == jsonTexte(t, modeles[0].ToDict()) {
@@ -371,7 +371,7 @@ func TestImportRejets(t *testing.T) {
 	if err := os.WriteFile(corrompu, []byte("{oops"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ImporterModele(corrompu); err == nil || !strings.Contains(err.Error(), "impossible") {
+	if _, err := ImporterModele(corrompu); err == nil || !strings.Contains(err.Error(), "Cannot read") {
 		t.Fatalf("JSON corrompu attendu en erreur : %v", err)
 	}
 
@@ -396,7 +396,7 @@ func TestImportRejets(t *testing.T) {
 	if err := os.WriteFile(mauvaiseRacine, []byte("<autre/>"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ImporterModeleXML(mauvaiseRacine); err == nil || !strings.Contains(err.Error(), "Racine") {
+	if _, err := ImporterModeleXML(mauvaiseRacine); err == nil || !strings.Contains(err.Error(), "XML root") {
 		t.Fatalf("racine XML inattendue attendue en erreur : %v", err)
 	}
 
@@ -431,11 +431,11 @@ func TestResumeGrille(t *testing.T) {
 			cours = prereglage
 		}
 	}
-	attendu := "Lundi–Vendredi 08:00-18:00 ; Samedi 08:00-12:00 ; Dimanche fermé"
+	attendu := "Monday–Friday 08:00-18:00 ; Saturday 08:00-12:00 ; Sunday closed"
 	if got := resumeGrille(construireGrille(cours)); got != attendu {
 		t.Fatalf("résumé des heures cours inattendu :\n%s\nattendu :\n%s", got, attendu)
 	}
-	if got := resumeGrille([7][24]bool{}); got != "Aucune heure autorisée" {
+	if got := resumeGrille([7][24]bool{}); got != "No hours allowed" {
 		t.Fatalf("résumé d'une grille vide inattendu : %s", got)
 	}
 	var pleine [7][24]bool
@@ -444,7 +444,7 @@ func TestResumeGrille(t *testing.T) {
 			pleine[jour][heure] = true
 		}
 	}
-	if got := resumeGrille(pleine); got != "Toutes heures (sans restriction)" {
+	if got := resumeGrille(pleine); got != "All hours (no restriction)" {
 		t.Fatalf("résumé d'une grille pleine inattendu : %s", got)
 	}
 }

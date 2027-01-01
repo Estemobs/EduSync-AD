@@ -43,7 +43,7 @@ var encodageBase32 = base32.StdEncoding.WithPadding(base32.NoPadding)
 func GenererSecretTOTP() (string, error) {
 	brut := make([]byte, TOTPSecretOctets)
 	if _, err := io.ReadFull(rand.Reader, brut); err != nil {
-		return "", fmt.Errorf("compliance: génération du secret TOTP: %w", err)
+		return "", fmt.Errorf("compliance: generating the TOTP secret: %w", err)
 	}
 	return encodageBase32.EncodeToString(brut), nil
 }
@@ -55,10 +55,10 @@ func DecoderSecretTOTP(secret string) ([]byte, error) {
 	nettoye = strings.TrimRight(nettoye, "=")
 	brut, err := encodageBase32.DecodeString(nettoye)
 	if err != nil {
-		return nil, fmt.Errorf("compliance: secret TOTP illisible: %w", err)
+		return nil, fmt.Errorf("compliance: unreadable TOTP secret: %w", err)
 	}
 	if len(brut) == 0 {
-		return nil, fmt.Errorf("compliance: secret TOTP vide")
+		return nil, fmt.Errorf("compliance: empty TOTP secret")
 	}
 	return brut, nil
 }
@@ -111,14 +111,14 @@ func compteurTOTP(moment time.Time) uint64 {
 // dynamically truncated (offset = 4 low-order bits of the last byte).
 func codeTOTPPourCompteur(secret []byte, compteur uint64, chiffres int) (string, error) {
 	if len(secret) == 0 {
-		return "", fmt.Errorf("compliance: secret TOTP vide")
+		return "", fmt.Errorf("compliance: empty TOTP secret")
 	}
 	var tampon [8]byte
 	binary.BigEndian.PutUint64(tampon[:], compteur)
 
 	mac := hmac.New(sha1.New, secret)
 	if _, err := mac.Write(tampon[:]); err != nil {
-		return "", fmt.Errorf("compliance: calcul HMAC: %w", err)
+		return "", fmt.Errorf("compliance: HMAC computation: %w", err)
 	}
 	somme := mac.Sum(nil)
 
@@ -158,7 +158,7 @@ func codeSecoursAleatoire() (string, error) {
 	const alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 	octets := make([]byte, 8)
 	if _, err := io.ReadFull(rand.Reader, octets); err != nil {
-		return "", fmt.Errorf("compliance: génération d'un code de secours: %w", err)
+		return "", fmt.Errorf("compliance: generating a backup code: %w", err)
 	}
 	var b strings.Builder
 	for i, octet := range octets {

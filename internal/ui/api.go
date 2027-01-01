@@ -429,10 +429,10 @@ func (s *Server) apiEtat(w http.ResponseWriter, _ *http.Request, _ *session) {
 // apiEtatTexte renders the state of the server as escaped HTML.
 func apiEtatTexte(enEcoute bool, adresse string) string {
 	if !enEcoute {
-		return `<span class="text-rose-600 dark:text-rose-400">arrêté</span>`
+		return `<span class="text-rose-600 dark:text-rose-400">stopped</span>`
 	}
 	documentation := adresse + "/openapi.json"
-	return `<span class="text-emerald-600 dark:text-emerald-400">en écoute</span> — <a class="font-mono underline" href="` +
+	return `<span class="text-emerald-600 dark:text-emerald-400">listening</span> — <a class="font-mono underline" href="` +
 		html.EscapeString(documentation) + `">` + html.EscapeString(adresse) + `</a>`
 }
 
@@ -640,12 +640,12 @@ func livraisonTexte(livraison *webhooks.Livraison) string {
 		if livraison != nil && livraison.Erreur != nil {
 			return *livraison.Erreur
 		}
-		return "sans réponse"
+		return "no response"
 	}
 	if *livraison.Statut >= 200 && *livraison.Statut < 300 {
-		return fmt.Sprintf("succès (HTTP %d)", *livraison.Statut)
+		return fmt.Sprintf("success (HTTP %d)", *livraison.Statut)
 	}
-	return fmt.Sprintf("échec (HTTP %d)", *livraison.Statut)
+	return fmt.Sprintf("failure (HTTP %d)", *livraison.Statut)
 }
 
 // apiCleFragment renders the newly created key (displayed only once).

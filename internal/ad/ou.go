@@ -30,10 +30,10 @@ type OUCreateParams struct {
 // Validate checks the consistency.
 func (p *OUCreateParams) Validate() error {
 	if p.Name == "" {
-		return errors.New("ad: nom de l'OU obligatoire")
+		return errors.New("ad: OU name required")
 	}
 	if p.ParentDN == "" {
-		return errors.New("ad: DN parent obligatoire")
+		return errors.New("ad: parent DN required")
 	}
 	return nil
 }
@@ -58,16 +58,16 @@ func (p *Pool) OUCreateSimulate(ctx context.Context, params OUCreateParams) (*Si
 			Action:       "create_ou",
 			TargetDN:     "",
 			WouldSucceed: false,
-			Error:        fmt.Sprintf("recherche existence: %v", err),
+			Error:        fmt.Sprintf("checking existence: %v", err),
 		}, nil
 	}
 
 	changes := []string{
-		fmt.Sprintf("Créer OU: OU=%s,%s", params.Name, params.ParentDN),
+		fmt.Sprintf("Create OU: OU=%s,%s", params.Name, params.ParentDN),
 		fmt.Sprintf("  description: %s", params.Description),
 	}
 	for _, gpo := range params.GPOLinks {
-		changes = append(changes, fmt.Sprintf("  Lier GPO: %s", gpo))
+		changes = append(changes, fmt.Sprintf("  Link GPO: %s", gpo))
 	}
 
 	if len(res.Entries) > 0 {
@@ -76,7 +76,7 @@ func (p *Pool) OUCreateSimulate(ctx context.Context, params OUCreateParams) (*Si
 			TargetDN:     res.Entries[0].DN,
 			Changes:      changes,
 			WouldSucceed: false,
-			Error:        "une OU avec ce nom existe déjà à cet emplacement",
+			Error:        "an OU with this name already exists at this location",
 		}, nil
 	}
 
@@ -127,7 +127,7 @@ func (p *Pool) OUCreate(ctx context.Context, params OUCreateParams) (*OU, error)
 	}
 
 	if err := conn.Add(addReq); err != nil {
-		return nil, fmt.Errorf("ad: création OU %s: %w", dn, err)
+		return nil, fmt.Errorf("ad: creating OU %s: %w", dn, err)
 	}
 
 	// Link the GPOs if given
@@ -135,7 +135,7 @@ func (p *Pool) OUCreate(ctx context.Context, params OUCreateParams) (*OU, error)
 		modReq := ldap.NewModifyRequest(dn, nil)
 		modReq.Add("gPLink", []string{gpoDN})
 		if err := conn.Modify(modReq); err != nil {
-			fmt.Printf("ad: avertissement: lien GPO %s vers OU %s: %v\n", gpoDN, dn, err)
+			fmt.Printf("ad: warning: linking GPO %s to OU %s: %v\n", gpoDN, dn, err)
 		}
 	}
 
@@ -156,10 +156,10 @@ func (p *Pool) OUGet(ctx context.Context, dn string) (*OU, error) {
 		nil)
 	res, err := conn.Search(req)
 	if err != nil {
-		return nil, fmt.Errorf("ad: lecture OU %s: %w", dn, err)
+		return nil, fmt.Errorf("ad: reading OU %s: %w", dn, err)
 	}
 	if len(res.Entries) == 0 {
-		return nil, fmt.Errorf("ad: OU introuvable: %s", dn)
+		return nil, fmt.Errorf("ad: OU not found: %s", dn)
 	}
 	return entryToOU(res.Entries[0])
 }
@@ -188,7 +188,7 @@ func (p *Pool) OUDelete(ctx context.Context, dn string) error {
 
 	delReq := ldap.NewDelRequest(dn, nil)
 	if err := conn.Del(delReq); err != nil {
-		return fmt.Errorf("ad: suppression OU %s: %w", dn, err)
+		return fmt.Errorf("ad: deleting OU %s: %w", dn, err)
 	}
 	return nil
 }
@@ -209,7 +209,7 @@ func (p *Pool) OUSearch(ctx context.Context, parentDN, filter string) ([]*OU, er
 		[]string{"dn", "ou", "description", "gPLink"}, nil)
 	res, err := conn.Search(req)
 	if err != nil {
-		return nil, fmt.Errorf("ad: recherche OU sous %s: %w", parentDN, err)
+		return nil, fmt.Errorf("ad: searching for OUs under %s: %w", parentDN, err)
 	}
 
 	var ous []*OU
@@ -236,7 +236,7 @@ func (p *Pool) OccupiedParents(ctx context.Context, base string) (map[string]boo
 		"(!(objectClass=organizationalUnit))", []string{"1.1"}, nil)
 	res, err := conn.SearchWithPaging(req, 500)
 	if err != nil {
-		return nil, fmt.Errorf("ad: recherche des objets sous %s: %w", base, err)
+		return nil, fmt.Errorf("ad: searching for objects under %s: %w", base, err)
 	}
 	occupied := map[string]bool{}
 	for _, e := range res.Entries {
@@ -258,7 +258,7 @@ func (p *Pool) OUMove(ctx context.Context, dn, newParentDN string) error {
 
 	modDNReq := ldap.NewModifyDNRequest(dn, rdnFromDN(dn), true, newParentDN)
 	if err := conn.ModifyDN(modDNReq); err != nil {
-		return fmt.Errorf("ad: déplacement OU %s vers %s: %w", dn, newParentDN, err)
+		return fmt.Errorf("ad: moving OU %s to %s: %w", dn, newParentDN, err)
 	}
 	return nil
 }

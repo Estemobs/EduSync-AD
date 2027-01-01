@@ -434,23 +434,23 @@ func New(opts Options) (*Server, error) {
 	if cheminJournal == "" {
 		var err error
 		if cheminJournal, err = audit.DefaultPath(); err != nil {
-			return nil, fmt.Errorf("ui: chemin du journal: %w", err)
+			return nil, fmt.Errorf("ui: path of the log: %w", err)
 		}
 	}
 	restaures, errRestauration := backup.AppliquerRestaurationEnAttente(dossierConfigOpts(opts), dossierCoffreOpts(opts), cheminJournal)
 	if errRestauration != nil {
-		fmt.Fprintf(os.Stderr, "ui: restauration en attente non appliquée: %v\n", errRestauration)
+		fmt.Fprintf(os.Stderr, "ui: pending restore not applied: %v\n", errRestauration)
 	}
 
 	journal, err := audit.Open(opts.AuditPath)
 	if err != nil {
-		return nil, fmt.Errorf("ui: ouverture du journal: %w", err)
+		return nil, fmt.Errorf("ui: opening the log: %w", err)
 	}
 	switch {
 	case errRestauration != nil:
 		_ = journal.Record(nouvelleEntree("restauration_appliquee", "", "echec", errRestauration.Error()))
 	case len(restaures) > 0:
-		_ = journal.Record(nouvelleEntree("restauration_appliquee", "", "succes", fmt.Sprintf("%d fichier(s)", len(restaures))))
+		_ = journal.Record(nouvelleEntree("restauration_appliquee", "", "succes", fmt.Sprintf("%d file(s)", len(restaures))))
 	}
 
 	base, err := template.New("layout.html").
@@ -459,7 +459,7 @@ func New(opts Options) (*Server, error) {
 		ParseFS(web.FS, "templates/layout.html")
 	if err != nil {
 		_ = journal.Close()
-		return nil, fmt.Errorf("ui: lecture du gabarit layout: %w", err)
+		return nil, fmt.Errorf("ui: reading the layout template: %w", err)
 	}
 
 	// Discovery of all the templates: the files that define "content"
@@ -469,7 +469,7 @@ func New(opts Options) (*Server, error) {
 	chemins, err := fs.Glob(web.FS, "templates/*.html")
 	if err != nil {
 		_ = journal.Close()
-		return nil, fmt.Errorf("ui: énumération des gabarits: %w", err)
+		return nil, fmt.Errorf("ui: listing the templates: %w", err)
 	}
 	var fichiersPages, fichiersFragments []string
 	racines := make(map[string]string, len(chemins))
@@ -481,7 +481,7 @@ func New(opts Options) (*Server, error) {
 		brut, err := fs.ReadFile(web.FS, chemin)
 		if err != nil {
 			_ = journal.Close()
-			return nil, fmt.Errorf("ui: lecture de %s: %w", nom, err)
+			return nil, fmt.Errorf("ui: reading %s: %w", nom, err)
 		}
 		racines[nom] = premierDefine(brut)
 		if bytes.Contains(brut, []byte(`{{define "content"}}`)) {
@@ -492,7 +492,7 @@ func New(opts Options) (*Server, error) {
 	}
 	if len(fichiersPages) == 0 {
 		_ = journal.Close()
-		return nil, fmt.Errorf("ui: aucun gabarit de page trouvé")
+		return nil, fmt.Errorf("ui: no page template found")
 	}
 
 	// Each set = layout + shared fragments + the current file. The
@@ -502,16 +502,16 @@ func New(opts Options) (*Server, error) {
 	jeu := func(nom, fichier string) error {
 		page, err := base.Clone()
 		if err != nil {
-			return fmt.Errorf("duplication du gabarit: %w", err)
+			return fmt.Errorf("duplicating the template: %w", err)
 		}
 		if len(fichiersFragments) > 0 {
 			if _, err := page.ParseFS(web.FS, fichiersFragments...); err != nil {
-				return fmt.Errorf("lecture des fragments pour %s: %w", nom, err)
+				return fmt.Errorf("reading the fragments for %s: %w", nom, err)
 			}
 		}
 		if fichier != "" {
 			if _, err := page.ParseFS(web.FS, fichier); err != nil {
-				return fmt.Errorf("lecture du gabarit %s: %w", nom, err)
+				return fmt.Errorf("reading the template %s: %w", nom, err)
 			}
 		}
 		pages[nom] = page
@@ -530,11 +530,11 @@ func New(opts Options) (*Server, error) {
 		jeuFrag, err := base.Clone()
 		if err != nil {
 			_ = journal.Close()
-			return nil, fmt.Errorf("ui: duplication du gabarit: %w", err)
+			return nil, fmt.Errorf("ui: duplicating the template: %w", err)
 		}
 		if _, err := jeuFrag.ParseFS(web.FS, fichiersFragments...); err != nil {
 			_ = journal.Close()
-			return nil, fmt.Errorf("ui: lecture des fragments pour %s: %w", nom, err)
+			return nil, fmt.Errorf("ui: reading the fragments for %s: %w", nom, err)
 		}
 		pages[nom] = jeuFrag
 	}
@@ -859,9 +859,9 @@ func (s *Server) connexion(w http.ResponseWriter, r *http.Request) {
 
 	// Traceability: every login is logged (append-only).
 	if s.journal != nil {
-		detail := fmt.Sprintf("Domaine %s, contrôleur %s", domaine, controleur)
+		detail := fmt.Sprintf("Domain %s, controller %s", domaine, controleur)
 		if ldapFallback {
-			detail += " (repli LDAP 389)"
+			detail += " (fallback to LDAP 389)"
 		}
 		entree := nouvelleEntree("connexion", utilisateur, "succes", detail)
 		entree.Utilisateur = utilisateur
@@ -1000,7 +1000,7 @@ func (s *Server) changerTheme(w http.ResponseWriter, r *http.Request) {
 	_ = r.ParseForm()
 	valeur := strings.TrimSpace(r.PostFormValue("theme"))
 	if valeur != "clair" && valeur != "sombre" {
-		http.Error(w, "theme invalide", http.StatusBadRequest)
+		http.Error(w, "invalid theme", http.StatusBadRequest)
 		return
 	}
 	if err := s.majConfig(func(c *config.AppConfig) { c.Theme = valeur }); err != nil {
@@ -1016,7 +1016,7 @@ func (s *Server) changerLangue(w http.ResponseWriter, r *http.Request) {
 	_ = r.ParseForm()
 	valeur := strings.TrimSpace(r.PostFormValue("langue"))
 	if valeur != "fr" && valeur != "en" {
-		http.Error(w, "langue invalide", http.StatusBadRequest)
+		http.Error(w, "invalid language", http.StatusBadRequest)
 		return
 	}
 	if err := s.majConfig(func(c *config.AppConfig) { c.Langue = valeur }); err != nil {
@@ -1189,7 +1189,7 @@ func (s *Server) themeCourant(r *http.Request) string {
 func (s *Server) rendre(w http.ResponseWriter, status int, page string, d PageData) {
 	t, ok := s.pages[page]
 	if !ok {
-		http.Error(w, "page inconnue: "+page, http.StatusInternalServerError)
+		http.Error(w, "unknown page: "+page, http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -1200,7 +1200,7 @@ func (s *Server) rendre(w http.ResponseWriter, status int, page string, d PageDa
 	}
 	if err := t.ExecuteTemplate(w, nom, d); err != nil {
 		// The stream has already started: trace rather than crash.
-		fmt.Fprintf(os.Stderr, "ui: rendu de %s: %v\n", page, err)
+		fmt.Fprintf(os.Stderr, "ui: rendering %s: %v\n", page, err)
 	}
 }
 
@@ -1212,18 +1212,18 @@ func (s *Server) rendre(w http.ResponseWriter, status int, page string, d PageDa
 func (s *Server) rendreFragment(w http.ResponseWriter, status int, fichier string, d PageData) {
 	t, ok := s.pages[fichier]
 	if !ok {
-		http.Error(w, "gabarit inconnu: "+fichier, http.StatusInternalServerError)
+		http.Error(w, "unknown template: "+fichier, http.StatusInternalServerError)
 		return
 	}
 	nom := s.racines[fichier]
 	if nom == "" {
-		http.Error(w, "gabarit sans {{define}}: "+fichier, http.StatusInternalServerError)
+		http.Error(w, "template without {{define}}: "+fichier, http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	if err := t.ExecuteTemplate(w, nom, d); err != nil {
-		fmt.Fprintf(os.Stderr, "ui: rendu fragment %s (%s): %v\n", fichier, nom, err)
+		fmt.Fprintf(os.Stderr, "ui: rendering fragment %s (%s): %v\n", fichier, nom, err)
 	}
 }
 
@@ -1303,7 +1303,7 @@ func horodatage(valeur string) string {
 func mustSub(name string) fs.FS {
 	sub, err := fs.Sub(web.FS, name)
 	if err != nil {
-		panic("ui: assets manquants: " + err.Error())
+		panic("ui: missing assets: " + err.Error())
 	}
 	return sub
 }
@@ -1487,7 +1487,7 @@ func (s *Server) simulerCreationUsers(sess *session, pool *ad.Pool, rows []impor
 
 		// Validation de base
 		if row.Prenom == "" || row.Nom == "" {
-			gu.Erreur = Tr(langue, "erreur.csv_invalide") + ": prénom/nom manquant"
+			gu.Erreur = Tr(langue, "erreur.csv_invalide") + ": missing first/last name"
 			simulated = append(simulated, gu)
 			continue
 		}
@@ -1690,7 +1690,7 @@ func (s *Server) usersExecute(w http.ResponseWriter, r *http.Request, sess *sess
 			SN:                gu.Source.Nom,
 			InitialPassword:   gu.MotDePasse,
 			OU:                gu.OUCible,
-			Description:       "Créé via EduSync-AD",
+			Description:       "Created with EduSync-AD",
 			Email:             gu.AdresseMail,
 			Enabled:           true,
 			Groups:            []string{},
@@ -1737,7 +1737,7 @@ func (s *Server) usersExecute(w http.ResponseWriter, r *http.Request, sess *sess
 		}
 
 		// Profile and home folder of the OU: a failure does not undo the account.
-		detail := "Créé dans " + gu.OUCible
+		detail := "Created in " + gu.OUCible
 		applied, err := grouptemplates.ApplyToAccount(opCtx, pool, s.dossierConfig(), createdUser.DN, gu.Identifiant)
 		for _, item := range applied {
 			detail += " ; " + item
@@ -1749,7 +1749,7 @@ func (s *Server) usersExecute(w http.ResponseWriter, r *http.Request, sess *sess
 		// Journaliser
 		if s.journal != nil {
 			entree := nouvelleEntree("creation_utilisateur", gu.Identifiant, "succes",
-				fmt.Sprintf("Prénom: %s, Nom: %s. %s", gu.Source.Prenom, gu.Source.Nom, detail))
+				fmt.Sprintf("First name: %s, Last name: %s. %s", gu.Source.Prenom, gu.Source.Nom, detail))
 			entree.Utilisateur = sess.Utilisateur
 			entree.Domaine = sess.Domaine
 			_ = s.journal.Record(entree)
@@ -2074,7 +2074,7 @@ func (s *Server) passwordExecute(w http.ResponseWriter, r *http.Request, sess *s
 			// Journaliser
 			if s.journal != nil {
 				entree := nouvelleEntree("reinitialisation_mdp", res.SAMAccountName, "succes",
-					fmt.Sprintf("OU: %s, généré: %v", res.UserDN, res.Generated))
+					fmt.Sprintf("OU: %s, generated: %v", res.UserDN, res.Generated))
 				entree.Utilisateur = sess.Utilisateur
 				entree.Domaine = sess.Domaine
 				_ = s.journal.Record(entree)
@@ -2083,7 +2083,7 @@ func (s *Server) passwordExecute(w http.ResponseWriter, r *http.Request, sess *s
 				Identifiant: res.SAMAccountName,
 				NouveauMDP:  res.NewPassword,
 				Statut:      "succes",
-				Detail:      "Réinitialisé avec succès",
+				Detail:      "Reset successfully",
 			})
 			crees++
 		}
@@ -2383,13 +2383,13 @@ func (s *Server) migrationExecute(w http.ResponseWriter, r *http.Request, sess *
 				OUSource:    row.SourceOU,
 				OUCible:     row.TargetOU,
 				Statut:      "skip",
-				Detail:      "Déjà dans l'OU cible",
+				Detail:      "Already in the target OU",
 			})
 		} else {
 			// Journaliser
 			if s.journal != nil {
 				entree := nouvelleEntree("migration", row.SAMAccountName, "succes",
-					fmt.Sprintf("Déplacé de %s vers %s", row.SourceOU, row.TargetOU))
+					fmt.Sprintf("Moved from %s to %s", row.SourceOU, row.TargetOU))
 				entree.Utilisateur = sess.Utilisateur
 				entree.Domaine = sess.Domaine
 				_ = s.journal.Record(entree)
@@ -2400,7 +2400,7 @@ func (s *Server) migrationExecute(w http.ResponseWriter, r *http.Request, sess *
 				OUSource:    row.SourceOU,
 				OUCible:     row.TargetOU,
 				Statut:      "succes",
-				Detail:      "Déplacé avec succès",
+				Detail:      "Moved successfully",
 			})
 			crees++
 		}
@@ -2497,7 +2497,7 @@ func (s *Server) departsExecute(w http.ResponseWriter, r *http.Request, sess *se
 	// Log the departure
 	if s.journal != nil {
 		entree := nouvelleEntree("depart", result.SAMAccountName, result.Statut,
-			fmt.Sprintf("Mode: %s, délai: %d jours, motif: %s", params.Mode, params.DelaiJours, params.Motif))
+			fmt.Sprintf("Mode: %s, delay: %d days, reason: %s", params.Mode, params.DelaiJours, params.Motif))
 		entree.Utilisateur = sess.Utilisateur
 		entree.Domaine = sess.Domaine
 		_ = s.journal.Record(entree)
@@ -2517,16 +2517,16 @@ func (s *Server) rendreDepartResultat(w http.ResponseWriter, langue string, resu
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	var b strings.Builder
 	b.WriteString(`<div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">`)
-	b.WriteString(`<h2 class="text-lg font-semibold">Désactivation / Réactivation</h2>`)
+	b.WriteString(`<h2 class="text-lg font-semibold">Deactivation / Reactivation</h2>`)
 	b.WriteString(`<div class="mt-2 space-y-2">`)
 	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>Identifiant:</strong> %s</p>`, html.EscapeString(result.SAMAccountName)))
-	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>Nom:</strong> %s</p>`, html.EscapeString(result.DisplayName)))
+	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>Name:</strong> %s</p>`, html.EscapeString(result.DisplayName)))
 	b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>Mode:</strong> %s</p>`, html.EscapeString(string(result.Mode))))
 	if result.DelaiJours > 0 {
-		b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>Délai avant purge:</strong> %d jours</p>`, result.DelaiJours))
+		b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>Delay before purge:</strong> %d days</p>`, result.DelaiJours))
 	}
-	b.WriteString(fmt.Sprintf(`<p class="text-sm font-medium"><strong>Statut:</strong> %s</p>`, html.EscapeString(result.Statut)))
-	b.WriteString(fmt.Sprintf(`<p class="text-sm text-slate-500"><strong>Détail:</strong> %s</p>`, html.EscapeString(result.Detail)))
+	b.WriteString(fmt.Sprintf(`<p class="text-sm font-medium"><strong>Status:</strong> %s</p>`, html.EscapeString(result.Statut)))
+	b.WriteString(fmt.Sprintf(`<p class="text-sm text-slate-500"><strong>Detail:</strong> %s</p>`, html.EscapeString(result.Detail)))
 	b.WriteString(`</div></div>`)
 	w.Write([]byte(b.String()))
 }
@@ -2833,7 +2833,7 @@ func (s *Server) journaliseExport(sess *session, action, ou string, nb, nbChamps
 		return
 	}
 	entree := nouvelleEntree(action, sess.Utilisateur, "succes",
-		fmt.Sprintf("OU: %s, %d utilisateurs, %d champs", ou, nb, nbChamps))
+		fmt.Sprintf("OU: %s, %d users, %d fields", ou, nb, nbChamps))
 	entree.Utilisateur = sess.Utilisateur
 	entree.Domaine = sess.Domaine
 	_ = s.journal.Record(entree)
@@ -3161,7 +3161,7 @@ func (s *Server) profilsSimulate(w http.ResponseWriter, r *http.Request, sess *s
 			Type:          params.Type,
 			CheminResolve: params.Chemin,
 			Statut:        "attente_ad",
-			Detaille:      "connexion AD requise pour vérifier l'existence du compte",
+			Detaille:      "AD connection required to check that the account exists",
 		})
 		return
 	}
@@ -3200,7 +3200,7 @@ func (s *Server) profilsExecute(w http.ResponseWriter, r *http.Request, sess *se
 			Type:          params.Type,
 			CheminResolve: params.Chemin,
 			Statut:        "attente_ad",
-			Detaille:      "connexion AD requise pour appliquer le profil",
+			Detaille:      "AD connection required to apply the profile",
 		})
 		return
 	}
@@ -3214,7 +3214,7 @@ func (s *Server) profilsExecute(w http.ResponseWriter, r *http.Request, sess *se
 	// Log the application of the profile
 	if s.journal != nil {
 		entree := nouvelleEntree("profil_utilisateur", result.SAMAccountName, result.Statut,
-			fmt.Sprintf("Type: %s, chemin: %s", params.Type, result.CheminResolve))
+			fmt.Sprintf("Type: %s, path: %s", params.Type, result.CheminResolve))
 		entree.Utilisateur = sess.Utilisateur
 		entree.Domaine = sess.Domaine
 		_ = s.journal.Record(entree)
@@ -3296,7 +3296,7 @@ func (s *Server) logonHoursSimulate(w http.ResponseWriter, r *http.Request, sess
 		s.logonHoursResultatFragment(w, langue, &ad.LogonHoursResult{
 			UserDN:   params.UserDN,
 			Statut:   "attente_ad",
-			Detaille: "connexion AD requise pour vérifier l'existence du compte",
+			Detaille: "AD connection required to check that the account exists",
 		})
 		return
 	}
@@ -3353,7 +3353,7 @@ func (s *Server) logonHoursExecute(w http.ResponseWriter, r *http.Request, sess 
 		s.logonHoursResultatFragment(w, langue, &ad.LogonHoursResult{
 			UserDN:   params.UserDN,
 			Statut:   "attente_ad",
-			Detaille: "connexion AD requise pour appliquer les heures",
+			Detaille: "AD connection required to apply the hours",
 		})
 		return
 	}
@@ -3367,7 +3367,7 @@ func (s *Server) logonHoursExecute(w http.ResponseWriter, r *http.Request, sess 
 	// Journaliser
 	if s.journal != nil {
 		entree := nouvelleEntree("logon_hours", result.UserDN, result.Statut,
-			fmt.Sprintf("heures de connexion appliquées"))
+			fmt.Sprintf("logon hours applied"))
 		entree.Utilisateur = sess.Utilisateur
 		entree.Domaine = sess.Domaine
 		_ = s.journal.Record(entree)
@@ -3392,7 +3392,7 @@ func (s *Server) logonHoursResultatFragment(w http.ResponseWriter, langue string
 				}
 			}
 		}
-		b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %d heures autorisées</p>`, Tr(langue, "logonhours.heures_autorisees"), nbAutorises))
+		b.WriteString(fmt.Sprintf(`<p class="text-sm"><strong>%s:</strong> %d hours allowed</p>`, Tr(langue, "logonhours.heures_autorisees"), nbAutorises))
 	}
 	b.WriteString(fmt.Sprintf(`<p class="text-sm font-medium"><strong>%s:</strong> %s</p>`, Tr(langue, "logonhours.statut"), html.EscapeString(result.Statut)))
 	b.WriteString(fmt.Sprintf(`<p class="text-sm text-slate-500"><strong>%s:</strong> %s</p>`, Tr(langue, "logonhours.detail"), html.EscapeString(result.Detaille)))
@@ -3435,7 +3435,7 @@ func (s *Server) logonScriptsSimulate(w http.ResponseWriter, r *http.Request, se
 			UserDN:   params.UserDN,
 			Script:   params.Script,
 			Statut:   "attente_ad",
-			Detaille: "connexion AD requise pour vérifier l'existence du compte",
+			Detaille: "AD connection required to check that the account exists",
 		})
 		return
 	}
@@ -3473,7 +3473,7 @@ func (s *Server) logonScriptsExecute(w http.ResponseWriter, r *http.Request, ses
 			UserDN:   params.UserDN,
 			Script:   params.Script,
 			Statut:   "attente_ad",
-			Detaille: "connexion AD requise pour appliquer le script",
+			Detaille: "AD connection required to apply the script",
 		})
 		return
 	}
@@ -3547,7 +3547,7 @@ func (s *Server) homeDirsSimulate(w http.ResponseWriter, r *http.Request, sess *
 			Chemin:        params.Chemin,
 			LettreLecteur: params.LettreLecteur,
 			Statut:        "attente_ad",
-			Detaille:      "connexion AD requise pour vérifier l'existence du compte",
+			Detaille:      "AD connection required to check that the account exists",
 		})
 		return
 	}
@@ -3588,7 +3588,7 @@ func (s *Server) homeDirsExecute(w http.ResponseWriter, r *http.Request, sess *s
 			Chemin:        params.Chemin,
 			LettreLecteur: params.LettreLecteur,
 			Statut:        "attente_ad",
-			Detaille:      "connexion AD requise pour appliquer le dossier personnel",
+			Detaille:      "AD connection required to apply the home folder",
 		})
 		return
 	}
@@ -3601,7 +3601,7 @@ func (s *Server) homeDirsExecute(w http.ResponseWriter, r *http.Request, sess *s
 
 	if s.journal != nil {
 		entree := nouvelleEntree("home_dir", result.UserDN, result.Statut,
-			fmt.Sprintf("Type: %s, chemin: %s, lecteur: %s", params.Type, params.Chemin, params.LettreLecteur))
+			fmt.Sprintf("Type: %s, path: %s, drive: %s", params.Type, params.Chemin, params.LettreLecteur))
 		entree.Utilisateur = sess.Utilisateur
 		entree.Domaine = sess.Domaine
 		_ = s.journal.Record(entree)
@@ -3665,7 +3665,7 @@ func (s *Server) photosSimulate(w http.ResponseWriter, r *http.Request, sess *se
 			UserDN:   params.UserDN,
 			Type:     params.Type,
 			Statut:   "attente_ad",
-			Detaille: "connexion AD requise pour vérifier l'existence du compte",
+			Detaille: "AD connection required to check that the account exists",
 		})
 		return
 	}
@@ -3702,7 +3702,7 @@ func (s *Server) photosExecute(w http.ResponseWriter, r *http.Request, sess *ses
 			UserDN:   params.UserDN,
 			Type:     params.Type,
 			Statut:   "attente_ad",
-			Detaille: "connexion AD requise pour appliquer la photo",
+			Detaille: "AD connection required to apply the photo",
 		})
 		return
 	}
@@ -3715,7 +3715,7 @@ func (s *Server) photosExecute(w http.ResponseWriter, r *http.Request, sess *ses
 
 	if s.journal != nil {
 		entree := nouvelleEntree("photo", result.UserDN, result.Statut,
-			fmt.Sprintf("Type: %s, chemin: %s, taille: %s", params.Type, params.Chemin, ad.FormateTaille(params.Taille)))
+			fmt.Sprintf("Type: %s, path: %s, size: %s", params.Type, params.Chemin, ad.FormateTaille(params.Taille)))
 		entree.Utilisateur = sess.Utilisateur
 		entree.Domaine = sess.Domaine
 		_ = s.journal.Record(entree)
@@ -3789,7 +3789,7 @@ func (s *Server) classSpacesConfig(w http.ResponseWriter, r *http.Request, sess 
 	}
 	if s.journal != nil {
 		entree := nouvelleEntree("class_spaces_config", cfg.PartageRacine, "succes",
-			fmt.Sprintf("Modèle: %s, profs: %s", cfg.ModeleDossier, cfg.GroupeProfs))
+			fmt.Sprintf("Template: %s, teachers: %s", cfg.ModeleDossier, cfg.GroupeProfs))
 		entree.Utilisateur = sess.Utilisateur
 		entree.Domaine = sess.Domaine
 		_ = s.journal.Record(entree)
@@ -3837,14 +3837,14 @@ func (s *Server) classSpacesPlan(w http.ResponseWriter, r *http.Request, sess *s
 	pool, err := s.getPool(sess)
 	if err != nil {
 		s.classSpacesPlanFragment(w, langue, plan, "attente_ad",
-			"connexion AD requise pour lister et classer les membres")
+			"AD connection required to list and sort the members")
 		return
 	}
 
 	plan = s.planClassSpaces(r, pool, cfg, plan)
 	entree := classspaces.ChargerEtat(s.dossierClassSpaces())[groupDN]
 	diff := classspaces.PlanifierSync(entree.Members, plan.Membres())
-	detail := fmt.Sprintf("%d membre(s) : %d prof(s), %d élève(s) — +%d / -%d depuis l'état enregistré",
+	detail := fmt.Sprintf("%d member(s): %d teacher(s), %d student(s) — +%d / -%d since the saved state",
 		len(plan.Membres()), len(plan.Profs), len(plan.Eleves), len(diff.Ajoutes), len(diff.Retires))
 	s.classSpacesPlanFragment(w, langue, plan, "succes", detail)
 }
@@ -3866,7 +3866,7 @@ func (s *Server) classSpacesMarkSynced(w http.ResponseWriter, r *http.Request, s
 
 	pool, err := s.getPool(sess)
 	if err != nil {
-		s.classSpacesMessage(w, langue, "connexion AD requise pour enregistrer les membres", true)
+		s.classSpacesMessage(w, langue, "AD connection required to save the members", true)
 		return
 	}
 
@@ -3943,7 +3943,7 @@ func (s *Server) auditClassSpaces(sess *session, action string, plan classspaces
 		return
 	}
 	entree := nouvelleEntree(action, plan.Path, "succes",
-		fmt.Sprintf("Groupe: %s, profs: %d, élèves: %d", plan.GroupName, len(plan.Profs), len(plan.Eleves)))
+		fmt.Sprintf("Group: %s, teachers: %d, students: %d", plan.GroupName, len(plan.Profs), len(plan.Eleves)))
 	entree.Utilisateur = sess.Utilisateur
 	entree.Domaine = sess.Domaine
 	_ = s.journal.Record(entree)
@@ -4287,7 +4287,7 @@ func (s *Server) rbacAjouter(w http.ResponseWriter, r *http.Request, sess *sessi
 	}
 	if s.journal != nil {
 		entree := nouvelleEntree("rbac_ajout", grant.Operateur, "succes",
-			fmt.Sprintf("Rôle %s", grant.Role))
+			fmt.Sprintf("Role %s", grant.Role))
 		_ = s.journal.Record(entree)
 	}
 	s.rbacMessage(w, langue, fmt.Sprintf(Tr(langue, "rbac.ajoute"), grant.Operateur), false)
@@ -4891,7 +4891,7 @@ func (s *Server) m365ConfigForm(w http.ResponseWriter, r *http.Request, sess *se
 	}
 	if s.journal != nil {
 		entree := nouvelleEntree("m365_config", cfg.TenantID, "succes",
-			fmt.Sprintf("Mode d'auth: %s", cfg.AuthMode))
+			fmt.Sprintf("Auth mode: %s", cfg.AuthMode))
 		entree.Utilisateur = sess.Utilisateur
 		entree.Domaine = sess.Domaine
 		_ = s.journal.Record(entree)
@@ -5070,7 +5070,7 @@ func (s *Server) rdsConfigForm(w http.ResponseWriter, r *http.Request, sess *ses
 	}
 	if s.journal != nil {
 		entree := nouvelleEntree("rds_config", cfg.Broker, "succes",
-			fmt.Sprintf("Mode de profil: %s", cfg.ProfileMode))
+			fmt.Sprintf("Profile mode: %s", cfg.ProfileMode))
 		entree.Utilisateur = sess.Utilisateur
 		entree.Domaine = sess.Domaine
 		_ = s.journal.Record(entree)
@@ -5264,12 +5264,12 @@ func (s *Server) adCacheSync(w http.ResponseWriter, r *http.Request, sess *sessi
 		return
 	}
 	if s.journal != nil {
-		mode := "incrémentale"
+		mode := "incremental"
 		if complet {
-			mode = "complète"
+			mode = "full"
 		}
 		entree := nouvelleEntree("ad_cache_sync", s.cheminCacheAD(), "succes",
-			fmt.Sprintf("Sync %s : %d OUs, %d groupes, %d utilisateurs", mode, stats.OUsCount, stats.GroupsCount, stats.UsersCount))
+			fmt.Sprintf("Sync %s: %d OUs, %d groups, %d users", mode, stats.OUsCount, stats.GroupsCount, stats.UsersCount))
 		entree.Utilisateur = sess.Utilisateur
 		entree.Domaine = sess.Domaine
 		_ = s.journal.Record(entree)
@@ -5480,7 +5480,7 @@ func (s *Server) advioImport(w http.ResponseWriter, r *http.Request, sess *sessi
 	}
 	if s.journal != nil {
 		entree := nouvelleEntree("adv_io_import", source.Mode, "succes",
-			fmt.Sprintf("Import %s : %d entrée(s)", source.Mode, len(entrees)))
+			fmt.Sprintf("Import %s: %d entry(ies)", source.Mode, len(entrees)))
 		entree.Utilisateur = sess.Utilisateur
 		entree.Domaine = sess.Domaine
 		_ = s.journal.Record(entree)
@@ -5695,12 +5695,12 @@ func assurerGroupe(ctx context.Context, pool *ad.Pool, groupDN string, vus map[s
 	_, ou := config.CutDN(groupDN)
 	cn := config.DNName(groupDN)
 	if ou == "" || cn == "" {
-		return fmt.Errorf("groupe invalide: %s", groupDN)
+		return fmt.Errorf("invalid group: %s", groupDN)
 	}
 	if _, err := pool.GroupCreate(ctx, ad.GroupCreateParams{
 		CN: cn, SAMAccountName: cn, OU: ou, GroupType: "security",
 	}); err != nil {
-		return fmt.Errorf("création du groupe %s: %w", groupDN, err)
+		return fmt.Errorf("creating the group %s: %w", groupDN, err)
 	}
 	vus[strings.ToLower(groupDN)] = true
 	return nil

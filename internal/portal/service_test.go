@@ -245,7 +245,7 @@ func TestVerifierCodeReinitialisation(t *testing.T) {
 	if resultat.Succes || len(resultat.ErreursMDP) == 0 {
 		t.Fatalf("mot de passe faible : %+v", resultat)
 	}
-	if !strings.Contains(resultat.Message, "au moins 8 caractères") {
+	if !strings.Contains(resultat.Message, "at least 8 characters") {
 		t.Fatalf("message = %q", resultat.Message)
 	}
 	if len(b.annuaire.mdpDefinis) != 0 {
@@ -283,7 +283,7 @@ func TestVerifierCodeCompteDesactive(t *testing.T) {
 	code := b.dernierCode(t)
 
 	resultat := b.service.VerifierCode(ticket, code, ScopeReinitialisation, "Voyage2026!")
-	if resultat.Succes || !strings.Contains(resultat.Message, "désactivé") {
+	if resultat.Succes || !strings.Contains(resultat.Message, "disabled") {
 		t.Fatalf("compte désactivé : %+v", resultat)
 	}
 	if len(b.annuaire.mdpDefinis) != 0 {

@@ -27,7 +27,7 @@ import (
 func cmdCompliance(args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New(
-			"sous-commande manquante : « mfa », « secret », « session », « pso », « sign », « verify » ou « rgpd »")}
+			"missing subcommand: mfa, secret, session, pso, sign, verify or rgpd")}
 	}
 	switch args[0] {
 	case "mfa":
@@ -45,7 +45,7 @@ func cmdCompliance(args []string, stdout, stderr io.Writer) error {
 	case "rgpd":
 		return cmdComplianceRGPD(args[1:], stdout, stderr)
 	default:
-		return &codeSortie{code: 2, err: fmt.Errorf("sous-commande inconnue %q", args[0])}
+		return &codeSortie{code: 2, err: fmt.Errorf("unknown subcommand %q", args[0])}
 	}
 }
 
@@ -58,8 +58,8 @@ func chargerConfigConformite(chemin string) compliance.Config {
 // complete.
 func cmdComplianceMFA(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("compliance mfa", flag.ContinueOnError)
-	fichier := fs.String("config", "", "chemin de conformite.json (défaut : partagé)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	fichier := fs.String("config", "", "path of conformite.json (default: shared)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -74,7 +74,7 @@ func cmdComplianceMFA(args []string, stdout io.Writer) error {
 			"recommandations": rapport.Recommandations,
 		})
 	}
-	fmt.Fprintf(stdout, "Statut MFA : %s\n", rapport.Statut)
+	fmt.Fprintf(stdout, "MFA status: %s\n", rapport.Statut)
 	for _, detail := range rapport.Details {
 		fmt.Fprintf(stdout, "  - %s\n", detail)
 	}
@@ -89,7 +89,7 @@ func cmdComplianceMFA(args []string, stdout io.Writer) error {
 // the operator must keep them offline, they are never displayed again.
 func cmdComplianceSecret(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("compliance secret", flag.ContinueOnError)
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -111,12 +111,12 @@ func cmdComplianceSecret(args []string, stdout io.Writer) error {
 			"codes_empreintes": empreintes,
 		})
 	}
-	fmt.Fprintf(stdout, "Secret TOTP      : %s\n", secret)
-	fmt.Fprintln(stdout, "Codes de secours :")
+	fmt.Fprintf(stdout, "TOTP secret      : %s\n", secret)
+	fmt.Fprintln(stdout, "Backup codes:")
 	for _, code := range codes {
 		fmt.Fprintf(stdout, "  %s\n", code)
 	}
-	fmt.Fprintln(stdout, "Conservez ces codes hors ligne : ils ne seront plus affichés.")
+	fmt.Fprintln(stdout, "Keep these codes offline: they will not be displayed again.")
 	return nil
 }
 
@@ -124,10 +124,10 @@ func cmdComplianceSecret(args []string, stdout io.Writer) error {
 // action log (distinct sessions per operator).
 func cmdComplianceSession(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("compliance session", flag.ContinueOnError)
-	fichier := fs.String("config", "", "chemin de conformite.json (défaut : partagé)")
-	journal := fs.String("journal", "", "chemin du journal (défaut : partagé)")
-	limite := fs.Int("limit", 500, "nombre maximum d'entrées analysées")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	fichier := fs.String("config", "", "path of conformite.json (default: shared)")
+	journal := fs.String("journal", "", "path of the log (default: shared)")
+	limite := fs.Int("limit", 500, "maximum number of entries analysed")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -174,7 +174,7 @@ func cmdComplianceSession(args []string, stdout io.Writer) error {
 	if *jsonOut {
 		return ecrireJSON(stdout, rapport)
 	}
-	fmt.Fprintf(stdout, "Statut : %s (%d sessions)\n", rapport.Statut, rapport.SessionsActives)
+	fmt.Fprintf(stdout, "Status: %s (%d sessions)\n", rapport.Statut, rapport.SessionsActives)
 	for _, doublon := range rapport.Doublons {
 		fmt.Fprintf(stdout, "  - %s\n", doublon)
 	}
@@ -188,10 +188,10 @@ func cmdComplianceSession(args []string, stdout io.Writer) error {
 // generates the PowerShell publication script.
 func cmdCompliancePSO(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("compliance pso", flag.ContinueOnError)
-	fichierConfig := fs.String("config", "", "chemin de config.json (défaut : partagé)")
-	script := fs.String("script", "", "chemin d'écriture du script PowerShell")
-	baseDN := fs.String("base-dn", "", "DN de base du domaine (commentaire du script)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	fichierConfig := fs.String("config", "", "path of config.json (default: shared)")
+	script := fs.String("script", "", "path where the PowerShell script is written")
+	baseDN := fs.String("base-dn", "", "base DN of the domain (comment of the script)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -206,7 +206,7 @@ func cmdCompliancePSO(args []string, stdout io.Writer) error {
 	if *script != "" {
 		contenu := compliance.ScriptPSO(analyse, *baseDN)
 		if err := os.WriteFile(*script, []byte(contenu), 0o600); err != nil {
-			return &codeSortie{code: 1, err: fmt.Errorf("écriture du script: %w", err)}
+			return &codeSortie{code: 1, err: fmt.Errorf("writing the script: %w", err)}
 		}
 		cheminScript = *script
 	}
@@ -220,19 +220,19 @@ func cmdCompliancePSO(args []string, stdout io.Writer) error {
 			"script":           cheminScript,
 		})
 	}
-	fmt.Fprintf(stdout, "Score de conformité : %d/100\n", analyse.Score)
+	fmt.Fprintf(stdout, "Compliance score: %d/100\n", analyse.Score)
 	for _, politique := range analyse.Politiques {
-		fmt.Fprintf(stdout, "  %s (%s) : %d caractères\n",
+		fmt.Fprintf(stdout, "  %s (%s): %d characters\n",
 			politique.Nom, strings.Join(politique.Profils, ", "), politique.Longueur)
 	}
 	for _, difference := range analyse.Differences {
-		fmt.Fprintf(stdout, "  écart : %s\n", difference)
+		fmt.Fprintf(stdout, "  gap: %s\n", difference)
 	}
 	for _, recommandation := range analyse.Recommandations {
 		fmt.Fprintf(stdout, "  → %s\n", recommandation)
 	}
 	if cheminScript != "" {
-		fmt.Fprintf(stdout, "Script écrit : %s\n", cheminScript)
+		fmt.Fprintf(stdout, "Script written: %s\n", cheminScript)
 	}
 	return nil
 }
@@ -240,15 +240,15 @@ func cmdCompliancePSO(args []string, stdout io.Writer) error {
 // cmdComplianceSign signs a JSON export with the local AES key.
 func cmdComplianceSign(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("compliance sign", flag.ContinueOnError)
-	fichier := fs.String("fichier", "", "fichier JSON à signer (obligatoire)")
-	clePath := fs.String("cle", "", "chemin de secret.key (défaut : partagé)")
-	sortie := fs.String("sortie", "", "fichier où écrire la signature (défaut : sortie standard)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	fichier := fs.String("fichier", "", "JSON file to sign (required)")
+	clePath := fs.String("cle", "", "path of secret.key (default: shared)")
+	sortie := fs.String("sortie", "", "file where the signature is written (default: standard output)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if strings.TrimSpace(*fichier) == "" {
-		return &codeSortie{code: 2, err: errors.New("l'option --fichier est obligatoire")}
+		return &codeSortie{code: 2, err: errors.New("the --fichier option is required")}
 	}
 
 	cheminCle, err := cheminCle(*clePath)
@@ -275,13 +275,13 @@ func cmdComplianceSign(args []string, stdout io.Writer) error {
 			return &codeSortie{code: 1, err: err}
 		}
 		if err := os.WriteFile(*sortie, contenu, 0o600); err != nil {
-			return &codeSortie{code: 1, err: fmt.Errorf("écriture de la signature: %w", err)}
+			return &codeSortie{code: 1, err: fmt.Errorf("writing the signature: %w", err)}
 		}
 	}
 	if *jsonOut || *sortie != "" {
 		return ecrireJSON(stdout, signature)
 	}
-	fmt.Fprintf(stdout, "signature %s\nhorodatage %s\ndata_hash %s\n",
+	fmt.Fprintf(stdout, "signature %s\ntimestamp %s\ndata_hash %s\n",
 		signature.Signature, signature.Horodatage, signature.DataHash)
 	return nil
 }
@@ -289,15 +289,15 @@ func cmdComplianceSign(args []string, stdout io.Writer) error {
 // cmdComplianceVerify checks the signature of a JSON export.
 func cmdComplianceVerify(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("compliance verify", flag.ContinueOnError)
-	fichier := fs.String("fichier", "", "fichier JSON signé (obligatoire)")
-	signaturePath := fs.String("signature", "", "fichier de signature (obligatoire)")
-	clePath := fs.String("cle", "", "chemin de secret.key (défaut : partagé)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	fichier := fs.String("fichier", "", "signed JSON file (required)")
+	signaturePath := fs.String("signature", "", "signature file (required)")
+	clePath := fs.String("cle", "", "path of secret.key (default: shared)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if strings.TrimSpace(*fichier) == "" || strings.TrimSpace(*signaturePath) == "" {
-		return &codeSortie{code: 2, err: errors.New("les options --fichier et --signature sont obligatoires")}
+		return &codeSortie{code: 2, err: errors.New("the --fichier and --signature options are required")}
 	}
 
 	cheminCle, err := cheminCle(*clePath)
@@ -315,11 +315,11 @@ func cmdComplianceVerify(args []string, stdout io.Writer) error {
 	}
 	brutSignature, err := os.ReadFile(*signaturePath)
 	if err != nil {
-		return &codeSortie{code: 1, err: fmt.Errorf("lecture de la signature: %w", err)}
+		return &codeSortie{code: 1, err: fmt.Errorf("reading the signature: %w", err)}
 	}
 	var signature compliance.SignatureExport
 	if err := json.Unmarshal(brutSignature, &signature); err != nil {
-		return &codeSortie{code: 1, err: fmt.Errorf("signature illisible: %w", err)}
+		return &codeSortie{code: 1, err: fmt.Errorf("unreadable signature: %w", err)}
 	}
 
 	if err := compliance.VerifierExport(donnees, signature, cle); err != nil {
@@ -332,7 +332,7 @@ func cmdComplianceVerify(args []string, stdout io.Writer) error {
 	if *jsonOut {
 		return ecrireJSON(stdout, map[string]any{"valide": true, "horodatage": signature.Horodatage})
 	}
-	fmt.Fprintf(stdout, "Signature valide (horodatée %s)\n", signature.Horodatage)
+	fmt.Fprintf(stdout, "Valid signature (timestamp %s)\n", signature.Horodatage)
 	return nil
 }
 
@@ -340,17 +340,17 @@ func cmdComplianceVerify(args []string, stdout io.Writer) error {
 // vault and, if a site is saved, the directory.
 func cmdComplianceRGPD(args []string, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("compliance rgpd", flag.ContinueOnError)
-	fichierSites := fs.String("sites-file", "", "chemin de domaines.json (défaut : partagé)")
-	cleSites := fs.String("sites-key", "", "chemin de la clé des sites (défaut : partagé)")
-	site := fs.String("site", "", "identifiant du site enregistré (défaut : le premier)")
-	ldaps := fs.Bool("ldaps", true, "connexion LDAPS (port 636)")
-	journal := fs.String("journal", "", "chemin du journal (défaut : partagé)")
-	basePortail := fs.String("portail", "", "chemin de portail.db (défaut : partagé)")
-	fichierConfig := fs.String("config", "", "chemin de conformite.json (défaut : partagé)")
-	personne := fs.String("personne", "", "identifiant recherché (droit à l'oubli)")
-	conservation := fs.Int("conservation", 0, "durée de conservation en jours (0 = configurée)")
-	csv := fs.String("csv", "", "écrit le rapport au format CSV à ce chemin")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	fichierSites := fs.String("sites-file", "", "path of domaines.json (default: shared)")
+	cleSites := fs.String("sites-key", "", "path of the sites key (default: shared)")
+	site := fs.String("site", "", "identifier of the saved site (default: the first one)")
+	ldaps := fs.Bool("ldaps", true, "LDAPS connection (port 636)")
+	journal := fs.String("journal", "", "path of the log (default: shared)")
+	basePortail := fs.String("portail", "", "path of portail.db (default: shared)")
+	fichierConfig := fs.String("config", "", "path of conformite.json (default: shared)")
+	personne := fs.String("personne", "", "identifier to search for (right to erasure)")
+	conservation := fs.Int("conservation", 0, "retention period in days (0 = configured)")
+	csv := fs.String("csv", "", "writes the report as CSV to this path")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -371,7 +371,7 @@ func cmdComplianceRGPD(args []string, stdout, stderr io.Writer) error {
 			profil = &profils[0]
 		}
 		if inventaire, errAd := collecterComptesRGPD(*profil, *ldaps); errAd != nil {
-			fmt.Fprintf(stderr, "avertissement : annuaire non collecté (%v)\n", errAd)
+			fmt.Fprintf(stderr, "warning: directory not collected (%v)\n", errAd)
 		} else {
 			sources.Comptes = inventaire
 		}
@@ -434,7 +434,7 @@ func cmdComplianceRGPD(args []string, stdout, stderr io.Writer) error {
 			return &codeSortie{code: 1, err: err}
 		}
 		if !*jsonOut {
-			fmt.Fprintf(stdout, "Rapport RGPD écrit : %s\n", ecrit)
+			fmt.Fprintf(stdout, "GDPR report written: %s\n", ecrit)
 		}
 	}
 	if *jsonOut {
@@ -444,17 +444,17 @@ func cmdComplianceRGPD(args []string, stdout, stderr io.Writer) error {
 		return nil
 	}
 
-	fmt.Fprintf(stdout, "Rapport RGPD — %s\n", rapport.GenerationDate)
-	fmt.Fprintf(stdout, "  comptes : %d (%d actifs, %d désactivés, %d anciens)\n",
+	fmt.Fprintf(stdout, "GDPR report — %s\n", rapport.GenerationDate)
+	fmt.Fprintf(stdout, "  accounts: %d (%d active, %d disabled, %d old)\n",
 		rapport.Inventaire.TotalComptes, rapport.Inventaire.ComptesActifs,
 		rapport.Inventaire.ComptesDesactives, rapport.Inventaire.ComptesAnciens)
-	fmt.Fprintf(stdout, "  journal : %d entrées (%d simulées, %d anciennes)\n",
+	fmt.Fprintf(stdout, "  log: %d entries (%d simulated, %d old)\n",
 		rapport.Inventaire.EntreesJournal, rapport.Inventaire.EntreesSimulation,
 		rapport.Inventaire.EntreesAnciennes)
-	fmt.Fprintf(stdout, "  portail : %d demandes · coffre : %d secrets\n",
+	fmt.Fprintf(stdout, "  portal: %d requests · vault: %d secrets\n",
 		rapport.Inventaire.DemandesPortail, rapport.Inventaire.SecretsCoffre)
 	if *personne != "" {
-		fmt.Fprintf(stdout, "  droit à l'oubli (%s) : %d référence(s)\n", *personne, len(rapport.DroitOubli))
+		fmt.Fprintf(stdout, "  right to erasure (%s): %d reference(s)\n", *personne, len(rapport.DroitOubli))
 	}
 	for _, recommandation := range rapport.Recommandations {
 		fmt.Fprintf(stdout, "  [%s] %s\n", recommandation.Niveau, recommandation.Message)
@@ -504,11 +504,11 @@ func cheminCle(chemin string) (string, error) {
 func lireJSONFichier(chemin string) (any, error) {
 	donnees, err := os.ReadFile(chemin)
 	if err != nil {
-		return nil, fmt.Errorf("lecture de %s: %w", chemin, err)
+		return nil, fmt.Errorf("reading %s: %w", chemin, err)
 	}
 	var valeur any
 	if err := json.Unmarshal(donnees, &valeur); err != nil {
-		return nil, fmt.Errorf("JSON illisible dans %s: %w", chemin, err)
+		return nil, fmt.Errorf("unreadable JSON in %s: %w", chemin, err)
 	}
 	return valeur, nil
 }

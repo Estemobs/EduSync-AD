@@ -192,7 +192,7 @@ func detecterIdentifiantsDoubles(inventaire Inventaire) []Anomalie {
 		anomalies = append(anomalies, Anomalie{
 			Type:    AnomalieIdentifiantsDoubles,
 			Gravite: GraviteCritique,
-			Message: fmt.Sprintf("L'identifiant « %s » est utilisé par %d comptes.", identifiant, len(dns)),
+			Message: fmt.Sprintf("The identifier \"%s\" is used by %d accounts.", identifiant, len(dns)),
 			Objets:  dns,
 		})
 	}
@@ -235,7 +235,7 @@ func detecterComptesOrphelins(inventaire Inventaire) []Anomalie {
 	return []Anomalie{{
 		Type:    AnomalieComptesOrphelins,
 		Gravite: GraviteAvertissement,
-		Message: fmt.Sprintf("%d compte(s) dont l'OU parente n'existe plus.", len(dns)),
+		Message: fmt.Sprintf("%d account(s) whose parent OU no longer exists.", len(dns)),
 		Objets:  dns,
 	}}
 }
@@ -272,7 +272,7 @@ func detecterOUsVides(inventaire Inventaire) []Anomalie {
 	return []Anomalie{{
 		Type:    AnomalieOUsVides,
 		Gravite: GraviteInfo,
-		Message: fmt.Sprintf("%d unité(s) d'organisation sans objet.", len(dns)),
+		Message: fmt.Sprintf("%d organizational unit(s) without any object.", len(dns)),
 		Objets:  dns,
 	}}
 }
@@ -292,7 +292,7 @@ func detecterGroupesSansMembres(inventaire Inventaire) []Anomalie {
 	return []Anomalie{{
 		Type:    AnomalieGroupesSansMembres,
 		Gravite: GraviteAvertissement,
-		Message: fmt.Sprintf("%d groupe(s) sans membre.", len(dns)),
+		Message: fmt.Sprintf("%d group(s) without members.", len(dns)),
 		Objets:  dns,
 	}}
 }
@@ -362,7 +362,7 @@ func SuggererNettoyage(inventaire Inventaire, options OptionsNettoyage) []Sugges
 				Type:    SuggestionComptesDesactives,
 				Action:  "archiver",
 				Gravite: GraviteInfo,
-				Message: fmt.Sprintf("%d compte(s) désactivé(s) à archiver.", len(dns)),
+				Message: fmt.Sprintf("%d disabled account(s) to archive.", len(dns)),
 				Objets:  dns,
 			})
 		}
@@ -381,7 +381,7 @@ func SuggererNettoyage(inventaire Inventaire, options OptionsNettoyage) []Sugges
 				Type:    SuggestionGroupesVides,
 				Action:  "supprimer",
 				Gravite: GraviteAvertissement,
-				Message: fmt.Sprintf("%d groupe(s) sans membre à supprimer.", len(dns)),
+				Message: fmt.Sprintf("%d group(s) without members to delete.", len(dns)),
 				Objets:  dns,
 			})
 		}

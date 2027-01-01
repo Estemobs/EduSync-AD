@@ -296,7 +296,7 @@ func finaliserInstallation(updateDir, pkg string) error {
 		}
 		return os.RemoveAll(updateDir)
 	default:
-		return fmt.Errorf("updater: finalisation non supportée sur %s", runtime.GOOS)
+		return fmt.Errorf("updater: finalization not supported on %s", runtime.GOOS)
 	}
 }
 

@@ -39,11 +39,11 @@ func (t ProfileType) Valide() bool {
 // Sentinel errors for the profiles.
 var (
 	// ErrUserDNManquant is returned when the DN of the user is missing.
-	ErrUserDNManquant = errors.New("ad: DN de l'utilisateur obligatoire pour le profil")
+	ErrUserDNManquant = errors.New("ad: user DN required for the profile")
 	// ErrProfileTypeInvalide is returned when the profile type is unknown.
-	ErrProfileTypeInvalide = errors.New("ad: type de profil invalide")
+	ErrProfileTypeInvalide = errors.New("ad: invalid profile type")
 	// ErrCheminProfilManquant is returned when the path is required but missing.
-	ErrCheminProfilManquant = errors.New("ad: chemin de profil obligatoire pour ce type")
+	ErrCheminProfilManquant = errors.New("ad: profile path required for this type")
 )
 
 // ProfileParams describes the parameters that set a user profile.
@@ -98,7 +98,7 @@ func (p *Pool) ProfileSimulate(ctx context.Context, params ProfileParams) (*Prof
 			UserDN:   params.UserDN,
 			Type:     params.Type,
 			Statut:   "echec",
-			Detaille: fmt.Sprintf("utilisateur introuvable: %v", err),
+			Detaille: fmt.Sprintf("user not found: %v", err),
 		}, nil
 	}
 
@@ -110,7 +110,7 @@ func (p *Pool) ProfileSimulate(ctx context.Context, params ProfileParams) (*Prof
 		Type:           params.Type,
 		CheminResolve:  cheminResolve,
 		Statut:         "succes",
-		Detaille:       fmt.Sprintf("profil %s à appliquer: %s", params.Type, cheminResolve),
+		Detaille:       fmt.Sprintf("profile %s to apply: %s", params.Type, cheminResolve),
 	}, nil
 }
 
@@ -125,7 +125,7 @@ func (p *Pool) ProfileExecute(ctx context.Context, params ProfileParams) (*Profi
 		return nil, err
 	}
 	if sim.Statut == "echec" {
-		return sim, fmt.Errorf("simulation échouée: %s", sim.Detaille)
+		return sim, fmt.Errorf("simulation failed: %s", sim.Detaille)
 	}
 
 	// Work out the value to write to the profilePath attribute.
@@ -163,12 +163,12 @@ func (p *Pool) ProfileExecute(ctx context.Context, params ProfileParams) (*Profi
 			Type:           params.Type,
 			CheminResolve:  sim.CheminResolve,
 			Statut:         "echec",
-			Detaille:       fmt.Sprintf("écriture profilePath: %v", err),
+			Detaille:       fmt.Sprintf("writing profilePath: %v", err),
 		}, nil
 	}
 
 	sim.Statut = "succes"
-	sim.Detaille = fmt.Sprintf("profil %s appliqué: %s", params.Type, profilePath)
+	sim.Detaille = fmt.Sprintf("profile %s applied: %s", params.Type, profilePath)
 	return sim, nil
 }
 
@@ -183,13 +183,13 @@ type ProfileBulkParams struct {
 // Validate checks the bulk parameters.
 func (p *ProfileBulkParams) Validate() error {
 	if len(p.UserDNs) == 0 && p.OU == "" {
-		return errors.New("ad: au moins un user DN ou une OU est obligatoire")
+		return errors.New("ad: at least one user DN or one OU is required")
 	}
 	if !p.Type.Valide() {
-		return errors.New("ad: type de profil invalide")
+		return errors.New("ad: invalid profile type")
 	}
 	if (p.Type == ProfileTypeItinerant || p.Type == ProfileTypeObligatoire) && p.Chemin == "" {
-		return errors.New("ad: chemin de profil obligatoire pour ce type")
+		return errors.New("ad: profile path required for this type")
 	}
 	return nil
 }
@@ -215,7 +215,7 @@ func (p *Pool) ProfileBulkExecute(ctx context.Context, params ProfileBulkParams)
 			"(&(objectClass=user)(objectCategory=person))",
 			[]string{"dn", "sAMAccountName", "displayName"}, 0)
 		if err != nil {
-			return nil, fmt.Errorf("recherche utilisateurs dans %s: %w", params.OU, err)
+			return nil, fmt.Errorf("searching for users in %s: %w", params.OU, err)
 		}
 	}
 

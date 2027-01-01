@@ -33,31 +33,31 @@ func NouveauCollecteurAD(pool *ad.Pool) *CollecteurAD {
 // tree.
 func (c *CollecteurAD) Collecter(ctx context.Context, baseDN string) (Inventaire, error) {
 	if c.pool == nil {
-		return Inventaire{}, fmt.Errorf("assistant: pool AD absent")
+		return Inventaire{}, fmt.Errorf("assistant: no AD pool")
 	}
 	if baseDN == "" {
 		baseDN = c.pool.BaseDN()
 	}
 	if baseDN == "" {
-		return Inventaire{}, fmt.Errorf("assistant: base DN introuvable")
+		return Inventaire{}, fmt.Errorf("assistant: base DN not found")
 	}
 
 	utilisateurs, err := c.pool.UserSearch(ctx, baseDN, "", nil, 0)
 	if err != nil {
-		return Inventaire{}, fmt.Errorf("assistant: collecte des comptes: %w", err)
+		return Inventaire{}, fmt.Errorf("assistant: collecting the accounts: %w", err)
 	}
 	groupes, err := c.pool.GroupSearch(ctx, baseDN, "", nil, 0)
 	if err != nil {
-		return Inventaire{}, fmt.Errorf("assistant: collecte des groupes: %w", err)
+		return Inventaire{}, fmt.Errorf("assistant: collecting the groups: %w", err)
 	}
 	unites, err := c.collecterOUs(ctx, baseDN)
 	if err != nil {
-		return Inventaire{}, fmt.Errorf("assistant: collecte des OU: %w", err)
+		return Inventaire{}, fmt.Errorf("assistant: collecting the OUs: %w", err)
 	}
 
 	occupees, err := c.pool.OccupiedParents(ctx, baseDN)
 	if err != nil {
-		return Inventaire{}, fmt.Errorf("assistant: collecte des objets: %w", err)
+		return Inventaire{}, fmt.Errorf("assistant: collecting the objects: %w", err)
 	}
 
 	inventaire := Inventaire{BaseDN: baseDN, Occupees: occupees}

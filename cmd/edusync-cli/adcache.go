@@ -13,7 +13,7 @@ import (
 // cmdADCache handles the local SQLite AD cache (T2).
 func cmdADCache(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
-		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « stats », « ous », « groups », « users », « search » ou « sync »")}
+		return &codeSortie{code: 2, err: errors.New("missing subcommand: stats, ous, groups, users, search or sync")}
 	}
 	switch args[0] {
 	case "stats":
@@ -29,7 +29,7 @@ func cmdADCache(args []string, stdout, _ io.Writer) error {
 	case "sync":
 		return cmdADCacheSync(args[1:], stdout)
 	default:
-		return &codeSortie{code: 2, err: fmt.Errorf("sous-commande inconnue %q", args[0])}
+		return &codeSortie{code: 2, err: fmt.Errorf("unknown subcommand %q", args[0])}
 	}
 }
 
@@ -47,8 +47,8 @@ func ouvrirCacheAD(chemin string) (*ad.ADCache, error) {
 
 func cmdADCacheStats(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("ad-cache stats", flag.ContinueOnError)
-	chemin := fs.String("cache", "", "chemin du fichier de cache (défaut : profil utilisateur)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	chemin := fs.String("cache", "", "path of the cache file (default: user profile)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -63,21 +63,21 @@ func cmdADCacheStats(args []string, stdout io.Writer) error {
 	if *jsonOut {
 		return ecrireJSON(stdout, stats)
 	}
-	fmt.Fprintf(stdout, "Chemin             : %s\n", cache.Chemin())
+	fmt.Fprintf(stdout, "Path           : %s\n", cache.Chemin())
 	fmt.Fprintf(stdout, "OUs                : %d\n", stats.OUsCount)
-	fmt.Fprintf(stdout, "Groupes            : %d\n", stats.GroupsCount)
-	fmt.Fprintf(stdout, "Utilisateurs       : %d\n", stats.UsersCount)
-	fmt.Fprintf(stdout, "Dernière synchro   : %s\n", formaterHorodatage(stats.LastSync))
-	fmt.Fprintf(stdout, "Dernier uSNChanged : %d\n", stats.LastUSNChanged)
-	fmt.Fprintf(stdout, "Périmé             : %v\n", cache.IsStale())
+	fmt.Fprintf(stdout, "Groups         : %d\n", stats.GroupsCount)
+	fmt.Fprintf(stdout, "Users          : %d\n", stats.UsersCount)
+	fmt.Fprintf(stdout, "Last sync      : %s\n", formaterHorodatage(stats.LastSync))
+	fmt.Fprintf(stdout, "Last uSNChanged: %d\n", stats.LastUSNChanged)
+	fmt.Fprintf(stdout, "Outdated       : %v\n", cache.IsStale())
 	return nil
 }
 
 func cmdADCacheOUs(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("ad-cache ous", flag.ContinueOnError)
-	chemin := fs.String("cache", "", "chemin du fichier de cache")
-	parent := fs.String("parent", "", "DN de l'OU parente (vide = toutes)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	chemin := fs.String("cache", "", "path of the cache file")
+	parent := fs.String("parent", "", "DN of the parent OU (empty = all)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -103,9 +103,9 @@ func cmdADCacheOUs(args []string, stdout io.Writer) error {
 
 func cmdADCacheGroups(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("ad-cache groups", flag.ContinueOnError)
-	chemin := fs.String("cache", "", "chemin du fichier de cache")
-	ou := fs.String("ou", "", "DN de l'OU (vide = tous)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	chemin := fs.String("cache", "", "path of the cache file")
+	ou := fs.String("ou", "", "DN of the OU (empty = all)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -131,14 +131,14 @@ func cmdADCacheGroups(args []string, stdout io.Writer) error {
 
 func cmdADCacheUsers(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("ad-cache users", flag.ContinueOnError)
-	chemin := fs.String("cache", "", "chemin du fichier de cache")
-	ou := fs.String("ou", "", "DN de l'OU (obligatoire)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	chemin := fs.String("cache", "", "path of the cache file")
+	ou := fs.String("ou", "", "DN of the OU (required)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if *ou == "" {
-		return &codeSortie{code: 2, err: errors.New("l'option --ou est obligatoire")}
+		return &codeSortie{code: 2, err: errors.New("the --ou option is required")}
 	}
 
 	cache, err := ouvrirCacheAD(*chemin)
@@ -157,7 +157,7 @@ func cmdADCacheUsers(args []string, stdout io.Writer) error {
 	for _, u := range users {
 		etat := "actif"
 		if u.Desactive {
-			etat = "désactivé"
+			etat = "disabled"
 		}
 		fmt.Fprintf(stdout, "%s (%s, %s)\n", u.SAM, u.CN, etat)
 	}
@@ -166,15 +166,15 @@ func cmdADCacheUsers(args []string, stdout io.Writer) error {
 
 func cmdADCacheSearch(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("ad-cache search", flag.ContinueOnError)
-	chemin := fs.String("cache", "", "chemin du fichier de cache")
-	query := fs.String("query", "", "texte recherché (SAM ou CN)")
-	limit := fs.Int("limit", 100, "nombre maximum de résultats")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	chemin := fs.String("cache", "", "path of the cache file")
+	query := fs.String("query", "", "text to search for (SAM or CN)")
+	limit := fs.Int("limit", 100, "maximum number of results")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if *query == "" {
-		return &codeSortie{code: 2, err: errors.New("l'option --query est obligatoire")}
+		return &codeSortie{code: 2, err: errors.New("the --query option is required")}
 	}
 
 	cache, err := ouvrirCacheAD(*chemin)
@@ -198,9 +198,9 @@ func cmdADCacheSearch(args []string, stdout io.Writer) error {
 
 func cmdADCacheSync(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("ad-cache sync", flag.ContinueOnError)
-	chemin := fs.String("cache", "", "chemin du fichier de cache")
-	full := fs.Bool("full", false, "synchronisation complète")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	chemin := fs.String("cache", "", "path of the cache file")
+	full := fs.Bool("full", false, "full synchronization")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -219,20 +219,20 @@ func cmdADCacheSync(args []string, stdout io.Writer) error {
 		Chemin:   *chemin,
 		Mode:     mode,
 		Statut:   "attente_ad",
-		Detaille: "connexion AD requise pour synchroniser le cache",
+		Detaille: "AD connection required to synchronize the cache",
 	}
 	if *jsonOut {
 		return ecrireJSON(stdout, result)
 	}
-	fmt.Fprintf(stdout, "Statut : %s\n", result.Statut)
-	fmt.Fprintf(stdout, "Détail : %s\n", result.Detaille)
+	fmt.Fprintf(stdout, "Status : %s\n", result.Statut)
+	fmt.Fprintf(stdout, "Detail : %s\n", result.Detaille)
 	return nil
 }
 
 // formaterHorodatage formats a Unix timestamp (seconds) for display.
 func formaterHorodatage(secondes float64) string {
 	if secondes <= 0 {
-		return "jamais"
+		return "never"
 	}
 	return time.Unix(int64(secondes), 0).Format("2006-01-02 15:04:05")
 }

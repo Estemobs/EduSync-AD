@@ -53,7 +53,7 @@ type ExportParams struct {
 // Validate checks the parameters.
 func (p *ExportParams) Validate() error {
 	if len(p.Users) == 0 {
-		return errors.New("ad: aucun utilisateur à exporter")
+		return errors.New("ad: no user to export")
 	}
 	if p.Separator == 0 {
 		p.Separator = ';'
@@ -149,7 +149,7 @@ func (p *Pool) UserPhotos(ctx context.Context, ou string) (map[string][]byte, er
 		[]string{"sAMAccountName", "jpegPhoto", "thumbnailPhoto"}, nil)
 	res, err := conn.SearchWithPaging(req, 100)
 	if err != nil {
-		return nil, fmt.Errorf("ad: lecture des photos dans %s: %w", ou, err)
+		return nil, fmt.Errorf("ad: reading the photos in %s: %w", ou, err)
 	}
 	photos := make(map[string][]byte, len(res.Entries))
 	for _, e := range res.Entries {

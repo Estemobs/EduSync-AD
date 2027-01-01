@@ -80,9 +80,9 @@ func TestConfigValidate(t *testing.T) {
 		{"broker manquant", Config{}, "Broker"},
 		{"broker avec espace", Config{Broker: "rd cb.local"}, "FQDN"},
 		{"upd non-unc", func() Config { c := configUPD(); c.UPDPath = `E:\UPD`; return c }(), "UNC"},
-		{"upd taille nulle", func() Config { c := configUPD(); c.UPDSizeGB = 0; return c }(), "supérieure à 0"},
+		{"upd taille nulle", func() Config { c := configUPD(); c.UPDSizeGB = 0; return c }(), "greater than 0"},
 		{"fslogix sans lieu", func() Config { c := configFSLogix(); c.FSLogixLocations = nil; return c }(), "VHDLocations"},
-		{"fslogix non-unc", func() Config { c := configFSLogix(); c.FSLogixLocations = []string{"/srv/x"}; return c }(), "non-UNC"},
+		{"fslogix non-unc", func() Config { c := configFSLogix(); c.FSLogixLocations = []string{"/srv/x"}; return c }(), "Non-UNC"},
 		{"mode inconnu", Config{Broker: "b", ProfileMode: "citrix"}, "Mode de profil"},
 	}
 	for _, c := range cas {
@@ -203,7 +203,7 @@ func TestPlanCollectionDedoublonnageEtNormalisation(t *testing.T) {
 
 func TestPlanCollectionLabel(t *testing.T) {
 	label := planExemple(configUPD()).Label()
-	for _, attendu := range []string{"Edu-Sciences", "2 hôte(s)", "2 groupe(s)"} {
+	for _, attendu := range []string{"Edu-Sciences", "2 host(s)", "2 group(s)"} {
 		if !strings.Contains(label, attendu) {
 			t.Errorf("label %q sans %q", label, attendu)
 		}
@@ -216,7 +216,7 @@ func TestValiderCollection(t *testing.T) {
 	}
 	errs := ValiderCollection(PlanCollection{}, configSimple())
 	joint := strings.Join(errs, " ")
-	if !strings.Contains(joint, "Nom de collection") || !strings.Contains(joint, "hébergeur") {
+	if !strings.Contains(joint, "collection name") || !strings.Contains(joint, "host") {
 		t.Errorf("erreurs = %v", errs)
 	}
 	if bad := ValiderCollection(planExemple(configUPD()), Config{}); !contientContient(bad, "Broker") {
@@ -234,7 +234,7 @@ func TestScriptCollections(t *testing.T) {
 	attendus := []string{
 		"#Requires -RunAsAdministrator",
 		"$broker = 'rdcb.lycee.local'",
-		"Collections : 1",
+		"Collections: 1",
 		"Get-RDSessionCollection -ConnectionBroker $broker",
 		"Where-Object { $_.CollectionName -eq $collectionName }",
 		"New-RDSessionCollection -CollectionName $collectionName",
@@ -257,7 +257,7 @@ func TestScriptCollections(t *testing.T) {
 			t.Errorf("script sans %q :\n%s", a, script)
 		}
 	}
-	if !strings.HasSuffix(strings.TrimRight(script, "\n"), "'Collections RDS configurées.'") {
+	if !strings.HasSuffix(strings.TrimRight(script, "\n"), "'RDS collections configured.'") {
 		t.Errorf("fin inattendue : %q", script)
 	}
 }
@@ -274,7 +274,7 @@ func TestScriptCollectionsSansDescriptionNiGroupe(t *testing.T) {
 	if strings.Contains(script, "-UserGroup") {
 		t.Error("groupe vide exporté")
 	}
-	if strings.Contains(script, "-EnableUserProfileDisk") || !strings.Contains(script, "profils : Aucun") {
+	if strings.Contains(script, "-EnableUserProfileDisk") || !strings.Contains(script, "profiles: None") {
 		t.Error("UPD présent alors que le mode est « none »")
 	}
 }
@@ -291,7 +291,7 @@ func TestScriptCollectionsMultiples(t *testing.T) {
 	if strings.Count(script, "New-RDSessionCollection") != 2 {
 		t.Errorf("collections = %d", strings.Count(script, "New-RDSessionCollection"))
 	}
-	if !strings.Contains(script, "Collections : 2") {
+	if !strings.Contains(script, "Collections: 2") {
 		t.Error("compte de collections incorrect")
 	}
 }
@@ -305,7 +305,7 @@ func TestScriptCollectionsErreurs(t *testing.T) {
 	if _, err := ScriptCollections([]PlanCollection{planExemple(configUPD())}, brokerVide); err == nil || !strings.Contains(err.Error(), "Broker") {
 		t.Errorf("broker vide : %v", err)
 	}
-	if _, err := ScriptCollections([]PlanCollection{{Name: "X"}}, configSimple()); err == nil || !strings.Contains(err.Error(), "hébergeur") {
+	if _, err := ScriptCollections([]PlanCollection{{Name: "X"}}, configSimple()); err == nil || !strings.Contains(err.Error(), "host") {
 		t.Errorf("hébergeur manquant : %v", err)
 	}
 }
@@ -371,7 +371,7 @@ func TestScriptRemoteAppErreurs(t *testing.T) {
 	if _, err := ScriptRemoteApp([]PlanRemoteApp{appExemple()}, Config{}); err == nil || !strings.Contains(err.Error(), "Broker") {
 		t.Errorf("broker vide : %v", err)
 	}
-	if _, err := ScriptRemoteApp([]PlanRemoteApp{{Alias: "bad alias!"}}, configSimple()); err == nil || !strings.Contains(err.Error(), "invalide") {
+	if _, err := ScriptRemoteApp([]PlanRemoteApp{{Alias: "bad alias!"}}, configSimple()); err == nil || !strings.Contains(err.Error(), "Invalid") {
 		t.Errorf("alias invalide : %v", err)
 	}
 	app := PlanRemoteApp{Alias: "a", DisplayName: "A", FilePath: `C:\a.exe`}
@@ -385,13 +385,13 @@ func TestValiderRemoteApp(t *testing.T) {
 		t.Errorf("app valide rejetée : %v", errs)
 	}
 	joint := strings.Join(ValiderRemoteApp(PlanRemoteApp{}), " ")
-	for _, attendu := range []string{"Alias", "affichage", "exécutable", "collection"} {
+	for _, attendu := range []string{"alias", "display", "executable", "collection"} {
 		if !strings.Contains(joint, attendu) {
 			t.Errorf("%q absent de %q", attendu, joint)
 		}
 	}
 	bad := ValiderRemoteApp(PlanRemoteApp{Alias: "a b", DisplayName: "X", FilePath: `C:\x.exe`, Collection: "C"})
-	if !contientContient(bad, "invalide") {
+	if !contientContient(bad, "Invalid") {
 		t.Errorf("alias invalide non détecté : %v", bad)
 	}
 }
@@ -412,7 +412,7 @@ func TestScriptFSLogix(t *testing.T) {
 		"-Name 'DeleteLocalProfileWhenVHDShouldApply'",
 		"-Name 'FlipFlopProfileDir' -Value 1 -Type DWord",
 		`@('\\sr01\FSLogix$', '\\sr02\FSLogix$') -Type MultiString`,
-		"redémarrage",
+		"restart",
 	} {
 		if !strings.Contains(script, a) {
 			t.Errorf("script sans %q :\n%s", a, script)
@@ -433,7 +433,7 @@ func TestScriptFSLogixFlipFlopOptionnel(t *testing.T) {
 }
 
 func TestScriptFSLogixErreurs(t *testing.T) {
-	if _, err := ScriptFSLogix(configUPD()); err == nil || !strings.Contains(err.Error(), "pas FSLogix") {
+	if _, err := ScriptFSLogix(configUPD()); err == nil || !strings.Contains(err.Error(), "not FSLogix") {
 		t.Errorf("mode non-FSLogix : %v", err)
 	}
 	c1 := configFSLogix()
@@ -443,12 +443,12 @@ func TestScriptFSLogixErreurs(t *testing.T) {
 	}
 	c2 := configFSLogix()
 	c2.FSLogixLocations = []string{"//srv/x"}
-	if _, err := ScriptFSLogix(c2); err == nil || !strings.Contains(err.Error(), "non-UNC") {
+	if _, err := ScriptFSLogix(c2); err == nil || !strings.Contains(err.Error(), "Non-UNC") {
 		t.Errorf("lieu non-UNC : %v", err)
 	}
 	c3 := configFSLogix()
 	c3.FSLogixSizeMB = 0
-	if _, err := ScriptFSLogix(c3); err == nil || !strings.Contains(err.Error(), "supérieure") {
+	if _, err := ScriptFSLogix(c3); err == nil || !strings.Contains(err.Error(), "greater") {
 		t.Errorf("taille nulle : %v", err)
 	}
 }

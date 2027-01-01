@@ -70,18 +70,18 @@ func ConfigMailDefaut() *MailConfig {
 func (c *MailConfig) Validate() []string {
 	var erreurs []string
 	if strings.TrimSpace(c.Host) == "" {
-		erreurs = append(erreurs, "Serveur SMTP renseigné requis.")
+		erreurs = append(erreurs, "SMTP server required.")
 	}
 	if c.Port < 1 || c.Port > 65535 {
-		erreurs = append(erreurs, "Port SMTP invalide (1-65535).")
+		erreurs = append(erreurs, "Invalid SMTP port (1-65535).")
 	}
 	if strings.TrimSpace(c.FromAddr) == "" {
-		erreurs = append(erreurs, "Adresse d'expéditrice requise.")
+		erreurs = append(erreurs, "Sender address required.")
 	} else if !strings.Contains(c.FromAddr, "@") {
-		erreurs = append(erreurs, fmt.Sprintf("Adresse d'expéditrice « %s » invalide.", c.FromAddr))
+		erreurs = append(erreurs, fmt.Sprintf("Invalid sender address \"%s\".", c.FromAddr))
 	}
 	if c.UseSSL && c.UseTLS {
-		erreurs = append(erreurs, "SSL implicite et STARTTLS sont exclusifs.")
+		erreurs = append(erreurs, "Implicit SSL and STARTTLS are mutually exclusive.")
 	}
 	return erreurs
 }
@@ -106,7 +106,7 @@ func (c *MailConfig) VersDictStocke(clePath string) (map[string]any, error) {
 		}
 		jeton, err := crypto.Encrypt(cle, c.Password)
 		if err != nil {
-			return nil, fmt.Errorf("mailer: chiffrement du mot de passe: %w", err)
+			return nil, fmt.Errorf("mailer: encrypting the password: %w", err)
 		}
 		data["password_token"] = jeton
 	}
@@ -188,7 +188,7 @@ func ChargerConfig(chemin, clePath string) *MailConfig {
 // encrypted on disk).
 func SauvegarderConfig(cfg *MailConfig, chemin, clePath string) (string, error) {
 	if errs := cfg.Validate(); len(errs) > 0 {
-		return "", erreurMail("Configuration SMTP invalide : %s", strings.Join(errs, "; "))
+		return "", erreurMail("Invalid SMTP configuration: %s", strings.Join(errs, "; "))
 	}
 	if chemin == "" {
 		chemin = CheminConfigParDefaut()
@@ -199,15 +199,15 @@ func SauvegarderConfig(cfg *MailConfig, chemin, clePath string) (string, error) 
 	}
 	if dir := filepath.Dir(chemin); dir != "" && dir != "." {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return "", fmt.Errorf("mailer: création du dossier %s: %w", dir, err)
+			return "", fmt.Errorf("mailer: creating the folder %s: %w", dir, err)
 		}
 	}
 	data, err := json.MarshalIndent(dict, "", "  ")
 	if err != nil {
-		return "", fmt.Errorf("mailer: encodage JSON: %w", err)
+		return "", fmt.Errorf("mailer: JSON encoding: %w", err)
 	}
 	if err := os.WriteFile(chemin, data, 0o600); err != nil {
-		return "", fmt.Errorf("mailer: écriture de %s: %w", chemin, err)
+		return "", fmt.Errorf("mailer: writing %s: %w", chemin, err)
 	}
 	return chemin, nil
 }
@@ -227,18 +227,18 @@ type Message struct {
 // recipient is not a valid address.
 func ConstruireMessage(cfg *MailConfig, vers, sujet, corps, sujetDefaut string) (*Message, error) {
 	if errs := cfg.Validate(); len(errs) > 0 {
-		return nil, erreurMail("Configuration SMTP invalide : %s", strings.Join(errs, "; "))
+		return nil, erreurMail("Invalid SMTP configuration: %s", strings.Join(errs, "; "))
 	}
 	vers = strings.TrimSpace(vers)
 	if !strings.Contains(vers, "@") {
-		return nil, erreurMail("Adresse du destinataire « %s » invalide.", vers)
+		return nil, erreurMail("Invalid recipient address \"%s\".", vers)
 	}
 	titre := strings.TrimSpace(sujet)
 	if titre == "" {
 		titre = sujetDefaut
 	}
 	if titre == "" {
-		titre = "Message EduSync AD"
+		titre = "EduSync AD message"
 	}
 	return &Message{
 		Sujet: titre,
@@ -329,7 +329,7 @@ func Envoyer(cfg *MailConfig, msg *Message, envoyeur Envoyeur) error {
 		if errors.As(err, &em) {
 			return err
 		}
-		return erreurMail("Envoi impossible : %v", err)
+		return erreurMail("Cannot send: %v", err)
 	}
 	return nil
 }
@@ -346,12 +346,12 @@ func EnvoyerMail(cfg *MailConfig, vers, sujet, corps, sujetDefaut string, envoye
 // EnvoyerEtiquette sends the PDF label of a recipient; returns an
 // ErreurMail on failure. The bytes must be a PDF.
 func EnvoyerEtiquette(cfg *MailConfig, vers, sujet, corps string, donneesPDF []byte, nomFichier string, envoyeur Envoyeur) error {
-	msg, err := ConstruireMessage(cfg, vers, sujet, corps, "Votre étiquette")
+	msg, err := ConstruireMessage(cfg, vers, sujet, corps, "Your label")
 	if err != nil {
 		return err
 	}
 	if !bytes.HasPrefix(donneesPDF, []byte("%PDF")) {
-		return erreurMail("Le fichier à joindre n'est pas un PDF.")
+		return erreurMail("The file to attach is not a PDF.")
 	}
 	if nomFichier == "" {
 		nomFichier = "etiquette.pdf"
@@ -365,7 +365,7 @@ func EnvoyerEtiquette(cfg *MailConfig, vers, sujet, corps string, donneesPDF []b
 func EnvoyerEtiquetteFichier(cfg *MailConfig, vers, sujet, corps, cheminPDF, nomFichier string, envoyeur Envoyeur) error {
 	donnees, err := os.ReadFile(cheminPDF)
 	if err != nil {
-		return erreurMail("Lecture de l'étiquette PDF impossible : %v", err)
+		return erreurMail("Cannot read the PDF label: %v", err)
 	}
 	if nomFichier == "" {
 		nomFichier = filepath.Base(cheminPDF)
@@ -379,7 +379,7 @@ type envoyeurSMTP struct{}
 func (envoyeurSMTP) Envoyer(cfg *MailConfig, msg *Message) error {
 	donnees, err := msg.Octets()
 	if err != nil {
-		return erreurMail("Envoi impossible : %v", err)
+		return erreurMail("Cannot send: %v", err)
 	}
 	addr := net.JoinHostPort(cfg.Host, strconv.Itoa(cfg.Port))
 	timeout := time.Duration(cfg.Timeout * float64(time.Second))
@@ -395,28 +395,28 @@ func (envoyeurSMTP) Envoyer(cfg *MailConfig, msg *Message) error {
 		conn, err = dialer.Dial("tcp", addr)
 	}
 	if err != nil {
-		return erreurMail("Envoi impossible : %v", err)
+		return erreurMail("Cannot send: %v", err)
 	}
 	client, err := smtp.NewClient(conn, cfg.Host)
 	if err != nil {
 		_ = conn.Close()
-		return erreurMail("Envoi impossible : %v", err)
+		return erreurMail("Cannot send: %v", err)
 	}
 	defer client.Close() //nolint:errcheck // fermeture best-effort
 
 	if !cfg.UseSSL && cfg.UseTLS {
 		if err := client.StartTLS(tlsConfig(cfg.Host)); err != nil {
-			return erreurMail("Envoi impossible : %v", err)
+			return erreurMail("Cannot send: %v", err)
 		}
 	}
 	if cfg.Username != "" {
 		auth := smtp.PlainAuth("", cfg.Username, cfg.Password, cfg.Host)
 		if err := client.Auth(auth); err != nil {
-			return erreurMail("Authentification SMTP refusée (%v).", err)
+			return erreurMail("SMTP authentication refused (%v).", err)
 		}
 	}
 	if err := client.Mail(cfg.FromAddr); err != nil {
-		return erreurMail("Envoi impossible : %v", err)
+		return erreurMail("Cannot send: %v", err)
 	}
 	for _, dest := range strings.Split(msg.Vers, ",") {
 		dest = strings.TrimSpace(dest)
@@ -424,19 +424,19 @@ func (envoyeurSMTP) Envoyer(cfg *MailConfig, msg *Message) error {
 			continue
 		}
 		if err := client.Rcpt(dest); err != nil {
-			return erreurMail("Destinataire refusé par le serveur SMTP.")
+			return erreurMail("Recipient refused by the SMTP server.")
 		}
 	}
 	w, err := client.Data()
 	if err != nil {
-		return erreurMail("Envoi impossible : %v", err)
+		return erreurMail("Cannot send: %v", err)
 	}
 	if _, err := w.Write(donnees); err != nil {
 		_ = w.Close()
-		return erreurMail("Envoi impossible : %v", err)
+		return erreurMail("Cannot send: %v", err)
 	}
 	if err := w.Close(); err != nil {
-		return erreurMail("Envoi impossible : %v", err)
+		return erreurMail("Cannot send: %v", err)
 	}
 	return nil
 }

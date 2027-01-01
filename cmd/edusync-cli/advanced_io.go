@@ -17,7 +17,7 @@ import (
 // cmdAdvancedIO handles the advanced import/export (M22).
 func cmdAdvancedIO(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
-		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « validate-filter », « source », « import », « export », « merge-html », « gep », « config » ou « run-tool »")}
+		return &codeSortie{code: 2, err: errors.New("missing subcommand: validate-filter, source, import, export, merge-html, gep, config or run-tool")}
 	}
 	switch args[0] {
 	case "validate-filter":
@@ -37,7 +37,7 @@ func cmdAdvancedIO(args []string, stdout, _ io.Writer) error {
 	case "run-tool":
 		return cmdAdvIORunTool(args[1:], stdout)
 	default:
-		return &codeSortie{code: 2, err: fmt.Errorf("sous-commande inconnue %q", args[0])}
+		return &codeSortie{code: 2, err: fmt.Errorf("unknown subcommand %q", args[0])}
 	}
 }
 
@@ -50,8 +50,8 @@ type enveloppeValiderFiltre struct {
 
 func cmdAdvIOValidateFilter(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("advanced-io validate-filter", flag.ContinueOnError)
-	filtre := fs.String("filter", "", "filtre LDAP à valider")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	filtre := fs.String("filter", "", "LDAP filter to validate")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -61,14 +61,14 @@ func cmdAdvIOValidateFilter(args []string, stdout io.Writer) error {
 			return &codeSortie{code: 1, err: err}
 		}
 	} else if len(erreurs) == 0 {
-		fmt.Fprintln(stdout, "Filtre valide.")
+		fmt.Fprintln(stdout, "Valid filter.")
 	} else {
 		for _, e := range erreurs {
 			fmt.Fprintf(stdout, "- %s\n", e)
 		}
 	}
 	if len(erreurs) > 0 {
-		return &codeSortie{code: 1, err: errors.New("filtre invalide")}
+		return &codeSortie{code: 1, err: errors.New("invalid filter")}
 	}
 	return nil
 }
@@ -76,13 +76,13 @@ func cmdAdvIOValidateFilter(args []string, stdout io.Writer) error {
 // cmdAdvIOSource builds and validates an LDAP source.
 func cmdAdvIOSource(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("advanced-io source", flag.ContinueOnError)
-	ou := fs.String("ou", "", "DN de l'OU (mode ou)")
-	groupe := fs.String("group", "", "DN du groupe (mode groupe)")
-	filtre := fs.String("filter", ad.FiltreUtilisateurs, "filtre LDAP (mode filtre)")
-	base := fs.String("base", "", "base DN (modes groupe et filtre)")
+	ou := fs.String("ou", "", "DN of the OU (ou mode)")
+	groupe := fs.String("group", "", "DN of the group (groupe mode)")
+	filtre := fs.String("filter", ad.FiltreUtilisateurs, "LDAP filter (filtre mode)")
+	base := fs.String("base", "", "base DN (groupe and filtre modes)")
 	mode := fs.String("mode", ad.SourceLDAPOU, "ou | groupe | filtre")
-	limite := fs.Int("limit", 5000, "limite d'entrées")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	limite := fs.Int("limit", 5000, "maximum number of entries")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -105,9 +105,9 @@ func cmdAdvIOSource(args []string, stdout io.Writer) error {
 		}
 	} else {
 		fmt.Fprintf(stdout, "Base   : %s\n", rep.Base)
-		fmt.Fprintf(stdout, "Filtre : %s\n", rep.Filtre)
+		fmt.Fprintf(stdout, "Filter : %s\n", rep.Filtre)
 		if len(erreurs) == 0 {
-			fmt.Fprintln(stdout, "Source valide.")
+			fmt.Fprintln(stdout, "Valid source.")
 		} else {
 			for _, e := range erreurs {
 				fmt.Fprintf(stdout, "- %s\n", e)
@@ -115,7 +115,7 @@ func cmdAdvIOSource(args []string, stdout io.Writer) error {
 		}
 	}
 	if len(erreurs) > 0 {
-		return &codeSortie{code: 1, err: errors.New("source LDAP invalide")}
+		return &codeSortie{code: 1, err: errors.New("invalid LDAP source")}
 	}
 	return nil
 }
@@ -138,13 +138,13 @@ func versJSON(s ad.SourceLDAP) SourceLDAPJSON {
 
 func cmdAdvIOImport(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("advanced-io import", flag.ContinueOnError)
-	ou := fs.String("ou", "", "DN de l'OU (mode ou)")
-	groupe := fs.String("group", "", "DN du groupe (mode groupe)")
-	filtre := fs.String("filter", ad.FiltreUtilisateurs, "filtre LDAP (mode filtre)")
-	base := fs.String("base", "", "base DN (modes groupe et filtre)")
+	ou := fs.String("ou", "", "DN of the OU (ou mode)")
+	groupe := fs.String("group", "", "DN of the group (groupe mode)")
+	filtre := fs.String("filter", ad.FiltreUtilisateurs, "LDAP filter (filtre mode)")
+	base := fs.String("base", "", "base DN (groupe and filtre modes)")
 	mode := fs.String("mode", ad.SourceLDAPOU, "ou | groupe | filtre")
-	limite := fs.Int("limit", 5000, "limite d'entrées")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	limite := fs.Int("limit", 5000, "maximum number of entries")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -158,28 +158,28 @@ func cmdAdvIOImport(args []string, stdout io.Writer) error {
 		Detaille string         `json:"detail"`
 	}
 	baseRequete, filtreRequete := source.RequeteLDAP()
-	rep := reponse{Source: versJSON(source), Base: baseRequete, Filtre: filtreRequete, Statut: "attente_ad", Detaille: "connexion AD requise pour importer"}
+	rep := reponse{Source: versJSON(source), Base: baseRequete, Filtre: filtreRequete, Statut: "attente_ad", Detaille: "AD connection required to import"}
 	if *jsonOut {
 		return ecrireJSON(stdout, rep)
 	}
-	fmt.Fprintf(stdout, "Statut : %s\n", rep.Statut)
-	fmt.Fprintf(stdout, "Détail : %s\n", rep.Detaille)
+	fmt.Fprintf(stdout, "Status : %s\n", rep.Statut)
+	fmt.Fprintf(stdout, "Detail : %s\n", rep.Detaille)
 	return nil
 }
 
 func cmdAdvIOExport(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("advanced-io export", flag.ContinueOnError)
-	src := fs.String("src", "", "fichier JSON des entrées")
-	dest := fs.String("dest", "", "fichier de sortie")
+	src := fs.String("src", "", "JSON file of the entries")
+	dest := fs.String("dest", "", "output file")
 	format := fs.String("format", "csv", "csv | ldif | vcard")
-	changetype := fs.String("changetype", "", "changetype LDIF (ex. add)")
-	photo := fs.Bool("photo", false, "inclure les photos (vCard)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	changetype := fs.String("changetype", "", "LDIF changetype (e.g. add)")
+	photo := fs.Bool("photo", false, "include the photos (vCard)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if *src == "" || *dest == "" {
-		return &codeSortie{code: 2, err: errors.New("les options --src et --dest sont obligatoires")}
+		return &codeSortie{code: 2, err: errors.New("the --src and --dest options are required")}
 	}
 
 	entrees, err := lireEntreesJSON(*src)
@@ -196,7 +196,7 @@ func cmdAdvIOExport(args []string, stdout io.Writer) error {
 	case "vcard":
 		produit, err = ad.ExportVCards(entrees, *dest, *photo)
 	default:
-		return &codeSortie{code: 2, err: fmt.Errorf("format inconnu %q", *format)}
+		return &codeSortie{code: 2, err: fmt.Errorf("unknown format %q", *format)}
 	}
 	if err != nil {
 		return &codeSortie{code: 1, err: err}
@@ -205,23 +205,23 @@ func cmdAdvIOExport(args []string, stdout io.Writer) error {
 	if *jsonOut {
 		return ecrireJSON(stdout, map[string]any{"format": *format, "dest": produit, "entrees": len(entrees)})
 	}
-	fmt.Fprintf(stdout, "%d entrée(s) exportée(s) vers %s\n", len(entrees), produit)
+	fmt.Fprintf(stdout, "%d entries exported to %s\n", len(entrees), produit)
 	return nil
 }
 
 func cmdAdvIOMergeHTML(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("advanced-io merge-html", flag.ContinueOnError)
-	template := fs.String("template", "", "fichier gabarit HTML (défaut : gabarit fourni)")
-	src := fs.String("src", "", "fichier JSON des entrées")
-	dest := fs.String("dest", "", "dossier de sortie")
-	pattern := fs.String("pattern", "{sAMAccountName}_document.html", "motif de nom de fichier")
-	noIndex := fs.Bool("no-index", false, "ne pas générer index.html")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	template := fs.String("template", "", "HTML template file (default: built-in template)")
+	src := fs.String("src", "", "JSON file of the entries")
+	dest := fs.String("dest", "", "output folder")
+	pattern := fs.String("pattern", "{sAMAccountName}_document.html", "file name pattern")
+	noIndex := fs.Bool("no-index", false, "do not generate index.html")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if *src == "" || *dest == "" {
-		return &codeSortie{code: 2, err: errors.New("les options --src et --dest sont obligatoires")}
+		return &codeSortie{code: 2, err: errors.New("the --src and --dest options are required")}
 	}
 
 	entrees, err := lireEntreesJSON(*src)
@@ -233,7 +233,7 @@ func cmdAdvIOMergeHTML(args []string, stdout io.Writer) error {
 	if *template != "" {
 		donnees, err := os.ReadFile(*template)
 		if err != nil {
-			return &codeSortie{code: 1, err: fmt.Errorf("lecture du gabarit: %w", err)}
+			return &codeSortie{code: 1, err: fmt.Errorf("reading the template: %w", err)}
 		}
 		gabarit = string(donnees)
 	}
@@ -253,13 +253,13 @@ func cmdAdvIOMergeHTML(args []string, stdout io.Writer) error {
 
 func cmdAdvIOGEP(args []string, stdout io.Writer) error {
 	if len(args) == 0 {
-		return &codeSortie{code: 2, err: errors.New("sous-commande GEP manquante : « mapping », « parse » ou « convert »")}
+		return &codeSortie{code: 2, err: errors.New("missing GEP subcommand: mapping, parse or convert")}
 	}
 	switch args[0] {
 	case "mapping":
 		fs := flag.NewFlagSet("advanced-io gep mapping", flag.ContinueOnError)
-		headers := fs.String("headers", "", "en-têtes séparés par des virgules")
-		jsonOut := fs.Bool("json", false, "sortie JSON")
+		headers := fs.String("headers", "", "comma-separated headers")
+		jsonOut := fs.Bool("json", false, "JSON output")
 		if err := fs.Parse(args[1:]); err != nil {
 			return &codeSortie{code: 2, err: err}
 		}
@@ -279,18 +279,18 @@ func cmdAdvIOGEP(args []string, stdout io.Writer) error {
 		return nil
 	case "parse":
 		fs := flag.NewFlagSet("advanced-io gep parse", flag.ContinueOnError)
-		src := fs.String("src", "", "fichier CSV GEP")
-		dest := fs.String("dest", "", "fichier CSV EduSync (optionnel)")
-		jsonOut := fs.Bool("json", false, "sortie JSON")
+		src := fs.String("src", "", "GEP CSV file")
+		dest := fs.String("dest", "", "EduSync CSV file (optional)")
+		jsonOut := fs.Bool("json", false, "JSON output")
 		if err := fs.Parse(args[1:]); err != nil {
 			return &codeSortie{code: 2, err: err}
 		}
 		if *src == "" {
-			return &codeSortie{code: 2, err: errors.New("l'option --src est obligatoire")}
+			return &codeSortie{code: 2, err: errors.New("the --src option is required")}
 		}
 		donnees, err := os.ReadFile(*src)
 		if err != nil {
-			return &codeSortie{code: 1, err: fmt.Errorf("lecture CSV GEP: %w", err)}
+			return &codeSortie{code: 1, err: fmt.Errorf("reading the GEP CSV: %w", err)}
 		}
 		resultat := ad.ParseGEPCSV(string(donnees), nil)
 		var fichier string
@@ -308,21 +308,21 @@ func cmdAdvIOGEP(args []string, stdout io.Writer) error {
 				"edusync_csv":         fichier,
 			})
 		}
-		fmt.Fprintf(stdout, "Séparateur : %s\n", resultat.Separateur)
-		fmt.Fprintf(stdout, "Lignes     : %d (ignorées : %d)\n", len(resultat.Lignes), len(resultat.LignesIgnorees))
+		fmt.Fprintf(stdout, "Separator : %s\n", resultat.Separateur)
+		fmt.Fprintf(stdout, "Rows      : %d (ignored: %d)\n", len(resultat.Lignes), len(resultat.LignesIgnorees))
 		if fichier != "" {
 			fmt.Fprintf(stdout, "Export     : %s\n", fichier)
 		}
 		return nil
 	default:
-		return &codeSortie{code: 2, err: fmt.Errorf("sous-commande GEP inconnue %q", args[0])}
+		return &codeSortie{code: 2, err: fmt.Errorf("unknown GEP subcommand %q", args[0])}
 	}
 }
 
 func cmdAdvIOConfig(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("advanced-io config", flag.ContinueOnError)
-	tool := fs.String("tool", "", "chemin de l'outil tiers GEP (écrit la configuration si fourni)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	tool := fs.String("tool", "", "path of the third-party GEP tool (writes the configuration if given)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -339,13 +339,13 @@ func cmdAdvIOConfig(args []string, stdout io.Writer) error {
 	if *jsonOut {
 		return ecrireJSON(stdout, cfg)
 	}
-	fmt.Fprintf(stdout, "Outil GEP : %s\n", cfg.CheminOutilGEP)
+	fmt.Fprintf(stdout, "GEP tool: %s\n", cfg.CheminOutilGEP)
 	return nil
 }
 
 func cmdAdvIORunTool(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("advanced-io run-tool", flag.ContinueOnError)
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -367,7 +367,7 @@ func cmdAdvIORunTool(args []string, stdout io.Writer) error {
 	if err != nil {
 		return &codeSortie{code: 1, err: err}
 	}
-	fmt.Fprintln(stdout, "Outil lancé.")
+	fmt.Fprintln(stdout, "Tool started.")
 	return nil
 }
 
@@ -375,11 +375,11 @@ func cmdAdvIORunTool(args []string, stdout io.Writer) error {
 func lireEntreesJSON(chemin string) ([]ad.EntreeLDAP, error) {
 	donnees, err := os.ReadFile(chemin)
 	if err != nil {
-		return nil, fmt.Errorf("lecture JSON %s: %w", chemin, err)
+		return nil, fmt.Errorf("reading JSON %s: %w", chemin, err)
 	}
 	var brutes []map[string]any
 	if err := json.Unmarshal(donnees, &brutes); err != nil {
-		return nil, fmt.Errorf("décodage JSON %s: %w", chemin, err)
+		return nil, fmt.Errorf("decoding JSON %s: %w", chemin, err)
 	}
 	entrees := make([]ad.EntreeLDAP, 0, len(brutes))
 	for _, brute := range brutes {

@@ -28,7 +28,7 @@ import (
 func cmdAPI(args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New(
-			"sous-commande manquante : « config », « keys », « routes », « spec », « webhooks » ou « serve »")}
+			"missing subcommand: config, keys, routes, spec, webhooks or serve")}
 	}
 	switch args[0] {
 	case "config":
@@ -44,7 +44,7 @@ func cmdAPI(args []string, stdout, stderr io.Writer) error {
 	case "serve":
 		return cmdAPIServe(args[1:], stdout, stderr)
 	default:
-		return &codeSortie{code: 2, err: fmt.Errorf("sous-commande inconnue %q", args[0])}
+		return &codeSortie{code: 2, err: fmt.Errorf("unknown subcommand %q", args[0])}
 	}
 }
 
@@ -53,16 +53,16 @@ func cmdAPI(args []string, stdout, stderr io.Writer) error {
 // cmdAPIConfig displays and/or saves the settings of the API.
 func cmdAPIConfig(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("api config", flag.ContinueOnError)
-	fichier := fs.String("file", "", "chemin de api.json (défaut : partagé)")
-	save := fs.Bool("save", false, "enregistrer les modifications")
-	reset := fs.Bool("reset", false, "repartir des réglages par défaut")
-	actif := fs.Bool("actif", false, "démarrage automatique du serveur")
-	hote := fs.String("host", "", "interface d'écoute (ex. 0.0.0.0)")
-	port := fs.Int("port", 0, "port d'écoute")
-	cors := fs.String("cors", "", "origines autorisées, séparées par des virgules")
-	limite := fs.Int("rate-limit", -1, "requêtes par minute et par clé (0 = illimité)")
-	titre := fs.String("titre", "", "titre affiché")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	fichier := fs.String("file", "", "path of api.json (default: shared)")
+	save := fs.Bool("save", false, "save the changes")
+	reset := fs.Bool("reset", false, "start again from the default settings")
+	actif := fs.Bool("actif", false, "automatic start of the server")
+	hote := fs.String("host", "", "listening interface (e.g. 0.0.0.0)")
+	port := fs.Int("port", 0, "listening port")
+	cors := fs.String("cors", "", "allowed origins, comma-separated")
+	limite := fs.Int("rate-limit", -1, "requests per minute and per key (0 = unlimited)")
+	titre := fs.String("titre", "", "displayed title")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -121,14 +121,14 @@ func cmdAPIConfig(args []string, stdout io.Writer) error {
 			"errors": cfg.Valider(),
 		})
 	}
-	fmt.Fprintf(stdout, "Fichier    : %s\n", chemin)
-	fmt.Fprintf(stdout, "Démarrage  : %s\n", actifTexte(cfg.Actif))
-	fmt.Fprintf(stdout, "Écoute     : %s (%s)\n", cfg.BaseURL(), cfg.Hote)
+	fmt.Fprintf(stdout, "File       : %s\n", chemin)
+	fmt.Fprintf(stdout, "Startup    : %s\n", actifTexte(cfg.Actif))
+	fmt.Fprintf(stdout, "Listening  : %s (%s)\n", cfg.BaseURL(), cfg.Hote)
 	fmt.Fprintf(stdout, "CORS       : %s\n", strings.Join(cfg.CORSOrigines, ", "))
-	fmt.Fprintf(stdout, "Limite     : %d requêtes/minute par clé\n", cfg.LimiteRPM)
-	fmt.Fprintf(stdout, "Titre      : %s\n", cfg.Titre)
+	fmt.Fprintf(stdout, "Limit      : %d requests/minute per key\n", cfg.LimiteRPM)
+	fmt.Fprintf(stdout, "Title      : %s\n", cfg.Titre)
 	if erreurs := cfg.Valider(); len(erreurs) > 0 {
-		fmt.Fprintf(stdout, "Erreurs    : %s\n", strings.Join(erreurs, " ; "))
+		fmt.Fprintf(stdout, "Errors     : %s\n", strings.Join(erreurs, " ; "))
 	}
 	return nil
 }
@@ -139,18 +139,18 @@ func cmdAPIConfig(args []string, stdout io.Writer) error {
 func cmdAPICles(args []string, stdout io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New(
-			"sous-commande manquante : « list », « create », « revoke », « remove » ou « permissions »")}
+			"missing subcommand: list, create, revoke, remove or permissions")}
 	}
 	action := args[0]
 
 	fs := flag.NewFlagSet("api keys "+action, flag.ContinueOnError)
-	fichier := fs.String("file", "", "chemin de api_keys.json (défaut : partagé)")
-	nom := fs.String("name", "", "nom lisible de la clé (create)")
-	permissions := fs.String("permissions", "*", "permissions, séparées par des virgules (create)")
-	jours := fs.Int("days", 0, "durée de validité en jours (0 = jamais)")
-	identifiant := fs.String("id", "", "identifiant de la clé (revoke, remove)")
-	toutes := fs.Bool("all", false, "inclure les clés inactives (list)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	fichier := fs.String("file", "", "path of api_keys.json (default: shared)")
+	nom := fs.String("name", "", "readable name of the key (create)")
+	permissions := fs.String("permissions", "*", "comma-separated permissions (create)")
+	jours := fs.Int("days", 0, "validity period in days (0 = never expires)")
+	identifiant := fs.String("id", "", "identifier of the key (revoke, remove)")
+	toutes := fs.Bool("all", false, "include the inactive keys (list)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args[1:]); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -171,13 +171,13 @@ func cmdAPICles(args []string, stdout io.Writer) error {
 				"file":  magasin.Chemin(),
 			})
 		}
-		fmt.Fprintf(stdout, "Clés d'API (%s)\n", magasin.Chemin())
+		fmt.Fprintf(stdout, "API keys (%s)\n", magasin.Chemin())
 		for _, cle := range cles {
 			fmt.Fprintf(stdout, "  %-18s %-24s %-12s %s %s\n", cle.ID, cle.Nom,
 				cle.Prefixe, statutCle(cle, moment), strings.Join(cle.Permissions, ","))
 		}
 		if len(cles) == 0 {
-			fmt.Fprintln(stdout, "  (aucune)")
+			fmt.Fprintln(stdout, "  (none)")
 		}
 		return nil
 
@@ -193,14 +193,14 @@ func cmdAPICles(args []string, stdout io.Writer) error {
 				"file": magasin.Chemin(),
 			})
 		}
-		fmt.Fprintf(stdout, "Clé créée : %s\n", info.ID)
-		fmt.Fprintf(stdout, "Nom       : %s\n", info.Nom)
+		fmt.Fprintf(stdout, "Key created : %s\n", info.ID)
+		fmt.Fprintf(stdout, "Name        : %s\n", info.Nom)
 		fmt.Fprintf(stdout, "Permissions : %s\n", strings.Join(info.Permissions, ", "))
 		if info.ExpireLe != nil {
-			fmt.Fprintf(stdout, "Expire le : %s\n", *info.ExpireLe)
+			fmt.Fprintf(stdout, "Expires on  : %s\n", *info.ExpireLe)
 		}
-		fmt.Fprintf(stdout, "Clé       : %s\n", complet)
-		fmt.Fprintln(stdout, "Cette clé n'est affichée qu'une fois : conservez-la en lieu sûr.")
+		fmt.Fprintf(stdout, "Key         : %s\n", complet)
+		fmt.Fprintln(stdout, "This key is only displayed once: keep it in a safe place.")
 		return nil
 
 	case "revoke":
@@ -239,7 +239,7 @@ func cmdAPICles(args []string, stdout io.Writer) error {
 		return nil
 
 	default:
-		return &codeSortie{code: 2, err: fmt.Errorf("sous-commande inconnue %q", action)}
+		return &codeSortie{code: 2, err: fmt.Errorf("unknown subcommand %q", action)}
 	}
 }
 
@@ -247,9 +247,9 @@ func cmdAPICles(args []string, stdout io.Writer) error {
 func statutCle(cle api.CleAPIInfo, moment time.Time) string {
 	switch {
 	case !cle.Active:
-		return "révoquée"
+		return "revoked"
 	case cle.Expiree(moment):
-		return "expirée"
+		return "expired"
 	default:
 		return "active"
 	}
@@ -273,7 +273,7 @@ func sortieBooleen(stdout io.Writer, jsonOut bool, champ string, valeur bool,
 	if valeur {
 		return nil
 	}
-	return &codeSortie{code: 1, err: fmt.Errorf("identifiant inconnu : %s", identifiant)}
+	return &codeSortie{code: 1, err: fmt.Errorf("unknown identifier: %s", identifiant)}
 }
 
 // separerListe splits an "a,b,c" list and trims the spaces.
@@ -299,7 +299,7 @@ func routeurAPI() *api.Routeur {
 // cmdAPIRoutes lists the routes of the API.
 func cmdAPIRoutes(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("api routes", flag.ContinueOnError)
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -325,7 +325,7 @@ func cmdAPIRoutes(args []string, stdout io.Writer) error {
 			"total":   len(liste),
 		})
 	}
-	fmt.Fprintf(stdout, "Routes %s (%d, préfixe %s)\n", api.VersionAPI, len(liste), api.PrefixeAPI)
+	fmt.Fprintf(stdout, "Routes %s (%d, prefix %s)\n", api.VersionAPI, len(liste), api.PrefixeAPI)
 	for _, item := range liste {
 		marque := ""
 		if item.Publique {
@@ -339,9 +339,9 @@ func cmdAPIRoutes(args []string, stdout io.Writer) error {
 // cmdAPISpec writes the OpenAPI document.
 func cmdAPISpec(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("api spec", flag.ContinueOnError)
-	sortie := fs.String("out", "", "fichier de sortie (défaut : api-spec.json)")
-	versStdout := fs.Bool("stdout", false, "écrire le document sur la sortie standard")
-	jsonOut := fs.Bool("json", false, "sortie JSON (résumé)")
+	sortie := fs.String("out", "", "output file (default: api-spec.json)")
+	versStdout := fs.Bool("stdout", false, "write the document to the standard output")
+	jsonOut := fs.Bool("json", false, "JSON output (summary)")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -367,7 +367,7 @@ func cmdAPISpec(args []string, stdout io.Writer) error {
 			"title":   api.TitreDocument,
 		})
 	}
-	fmt.Fprintf(stdout, "Document OpenAPI écrit : %s\n", chemin)
+	fmt.Fprintf(stdout, "OpenAPI document written: %s\n", chemin)
 	return nil
 }
 
@@ -377,22 +377,22 @@ func cmdAPISpec(args []string, stdout io.Writer) error {
 func cmdAPIWebhooks(args []string, stdout io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New(
-			"sous-commande manquante : « list », « add », « remove », « deliveries », « test » ou « events »")}
+			"missing subcommand: list, add, remove, deliveries, test or events")}
 	}
 	action := args[0]
 
 	fs := flag.NewFlagSet("api webhooks "+action, flag.ContinueOnError)
-	fichier := fs.String("file", "", "chemin de webhooks.json (défaut : partagé)")
-	base := fs.String("db", "", "chemin de webhook_deliveries.db (défaut : partagé)")
-	identifiant := fs.String("id", "", "identifiant du webhook")
-	nom := fs.String("name", "", "nom lisible (add)")
-	adresse := fs.String("url", "", "URL cible (add)")
-	evenements := fs.String("events", "", "événements abonnés, séparés par des virgules (add)")
-	secret := fs.String("secret", "", "secret HMAC (add) — stocké chiffré")
-	desactive := fs.Bool("disable", false, "créer le webhook désactivé (add)")
-	evenement := fs.String("event", "system.startup", "événement de test (test)")
-	limite := fs.Int("limit", 20, "nombre de livraisons affichées (deliveries)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	fichier := fs.String("file", "", "path of webhooks.json (default: shared)")
+	base := fs.String("db", "", "path of webhook_deliveries.db (default: shared)")
+	identifiant := fs.String("id", "", "identifier of the webhook")
+	nom := fs.String("name", "", "readable name (add)")
+	adresse := fs.String("url", "", "target URL (add)")
+	evenements := fs.String("events", "", "subscribed events, comma-separated (add)")
+	secret := fs.String("secret", "", "HMAC secret (add), stored encrypted")
+	desactive := fs.Bool("disable", false, "create the webhook disabled (add)")
+	evenement := fs.String("event", "system.startup", "test event (test)")
+	limite := fs.Int("limit", 20, "number of deliveries displayed (deliveries)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args[1:]); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -433,13 +433,13 @@ func cmdAPIWebhooks(args []string, stdout io.Writer) error {
 				webhook.URL, strings.Join(webhook.Evenements, ","))
 		}
 		if len(liste) == 0 {
-			fmt.Fprintln(stdout, "  (aucun)")
+			fmt.Fprintln(stdout, "  (none)")
 		}
 		return nil
 
 	case "add":
 		if strings.TrimSpace(*nom) == "" || strings.TrimSpace(*adresse) == "" {
-			return &codeSortie{code: 2, err: errors.New("--name et --url obligatoires")}
+			return &codeSortie{code: 2, err: errors.New("--name and --url are required")}
 		}
 		abonnements := webhooks.SéparerEvenements(*evenements)
 		webhook := webhooks.NouveauWebhook(webhooks.NouvelIdentifiantWebhook(), *nom, *adresse, abonnements)
@@ -458,7 +458,7 @@ func cmdAPIWebhooks(args []string, stdout io.Writer) error {
 		if *jsonOut {
 			return ecrireJSON(stdout, map[string]any{"webhook": cree.Dict()})
 		}
-		fmt.Fprintf(stdout, "Webhook créé : %s (%s)\n", cree.ID, cree.Nom)
+		fmt.Fprintf(stdout, "Webhook created: %s (%s)\n", cree.ID, cree.Nom)
 		return nil
 
 	case "remove":
@@ -482,7 +482,7 @@ func cmdAPIWebhooks(args []string, stdout io.Writer) error {
 				"file": store.CheminLivraisons(),
 			})
 		}
-		fmt.Fprintf(stdout, "Livraisons (%s)\n", store.CheminLivraisons())
+		fmt.Fprintf(stdout, "Deliveries (%s)\n", store.CheminLivraisons())
 		for _, livraison := range livraisons {
 			statut := "—"
 			if livraison.Statut != nil {
@@ -492,12 +492,12 @@ func cmdAPIWebhooks(args []string, stdout io.Writer) error {
 			if livraison.Erreur != nil {
 				erreur = " " + *livraison.Erreur
 			}
-			fmt.Fprintf(stdout, "  %s %-14s %-24s %-16s tentative %d%s\n",
+			fmt.Fprintf(stdout, "  %s %-14s %-24s %-16s attempt %d%s\n",
 				livraison.CommenceLe, livraison.WebhookID, livraison.Evenement,
 				statut, livraison.Tentative, erreur)
 		}
 		if len(livraisons) == 0 {
-			fmt.Fprintln(stdout, "  (aucune)")
+			fmt.Fprintln(stdout, "  (none)")
 		}
 		return nil
 
@@ -510,7 +510,7 @@ func cmdAPIWebhooks(args []string, stdout io.Writer) error {
 			return &codeSortie{code: 1, err: err}
 		}
 		if webhook == nil {
-			return &codeSortie{code: 1, err: fmt.Errorf("webhook inconnu : %s", *identifiant)}
+			return &codeSortie{code: 1, err: fmt.Errorf("unknown webhook: %s", *identifiant)}
 		}
 		livraison, err := dispatcher.Livrer(*webhook, *evenement,
 			map[string]any{"test": true}, 0)
@@ -520,11 +520,11 @@ func cmdAPIWebhooks(args []string, stdout io.Writer) error {
 		if *jsonOut {
 			return ecrireJSON(stdout, map[string]any{"delivery": livraison})
 		}
-		fmt.Fprintf(stdout, "Livraison %s : %s\n", livraison.ID, statutLivraison(*livraison))
+		fmt.Fprintf(stdout, "Delivery %s: %s\n", livraison.ID, statutLivraison(*livraison))
 		return nil
 
 	default:
-		return &codeSortie{code: 2, err: fmt.Errorf("sous-commande inconnue %q", action)}
+		return &codeSortie{code: 2, err: fmt.Errorf("unknown subcommand %q", action)}
 	}
 }
 
@@ -532,11 +532,11 @@ func cmdAPIWebhooks(args []string, stdout io.Writer) error {
 func statutLivraison(livraison webhooks.Livraison) string {
 	switch {
 	case livraison.Statut == nil:
-		return "sans réponse"
+		return "no response"
 	case *livraison.Statut >= 200 && *livraison.Statut < 300:
-		return fmt.Sprintf("succès (HTTP %d)", *livraison.Statut)
+		return fmt.Sprintf("success (HTTP %d)", *livraison.Statut)
 	default:
-		return fmt.Sprintf("échec (HTTP %d)", *livraison.Statut)
+		return fmt.Sprintf("failure (HTTP %d)", *livraison.Statut)
 	}
 }
 
@@ -545,10 +545,10 @@ func statutLivraison(livraison webhooks.Livraison) string {
 // cmdAPIServe starts the API server and waits for the interruption.
 func cmdAPIServe(args []string, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("api serve", flag.ContinueOnError)
-	fichier := fs.String("file", "", "chemin de api.json (défaut : partagé)")
-	cles := fs.String("keys", "", "chemin de api_keys.json (défaut : partagé)")
-	port := fs.Int("port", -1, "port d'écoute (remplace la configuration)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	fichier := fs.String("file", "", "path of api.json (default: shared)")
+	cles := fs.String("keys", "", "path of api_keys.json (default: shared)")
+	port := fs.Int("port", -1, "listening port (replaces the configuration)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -563,7 +563,7 @@ func cmdAPIServe(args []string, stdout, stderr io.Writer) error {
 	}
 	if len(magasin.Lister(true, time.Now().UTC())) == 0 {
 		return &codeSortie{code: 1, err: errors.New(
-			"aucune clé d'API : créez-en une avec « edusync-cli api keys create --name … »")}
+			"no API key: create one with 'edusync-cli api keys create --name …'")}
 	}
 
 	deps, fermer, err := dependancesAPI()
@@ -586,15 +586,15 @@ func cmdAPIServe(args []string, stdout, stderr io.Writer) error {
 			return err
 		}
 	} else {
-		fmt.Fprintf(stdout, "API en écoute sur %s%s — interruption avec Ctrl-C\n",
+		fmt.Fprintf(stdout, "API listening on %s%s, press Ctrl-C to stop\n",
 			serveur.URL(), api.PrefixeAPI)
 	}
-	fmt.Fprintf(stderr, "Documentation OpenAPI : %s/openapi.json\n", serveur.URL())
+	fmt.Fprintf(stderr, "OpenAPI documentation: %s/openapi.json\n", serveur.URL())
 
 	signaux := make(chan os.Signal, 1)
 	signal.Notify(signaux, os.Interrupt, syscall.SIGTERM)
 	<-signaux
-	fmt.Fprintln(stdout, "Arrêt du serveur…")
+	fmt.Fprintln(stdout, "Stopping the server…")
 	return serveur.Arreter()
 }
 

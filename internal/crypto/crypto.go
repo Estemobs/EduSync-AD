@@ -36,20 +36,20 @@ const (
 
 var (
 	// ErrInvalidKey reports a key of the wrong size.
-	ErrInvalidKey = errors.New("crypto: clé de chiffrement invalide (32 octets attendus)")
+	ErrInvalidKey = errors.New("crypto: invalid encryption key (32 bytes expected)")
 	// ErrInvalidToken reports an unreadable token (base64, truncated…).
-	ErrInvalidToken = errors.New("crypto: empreinte de chiffrement illisible")
+	ErrInvalidToken = errors.New("crypto: unreadable encryption digest")
 	// ErrDecryptFailed reports an impossible decryption (wrong key or
 	// altered data). Never tell the two cases apart in the application:
 	// it would allow an oracle attack.
-	ErrDecryptFailed = errors.New("crypto: déchiffrement impossible (clé ou donnée incorrecte)")
+	ErrDecryptFailed = errors.New("crypto: cannot decrypt (wrong key or data)")
 )
 
 // NewKey generates a new random AES-256 key.
 func NewKey() ([]byte, error) {
 	key := make([]byte, KeySize)
 	if _, err := io.ReadFull(rand.Reader, key); err != nil {
-		return nil, fmt.Errorf("crypto: génération de clé: %w", err)
+		return nil, fmt.Errorf("crypto: generating the key: %w", err)
 	}
 	return key, nil
 }
@@ -62,24 +62,24 @@ func NewKey() ([]byte, error) {
 // all the data already encrypted unrecoverable.
 func LoadOrCreateKey(path string) ([]byte, error) {
 	if path == "" {
-		return nil, fmt.Errorf("crypto: chemin de clé vide")
+		return nil, fmt.Errorf("crypto: empty key path")
 	}
 
 	data, err := os.ReadFile(path)
 	switch {
 	case err == nil:
 		if len(data) != KeySize {
-			return nil, fmt.Errorf("%w: %d octets lus dans %s", ErrInvalidKey, len(data), path)
+			return nil, fmt.Errorf("%w: %d bytes read from %s", ErrInvalidKey, len(data), path)
 		}
 		return data, nil
 	case !errors.Is(err, os.ErrNotExist):
-		return nil, fmt.Errorf("crypto: lecture de %s: %w", path, err)
+		return nil, fmt.Errorf("crypto: reading %s: %w", path, err)
 	}
 
 	// Creation of the key file.
 	if dir := filepath.Dir(path); dir != "" && dir != "." {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
-			return nil, fmt.Errorf("crypto: création du dossier %s: %w", dir, err)
+			return nil, fmt.Errorf("crypto: creating the folder %s: %w", dir, err)
 		}
 	}
 
@@ -94,15 +94,15 @@ func LoadOrCreateKey(path string) ([]byte, error) {
 		if errors.Is(err, os.ErrExist) {
 			return LoadOrCreateKey(path)
 		}
-		return nil, fmt.Errorf("crypto: création de %s: %w", path, err)
+		return nil, fmt.Errorf("crypto: creating %s: %w", path, err)
 	}
 	if _, err := f.Write(key); err != nil {
 		f.Close() //nolint:errcheck // the close error brings nothing here
 		_ = os.Remove(path)
-		return nil, fmt.Errorf("crypto: écriture de %s: %w", path, err)
+		return nil, fmt.Errorf("crypto: writing %s: %w", path, err)
 	}
 	if err := f.Close(); err != nil {
-		return nil, fmt.Errorf("crypto: fermeture de %s: %w", path, err)
+		return nil, fmt.Errorf("crypto: closing %s: %w", path, err)
 	}
 	return key, nil
 }
@@ -117,7 +117,7 @@ func Encrypt(key []byte, plaintext string) (string, error) {
 
 	nonce := make([]byte, NonceSize)
 	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
-		return "", fmt.Errorf("crypto: génération du nonce: %w", err)
+		return "", fmt.Errorf("crypto: generating the nonce: %w", err)
 	}
 
 	ciphertext := gcm.Seal(nonce, nonce, []byte(plaintext), nil)
@@ -150,15 +150,15 @@ func Decrypt(key []byte, token string) (string, error) {
 
 func newGCM(key []byte) (cipher.AEAD, error) {
 	if len(key) != KeySize {
-		return nil, fmt.Errorf("%w: %d octets fournis", ErrInvalidKey, len(key))
+		return nil, fmt.Errorf("%w: %d bytes provided", ErrInvalidKey, len(key))
 	}
 	block, err := aes.NewCipher(key)
 	if err != nil {
-		return nil, fmt.Errorf("crypto: AES-256 indisponible: %w", err)
+		return nil, fmt.Errorf("crypto: AES-256 unavailable: %w", err)
 	}
 	gcm, err := cipher.NewGCM(block)
 	if err != nil {
-		return nil, fmt.Errorf("crypto: mode GCM indisponible: %w", err)
+		return nil, fmt.Errorf("crypto: GCM mode unavailable: %w", err)
 	}
 	return gcm, nil
 }

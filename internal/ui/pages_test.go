@@ -142,7 +142,7 @@ func donneesTestCompletes() PageData {
 			Cookie: "cookie-demo", Total: 1,
 		},
 		ExplorerTree: &ad.ExplorerNode{
-			DN: "DC=X", Name: "Racine", Type: "container", Expanded: true,
+			DN: "DC=X", Name: "Root", Type: "container", Expanded: true,
 			Children: []*ad.ExplorerNode{{
 				DN: "OU=Eleves,DC=X", Name: "Eleves", Type: "ou", HasChildren: true,
 				Children: []*ad.ExplorerNode{{DN: "CN=G1,OU=Groupes,DC=X", Name: "G1", Type: "group"}},
@@ -183,7 +183,7 @@ func donneesTestCompletes() PageData {
 			Statut: "active", DernierUsage: maintenant,
 		}, {
 			ID: "ak_abcdefabcdef", Nom: "Ancienne clé", Prefixe: "edusync_efgh",
-			Permissions: []string{"*"}, Active: false, Statut: "révoquée",
+			Permissions: []string{"*"}, Active: false, Statut: "revoked",
 		}},
 		APIWebhooks: []WebhookVue{{
 			ID: "w0123456789ab", Nom: "Supervision", URL: "https://supervision.exemple.fr/hook",
@@ -254,7 +254,7 @@ func TestGabaritsFragmentsRendus(t *testing.T) {
 	}
 	// Node with a child already loaded + node waiting for lazy loading.
 	d.ExplorerTree = &ad.ExplorerNode{
-		DN: "DC=X", Name: "Racine", Type: "container", Expanded: true,
+		DN: "DC=X", Name: "Root", Type: "container", Expanded: true,
 		Children: []*ad.ExplorerNode{{
 			DN: "OU=Eleves,DC=X", Name: "Eleves", Type: "ou", HasChildren: true,
 			Children: []*ad.ExplorerNode{
@@ -302,7 +302,7 @@ func fichiersGabarits(t *testing.T, pagesSeulement bool) []string {
 		}
 		brut, err := fs.ReadFile(web.FS, chemin)
 		if err != nil {
-			t.Fatalf("lecture %s: %v", nom, err)
+			t.Fatalf("reading %s: %v", nom, err)
 		}
 		estPage := bytes.Contains(brut, []byte(`{{define "content"}}`))
 		if estPage == pagesSeulement {

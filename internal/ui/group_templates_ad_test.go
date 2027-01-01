@@ -95,7 +95,7 @@ func TestGroupTemplateOnRealAD(t *testing.T) {
 		t.Fatalf("import simulation: %+v", sim)
 	}
 	page := b.post("/app/users/execute", url.Values{"forcer_mdp": {"0"}, "skip_ad": {"0"}, champSelection: {"1"}, champLignes: {"0"}})
-	if !strings.Contains(page, "dossier personnel") {
+	if !strings.Contains(page, "home folder") {
 		t.Errorf("the settings applied are not shown: %.1500s", page)
 	}
 	res, err := admin.Search(ldap.NewSearchRequest(ou, ldap.ScopeSingleLevel, ldap.NeverDerefAliases, 0, 0, false,

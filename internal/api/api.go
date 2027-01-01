@@ -56,14 +56,14 @@ func nouvelleErreurAPI(statut int, code, message string, details map[string]any)
 // ErrIntrouvable reports a missing resource (404).
 func ErrIntrouvable(ressource, identifiant string) *ErreurAPI {
 	return nouvelleErreurAPI(http.StatusNotFound, "not_found",
-		fmt.Sprintf("%s '%s' introuvable", ressource, identifiant),
+		fmt.Sprintf("%s '%s' not found", ressource, identifiant),
 		map[string]any{"resource": ressource, "identifier": identifiant})
 }
 
 // ErrNonAutorise reports a missing or invalid key (401).
 func ErrNonAutorise(message string) *ErreurAPI {
 	if message == "" {
-		message = "Clé API invalide ou absente"
+		message = "Invalid or missing API key"
 	}
 	return nouvelleErreurAPI(http.StatusUnauthorized, "unauthorized", message, nil)
 }
@@ -71,7 +71,7 @@ func ErrNonAutorise(message string) *ErreurAPI {
 // ErrInterdit reports insufficient permissions (403).
 func ErrInterdit(message string) *ErreurAPI {
 	if message == "" {
-		message = "Accès refusé (permissions insuffisantes)"
+		message = "Access denied (insufficient permissions)"
 	}
 	return nouvelleErreurAPI(http.StatusForbidden, "forbidden", message, nil)
 }
@@ -117,13 +117,13 @@ func ConfigDefaut() Config {
 func (c Config) Valider() []string {
 	var erreurs []string
 	if strings.TrimSpace(c.Hote) == "" {
-		erreurs = append(erreurs, "Interface d'écoute requise (ex. 127.0.0.1).")
+		erreurs = append(erreurs, "Listening interface required (e.g. 127.0.0.1).")
 	}
 	if c.Port < 1 || c.Port > 65535 {
-		erreurs = append(erreurs, "Port invalide (1-65535).")
+		erreurs = append(erreurs, "Invalid port (1-65535).")
 	}
 	if c.LimiteRPM < 0 || c.LimiteRPM > 10000 {
-		erreurs = append(erreurs, "Limite de taux invalide (0-10000).")
+		erreurs = append(erreurs, "Invalid rate limit (0-10000).")
 	}
 	return erreurs
 }
@@ -202,7 +202,7 @@ func ChargerConfig(chemin string) Config {
 func SauvegarderConfig(cfg Config, chemin string) (string, error) {
 	if erreurs := cfg.Valider(); len(erreurs) > 0 {
 		return "", nouvelleErreurAPI(http.StatusBadRequest, "invalid_config",
-			"Configuration API invalide : "+strings.Join(erreurs, "; "), nil)
+			"Invalid API configuration: "+strings.Join(erreurs, "; "), nil)
 	}
 	if chemin == "" {
 		defaut, err := CheminConfigDefaut()
@@ -212,17 +212,17 @@ func SauvegarderConfig(cfg Config, chemin string) (string, error) {
 		chemin = defaut
 	}
 	if err := os.MkdirAll(filepath.Dir(chemin), 0o700); err != nil {
-		return "", fmt.Errorf("api: création du dossier de configuration: %w", err)
+		return "", fmt.Errorf("api: creating the configuration folder: %w", err)
 	}
 	if cfg.CORSOrigines == nil {
 		cfg.CORSOrigines = []string{}
 	}
 	donnees, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {
-		return "", fmt.Errorf("api: sérialisation: %w", err)
+		return "", fmt.Errorf("api: serialization: %w", err)
 	}
 	if err := os.WriteFile(chemin, donnees, 0o600); err != nil {
-		return "", fmt.Errorf("api: écriture de %s: %w", chemin, err)
+		return "", fmt.Errorf("api: writing %s: %w", chemin, err)
 	}
 	return chemin, nil
 }
@@ -378,7 +378,7 @@ func (r *Requete) JSON() (any, error) {
 	}
 	var valeur any
 	if err := json.Unmarshal(r.Corps, &valeur); err != nil {
-		return nil, ErrValidation("Corps JSON invalide : "+err.Error(), nil)
+		return nil, ErrValidation("Invalid JSON body: "+err.Error(), nil)
 	}
 	r.corpsJSON = valeur
 	return valeur, nil
@@ -395,7 +395,7 @@ func (r *Requete) ObjetJSON() (map[string]any, error) {
 	}
 	objet, ok := valeur.(map[string]any)
 	if !ok {
-		return nil, ErrValidation("Le corps doit être un objet JSON",
+		return nil, ErrValidation("The body must be a JSON object",
 			map[string]any{"recu": valeur})
 	}
 	return objet, nil

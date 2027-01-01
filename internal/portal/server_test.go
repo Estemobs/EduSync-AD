@@ -57,7 +57,7 @@ func TestServeurAccueil(t *testing.T) {
 	corps := lireCorps(t, reponse)
 	for _, attendu := range []string{
 		"Réinitialiser mon mot de passe", "Consulter mon identifiant",
-		"Demander la création d'un compte", "Portail auto-service",
+		"Demander la création d'un compte", "Self-service portal",
 	} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page d'accueil sans %q", attendu)
@@ -146,7 +146,7 @@ func TestServeurVerificationReinitialisation(t *testing.T) {
 		"ticket": {ticket}, "portee": {ScopeReinitialisation}, "code": {code},
 		"mot_de_passe": {"court"}, "confirmation": {"court"},
 	})
-	if corps := lireCorps(t, reponse); !strings.Contains(corps, "au moins 8 caractères") {
+	if corps := lireCorps(t, reponse); !strings.Contains(corps, "at least 8 characters") {
 		t.Fatalf("corps = %s", corps)
 	}
 
@@ -255,7 +255,7 @@ func TestServeurEtat(t *testing.T) {
 	if err := json.Unmarshal([]byte(lireCorps(t, reponse)), &charge); err != nil {
 		t.Fatalf("JSON invalide : %v", err)
 	}
-	if charge["service"] != "portail" || charge["titre"] != "Portail auto-service" ||
+	if charge["service"] != "portail" || charge["titre"] != "Self-service portal" ||
 		charge["code_minutes"].(float64) != 10 ||
 		charge["tentatives_max"].(float64) != 5 ||
 		charge["demandes_en_attente"].(float64) != 1 ||

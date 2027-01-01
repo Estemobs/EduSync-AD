@@ -108,7 +108,7 @@ func TestInstancierFluxComplet(t *testing.T) {
 		t.Fatalf("OU non créée dans l'annuaire : %v", annuaire.ous)
 	}
 
-	if !contientFragment(resultat.Enregistres, "profil") || !contientFragment(resultat.Enregistres, "dossier personnel") {
+	if !contientFragment(resultat.Enregistres, "profil") || !contientFragment(resultat.Enregistres, "home folder") {
 		t.Fatalf("configs scopées non enregistrées : %v", resultat.Enregistres)
 	}
 	profils := ChargerConfigsProfils(dossier)
@@ -204,7 +204,7 @@ func TestInstancierDossierPersoGlobal(t *testing.T) {
 	if err != nil {
 		t.Fatalf("instanciation : %v", err)
 	}
-	if !contientFragment(resultat.Enregistres, "globale") {
+	if !contientFragment(resultat.Enregistres, "global") {
 		t.Fatalf("enregistrement global manquant : %v", resultat.Enregistres)
 	}
 	if general := ChargerConfigsDossierPerso(dossier).General; general == nil || general.RacinePartage != RacinePartagePersoDefaut {
@@ -340,7 +340,7 @@ func TestInstancierResume(t *testing.T) {
 		t.Fatalf("instanciation : %v", err)
 	}
 	resume := resultat.Resume()
-	for _, fragment := range []string{"Classe élève", "ou=Eleves-3emeA", "créée", "créé(s)"} {
+	for _, fragment := range []string{"Student class", "ou=Eleves-3emeA", "created", "1 created"} {
 		if !strings.Contains(resume, fragment) {
 			t.Fatalf("fragment %q absent du résumé :\n%s", fragment, resume)
 		}
@@ -367,7 +367,7 @@ func TestInstancierEchecsAvantEcriture(t *testing.T) {
 	modele.ScriptLogon = &script
 	_, err = Instancier(context.Background(), annuaire, modele,
 		map[string]string{"classe": "X"}, optionsTest(t.TempDir()))
-	if err == nil || !strings.Contains(err.Error(), "contenu du script") {
+	if err == nil || !strings.Contains(err.Error(), "script content") {
 		t.Fatalf("script invalide attendu en erreur : %v", err)
 	}
 	if len(annuaire.ous) != 0 {
@@ -396,7 +396,7 @@ func TestResultatToDictSerialisable(t *testing.T) {
 	if _, err := json.Marshal(donnees); err != nil {
 		t.Fatalf("résultat non sérialisable : %v", err)
 	}
-	if !strings.Contains(resultat.Resume(), "Modèle « X » instancié.") {
+	if !strings.Contains(resultat.Resume(), "Template \"X\" instantiated.") {
 		t.Fatalf("résumé inattendu : %s", resultat.Resume())
 	}
 }

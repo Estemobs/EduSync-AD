@@ -118,8 +118,8 @@ func TestPortailPageEtConfig(t *testing.T) {
 	}
 	body := w.Body.String()
 	for _, attendu := range []string{
-		"Portail auto-service", "Réglages du portail", "Léa Martin",
-		demande.ID, "6e A", "lea.martin@college.fr", "arrêté", "Comment ça marche",
+		"Self-service portal", "Réglages du portail", "Léa Martin",
+		demande.ID, "6e A", "lea.martin@college.fr", "stopped", "Comment ça marche",
 	} {
 		if !strings.Contains(body, attendu) {
 			t.Errorf("page sans %q", attendu)
@@ -162,7 +162,7 @@ func TestPortailPageEtConfig(t *testing.T) {
 	if w.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("code = %d, attendu 422", w.Code)
 	}
-	if body := w.Body.String(); !strings.Contains(body, "Port invalide") {
+	if body := w.Body.String(); !strings.Contains(body, "Invalid port") {
 		t.Fatalf("message d'erreur absent : %.200s", body)
 	}
 	if relu := portal.ChargerConfig(filepath.Join(dir, portal.FichierConfig)); relu.Port != 18787 {
@@ -331,7 +331,7 @@ func TestPortailEtatFragment(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("code = %d", w.Code)
 	}
-	if body := w.Body.String(); !strings.Contains(body, "arrêté") {
+	if body := w.Body.String(); !strings.Contains(body, "stopped") {
 		t.Fatalf("corps = %.200s", body)
 	}
 }

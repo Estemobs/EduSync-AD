@@ -23,12 +23,12 @@ import (
 // ErrUserDNManquant is defined in profiles.go (same package).
 var (
 	// ErrScriptVide is returned when the name of the script file is empty.
-	ErrScriptVide = errors.New("ad: nom du fichier de script obligatoire")
+	ErrScriptVide = errors.New("ad: name of the script file required")
 	// ErrScriptChemin is returned when the name is not a path relative to the
 	// NETLOGON share.
-	ErrScriptChemin = errors.New("ad: indiquer un nom de fichier du partage NETLOGON (exemple : connexion.bat), sans lecteur, « \\\\serveur » ni « .. »")
+	ErrScriptChemin = errors.New("ad: give the name of a file on the NETLOGON share (example: connexion.bat), without a drive, \"\\\\server\" or \"..\"")
 	// ErrScriptExtension is returned when Windows would not start this file.
-	ErrScriptExtension = errors.New("ad: extension attendue : .bat, .cmd ou .vbs (un script PowerShell se lance depuis un .bat ou une GPO)")
+	ErrScriptExtension = errors.New("ad: expected extension: .bat, .cmd or .vbs (a PowerShell script is started from a .bat or a GPO)")
 )
 
 // ScriptParams describes the parameters that set a logon script.
@@ -116,7 +116,7 @@ func (p *Pool) ScriptSimulate(ctx context.Context, params ScriptParams) (*Script
 		return &ScriptResult{
 			UserDN:   params.UserDN,
 			Statut:   "echec",
-			Detaille: fmt.Sprintf("utilisateur introuvable: %v", err),
+			Detaille: fmt.Sprintf("user not found: %v", err),
 		}, nil
 	}
 
@@ -124,7 +124,7 @@ func (p *Pool) ScriptSimulate(ctx context.Context, params ScriptParams) (*Script
 	err = validateScriptPath(script)
 	if strings.Contains(params.Script, "%GROUP%") && len(u.MemberOf) != 1 {
 		// With several groups, the first one is arbitrary: refuse to guess.
-		err = fmt.Errorf("ad: %%GROUP%% demande un compte membre d'un seul groupe (ici : %d)", len(u.MemberOf))
+		err = fmt.Errorf("ad: %%GROUP%% requires an account that is a member of a single group (here: %d)", len(u.MemberOf))
 	}
 	if err != nil {
 		return &ScriptResult{
@@ -139,7 +139,7 @@ func (p *Pool) ScriptSimulate(ctx context.Context, params ScriptParams) (*Script
 		UserDN:   u.DN,
 		Script:   script,
 		Statut:   "succes",
-		Detaille: fmt.Sprintf("script %s à appliquer pour %s", script, u.SAMAccountName),
+		Detaille: fmt.Sprintf("script %s to apply for %s", script, u.SAMAccountName),
 	}, nil
 }
 
@@ -154,7 +154,7 @@ func (p *Pool) ScriptExecute(ctx context.Context, params ScriptParams) (*ScriptR
 		return nil, err
 	}
 	if sim.Statut == "echec" {
-		return sim, fmt.Errorf("simulation échouée: %s", sim.Detaille)
+		return sim, fmt.Errorf("simulation failed: %s", sim.Detaille)
 	}
 
 	conn, err := p.Get(ctx)
@@ -170,11 +170,11 @@ func (p *Pool) ScriptExecute(ctx context.Context, params ScriptParams) (*ScriptR
 			UserDN:   sim.UserDN,
 			Script:   sim.Script,
 			Statut:   "echec",
-			Detaille: fmt.Sprintf("écriture scriptPath: %v", err),
+			Detaille: fmt.Sprintf("writing scriptPath: %v", err),
 		}, nil
 	}
 
 	sim.Statut = "succes"
-	sim.Detaille = fmt.Sprintf("script %s appliqué sur %s", sim.Script, sim.UserDN)
+	sim.Detaille = fmt.Sprintf("script %s applied to %s", sim.Script, sim.UserDN)
 	return sim, nil
 }

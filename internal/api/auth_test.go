@@ -13,21 +13,21 @@ import (
 // `STANDARD_PERMISSIONS` on the Python side exactly.
 func TestPermissionsStandards(t *testing.T) {
 	attendues := [][2]string{
-		{"*", "Accès complet (admin API)"},
-		{"users:read", "Lister/voir les utilisateurs"},
-		{"users:write", "Créer/modifier/supprimer des utilisateurs"},
-		{"users:password", "Réinitialiser les mots de passe"},
-		{"groups:read", "Lister/voir les groupes"},
-		{"groups:write", "Créer/modifier/supprimer des groupes"},
-		{"ous:read", "Lister/voir les OUs"},
-		{"ous:write", "Créer/modifier/supprimer des OUs"},
-		{"audit:read", "Consulter le journal d'audit"},
-		{"config:read", "Lire la configuration"},
-		{"config:write", "Modifier la configuration"},
-		{"portal:read", "Consulter le portail auto-service"},
-		{"portal:write", "Gérer le portail (démarrer/arrêter, valider demandes)"},
-		{"webhooks:read", "Lister les webhooks"},
-		{"webhooks:write", "Créer/modifier/supprimer des webhooks"},
+		{"*", "Full access (API admin)"},
+		{"users:read", "List/view users"},
+		{"users:write", "Create/edit/delete users"},
+		{"users:password", "Reset passwords"},
+		{"groups:read", "List/view groups"},
+		{"groups:write", "Create/edit/delete groups"},
+		{"ous:read", "List/view OUs"},
+		{"ous:write", "Create/edit/delete OUs"},
+		{"audit:read", "View the audit log"},
+		{"config:read", "Read the configuration"},
+		{"config:write", "Edit the configuration"},
+		{"portal:read", "View the self-service portal"},
+		{"portal:write", "Manage the portal (start/stop, approve requests)"},
+		{"webhooks:read", "List webhooks"},
+		{"webhooks:write", "Create/edit/delete webhooks"},
 	}
 	if len(PermissionsStandards) != len(attendues) {
 		t.Fatalf("permissions = %d, attendu %d", len(PermissionsStandards), len(attendues))
@@ -159,7 +159,7 @@ func TestMagasinClesValidation(t *testing.T) {
 	}
 	if _, _, err := magasin.Creer("Test", []string{"inexistante"}, 0, moment); err == nil {
 		t.Error("une permission inconnue doit être refusée")
-	} else if err.Error() != "Aucune permission valide" {
+	} else if err.Error() != "No valid permission" {
 		t.Errorf("message = %q", err.Error())
 	}
 }

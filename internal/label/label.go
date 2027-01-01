@@ -65,9 +65,9 @@ var (
 
 // TypesElement catalogs the element types of a label.
 var TypesElement = map[string]string{
-	"texte":    "Champ (variable par compte)",
-	"statique": "Texte fixe (logo, établissement…)",
-	"photo":    "Photo d'identité",
+	"texte":    "Field (varies per account)",
+	"statique": "Fixed text (logo, school…)",
+	"photo":    "ID photo",
 	"qr":       "QR code",
 }
 
@@ -107,11 +107,11 @@ type ThemeCouleur struct {
 
 // ThemesCouleur reprend LABEL_COLOR_THEMES de core/export.py.
 var ThemesCouleur = map[string]ThemeCouleur{
-	"bleu":   {Key: "bleu", Nom: "Bleu", FondHex: "#DCEBFC", TexteHex: "#1B4F91"},
-	"vert":   {Key: "vert", Nom: "Vert", FondHex: "#E1F5E9", TexteHex: "#1E6B3C"},
-	"jaune":  {Key: "jaune", Nom: "Jaune", FondHex: "#FEF6DC", TexteHex: "#8A6D1D"},
-	"corail": {Key: "corail", Nom: "Corail", FondHex: "#FDE7E4", TexteHex: "#B23A2E"},
-	"gris":   {Key: "gris", Nom: "Gris", FondHex: "#ECECEC", TexteHex: "#333333"},
+	"bleu":   {Key: "bleu", Nom: "Blue", FondHex: "#DCEBFC", TexteHex: "#1B4F91"},
+	"vert":   {Key: "vert", Nom: "Green", FondHex: "#E1F5E9", TexteHex: "#1E6B3C"},
+	"jaune":  {Key: "jaune", Nom: "Yellow", FondHex: "#FEF6DC", TexteHex: "#8A6D1D"},
+	"corail": {Key: "corail", Nom: "Coral", FondHex: "#FDE7E4", TexteHex: "#B23A2E"},
+	"gris":   {Key: "gris", Nom: "Grey", FondHex: "#ECECEC", TexteHex: "#333333"},
 }
 
 // ThemeParDefaut is the theme used by the built-in templates.
@@ -137,12 +137,12 @@ func (f FormatAvery) ParPlanche() int { return f.Colonnes * f.Lignes }
 // FormatsAvery reprend LABEL_FORMATS de core/export.py.
 var FormatsAvery = map[string]FormatAvery{
 	"avery_l7160": {
-		Key: "avery_l7160", Nom: "Avery L7160 — 21 étiquettes/planche (63,5 × 38,1 mm)",
+		Key: "avery_l7160", Nom: "Avery L7160 — 21 labels/sheet (63.5 × 38.1 mm)",
 		LargeurMM: 63.5, HauteurMM: 38.1, Colonnes: 3, Lignes: 7,
 		MargeGaucheMM: 7.5, MargeHautMM: 15.5, PasHorizontalMM: 66.0, PasVerticalMM: 38.1,
 	},
 	"avery_l7163": {
-		Key: "avery_l7163", Nom: "Avery L7163 — 14 étiquettes/planche, format large (99,1 × 38,1 mm)",
+		Key: "avery_l7163", Nom: "Avery L7163 — 14 labels/sheet, wide format (99.1 × 38.1 mm)",
 		LargeurMM: 99.1, HauteurMM: 38.1, Colonnes: 2, Lignes: 7,
 		MargeGaucheMM: 3.5, MargeHautMM: 15.2, PasHorizontalMM: 103.0, PasVerticalMM: 38.1,
 	},
@@ -186,30 +186,30 @@ func (p Planche) OriginLabel(row, col int) (float64, float64) {
 func (p Planche) Validate() []string {
 	var erreurs []string
 	if _, ok := TaillePagesMM[p.Page]; !ok {
-		return []string{fmt.Sprintf("Planche « %s » : page « %s » inconnue (A4 ou A3).", p.Key, p.Page)}
+		return []string{fmt.Sprintf("Sheet \"%s\": unknown page \"%s\" (A4 or A3).", p.Key, p.Page)}
 	}
 	if p.Colonnes < 1 || p.Lignes < 1 {
-		erreurs = append(erreurs, fmt.Sprintf("Planche « %s » : la grille doit avoir au moins 1 colonne et 1 ligne.", p.Key))
+		erreurs = append(erreurs, fmt.Sprintf("Sheet \"%s\": the grid must have at least 1 column and 1 row.", p.Key))
 	}
 	if p.LargeurMM <= 0 || p.HauteurMM <= 0 {
-		erreurs = append(erreurs, fmt.Sprintf("Planche « %s » : dimensions d'étiquette invalides.", p.Key))
+		erreurs = append(erreurs, fmt.Sprintf("Sheet \"%s\": invalid label dimensions.", p.Key))
 	}
 	if p.MargeGaucheMM < 0 || p.MargeHautMM < 0 {
-		erreurs = append(erreurs, fmt.Sprintf("Planche « %s » : marges négatives.", p.Key))
+		erreurs = append(erreurs, fmt.Sprintf("Sheet \"%s\": negative margins.", p.Key))
 	}
 	if p.PasHorizontalMM+EpsMM < p.LargeurMM {
-		erreurs = append(erreurs, fmt.Sprintf("Planche « %s » : pas horizontal < largeur d'étiquette (chevauchement).", p.Key))
+		erreurs = append(erreurs, fmt.Sprintf("Sheet \"%s\": horizontal pitch < label width (overlap).", p.Key))
 	}
 	if p.PasVerticalMM+EpsMM < p.HauteurMM {
-		erreurs = append(erreurs, fmt.Sprintf("Planche « %s » : pas vertical < hauteur d'étiquette (chevauchement).", p.Key))
+		erreurs = append(erreurs, fmt.Sprintf("Sheet \"%s\": vertical pitch < label height (overlap).", p.Key))
 	}
 	usedW := p.MargeGaucheMM + float64(p.Colonnes-1)*p.PasHorizontalMM + p.LargeurMM
 	if usedW > p.PageWidthMM()+EpsMM {
-		erreurs = append(erreurs, fmt.Sprintf("Planche « %s » : déborde en largeur (%.1f mm > %.0f mm).", p.Key, usedW, p.PageWidthMM()))
+		erreurs = append(erreurs, fmt.Sprintf("Sheet \"%s\": overflows in width (%.1f mm > %.0f mm).", p.Key, usedW, p.PageWidthMM()))
 	}
 	usedH := p.MargeHautMM + float64(p.Lignes-1)*p.PasVerticalMM + p.HauteurMM
 	if usedH > p.PageHeightMM()+EpsMM {
-		erreurs = append(erreurs, fmt.Sprintf("Planche « %s » : déborde en hauteur (%.1f mm > %.0f mm).", p.Key, usedH, p.PageHeightMM()))
+		erreurs = append(erreurs, fmt.Sprintf("Sheet \"%s\": overflows in height (%.1f mm > %.0f mm).", p.Key, usedH, p.PageHeightMM()))
 	}
 	return erreurs
 }
@@ -229,12 +229,12 @@ func construirePlanches() map[string]*Planche {
 		}
 	}
 	out["badge_85x55"] = &Planche{
-		Key: "badge_85x55", Nom: "Badge porte-badge — 85 × 55 mm (8 par planche)",
+		Key: "badge_85x55", Nom: "Badge holder badge — 85 × 55 mm (8 per sheet)",
 		Page: "A4", LargeurMM: 85.0, HauteurMM: 55.0, Colonnes: 2, Lignes: 4,
 		MargeGaucheMM: 10.0, MargeHautMM: 15.0, PasHorizontalMM: 92.0, PasVerticalMM: 62.0,
 	}
 	out["carte_85x54"] = &Planche{
-		Key: "carte_85x54", Nom: "Carte de visite — 85 × 54 mm (8 par planche)",
+		Key: "carte_85x54", Nom: "Business card — 85 × 54 mm (8 per sheet)",
 		Page: "A4", LargeurMM: 85.0, HauteurMM: 54.0, Colonnes: 2, Lignes: 4,
 		MargeGaucheMM: 20.0, MargeHautMM: 20.0, PasHorizontalMM: 90.0, PasVerticalMM: 65.0,
 	}
@@ -273,7 +273,7 @@ func (e ElementLabel) Name() string {
 		if t := strings.TrimSpace(e.Text); t != "" {
 			return t
 		}
-		return "texte fixe"
+		return "fixed text"
 	case "photo":
 		return "photo"
 	case "qr":
@@ -295,40 +295,40 @@ func (e ElementLabel) Value(user map[string]any) string {
 func (e ElementLabel) Validate(labelSize *[2]float64) []string {
 	var erreurs []string
 	if _, ok := TypesElement[e.Kind]; !ok {
-		erreurs = append(erreurs, fmt.Sprintf("Élément « %s » : type « %s » inconnu.", premierNonVide(e.Field, e.Text), e.Kind))
+		erreurs = append(erreurs, fmt.Sprintf("Element \"%s\": unknown type \"%s\".", premierNonVide(e.Field, e.Text), e.Kind))
 	}
 	if e.Kind == "texte" || e.Kind == "qr" {
 		if _, ok := ChampsExport[e.Field]; !ok {
-			erreurs = append(erreurs, fmt.Sprintf("Élément « %s » : champ inconnu (%s).", e.Field, clesTriees(ChampsExport)))
+			erreurs = append(erreurs, fmt.Sprintf("Element \"%s\": unknown field (%s).", e.Field, clesTriees(ChampsExport)))
 		}
 	}
 	if e.Kind == "statique" && strings.TrimSpace(e.Text) == "" {
-		erreurs = append(erreurs, "Texte fixe vide.")
+		erreurs = append(erreurs, "Empty fixed text.")
 	}
 	if (e.Kind == "texte" || e.Kind == "statique") && !contientChaine(Polices, e.Font) {
-		erreurs = append(erreurs, fmt.Sprintf("Police « %s » inconnue.", e.Font))
+		erreurs = append(erreurs, fmt.Sprintf("Unknown font \"%s\".", e.Font))
 	}
 	if _, ok := Alignements[e.Align]; !ok {
-		erreurs = append(erreurs, fmt.Sprintf("Alignement « %s » invalide (gauche/centre/droite).", e.Align))
+		erreurs = append(erreurs, fmt.Sprintf("Invalid alignment \"%s\" (gauche/centre/droite).", e.Align))
 	}
 	if !reCouleur.MatchString(e.ColorHex) {
-		erreurs = append(erreurs, fmt.Sprintf("Couleur « %s » invalide (format #RRGGBB).", e.ColorHex))
+		erreurs = append(erreurs, fmt.Sprintf("Invalid colour \"%s\" (format #RRGGBB).", e.ColorHex))
 	}
 	if e.SizePT <= 0 {
-		erreurs = append(erreurs, "Corps de police positif requis.")
+		erreurs = append(erreurs, "Positive font size required.")
 	}
 	if e.WMM <= 0 || e.HMM <= 0 {
-		erreurs = append(erreurs, "Largeur et hauteur strictement positives requises.")
+		erreurs = append(erreurs, "Strictly positive width and height required.")
 	}
 	if e.XMM < -EpsMM || e.YMM < -EpsMM {
-		erreurs = append(erreurs, "Position négative hors de l'étiquette.")
+		erreurs = append(erreurs, "Negative position outside the label.")
 	}
 	if labelSize != nil {
 		if e.XMM+e.WMM > labelSize[0]+EpsMM {
-			erreurs = append(erreurs, fmt.Sprintf("Élément « %s » : déborde à droite de l'étiquette.", e.Name()))
+			erreurs = append(erreurs, fmt.Sprintf("Element \"%s\": overflows to the right of the label.", e.Name()))
 		}
 		if e.YMM+e.HMM > labelSize[1]+EpsMM {
-			erreurs = append(erreurs, fmt.Sprintf("Élément « %s » : déborde en bas de l'étiquette.", e.Name()))
+			erreurs = append(erreurs, fmt.Sprintf("Element \"%s\": overflows at the bottom of the label.", e.Name()))
 		}
 	}
 	return erreurs
@@ -386,24 +386,24 @@ func (m ModeleLabel) Spec() *Planche { return Planches[m.Planche] }
 func (m ModeleLabel) Validate() []string {
 	var erreurs []string
 	if !reID.MatchString(m.ID) {
-		erreurs = append(erreurs, fmt.Sprintf("Identifiant « %s » invalide (minuscules, chiffres, « - » et « _ »).", m.ID))
+		erreurs = append(erreurs, fmt.Sprintf("Invalid identifier \"%s\" (lower-case letters, digits, \"-\" and \"_\").", m.ID))
 	}
 	if strings.TrimSpace(m.Nom) == "" {
-		erreurs = append(erreurs, "Nom du modèle vide.")
+		erreurs = append(erreurs, "Empty template name.")
 	}
 	spec := m.Spec()
 	if spec == nil {
-		erreurs = append(erreurs, fmt.Sprintf("Planche « %s » inconnue.", m.Planche))
+		erreurs = append(erreurs, fmt.Sprintf("Unknown sheet \"%s\".", m.Planche))
 		return erreurs
 	}
 	erreurs = append(erreurs, spec.Validate()...)
-	for _, kv := range []struct{ nom, valeur string }{{"fond", m.FondHex}, {"bordure", m.BordureHex}} {
+	for _, kv := range []struct{ nom, valeur string }{{"background", m.FondHex}, {"border", m.BordureHex}} {
 		if kv.valeur != "" && !reCouleur.MatchString(kv.valeur) {
-			erreurs = append(erreurs, fmt.Sprintf("Couleur de %s « %s » invalide (format #RRGGBB).", kv.nom, kv.valeur))
+			erreurs = append(erreurs, fmt.Sprintf("Invalid %s colour \"%s\" (format #RRGGBB).", kv.nom, kv.valeur))
 		}
 	}
 	if len(m.Elements) == 0 {
-		erreurs = append(erreurs, "Aucun élément : le modèle doit contenir au moins un champ.")
+		erreurs = append(erreurs, "No element: the template must contain at least one field.")
 	}
 	taille := [2]float64{}
 	taille[0], taille[1] = spec.LabelSizeMM()
@@ -493,7 +493,7 @@ func ModelesIntegres() []ModeleLabel {
 	vert := ThemesCouleur["vert"]
 	return []ModeleLabel{
 		{
-			ID: "etiquette_classe", Nom: "Étiquette de classe — Avery L7160",
+			ID: "etiquette_classe", Nom: "Class label — Avery L7160",
 			Planche: "avery_l7160", FondHex: bleu.FondHex, BordureHex: bleu.TexteHex, Integre: true,
 			Elements: []ElementLabel{
 				{Kind: "texte", Field: "nom_complet", XMM: 3, YMM: 5, WMM: 44, HMM: 9, Font: "Helvetica-Bold", SizePT: 11, ColorHex: bleu.TexteHex, Align: "centre"},
@@ -503,7 +503,7 @@ func ModelesIntegres() []ModeleLabel {
 			},
 		},
 		{
-			ID: "etiquette_large_photo", Nom: "Étiquette large + photo — Avery L7163",
+			ID: "etiquette_large_photo", Nom: "Wide label + photo — Avery L7163",
 			Planche: "avery_l7163", FondHex: vert.FondHex, BordureHex: vert.TexteHex, Integre: true,
 			Elements: []ElementLabel{
 				{Kind: "photo", Field: "", XMM: 4, YMM: 5, WMM: 20, HMM: 26, Font: "Helvetica-Bold", SizePT: 11, ColorHex: "#1B4F91", Align: "centre"},
@@ -514,10 +514,10 @@ func ModelesIntegres() []ModeleLabel {
 			},
 		},
 		{
-			ID: "badge_porteur", Nom: "Badge porte-badge — 85 × 55 mm",
+			ID: "badge_porteur", Nom: "Badge holder badge — 85 × 55 mm",
 			Planche: "badge_85x55", FondHex: "#FFFFFF", BordureHex: "#1B4F91", Integre: true,
 			Elements: []ElementLabel{
-				{Kind: "statique", Text: "ÉTABLISSEMENT", XMM: 38, YMM: 3, WMM: 42, HMM: 6, Font: "Helvetica-Bold", SizePT: 8, ColorHex: "#4A6FA5", Align: "gauche"},
+				{Kind: "statique", Text: "SCHOOL", XMM: 38, YMM: 3, WMM: 42, HMM: 6, Font: "Helvetica-Bold", SizePT: 8, ColorHex: "#4A6FA5", Align: "gauche"},
 				{Kind: "photo", XMM: 5, YMM: 8, WMM: 30, HMM: 40, Font: "Helvetica-Bold", SizePT: 11, ColorHex: "#1B4F91", Align: "centre"},
 				{Kind: "texte", Field: "nom_complet", XMM: 38, YMM: 12, WMM: 42, HMM: 10, Font: "Helvetica-Bold", SizePT: 12, ColorHex: "#1B4F91", Align: "gauche"},
 				{Kind: "texte", Field: "classe", XMM: 38, YMM: 24, WMM: 42, HMM: 8, Font: "Helvetica", SizePT: 10, ColorHex: "#333333", Align: "gauche"},
@@ -526,10 +526,10 @@ func ModelesIntegres() []ModeleLabel {
 			},
 		},
 		{
-			ID: "carte_visite", Nom: "Carte de visite — 85 × 54 mm",
+			ID: "carte_visite", Nom: "Business card — 85 × 54 mm",
 			Planche: "carte_85x54", FondHex: "#FFFFFF", BordureHex: "#ECECEC", Integre: true,
 			Elements: []ElementLabel{
-				{Kind: "statique", Text: "NOM DE L'ÉTABLISSEMENT", XMM: 5, YMM: 4, WMM: 60, HMM: 7, Font: "Times-Bold", SizePT: 9, ColorHex: "#1B4F91", Align: "gauche"},
+				{Kind: "statique", Text: "NAME OF THE SCHOOL", XMM: 5, YMM: 4, WMM: 60, HMM: 7, Font: "Times-Bold", SizePT: 9, ColorHex: "#1B4F91", Align: "gauche"},
 				{Kind: "texte", Field: "nom_complet", XMM: 5, YMM: 13, WMM: 60, HMM: 9, Font: "Helvetica-Bold", SizePT: 12, ColorHex: "#333333", Align: "gauche"},
 				{Kind: "texte", Field: "identifiant", XMM: 5, YMM: 24, WMM: 55, HMM: 6, Font: "Helvetica", SizePT: 8.5, ColorHex: "#333333", Align: "gauche"},
 				{Kind: "texte", Field: "mail", XMM: 5, YMM: 32, WMM: 55, HMM: 6, Font: "Helvetica", SizePT: 8.5, ColorHex: "#333333", Align: "gauche"},
@@ -632,7 +632,7 @@ func SauvegarderModeles(modeles []ModeleLabel, chemin string) (string, error) {
 	}
 	if dir := filepath.Dir(chemin); dir != "" && dir != "." {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return "", fmt.Errorf("label: création du dossier %s: %w", dir, err)
+			return "", fmt.Errorf("label: creating the folder %s: %w", dir, err)
 		}
 	}
 	dicts := make([]map[string]any, 0, len(modeles))
@@ -641,10 +641,10 @@ func SauvegarderModeles(modeles []ModeleLabel, chemin string) (string, error) {
 	}
 	data, err := json.MarshalIndent(map[string]any{"modeles": dicts}, "", "  ")
 	if err != nil {
-		return "", fmt.Errorf("label: encodage JSON: %w", err)
+		return "", fmt.Errorf("label: JSON encoding: %w", err)
 	}
 	if err := os.WriteFile(chemin, data, 0o644); err != nil {
-		return "", fmt.Errorf("label: écriture de %s: %w", chemin, err)
+		return "", fmt.Errorf("label: writing %s: %w", chemin, err)
 	}
 	return chemin, nil
 }
@@ -675,7 +675,7 @@ func DupliquerModele(modeles []ModeleLabel, modele ModeleLabel, nouveauNom strin
 	if nom := strings.TrimSpace(nouveauNom); nom != "" {
 		clone.Nom = nom
 	} else {
-		clone.Nom = modele.Nom + " (copie)"
+		clone.Nom = modele.Nom + " (copy)"
 	}
 	return clone
 }
@@ -684,15 +684,15 @@ func DupliquerModele(modeles []ModeleLabel, modele ModeleLabel, nouveauNom strin
 func ExporterModele(modele ModeleLabel, dest string) (string, error) {
 	if dir := filepath.Dir(dest); dir != "" && dir != "." {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return "", fmt.Errorf("label: création du dossier %s: %w", dir, err)
+			return "", fmt.Errorf("label: creating the folder %s: %w", dir, err)
 		}
 	}
 	data, err := json.MarshalIndent(modele.ToDict(), "", "  ")
 	if err != nil {
-		return "", fmt.Errorf("label: encodage JSON: %w", err)
+		return "", fmt.Errorf("label: JSON encoding: %w", err)
 	}
 	if err := os.WriteFile(dest, data, 0o644); err != nil {
-		return "", fmt.Errorf("label: écriture de %s: %w", dest, err)
+		return "", fmt.Errorf("label: writing %s: %w", dest, err)
 	}
 	return dest, nil
 }
@@ -701,19 +701,19 @@ func ExporterModele(modele ModeleLabel, dest string) (string, error) {
 func ImporterModele(chemin string) (ModeleLabel, error) {
 	data, err := os.ReadFile(chemin)
 	if err != nil {
-		return ModeleLabel{}, fmt.Errorf("label: lecture du modèle impossible : %w", err)
+		return ModeleLabel{}, fmt.Errorf("label: cannot read the template: %w", err)
 	}
 	var brut any
 	if err := json.Unmarshal(data, &brut); err != nil {
-		return ModeleLabel{}, fmt.Errorf("label: lecture du modèle impossible : %w", err)
+		return ModeleLabel{}, fmt.Errorf("label: cannot read the template: %w", err)
 	}
 	carte, ok := brut.(map[string]any)
 	if !ok {
-		return ModeleLabel{}, fmt.Errorf("label: format de modèle invalide (objet JSON attendu)")
+		return ModeleLabel{}, fmt.Errorf("label: invalid template format (JSON object expected)")
 	}
 	modele := ModeleDepuisDict(carte)
 	if errs := modele.Validate(); len(errs) > 0 {
-		return ModeleLabel{}, fmt.Errorf("label: modèle invalide : %s", strings.Join(errs, "; "))
+		return ModeleLabel{}, fmt.Errorf("label: invalid template: %s", strings.Join(errs, "; "))
 	}
 	return modele, nil
 }
@@ -728,7 +728,7 @@ func ImporterModele(chemin string) (ModeleLabel, error) {
 // also carry a "photo" key ([]byte) in their row.
 func RendreEtiquettesPDF(users []map[string]any, modele ModeleLabel, photos map[string][]byte) ([]byte, int, error) {
 	if errs := modele.Validate(); len(errs) > 0 {
-		return nil, 0, fmt.Errorf("label: modèle d'étiquette invalide : %s", strings.Join(errs, "; "))
+		return nil, 0, fmt.Errorf("label: invalid label template: %s", strings.Join(errs, "; "))
 	}
 	planche := modele.Spec()
 	parPlanche := planche.ParPlanche()
@@ -776,10 +776,10 @@ func RendreEtiquettesPDF(users []map[string]any, modele ModeleLabel, photos map[
 
 	var out bytes.Buffer
 	if err := pdf.Output(&out); err != nil {
-		return nil, 0, fmt.Errorf("label: génération PDF: %w", err)
+		return nil, 0, fmt.Errorf("label: generating the PDF: %w", err)
 	}
 	if err := pdf.Error(); err != nil {
-		return nil, 0, fmt.Errorf("label: génération PDF: %w", err)
+		return nil, 0, fmt.Errorf("label: generating the PDF: %w", err)
 	}
 	return out.Bytes(), pages, nil
 }
@@ -806,7 +806,7 @@ func GenererTrombinoscopePDF(entries []map[string]any, opts OptionsTrombinoscope
 		page = "A4"
 	}
 	if _, ok := TaillePagesMM[page]; !ok {
-		return nil, 0, fmt.Errorf("label: format de page « %s » inconnu (A4 ou A3)", page)
+		return nil, 0, fmt.Errorf("label: unknown page format \"%s\" (A4 or A3)", page)
 	}
 	colonnes := opts.Colonnes
 	if colonnes == 0 {
@@ -814,7 +814,7 @@ func GenererTrombinoscopePDF(entries []map[string]any, opts OptionsTrombinoscope
 	}
 	colonnes = max(1, min(colonnes, 8))
 	if len(entries) == 0 {
-		return nil, 0, fmt.Errorf("label: aucun compte à mettre en page")
+		return nil, 0, fmt.Errorf("label: no account to lay out")
 	}
 
 	accent := opts.AccentHex
@@ -852,7 +852,7 @@ func GenererTrombinoscopePDF(entries []map[string]any, opts OptionsTrombinoscope
 	}
 	rows := int(math.Floor((pageH - 2*margeMM - headerH) / (cellH + gapMM)))
 	if rows < 1 {
-		return nil, 0, fmt.Errorf("label: trombinoscope : la page est trop petite pour cette mise en page")
+		return nil, 0, fmt.Errorf("label: photo directory: the page is too small for this layout")
 	}
 
 	pdf := gofpdf.New("P", "mm", page, "")
@@ -880,10 +880,10 @@ func GenererTrombinoscopePDF(entries []map[string]any, opts OptionsTrombinoscope
 
 	var out bytes.Buffer
 	if err := pdf.Output(&out); err != nil {
-		return nil, 0, fmt.Errorf("label: génération PDF: %w", err)
+		return nil, 0, fmt.Errorf("label: generating the PDF: %w", err)
 	}
 	if err := pdf.Error(); err != nil {
-		return nil, 0, fmt.Errorf("label: génération PDF: %w", err)
+		return nil, 0, fmt.Errorf("label: generating the PDF: %w", err)
 	}
 	return out.Bytes(), pages, nil
 }
@@ -943,9 +943,9 @@ func BuildLigneExport(attrs map[string]any) map[string]any {
 	if identifiant == "" {
 		identifiant = valeurChaine(attrs["sAMAccountName"])
 	}
-	etat := "Actif"
+	etat := "Active"
 	if booleenDefaut(attrs["disabled"], false) {
-		etat = "Désactivé"
+		etat = "Disabled"
 	}
 	return map[string]any{
 		"identifiant":  identifiant,

@@ -33,13 +33,13 @@ func main() {
 	}
 	defer func() {
 		if err := serveur.Close(); err != nil {
-			log.Printf("EduSync AD: fermeture du journal: %v", err)
+			log.Printf("EduSync AD: closing the log: %v", err)
 		}
 	}()
 
 	app := application.New(application.Options{
 		Name:        "EduSync AD",
-		Description: "Gestion du cycle de vie des comptes Active Directory",
+		Description: "Active Directory account life cycle management",
 		Assets: application.AssetOptions{
 			Handler: http.HandlerFunc(serveur.ServeHTTP),
 		},

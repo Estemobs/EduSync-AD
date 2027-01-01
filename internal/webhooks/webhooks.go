@@ -110,32 +110,32 @@ func NouveauWebhook(id, nom, adresse string, evenements []string) WebhookConfig 
 func (w WebhookConfig) Valider() []string {
 	var erreurs []string
 	if strings.TrimSpace(w.Nom) == "" {
-		erreurs = append(erreurs, "Nom requis")
+		erreurs = append(erreurs, "Name required")
 	}
 	if strings.TrimSpace(w.URL) == "" {
 		erreurs = append(erreurs, "URL requise")
 	} else {
 		analyse, err := url.Parse(w.URL)
 		if err != nil || (analyse.Scheme != "http" && analyse.Scheme != "https") {
-			erreurs = append(erreurs, "URL doit être http:// ou https://")
+			erreurs = append(erreurs, "URL must be http:// or https://")
 		}
 		if err == nil && analyse.Host == "" {
-			erreurs = append(erreurs, "URL invalide (hôte manquant)")
+			erreurs = append(erreurs, "invalid URL (missing host)")
 		}
 	}
 	if len(w.Evenements) == 0 {
-		erreurs = append(erreurs, "Au moins un événement requis")
+		erreurs = append(erreurs, "At least one event required")
 	}
 	for _, evenement := range w.Evenements {
 		if evenement != Joker && !evenementsConnus[evenement] {
-			erreurs = append(erreurs, fmt.Sprintf("Événement inconnu : %s", evenement))
+			erreurs = append(erreurs, fmt.Sprintf("Unknown event: %s", evenement))
 		}
 	}
 	if w.RetraitsMax < 0 || w.RetraitsMax > 20 {
-		erreurs = append(erreurs, "Max retries invalide (0-20)")
+		erreurs = append(erreurs, "Invalid max retries (0-20)")
 	}
 	if w.DelaiSecondes <= 0 || w.DelaiSecondes > 60 {
-		erreurs = append(erreurs, "Timeout invalide (1-60s)")
+		erreurs = append(erreurs, "Invalid timeout (1-60s)")
 	}
 	return erreurs
 }
@@ -188,7 +188,7 @@ func ToJSON(webhooks []WebhookConfig) ([]byte, error) {
 	}
 	donnees, err := json.MarshalIndent(liste, "", "  ")
 	if err != nil {
-		return nil, fmt.Errorf("webhooks: sérialisation: %w", err)
+		return nil, fmt.Errorf("webhooks: serialization: %w", err)
 	}
 	return donnees, nil
 }

@@ -56,43 +56,43 @@ type UserCreateParams struct {
 // Validate checks that the creation parameters are consistent.
 func (p *UserCreateParams) Validate() error {
 	if p.SAMAccountName == "" {
-		return errors.New("ad: SAMAccountName obligatoire")
+		return errors.New("ad: SAMAccountName required")
 	}
 	if len(p.SAMAccountName) > 20 {
-		return errors.New("ad: SAMAccountName trop long (>20)")
+		return errors.New("ad: SAMAccountName too long (>20)")
 	}
 	// sAMAccountName: letters, digits, dots, underscores, hyphens (cannot start with .)
 	if matched, _ := regexp.MatchString(`^[a-zA-Z0-9][a-zA-Z0-9._-]*$`, p.SAMAccountName); !matched {
-		return errors.New("ad: SAMAccountName contient des caractères non autorisés")
+		return errors.New("ad: SAMAccountName contains characters that are not allowed")
 	}
 	if p.UserPrincipalName == "" {
-		return errors.New("ad: UserPrincipalName obligatoire")
+		return errors.New("ad: UserPrincipalName required")
 	}
 	// simple email-ish check for UPN
 	if matched, _ := regexp.MatchString(`^[^@\s]+@[^@\s]+\.[^@\s]+$`, p.UserPrincipalName); !matched {
-		return errors.New("ad: UserPrincipalName doit être une adresse email valide")
+		return errors.New("ad: UserPrincipalName must be a valid email address")
 	}
 	if p.DisplayName == "" {
-		return errors.New("ad: DisplayName obligatoire")
+		return errors.New("ad: DisplayName required")
 	}
 	if p.GivenName == "" {
-		return errors.New("ad: GivenName obligatoire")
+		return errors.New("ad: GivenName required")
 	}
 	if p.SN == "" {
 		return errors.New("ad: SN obligatoire")
 	}
 	if p.InitialPassword == "" {
-		return errors.New("ad: mot de passe initial obligatoire")
+		return errors.New("ad: initial password required")
 	}
 	if len(p.InitialPassword) < 8 {
-		return errors.New("ad: mot de passe initial trop court (min 8)")
+		return errors.New("ad: initial password too short (min 8)")
 	}
 	if p.OU == "" {
-		return errors.New("ad: OU parente obligatoire")
+		return errors.New("ad: parent OU required")
 	}
 	if p.Email != "" {
 		if matched, _ := regexp.MatchString(`^[^@\s]+@[^@\s]+\.[^@\s]+$`, p.Email); !matched {
-			return errors.New("ad: email invalide")
+			return errors.New("ad: invalid email")
 		}
 	}
 	return nil
@@ -138,12 +138,12 @@ func (p *Pool) userCreateSimulateConn(ctx context.Context, params UserCreatePara
 			Action:       "create_user",
 			TargetDN:     "",
 			WouldSucceed: false,
-			Error:        fmt.Sprintf("recherche existence: %v", err),
+			Error:        fmt.Sprintf("checking existence: %v", err),
 		}, nil
 	}
 
 	changes := []string{
-		fmt.Sprintf("Créer utilisateur: CN=%s,%s", params.DisplayName, params.OU),
+		fmt.Sprintf("Create user: CN=%s,%s", params.DisplayName, params.OU),
 		fmt.Sprintf("  sAMAccountName: %s", params.SAMAccountName),
 		fmt.Sprintf("  userPrincipalName: %s", params.UserPrincipalName),
 		fmt.Sprintf("  displayName: %s", params.DisplayName),
@@ -156,9 +156,9 @@ func (p *Pool) userCreateSimulateConn(ctx context.Context, params UserCreatePara
 		changes = append(changes, fmt.Sprintf("  description: %s", params.Description))
 	}
 	for _, g := range params.Groups {
-		changes = append(changes, fmt.Sprintf("  Ajouter au groupe: %s", g))
+		changes = append(changes, fmt.Sprintf("  Add to group: %s", g))
 	}
-	changes = append(changes, "  Définir mot de passe initial")
+	changes = append(changes, "  Set the initial password")
 
 	if len(res.Entries) > 0 {
 		return &SimulateResult{
@@ -166,7 +166,7 @@ func (p *Pool) userCreateSimulateConn(ctx context.Context, params UserCreatePara
 			TargetDN:     res.Entries[0].DN,
 			Changes:      changes,
 			WouldSucceed: false,
-			Error:        "un utilisateur avec ce sAMAccountName existe déjà dans cette OU",
+			Error:        "a user with this sAMAccountName already exists in this OU",
 		}, nil
 	}
 
@@ -250,7 +250,7 @@ func (p *Pool) UserCreate(ctx context.Context, params UserCreateParams) (*User, 
 		err = add(dn)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("ad: création utilisateur %s: %w", dn, err)
+		return nil, fmt.Errorf("ad: creating user %s: %w", dn, err)
 	}
 
 	// Initial password (needs an SSL/TLS connection), then enabling.
@@ -258,14 +258,14 @@ func (p *Pool) UserCreate(ctx context.Context, params UserCreateParams) (*User, 
 	// on failure the half-created account is removed.
 	if err := setUnicodePwd(conn, dn, params.InitialPassword); err != nil {
 		_ = conn.Del(ldap.NewDelRequest(dn, nil))
-		return nil, fmt.Errorf("ad: définition mot de passe %s: %w", dn, err)
+		return nil, fmt.Errorf("ad: setting the password of %s: %w", dn, err)
 	}
 	if params.Enabled {
 		enable := ldap.NewModifyRequest(dn, nil)
 		enable.Replace("userAccountControl", []string{fmt.Sprint(userAccountControl(true))})
 		if err := conn.Modify(enable); err != nil {
 			_ = conn.Del(ldap.NewDelRequest(dn, nil))
-			return nil, fmt.Errorf("ad: activation %s: %w", dn, err)
+			return nil, fmt.Errorf("ad: enabling %s: %w", dn, err)
 		}
 	}
 
@@ -277,7 +277,7 @@ func (p *Pool) UserCreate(ctx context.Context, params UserCreateParams) (*User, 
 			// Remove the half-configured account, as for a password failure,
 			// so a retry does not hit entryAlreadyExists (#41).
 			_ = conn.Del(ldap.NewDelRequest(dn, nil))
-			return nil, fmt.Errorf("ad: ajout de %s au groupe %s: %w", dn, groupDN, err)
+			return nil, fmt.Errorf("ad: adding %s to group %s: %w", dn, groupDN, err)
 		}
 	}
 
@@ -319,10 +319,10 @@ func (p *Pool) userGetConn(ctx context.Context, dn string, conn *ldap.Conn) (*Us
 
 	res, err := conn.Search(req)
 	if err != nil {
-		return nil, fmt.Errorf("ad: lecture utilisateur %s: %w", dn, err)
+		return nil, fmt.Errorf("ad: reading user %s: %w", dn, err)
 	}
 	if len(res.Entries) == 0 {
-		return nil, fmt.Errorf("ad: utilisateur introuvable: %s", dn)
+		return nil, fmt.Errorf("ad: user not found: %s", dn)
 	}
 	return entryToUser(res.Entries[0])
 }
@@ -377,7 +377,7 @@ func (p *Pool) UserEnable(ctx context.Context, dn string, enable bool) error {
 	modReq := ldap.NewModifyRequest(dn, nil)
 	modReq.Replace("userAccountControl", []string{fmt.Sprint(uac)})
 	if err := conn.Modify(modReq); err != nil {
-		return fmt.Errorf("ad: %s utilisateur %s: %w", map[bool]string{true: "activation", false: "désactivation"}[enable], dn, err)
+		return fmt.Errorf("ad: %s of user %s: %w", map[bool]string{true: "enabling", false: "disabling"}[enable], dn, err)
 	}
 	return nil
 }
@@ -413,7 +413,7 @@ func (p *Pool) UserSetAttributes(ctx context.Context, dn string, majs []Attribut
 		modReq.Replace(maj.Nom, maj.Valeurs)
 	}
 	if err := conn.Modify(modReq); err != nil {
-		return fmt.Errorf("ad: mise à jour des attributs de %s: %w", dn, err)
+		return fmt.Errorf("ad: updating the attributes of %s: %w", dn, err)
 	}
 	return nil
 }
@@ -432,7 +432,7 @@ func (p *Pool) UserMove(ctx context.Context, dn, newOU string) error {
 	// MODDN to move
 	modDNReq := ldap.NewModifyDNRequest(dn, rdnFromDN(dn), true, newOU)
 	if err := conn.ModifyDN(modDNReq); err != nil {
-		return fmt.Errorf("ad: déplacement utilisateur %s vers %s: %w", dn, newOU, err)
+		return fmt.Errorf("ad: moving user %s to %s: %w", dn, newOU, err)
 	}
 	return nil
 }
@@ -465,7 +465,7 @@ func (p *Pool) UserSetPassword(ctx context.Context, dn, oldPwd, newPwd string) e
 	// Without the old password this is an administrator reset.
 	if oldPwd == "" {
 		if err := setUnicodePwd(conn, dn, newPwd); err != nil {
-			return fmt.Errorf("ad: changement mot de passe %s: %w", dn, err)
+			return fmt.Errorf("ad: changing the password of %s: %w", dn, err)
 		}
 		return nil
 	}
@@ -475,7 +475,7 @@ func (p *Pool) UserSetPassword(ctx context.Context, dn, oldPwd, newPwd string) e
 	req.Delete("unicodePwd", []string{encodeUnicodePwd(oldPwd)})
 	req.Add("unicodePwd", []string{encodeUnicodePwd(newPwd)})
 	if err := conn.Modify(req); err != nil {
-		return fmt.Errorf("ad: changement mot de passe %s: %w", dn, err)
+		return fmt.Errorf("ad: changing the password of %s: %w", dn, err)
 	}
 	return nil
 }
@@ -493,7 +493,7 @@ func (p *Pool) UserResetPassword(ctx context.Context, dn, newPwd string) error {
 
 	// An administrator replaces unicodePwd (needs an encrypted connection).
 	if err := setUnicodePwd(conn, dn, newPwd); err != nil {
-		return fmt.Errorf("ad: réinitialisation mot de passe %s: %w", dn, err)
+		return fmt.Errorf("ad: resetting the password of %s: %w", dn, err)
 	}
 	return nil
 }
@@ -512,7 +512,7 @@ func (p *Pool) UserAddToGroup(ctx context.Context, userDN, groupDN string) error
 	modReq := ldap.NewModifyRequest(groupDN, nil)
 	modReq.Add("member", []string{userDN})
 	if err := conn.Modify(modReq); err != nil {
-		return fmt.Errorf("ad: ajout utilisateur %s au groupe %s: %w", userDN, groupDN, err)
+		return fmt.Errorf("ad: adding user %s to group %s: %w", userDN, groupDN, err)
 	}
 	return nil
 }
@@ -531,7 +531,7 @@ func (p *Pool) UserRemoveFromGroup(ctx context.Context, userDN, groupDN string) 
 	modReq := ldap.NewModifyRequest(groupDN, nil)
 	modReq.Delete("member", []string{userDN})
 	if err := conn.Modify(modReq); err != nil {
-		return fmt.Errorf("ad: retrait utilisateur %s du groupe %s: %w", userDN, groupDN, err)
+		return fmt.Errorf("ad: removing user %s from group %s: %w", userDN, groupDN, err)
 	}
 	return nil
 }
@@ -549,7 +549,7 @@ func (p *Pool) UserDelete(ctx context.Context, dn string) error {
 
 	delReq := ldap.NewDelRequest(dn, nil)
 	if err := conn.Del(delReq); err != nil {
-		return fmt.Errorf("ad: suppression utilisateur %s: %w", dn, err)
+		return fmt.Errorf("ad: deleting user %s: %w", dn, err)
 	}
 	return nil
 }
@@ -585,7 +585,7 @@ func (p *Pool) UserSearch(ctx context.Context, ou, filter string, attrs []string
 
 		res, err := conn.Search(req)
 		if err != nil {
-			return nil, fmt.Errorf("ad: recherche utilisateurs dans %s: %w", ou, err)
+			return nil, fmt.Errorf("ad: searching for users in %s: %w", ou, err)
 		}
 
 		for _, entry := range res.Entries {

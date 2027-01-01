@@ -84,26 +84,26 @@ func (r *ResultatInstantiation) GroupesCrees() []ActionGroupe {
 
 // Resume returns a readable report of the instantiation.
 func (r *ResultatInstantiation) Resume() string {
-	lignes := []string{fmt.Sprintf("Modèle « %s » instancié.", r.NomModele)}
+	lignes := []string{fmt.Sprintf("Template \"%s\" instantiated.", r.NomModele)}
 	if r.OUDN != "" {
 		etat := "existante"
 		if r.OUCreee {
-			etat = "créée"
+			etat = "created"
 		}
-		lignes = append(lignes, fmt.Sprintf("OU : %s (%s).", r.OUDN, etat))
+		lignes = append(lignes, fmt.Sprintf("OU: %s (%s).", r.OUDN, etat))
 	}
 	crees := len(r.GroupesCrees())
 	existants := len(r.Groupes) - crees
-	detail := fmt.Sprintf("%d groupe(s)", len(r.Groupes))
+	detail := fmt.Sprintf("%d group(s)", len(r.Groupes))
 	if crees > 0 {
-		detail += fmt.Sprintf(", %d créé(s)", crees)
+		detail += fmt.Sprintf(", %d created", crees)
 	}
 	if existants > 0 {
-		detail += fmt.Sprintf(", %d déjà présent(s)", existants)
+		detail += fmt.Sprintf(", %d already present", existants)
 	}
 	lignes = append(lignes, detail+".")
 	if len(r.Artefacts) > 0 {
-		lignes = append(lignes, fmt.Sprintf("%d artefact(s) généré(s).", len(r.Artefacts)))
+		lignes = append(lignes, fmt.Sprintf("%d artifact(s) generated.", len(r.Artefacts)))
 	}
 	for _, item := range r.Enregistres {
 		lignes = append(lignes, "✓ "+item)
@@ -191,7 +191,7 @@ func Instancier(
 	}
 	parent = strings.TrimSpace(parent)
 	if parent == "" {
-		return nil, errors.New("Aucune OU parente (à renseigner dans le modèle ou à l'instanciation).")
+		return nil, errors.New("No parent OU (to be given in the template or at instantiation).")
 	}
 
 	resultat := &ResultatInstantiation{
@@ -225,7 +225,7 @@ func Instancier(
 			script.PorteeDN = ouDN
 		}
 		if erreursScript := script.Validate(); len(erreursScript) > 0 {
-			return nil, fmt.Errorf("Script de connexion : %s", strings.Join(erreursScript, "; "))
+			return nil, fmt.Errorf("Logon script: %s", strings.Join(erreursScript, "; "))
 		}
 	}
 
@@ -297,7 +297,7 @@ func Instancier(
 	// 4. Artefacts.
 	if opts.DossierArtefacts != "" {
 		if err := os.MkdirAll(opts.DossierArtefacts, 0o750); err != nil {
-			return nil, fmt.Errorf("grouptemplates: création du dossier d'artefacts: %w", err)
+			return nil, fmt.Errorf("grouptemplates: creating the artifacts folder: %w", err)
 		}
 		if script != nil {
 			chemin, err := deployerScript(*script, opts.DossierArtefacts)
@@ -343,10 +343,10 @@ func Instancier(
 		cheminRapport := filepath.Join(opts.DossierArtefacts, nom)
 		donnees, err := json.MarshalIndent(rapport, "", "  ")
 		if err != nil {
-			return nil, fmt.Errorf("grouptemplates: sérialisation du rapport: %w", err)
+			return nil, fmt.Errorf("grouptemplates: serializing the report: %w", err)
 		}
 		if err := os.WriteFile(cheminRapport, donnees, 0o600); err != nil {
-			return nil, fmt.Errorf("grouptemplates: écriture du rapport: %w", err)
+			return nil, fmt.Errorf("grouptemplates: writing the report: %w", err)
 		}
 		resultat.Artefacts = append(resultat.Artefacts, cheminRapport)
 		resultat.CheminRapport = cheminRapport
@@ -355,18 +355,18 @@ func Instancier(
 	// 5. Notes about deferred application (fields recorded, not applied here).
 	if modele.Politique != nil {
 		resultat.Notes = append(resultat.Notes,
-			"Politique de mot de passe : appliquée à la génération lors de la "+
-				"création des comptes (réglage MDP de la création de comptes).")
+			"Password policy: applied to the generation when "+
+				"the accounts are created (password setting of the account creation).")
 	}
 	if modele.PrereglageHeure != "" {
 		resultat.Notes = append(resultat.Notes, fmt.Sprintf(
-			"Heures de connexion « %s » : à appliquer aux comptes depuis l'onglet "+
-				"Heures de connexion (M16).", modele.PrereglageHeure))
+			"Logon hours \"%s\": to be applied to the accounts from the tab "+
+				"Logon hours (M16).", modele.PrereglageHeure))
 	}
 	if len(modele.Licences) > 0 {
 		resultat.Notes = append(resultat.Notes,
-			"Licences O365 : à assigner via le module Microsoft 365 (M19) — "+
-				"usage_location requis avant assignation.")
+			"O365 licences: to be assigned with the Microsoft 365 module (M19) — "+
+				"usage_location required before the assignment.")
 	}
 	if resultat.OUDN != "" && opts.SansScope {
 		var ignored []string
@@ -374,19 +374,19 @@ func Instancier(
 			ignored = append(ignored, "profil")
 		}
 		if modele.Dossier != nil && !opts.DossierPersoGlobal {
-			ignored = append(ignored, "dossier personnel")
+			ignored = append(ignored, "home folder")
 		}
 		if len(ignored) > 0 {
 			resultat.Notes = append(resultat.Notes, fmt.Sprintf(
-				"Réglages du modèle non enregistrés (%s) : cocher « Appliquer le profil et le "+
-					"dossier personnel » pour les donner aux comptes créés dans cette OU.",
+				"Template settings not saved (%s): tick \"Apply the profile and the "+
+					"home folder\" to give them to the accounts created in this OU.",
 				strings.Join(ignored, ", ")))
 		}
 	}
 	if modele.Dossier != nil && (!opts.SansScope || opts.DossierPersoGlobal) {
 		resultat.Notes = append(resultat.Notes,
-			"Dossier personnel : le chemin est écrit sur le compte, le dossier lui-même "+
-				"doit être créé sur le serveur de fichiers.")
+			"Home folder: the path is written on the account, the folder itself "+
+				"must be created on the file server.")
 	}
 	return resultat, nil
 }
@@ -408,7 +408,7 @@ func deployerScript(script ScriptLogon, dossier string) (string, error) {
 		return chemin, nil
 	}
 	if err := os.WriteFile(chemin, []byte(script.Contenu), 0o600); err != nil {
-		return "", fmt.Errorf("grouptemplates: écriture du script: %w", err)
+		return "", fmt.Errorf("grouptemplates: writing the script: %w", err)
 	}
 	return chemin, nil
 }
@@ -417,7 +417,7 @@ func deployerScript(script ScriptLogon, dossier string) (string, error) {
 func ecrireScriptPS(chemin, contenu string) error {
 	donnees := append([]byte{0xEF, 0xBB, 0xBF}, []byte(contenu)...)
 	if err := os.WriteFile(chemin, donnees, 0o600); err != nil {
-		return fmt.Errorf("grouptemplates: écriture du script: %w", err)
+		return fmt.Errorf("grouptemplates: writing the script: %w", err)
 	}
 	return nil
 }
@@ -425,7 +425,7 @@ func ecrireScriptPS(chemin, contenu string) error {
 // -- Logon hours (summary for the report) -----------------------------------
 
 // joursAffichage lists the days in display order (Monday → Sunday).
-var joursAffichage = []string{"Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"}
+var joursAffichage = []string{"Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"}
 
 // PrereglageHeures describes a logon hours preset.
 type PrereglageHeures struct {
@@ -448,7 +448,7 @@ func prereglagesHeures() []PrereglageHeures {
 	return []PrereglageHeures{
 		{
 			Nom:         "Heures cours",
-			Description: "Lun–Ven 8h–18h, Sam 8h–12h (rythme scolaire)",
+			Description: "Mon–Fri 8:00–18:00, Sat 8:00–12:00 (school schedule)",
 			Plages: []PlageHeures{
 				{Jours: semaine, Debut: 8, Fin: 18},
 				{Jours: []int{5}, Debut: 8, Fin: 12},
@@ -456,15 +456,15 @@ func prereglagesHeures() []PrereglageHeures {
 		},
 		{
 			Nom:         "Heures admin",
-			Description: "Lun–Ven 7h–20h, Sam 9h–13h (personnel encadrant)",
+			Description: "Mon–Fri 7:00–20:00, Sat 9:00–13:00 (supervising staff)",
 			Plages: []PlageHeures{
 				{Jours: semaine, Debut: 7, Fin: 20},
 				{Jours: []int{5}, Debut: 9, Fin: 13},
 			},
 		},
 		{
-			Nom:         "Personnalisé",
-			Description: "Conserver la grille éditée manuellement (aucun modèle)",
+			Nom:         "Custom",
+			Description: "Keep the manually edited grid (no template)",
 			Plages:      []PlageHeures{},
 		},
 	}
@@ -511,10 +511,10 @@ func resumeGrille(grille [7][24]bool) string {
 		}
 	}
 	if sansRestriction {
-		return "Toutes heures (sans restriction)"
+		return "All hours (no restriction)"
 	}
 	if vide {
-		return "Aucune heure autorisée"
+		return "No hours allowed"
 	}
 
 	type groupeJours struct {
@@ -546,7 +546,7 @@ func resumeGrille(grille [7][24]bool) string {
 			libelle = fmt.Sprintf("%s–%s", joursAffichage[groupe.jours[0]], joursAffichage[groupe.jours[len(groupe.jours)-1]])
 		}
 		if len(groupe.horaire) == 0 {
-			parties = append(parties, libelle+" fermé")
+			parties = append(parties, libelle+" closed")
 		} else {
 			parties = append(parties, libelle+" "+plagesHoraire(groupe.horaire))
 		}
@@ -557,7 +557,7 @@ func resumeGrille(grille [7][24]bool) string {
 // plagesHoraire formats allowed hours as "08:00-12:00" ranges.
 func plagesHoraire(heures []int) string {
 	if len(heures) == 0 {
-		return "fermé"
+		return "closed"
 	}
 	var plages []string
 	debut := heures[0]

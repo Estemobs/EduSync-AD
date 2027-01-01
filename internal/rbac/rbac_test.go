@@ -125,7 +125,7 @@ func TestHelpdeskReinitialiseMaisNeCreeJamais(t *testing.T) {
 }
 
 func TestRoleLabelEstLaLegendeFrancaise(t *testing.T) {
-	if RoleLabel(AdminClasse) != "Admin classe" {
+	if RoleLabel(AdminClasse) != "Class admin" {
 		t.Errorf("label = %q", RoleLabel(AdminClasse))
 	}
 	if grantTest(avecRole(Helpdesk)).RoleLabel() != "Helpdesk" {
@@ -140,7 +140,7 @@ func TestAucunDelegueGardeLEAccesComplet(t *testing.T) {
 	if policy.Role != SuperAdmin || !policy.CanManageDelegation() {
 		t.Errorf("policy = %+v", policy)
 	}
-	if !contient(policy.Source, "aucun délégué") {
+	if !contient(policy.Source, "no delegate") {
 		t.Errorf("source = %q", policy.Source)
 	}
 }
@@ -151,7 +151,7 @@ func TestOperateurAbsentEstLectureSeule(t *testing.T) {
 	if policy.Role != LectureSeule || policy.Has("create_user") || policy.CanManageDelegation() {
 		t.Errorf("policy = %+v", policy)
 	}
-	if !contient(policy.Source, "non référencé") {
+	if !contient(policy.Source, "not listed") {
 		t.Errorf("source = %q", policy.Source)
 	}
 }
@@ -329,7 +329,7 @@ func TestCheckLeveUnMessageExploitable(t *testing.T) {
 		t.Fatalf("erreur = %v", err)
 	}
 	message := err.Error()
-	for _, attendu := range []string{"Supprimer définitivement un compte", "Lecture seule", "bob"} {
+	for _, attendu := range []string{"Permanently delete an account", "Read only", "bob"} {
 		if !contient(message, attendu) {
 			t.Errorf("message %q sans %q", message, attendu)
 		}
@@ -339,7 +339,7 @@ func TestCheckLeveUnMessageExploitable(t *testing.T) {
 func TestCheckRefuseUnePermissionNonDeclaree(t *testing.T) {
 	policy := &Policy{Operator: "admin", Role: SuperAdmin}
 	err := policy.Check("une_permission_inventee")
-	if !errors.Is(err, ErrInsufficientRights) || !contient(err.Error(), "verrouillage") {
+	if !errors.Is(err, ErrInsufficientRights) || !contient(err.Error(), "security lock") {
 		t.Errorf("erreur = %v", err)
 	}
 }
@@ -347,7 +347,7 @@ func TestCheckRefuseUnePermissionNonDeclaree(t *testing.T) {
 func TestCheckRefuseUneCibleHorsPortee(t *testing.T) {
 	policy := &Policy{Operator: "alice", Role: AdminClasse, OUs: []string{ouA}}
 	err := policy.Check("create_ou", ouB)
-	if !errors.Is(err, ErrInsufficientRights) || !contient(err.Error(), "hors des OU") {
+	if !errors.Is(err, ErrInsufficientRights) || !contient(err.Error(), "outside the OUs") {
 		t.Errorf("erreur = %v", err)
 	}
 	if !contient(err.Error(), ouA) {
@@ -374,7 +374,7 @@ func TestHasAnyEtDescribe(t *testing.T) {
 		t.Error("HasAny devrait être faux")
 	}
 	described := policy.Describe()
-	if !contient(described, "Helpdesk") || !contient(described, "1 OU, 1 groupe(s)") {
+	if !contient(described, "Helpdesk") || !contient(described, "1 OU, 1 group(s)") {
 		t.Errorf("describe = %q", described)
 	}
 	if !(&Policy{Operator: "bob", Role: LectureSeule}).Readonly() {
@@ -504,13 +504,13 @@ func TestFindGrantEtIDsUniques(t *testing.T) {
 
 func TestValidateExpliqueCeQuiManque(t *testing.T) {
 	erreurs := grantTest(avecOperateur("   ")).Validate()
-	if len(erreurs) != 1 || erreurs[0] != "Le compte de l'opérateur est obligatoire." {
+	if len(erreurs) != 1 || erreurs[0] != "The account of the operator is required." {
 		t.Errorf("erreurs = %v", erreurs)
 	}
-	if !contientListe(grantTest(avecRole(AdminClasse)).Validate(), "au moins une portée") {
+	if !contientListe(grantTest(avecRole(AdminClasse)).Validate(), "at least one scope") {
 		t.Error("le rôle scopé sans portée devrait être refusé")
 	}
-	if !contientListe(grantTest(avecOUs("pas-un-dn")).Validate(), "DN attendu") {
+	if !contientListe(grantTest(avecOUs("pas-un-dn")).Validate(), "DN expected") {
 		t.Error("une portée sans « = » devrait être refusée")
 	}
 	if len(grantTest(avecRole(AdminSite), avecOUs(ouA)).Validate()) != 0 {

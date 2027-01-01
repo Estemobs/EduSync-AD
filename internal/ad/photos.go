@@ -63,13 +63,13 @@ func (t PhotoType) Valide() bool {
 // ErrUserDNManquant is defined in profiles.go (same package).
 var (
 	// ErrPhotoTypeInvalide is returned when the photo type is unknown.
-	ErrPhotoTypeInvalide = errors.New("ad: type de photo invalide")
+	ErrPhotoTypeInvalide = errors.New("ad: invalid photo type")
 	// ErrCheminPhotoManquant is returned when the path is required but missing.
-	ErrCheminPhotoManquant = errors.New("ad: chemin de photo obligatoire")
+	ErrCheminPhotoManquant = errors.New("ad: photo path required")
 	// ErrPhotoTropGrosse is returned when the photo is over the maximum size.
-	ErrPhotoTropGrosse = errors.New("ad: photo trop volumineuse (max 200 Ko)")
+	ErrPhotoTropGrosse = errors.New("ad: photo too large (max 200 KB)")
 	// ErrPhotoIllisible is returned when the file is not a usable JPEG.
-	ErrPhotoIllisible = errors.New("ad: photo illisible (JPEG attendu)")
+	ErrPhotoIllisible = errors.New("ad: unreadable photo (JPEG expected)")
 )
 
 // PhotoParams describes the parameters that set a photo.
@@ -127,7 +127,7 @@ func dimensionsCible(t PhotoType) (largeur, hauteur int) {
 func lireFichierPhoto(chemin string) ([]byte, error) {
 	donnees, err := os.ReadFile(chemin)
 	if err != nil {
-		return nil, fmt.Errorf("ad: lecture de %s: %w", chemin, err)
+		return nil, fmt.Errorf("ad: reading %s: %w", chemin, err)
 	}
 	return donnees, nil
 }
@@ -136,7 +136,7 @@ func lireFichierPhoto(chemin string) ([]byte, error) {
 func tailleFichier(chemin string) (int64, error) {
 	info, err := os.Stat(chemin)
 	if err != nil {
-		return 0, fmt.Errorf("ad: stat de %s: %w", chemin, err)
+		return 0, fmt.Errorf("ad: stat of %s: %w", chemin, err)
 	}
 	return info.Size(), nil
 }
@@ -172,7 +172,7 @@ func preparerImageJPEG(donnees []byte, largeur, hauteur int) ([]byte, error) {
 	recadree := recadrerRatio(source, largeur, hauteur)
 	var buf bytes.Buffer
 	if err := jpeg.Encode(&buf, recadree, &jpeg.Options{Quality: qualiteJPEG}); err != nil {
-		return nil, fmt.Errorf("ad: encodage JPEG: %w", err)
+		return nil, fmt.Errorf("ad: JPEG encoding: %w", err)
 	}
 	return buf.Bytes(), nil
 }
@@ -184,7 +184,7 @@ func preparerImageJPEG(donnees []byte, largeur, hauteur int) ([]byte, error) {
 func PreparerPhotoJPEG(chemin string, t PhotoType) ([]byte, int, int, error) {
 	donnees, err := os.ReadFile(chemin)
 	if err != nil {
-		return nil, 0, 0, fmt.Errorf("ad: lecture de %s: %w", chemin, err)
+		return nil, 0, 0, fmt.Errorf("ad: reading %s: %w", chemin, err)
 	}
 	source, _, err := image.Decode(bytes.NewReader(donnees))
 	if err != nil {
@@ -194,7 +194,7 @@ func PreparerPhotoJPEG(chemin string, t PhotoType) ([]byte, int, int, error) {
 	recadree := recadrerRatio(source, largeur, hauteur)
 	var buf bytes.Buffer
 	if err := jpeg.Encode(&buf, recadree, &jpeg.Options{Quality: qualiteJPEG}); err != nil {
-		return nil, 0, 0, fmt.Errorf("ad: encodage JPEG: %w", err)
+		return nil, 0, 0, fmt.Errorf("ad: JPEG encoding: %w", err)
 	}
 	return buf.Bytes(), largeur, hauteur, nil
 }
@@ -256,7 +256,7 @@ func (p *Pool) PhotoSimulate(ctx context.Context, params PhotoParams) (*PhotoRes
 			Type:     params.Type,
 			Chemin:   params.Chemin,
 			Statut:   "echec",
-			Detaille: fmt.Sprintf("utilisateur introuvable: %v", err),
+			Detaille: fmt.Sprintf("user not found: %v", err),
 		}, nil
 	}
 
@@ -267,7 +267,7 @@ func (p *Pool) PhotoSimulate(ctx context.Context, params PhotoParams) (*PhotoRes
 			Type:     params.Type,
 			Chemin:   params.Chemin,
 			Statut:   "echec",
-			Detaille: fmt.Sprintf("fichier introuvable: %v", err),
+			Detaille: fmt.Sprintf("file not found: %v", err),
 		}, nil
 	}
 	if taille > TailleMaxPhoto {
@@ -287,7 +287,7 @@ func (p *Pool) PhotoSimulate(ctx context.Context, params PhotoParams) (*PhotoRes
 		Chemin:   params.Chemin,
 		Taille:   taille,
 		Statut:   "succes",
-		Detaille: fmt.Sprintf("photo %s à appliquer pour %s (%s)", params.Type, u.SAMAccountName, FormateTaille(taille)),
+		Detaille: fmt.Sprintf("photo %s to apply for %s (%s)", params.Type, u.SAMAccountName, FormateTaille(taille)),
 	}, nil
 }
 
@@ -303,7 +303,7 @@ func (p *Pool) PhotoExecute(ctx context.Context, params PhotoParams) (*PhotoResu
 		return nil, err
 	}
 	if sim.Statut == "echec" {
-		return sim, fmt.Errorf("simulation échouée: %s", sim.Detaille)
+		return sim, fmt.Errorf("simulation failed: %s", sim.Detaille)
 	}
 
 	// Image preparation (3:4 crop, resizing, encoding).
@@ -337,7 +337,7 @@ func (p *Pool) PhotoExecute(ctx context.Context, params PhotoParams) (*PhotoResu
 			Chemin:   params.Chemin,
 			Taille:   taille,
 			Statut:   "echec",
-			Detaille: fmt.Sprintf("écriture %s: %v", attribut, err),
+			Detaille: fmt.Sprintf("writing %s: %v", attribut, err),
 		}, nil
 	}
 
@@ -347,7 +347,7 @@ func (p *Pool) PhotoExecute(ctx context.Context, params PhotoParams) (*PhotoResu
 		Chemin:   params.Chemin,
 		Taille:   taille,
 		Statut:   "succes",
-		Detaille: fmt.Sprintf("photo %s appliquée pour %s (%s)", params.Type, sim.UserDN, FormateTaille(taille)),
+		Detaille: fmt.Sprintf("photo %s applied for %s (%s)", params.Type, sim.UserDN, FormateTaille(taille)),
 	}, nil
 }
 
@@ -362,13 +362,13 @@ type PhotoBulkParams struct {
 // Validate checks the bulk parameters.
 func (p *PhotoBulkParams) Validate() error {
 	if len(p.UserDNs) == 0 && p.OU == "" {
-		return errors.New("ad: au moins un user DN ou une OU est obligatoire")
+		return errors.New("ad: at least one user DN or one OU is required")
 	}
 	if !p.Type.Valide() {
 		return ErrPhotoTypeInvalide
 	}
 	if p.Dossier == "" {
-		return errors.New("ad: dossier de photos obligatoire")
+		return errors.New("ad: photo folder required")
 	}
 	return nil
 }
@@ -395,7 +395,7 @@ func (p *Pool) PhotoBulkExecute(ctx context.Context, params PhotoBulkParams) ([]
 			"(&(objectClass=user)(objectCategory=person))",
 			[]string{"dn", "sAMAccountName", "displayName"}, 0)
 		if err != nil {
-			return nil, fmt.Errorf("recherche utilisateurs dans %s: %w", params.OU, err)
+			return nil, fmt.Errorf("searching for users in %s: %w", params.OU, err)
 		}
 	}
 

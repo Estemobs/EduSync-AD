@@ -81,7 +81,7 @@ func TestValidateRejetteDomaineMalforme(t *testing.T) {
 
 func TestValidateExigeMotDePasseSiMemorise(t *testing.T) {
 	profil := ProfilDomaine{ID: "x", Label: "S", Domain: "a.local", RememberPassword: true}
-	if !contientSousChaine(profil.Validate(), "mot de passe") {
+	if !contientSousChaine(profil.Validate(), "password") {
 		t.Errorf("erreurs = %v", profil.Validate())
 	}
 }

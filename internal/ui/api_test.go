@@ -48,7 +48,7 @@ func TestAPIPageEtConfig(t *testing.T) {
 	for _, attendu := range []string{
 		"API REST et webhooks", "Clés d&#39;accès", "Webhooks", "Supervision",
 		"api_keys.json", "webhooks.json", "webhook_deliveries.db",
-		"users:password", "arrêté", "Comment ça marche",
+		"users:password", "stopped", "Comment ça marche",
 		"/api/v1/users", "/openapi.json",
 	} {
 		if !strings.Contains(body, attendu) {
@@ -86,7 +86,7 @@ func TestAPIPageEtConfig(t *testing.T) {
 	if w.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("code = %d, attendu 422", w.Code)
 	}
-	if body := w.Body.String(); !strings.Contains(body, "Port invalide") {
+	if body := w.Body.String(); !strings.Contains(body, "Invalid port") {
 		t.Fatalf("message d'erreur absent : %.300s", body)
 	}
 	if relu := api.ChargerConfig(filepath.Join(dir, api.NomFichier)); relu.Port != 18788 {
@@ -163,7 +163,7 @@ func TestAPIClesInterface(t *testing.T) {
 
 	// Revocation then deletion.
 	w = demander(t, s, "POST", "/app/api/cles/revoquer", url.Values{"id": {info.ID}}, entetes)
-	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "révoquée") {
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "revoked") {
 		t.Fatalf("révocation = %d (corps: %.200s)", w.Code, w.Body.String())
 	}
 	w = demander(t, s, "POST", "/app/api/cles/supprimer", url.Values{"id": {info.ID}}, entetes)
@@ -255,7 +255,7 @@ func TestAPIWebhooksInterface(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("test = %d (corps: %.300s)", w.Code, w.Body.String())
 	}
-	if body := w.Body.String(); !strings.Contains(body, "succès") {
+	if body := w.Body.String(); !strings.Contains(body, "success") {
 		t.Fatalf("corps = %.300s", body)
 	}
 	livraisons, err := store.Livraisons(identifiant, 10)
@@ -404,7 +404,7 @@ func TestAPIEtatFragment(t *testing.T) {
 		t.Fatalf("code = %d", w.Code)
 	}
 	if body := w.Body.String(); !strings.Contains(body, `id="api-etat"`) ||
-		!strings.Contains(body, "arrêté") {
+		!strings.Contains(body, "stopped") {
 		t.Fatalf("fragment = %.200s", body)
 	}
 }

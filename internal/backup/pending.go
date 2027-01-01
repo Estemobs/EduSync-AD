@@ -104,12 +104,12 @@ func AppliquerRestaurationEnAttente(repertoireConfig, repertoireDonnees, cheminJ
 			copie = filepath.Join(originaux, fmt.Sprintf("%04d", i))
 			if err := copierFichier(r.dest, copie); err != nil {
 				retablir()
-				return nil, noterErreurRestauration(staging, fmt.Errorf("copie de %s: %w", r.nom, err))
+				return nil, noterErreurRestauration(staging, fmt.Errorf("copying %s: %w", r.nom, err))
 			}
 		}
 		if err := copierFichier(r.source, r.dest); err != nil {
 			retablir()
-			return nil, noterErreurRestauration(staging, fmt.Errorf("restauration de %s: %w", r.nom, err))
+			return nil, noterErreurRestauration(staging, fmt.Errorf("restoring %s: %w", r.nom, err))
 		}
 		faits = append(faits, sauvegarde{r.dest, copie})
 		appliques = append(appliques, r.nom)

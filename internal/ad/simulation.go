@@ -113,7 +113,7 @@ func (e *Executor) Run(ctx context.Context, sim Simulator) error {
 				ActionType:  string(sim.OperationType()),
 				Compte:      sim.TargetIdentifier(),
 				Resultat:    "echec",
-				Detail:      fmt.Sprintf("Execute échoué: %v", err),
+				Detail:      fmt.Sprintf("Execute failed: %v", err),
 				Utilisateur: e.User,
 				Domaine:     e.Domain,
 			})
@@ -168,7 +168,7 @@ func (e *Executor) RunWithSimulatedResult(ctx context.Context, sim Simulator, al
 				ActionType:  string(sim.OperationType()),
 				Compte:      sim.TargetIdentifier(),
 				Resultat:    "echec",
-				Detail:      fmt.Sprintf("Execute échoué: %v", err),
+				Detail:      fmt.Sprintf("Execute failed: %v", err),
 				Utilisateur: e.User,
 				Domaine:     e.Domain,
 			})

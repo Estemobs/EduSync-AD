@@ -99,21 +99,21 @@ func OuvrirStore(cheminConfig, cheminLivraisons string) (*Store, error) {
 		}
 	}
 	if err := os.MkdirAll(filepath.Dir(cheminConfig), 0o700); err != nil {
-		return nil, fmt.Errorf("webhooks: création du dossier de configuration: %w", err)
+		return nil, fmt.Errorf("webhooks: creating the configuration folder: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(cheminLivraisons), 0o700); err != nil {
-		return nil, fmt.Errorf("webhooks: création du dossier des livraisons: %w", err)
+		return nil, fmt.Errorf("webhooks: creating the deliveries folder: %w", err)
 	}
 
 	base, err := sql.Open("sqlite", dsnSQLite(cheminLivraisons))
 	if err != nil {
-		return nil, fmt.Errorf("webhooks: ouverture de %s: %w", cheminLivraisons, err)
+		return nil, fmt.Errorf("webhooks: opening %s: %w", cheminLivraisons, err)
 	}
 	// A single writer at a time, as on the Python side (sqlite3.connect).
 	base.SetMaxOpenConns(1)
 	if _, err := base.Exec(schemaLivraisons); err != nil {
 		_ = base.Close()
-		return nil, fmt.Errorf("webhooks: schéma des livraisons: %w", err)
+		return nil, fmt.Errorf("webhooks: schema of the deliveries: %w", err)
 	}
 
 	store := &Store{
@@ -160,7 +160,7 @@ func (s *Store) enregistrer() error {
 		return err
 	}
 	if err := os.WriteFile(s.cheminConfig, donnees, 0o600); err != nil {
-		return fmt.Errorf("webhooks: écriture de %s: %w", s.cheminConfig, err)
+		return fmt.Errorf("webhooks: writing %s: %w", s.cheminConfig, err)
 	}
 	return nil
 }
@@ -280,7 +280,7 @@ func (s *Store) Abonnes(evenement string) []WebhookConfig {
 func (s *Store) Journaliser(livraison Livraison) error {
 	donnees, err := json.Marshal(livraison.Donnees)
 	if err != nil {
-		return fmt.Errorf("webhooks: sérialisation de la charge: %w", err)
+		return fmt.Errorf("webhooks: serializing the payload: %w", err)
 	}
 	_, err = s.base.Exec(`
 		INSERT INTO deliveries (id, webhook_id, event, payload, attempt,
@@ -290,7 +290,7 @@ func (s *Store) Journaliser(livraison Livraison) error {
 		livraison.Tentative, livraison.Statut, livraison.Corps, livraison.Erreur,
 		livraison.CommenceLe, livraison.TermineLe, livraison.ProchaineTent)
 	if err != nil {
-		return fmt.Errorf("webhooks: journalisation de la livraison: %w", err)
+		return fmt.Errorf("webhooks: logging the delivery: %w", err)
 	}
 	return nil
 }
@@ -299,7 +299,7 @@ func (s *Store) Journaliser(livraison Livraison) error {
 // (update after a new attempt).
 func (s *Store) Remplacer(livraison Livraison) error {
 	if _, err := s.base.Exec(`DELETE FROM deliveries WHERE id = ?`, livraison.ID); err != nil {
-		return fmt.Errorf("webhooks: remplacement de la livraison: %w", err)
+		return fmt.Errorf("webhooks: replacing the delivery: %w", err)
 	}
 	return s.Journaliser(livraison)
 }
@@ -323,7 +323,7 @@ func (s *Store) Livraisons(webhookID string, limite int) ([]Livraison, error) {
 
 	lignes, err := s.base.Query(requete, args...)
 	if err != nil {
-		return nil, fmt.Errorf("webhooks: lecture des livraisons: %w", err)
+		return nil, fmt.Errorf("webhooks: reading the deliveries: %w", err)
 	}
 	defer lignes.Close()
 
@@ -352,7 +352,7 @@ func (s *Store) TentativesEnAttente(maintenant time.Time, limite int) ([]Livrais
 		ORDER BY next_retry_at ASC LIMIT ?`,
 		maintenant.UTC().Format(formatISO), limite)
 	if err != nil {
-		return nil, fmt.Errorf("webhooks: lecture des tentatives: %w", err)
+		return nil, fmt.Errorf("webhooks: reading the attempts: %w", err)
 	}
 	defer lignes.Close()
 
@@ -371,7 +371,7 @@ func (s *Store) TentativesEnAttente(maintenant time.Time, limite int) ([]Livrais
 func (s *Store) CompterLivraisons() (int, error) {
 	var nombre int
 	if err := s.base.QueryRow(`SELECT COUNT(*) FROM deliveries`).Scan(&nombre); err != nil {
-		return 0, fmt.Errorf("webhooks: comptage des livraisons: %w", err)
+		return 0, fmt.Errorf("webhooks: counting the deliveries: %w", err)
 	}
 	return nombre, nil
 }
@@ -405,7 +405,7 @@ func scannerLivraison(scanner interface{ Scan(...any) error }) (*Livraison, erro
 	if err := scanner.Scan(&livraison.ID, &livraison.WebhookID, &livraison.Evenement,
 		&charge, &livraison.Tentative, &statut, &corps, &erreur,
 		&livraison.CommenceLe, &termine, &prochaineTent); err != nil {
-		return nil, fmt.Errorf("webhooks: lecture d'une livraison: %w", err)
+		return nil, fmt.Errorf("webhooks: reading a delivery: %w", err)
 	}
 	if err := json.Unmarshal([]byte(charge), &livraison.Donnees); err != nil {
 		livraison.Donnees = map[string]any{}

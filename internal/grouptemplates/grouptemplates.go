@@ -33,18 +33,18 @@ const NomFichier = "group_templates.json"
 
 // TypesModele catalogs the template types (M23).
 var TypesModele = map[string]string{
-	"classe_eleve":      "Classe élève",
-	"classe_prof":       "Classe prof",
-	"personnel_admin":   "Personnel admin",
-	"service_technique": "Service technique",
-	"custom":            "Personnalisé",
+	"classe_eleve":      "Student class",
+	"classe_prof":       "Teacher class",
+	"personnel_admin":   "Admin staff",
+	"service_technique": "Technical department",
+	"custom":            "Custom",
 }
 
 // PorteesGroupe catalogs the AD group scopes.
 var PorteesGroupe = map[string]string{
-	"global":      "Globale",
-	"domainlocal": "Locale au domaine",
-	"universal":   "Universelle",
+	"global":      "Global",
+	"domainlocal": "Domain local",
+	"universal":   "Universal",
 }
 
 // ValeursTypeGroupe ties a scope to the AD `groupType` value
@@ -108,12 +108,12 @@ func analyserMotif(motif string) (champs []string, ok bool) {
 func validerMotif(motif, libelle string) []string {
 	champs, ok := analyserMotif(motif)
 	if !ok {
-		return []string{fmt.Sprintf("%s : accolades non équilibrées.", libelle)}
+		return []string{fmt.Sprintf("%s: unbalanced braces.", libelle)}
 	}
 	var erreurs []string
 	for _, champ := range champs {
 		if !reChampMotif.MatchString(champ) {
-			erreurs = append(erreurs, fmt.Sprintf("%s : champ « {%s} » invalide.", libelle, champ))
+			erreurs = append(erreurs, fmt.Sprintf("%s: invalid field \"{%s}\".", libelle, champ))
 		}
 	}
 	return erreurs
@@ -151,7 +151,7 @@ func RendreMotif(motif string, valeurs map[string]string) (string, error) {
 				j++
 			}
 			if j >= len(motif) {
-				return "", fmt.Errorf("Impossible de rendre « %s » : accolades non équilibrées", motif)
+				return "", fmt.Errorf("Cannot render \"%s\": unbalanced braces", motif)
 			}
 			nom := motif[i+1 : j]
 			if k := strings.IndexAny(nom, "!:"); k >= 0 {
@@ -159,7 +159,7 @@ func RendreMotif(motif string, valeurs map[string]string) (string, error) {
 			}
 			valeur, ok := valeurs[nom]
 			if !ok {
-				return "", fmt.Errorf("Impossible de rendre « %s » : %s", motif, nom)
+				return "", fmt.Errorf("Cannot render \"%s\": %s", motif, nom)
 			}
 			b.WriteString(valeur)
 			i = j + 1
@@ -169,7 +169,7 @@ func RendreMotif(motif string, valeurs map[string]string) (string, error) {
 				i += 2
 				continue
 			}
-			return "", fmt.Errorf("Impossible de rendre « %s » : accolade isolée", motif)
+			return "", fmt.Errorf("Cannot render \"%s\": stray brace", motif)
 		default:
 			b.WriteByte(motif[i])
 			i++
@@ -220,13 +220,13 @@ func SpecGroupeDepuisDict(data map[string]any) SpecGroupe {
 func (s SpecGroupe) Validate() []string {
 	var erreurs []string
 	if strings.TrimSpace(s.MotifNom) == "" {
-		erreurs = append(erreurs, "Nom de groupe vide.")
+		erreurs = append(erreurs, "Empty group name.")
 	}
 	if _, ok := PorteesGroupe[s.Portee]; !ok {
 		erreurs = append(erreurs, fmt.Sprintf(
-			"Portée inconnue « %s » (attendu : %s).", s.Portee, clesTrieesPortees()))
+			"Unknown scope \"%s\" (expected: %s).", s.Portee, clesTrieesPortees()))
 	}
-	erreurs = append(erreurs, validerMotif(s.MotifNom, "Groupe")...)
+	erreurs = append(erreurs, validerMotif(s.MotifNom, "Group")...)
 	return erreurs
 }
 
@@ -289,27 +289,27 @@ func ScriptDepuisDict(data map[string]any) ScriptLogon {
 func (s ScriptLogon) Validate() []string {
 	var erreurs []string
 	if strings.TrimSpace(s.Nom) == "" {
-		erreurs = append(erreurs, "Le nom du script est vide.")
+		erreurs = append(erreurs, "The script name is empty.")
 	}
 	if strings.ContainsAny(s.Nom, `/\`) {
-		erreurs = append(erreurs, "Le nom du script ne doit pas contenir de séparateur de chemin.")
+		erreurs = append(erreurs, "The script name must not contain a path separator.")
 	}
 	if !contientChaine(TypesScript, s.Type) {
 		erreurs = append(erreurs, fmt.Sprintf(
-			"Type de script non supporté : %s (attendu : %s).", s.Type, strings.Join(TypesScript, ", ")))
+			"Unsupported script type: %s (expected: %s).", s.Type, strings.Join(TypesScript, ", ")))
 	}
 	if !contientChaine(MomentsScript, s.Moment) {
 		erreurs = append(erreurs, fmt.Sprintf(
-			"Moment non supporté : %s (attendu : %s).", s.Moment, strings.Join(MomentsScript, ", ")))
+			"Unsupported moment: %s (expected: %s).", s.Moment, strings.Join(MomentsScript, ", ")))
 	}
 	if s.Portee != "default" && s.Portee != "ou" && s.Portee != "group" {
-		erreurs = append(erreurs, fmt.Sprintf("Portée non supportée : %s.", s.Portee))
+		erreurs = append(erreurs, fmt.Sprintf("Unsupported scope: %s.", s.Portee))
 	}
 	if (s.Portee == "ou" || s.Portee == "group") && s.PorteeDN == "" {
-		erreurs = append(erreurs, "La portée OU/groupe ne désigne aucun objet.")
+		erreurs = append(erreurs, "The OU/group scope does not designate any object.")
 	}
 	if strings.TrimSpace(s.Contenu) == "" {
-		erreurs = append(erreurs, "Le contenu du script est vide.")
+		erreurs = append(erreurs, "The script content is empty.")
 	}
 	return erreurs
 }
@@ -364,16 +364,16 @@ func (c ConfigDossierPerso) Validate() []string {
 	var erreurs []string
 	racine := strings.TrimSpace(c.RacinePartage)
 	if racine == "" {
-		erreurs = append(erreurs, "Le partage racine est vide.")
+		erreurs = append(erreurs, "The root share is empty.")
 	} else if !strings.HasPrefix(racine, `\\`) {
-		erreurs = append(erreurs, `Le partage racine doit être un chemin UNC (\\serveur\partage).`)
+		erreurs = append(erreurs, `The root share must be a UNC path (\\server\share).`)
 	}
 	lecteur := strings.TrimSpace(c.LettreLecteur)
 	if len(lecteur) != 2 || !strings.HasSuffix(strings.ToUpper(lecteur), ":") {
-		erreurs = append(erreurs, "La lettre de lecteur doit être de la forme « H: ».")
+		erreurs = append(erreurs, "The drive letter must have the form \"H:\".")
 	}
 	if strings.TrimSpace(c.ModeleDossier) == "" {
-		erreurs = append(erreurs, "Le modèle de dossier est vide.")
+		erreurs = append(erreurs, "The folder template is empty.")
 	}
 	return erreurs
 }
@@ -443,12 +443,12 @@ func (c ConfigEspaceClasse) Validate() []string {
 	var erreurs []string
 	racine := strings.TrimSpace(c.RacinePartage)
 	if racine == "" {
-		erreurs = append(erreurs, "Le partage racine est vide.")
+		erreurs = append(erreurs, "The root share is empty.")
 	} else if !strings.HasPrefix(racine, `\\`) {
-		erreurs = append(erreurs, `Le partage racine doit être un chemin UNC (\\serveur\partage).`)
+		erreurs = append(erreurs, `The root share must be a UNC path (\\server\share).`)
 	}
 	if strings.TrimSpace(c.ModeleDossier) == "" {
-		erreurs = append(erreurs, "Le modèle de dossier est vide.")
+		erreurs = append(erreurs, "The folder template is empty.")
 	}
 	return erreurs
 }
@@ -493,7 +493,7 @@ func ProfilDepuisDict(data map[string]any) ConfigProfil {
 // Validate checks the consistency of the configuration.
 func (c ConfigProfil) Validate() []string {
 	if !contientChaine(TypesProfil, c.TypeProfil) {
-		return []string{fmt.Sprintf("Type de profil inconnu « %s ».", c.TypeProfil)}
+		return []string{fmt.Sprintf("Unknown profile type \"%s\".", c.TypeProfil)}
 	}
 	return nil
 }
@@ -635,28 +635,28 @@ func (m ModeleGroupe) Validate() []string {
 	var erreurs []string
 	if !reIDModele.MatchString(m.ID) {
 		erreurs = append(erreurs, fmt.Sprintf(
-			"Identifiant invalide « %s » (minuscules, chiffres, « _ » et « - » uniquement).", m.ID))
+			"Invalid identifier \"%s\" (lower-case letters, digits, \"_\" and \"-\" only).", m.ID))
 	}
 	if strings.TrimSpace(m.Nom) == "" {
-		erreurs = append(erreurs, "Le nom du modèle est vide.")
+		erreurs = append(erreurs, "The template name is empty.")
 	}
 	if _, ok := TypesModele[m.Type]; !ok {
-		erreurs = append(erreurs, fmt.Sprintf("Type de modèle inconnu « %s ».", m.Type))
+		erreurs = append(erreurs, fmt.Sprintf("Unknown template type \"%s\".", m.Type))
 	}
 	if m.MotifOU != "" {
-		erreurs = append(erreurs, validerMotif(m.MotifOU, "Motif d'OU")...)
+		erreurs = append(erreurs, validerMotif(m.MotifOU, "OU pattern")...)
 	}
 	if len(m.Groupes) == 0 {
-		erreurs = append(erreurs, "Aucun groupe défini.")
+		erreurs = append(erreurs, "No group defined.")
 	}
 	vus := map[string]bool{}
 	for index, spec := range m.Groupes {
 		for _, err := range spec.Validate() {
-			erreurs = append(erreurs, fmt.Sprintf("Groupe %d : %s", index+1, err))
+			erreurs = append(erreurs, fmt.Sprintf("Group %d: %s", index+1, err))
 		}
 		cle := strings.TrimSpace(spec.MotifNom)
 		if cle != "" && vus[cle] {
-			erreurs = append(erreurs, fmt.Sprintf("Groupe %d : motif dupliqué « %s ».", index+1, cle))
+			erreurs = append(erreurs, fmt.Sprintf("Group %d: duplicate pattern \"%s\".", index+1, cle))
 		}
 		vus[cle] = true
 	}
@@ -670,14 +670,14 @@ func (m ModeleGroupe) Validate() []string {
 		erreurs = append(erreurs, m.Espace.Validate()...)
 	}
 	if m.PrereglageHeure != "" && !contientChaine(nomsPrereglages(), m.PrereglageHeure) {
-		erreurs = append(erreurs, fmt.Sprintf("Préréglage d'heures inconnu « %s ».", m.PrereglageHeure))
+		erreurs = append(erreurs, fmt.Sprintf("Unknown hours preset \"%s\".", m.PrereglageHeure))
 	}
 	if m.Politique != nil && (m.Politique.Longueur < 6 || m.Politique.Longueur > 128) {
-		erreurs = append(erreurs, "Longueur de mot de passe hors bornes (6 à 128).")
+		erreurs = append(erreurs, "Password length out of bounds (6 to 128).")
 	}
 	for _, sku := range m.Licences {
 		if strings.TrimSpace(sku) == "" {
-			erreurs = append(erreurs, "Licence O365 vide.")
+			erreurs = append(erreurs, "Empty O365 licence.")
 		}
 	}
 	return erreurs
@@ -708,7 +708,7 @@ func ValiderValeurs(modele ModeleGroupe, valeurs map[string]string) []string {
 	var erreurs []string
 	for _, nom := range modele.Placeholders() {
 		if strings.TrimSpace(valeurs[nom]) == "" {
-			erreurs = append(erreurs, fmt.Sprintf("Valeur manquante pour « %s ».", nom))
+			erreurs = append(erreurs, fmt.Sprintf("Missing value for \"%s\".", nom))
 		}
 	}
 	return erreurs
@@ -783,22 +783,22 @@ func ModelesIntegres() []ModeleGroupe {
 		Portee: "default",
 		Contenu: "@echo off\r\n" +
 			"echo ============================================\r\n" +
-			"echo  Bienvenue %FULLNAME% (%USERNAME%)\r\n" +
-			"echo  Classe / OU : %OU%\r\n" +
-			"echo  Mail : %EMAIL%\r\n" +
+			"echo  Welcome %FULLNAME% (%USERNAME%)\r\n" +
+			"echo  Class / OU: %OU%\r\n" +
+			"echo  Mail: %EMAIL%\r\n" +
 			"echo ============================================\r\n",
 	}
 
 	return []ModeleGroupe{
 		{
 			ID:   "classe_eleve",
-			Nom:  "Classe élève",
+			Nom:  "Student class",
 			Type: "classe_eleve",
-			Description: "OU de classe, groupe des élèves, espace partagé en écriture, " +
-				"profil itinérant, lecteur H:, heures de cours.",
+			Description: "Class OU, students group, writable shared space, " +
+				"roaming profile, drive H:, class hours.",
 			MotifOU: "Eleves-{classe}",
 			Groupes: []SpecGroupe{
-				{MotifNom: "{classe}", Portee: "global", Description: "Groupe de classe (élèves + espace)"},
+				{MotifNom: "{classe}", Portee: "global", Description: "Class group (students + space)"},
 			},
 			ScriptLogon:     &scriptMapping,
 			Dossier:         &dossier,
@@ -810,13 +810,13 @@ func ModelesIntegres() []ModeleGroupe {
 		},
 		{
 			ID:   "classe_prof",
-			Nom:  "Classe prof",
+			Nom:  "Teacher class",
 			Type: "classe_prof",
-			Description: "Groupe des enseignants affectés à une classe, larges heures " +
-				"de connexion, profil itinérant, message d'accueil.",
+			Description: "Group of the teachers assigned to a class, wide logon " +
+				"hours, roaming profile, welcome message.",
 			MotifOU: "Profs-{classe}",
 			Groupes: []SpecGroupe{
-				{MotifNom: "{classe}-Profs", Portee: "global", Description: "Enseignants de la classe"},
+				{MotifNom: "{classe}-Profs", Portee: "global", Description: "Teachers of the class"},
 			},
 			ScriptLogon:     &scriptAccueil,
 			Dossier:         &dossier,
@@ -827,14 +827,14 @@ func ModelesIntegres() []ModeleGroupe {
 		},
 		{
 			ID:   "personnel_admin",
-			Nom:  "Personnel admin",
+			Nom:  "Admin staff",
 			Type: "personnel_admin",
-			Description: "Personnel administratif et direction : OU dédiée, deux groupes, " +
-				"politique de mot de passe renforcée, heures administrateur.",
+			Description: "Administrative staff and management: dedicated OU, two groups, " +
+				"stronger password policy, administrator hours.",
 			MotifOU: "Personnel-Admin",
 			Groupes: []SpecGroupe{
-				{MotifNom: "Personnel-Admin", Portee: "global", Description: "Personnel administratif"},
-				{MotifNom: "Administrateurs", Portee: "universal", Description: "Administrateurs de l'établissement"},
+				{MotifNom: "Personnel-Admin", Portee: "global", Description: "Administrative staff"},
+				{MotifNom: "Administrateurs", Portee: "universal", Description: "Administrators of the school"},
 			},
 			Dossier:         &dossier,
 			Profil:          &profilItinerant,
@@ -844,13 +844,13 @@ func ModelesIntegres() []ModeleGroupe {
 		},
 		{
 			ID:   "service_technique",
-			Nom:  "Service technique",
+			Nom:  "Technical department",
 			Type: "service_technique",
-			Description: "Service technique / informatique : aucun filtrage horaire " +
-				"(exigence de permanence), mot de passe renforcé, espace de service.",
+			Description: "Technical / IT department: no time filtering " +
+				"(on-call requirement), stronger password, department space.",
 			MotifOU: "Services-Techniques",
 			Groupes: []SpecGroupe{
-				{MotifNom: "Service-Technique", Portee: "global", Description: "Agents du service technique"},
+				{MotifNom: "Service-Technique", Portee: "global", Description: "Staff of the technical department"},
 			},
 			Espace:    &espaceService,
 			Dossier:   &dossier,
@@ -914,7 +914,7 @@ func ChargerModeles(chemin string) []ModeleGroupe {
 func SauvegarderModeles(dossierConfig string, modeles []ModeleGroupe) (string, error) {
 	chemin := CheminParDefaut(dossierConfig)
 	if err := os.MkdirAll(filepath.Dir(chemin), 0o750); err != nil {
-		return "", fmt.Errorf("grouptemplates: création du dossier: %w", err)
+		return "", fmt.Errorf("grouptemplates: creating the folder: %w", err)
 	}
 	items := make([]any, 0, len(modeles))
 	for _, modele := range modeles {
@@ -922,10 +922,10 @@ func SauvegarderModeles(dossierConfig string, modeles []ModeleGroupe) (string, e
 	}
 	donnees, err := json.MarshalIndent(map[string]any{"modeles": items}, "", "  ")
 	if err != nil {
-		return "", fmt.Errorf("grouptemplates: sérialisation: %w", err)
+		return "", fmt.Errorf("grouptemplates: serialization: %w", err)
 	}
 	if err := os.WriteFile(chemin, donnees, 0o600); err != nil {
-		return "", fmt.Errorf("grouptemplates: écriture: %w", err)
+		return "", fmt.Errorf("grouptemplates: writing: %w", err)
 	}
 	return chemin, nil
 }
@@ -958,7 +958,7 @@ func DupliquerModele(modeles []ModeleGroupe, modele ModeleGroupe, nouveauNom str
 	clone.ID = IDModeleUnique(modeles, modele.ID)
 	clone.Nom = strings.TrimSpace(nouveauNom)
 	if clone.Nom == "" {
-		clone.Nom = modele.Nom + " (copie)"
+		clone.Nom = modele.Nom + " (copy)"
 	}
 	return clone
 }
@@ -967,7 +967,7 @@ func DupliquerModele(modeles []ModeleGroupe, modele ModeleGroupe, nouveauNom str
 func OctetsJSON(modele ModeleGroupe) ([]byte, error) {
 	donnees, err := json.MarshalIndent(modele.ToDict(), "", "  ")
 	if err != nil {
-		return nil, fmt.Errorf("grouptemplates: sérialisation: %w", err)
+		return nil, fmt.Errorf("grouptemplates: serialization: %w", err)
 	}
 	return donnees, nil
 }
@@ -975,14 +975,14 @@ func OctetsJSON(modele ModeleGroupe) ([]byte, error) {
 // ExporterModele writes a template as JSON and returns the path.
 func ExporterModele(modele ModeleGroupe, chemin string) (string, error) {
 	if err := os.MkdirAll(filepath.Dir(chemin), 0o750); err != nil {
-		return "", fmt.Errorf("grouptemplates: création du dossier: %w", err)
+		return "", fmt.Errorf("grouptemplates: creating the folder: %w", err)
 	}
 	donnees, err := OctetsJSON(modele)
 	if err != nil {
 		return "", err
 	}
 	if err := os.WriteFile(chemin, donnees, 0o600); err != nil {
-		return "", fmt.Errorf("grouptemplates: écriture: %w", err)
+		return "", fmt.Errorf("grouptemplates: writing: %w", err)
 	}
 	return chemin, nil
 }
@@ -991,19 +991,19 @@ func ExporterModele(modele ModeleGroupe, chemin string) (string, error) {
 func ImporterModele(chemin string) (ModeleGroupe, error) {
 	contenu, err := os.ReadFile(chemin)
 	if err != nil {
-		return ModeleGroupe{}, fmt.Errorf("Lecture du modèle impossible : %w", err)
+		return ModeleGroupe{}, fmt.Errorf("Cannot read the template: %w", err)
 	}
 	var racine any
 	if err := json.Unmarshal(contenu, &racine); err != nil {
-		return ModeleGroupe{}, fmt.Errorf("Lecture du modèle impossible : %w", err)
+		return ModeleGroupe{}, fmt.Errorf("Cannot read the template: %w", err)
 	}
 	carte, ok := carteAny(racine)
 	if !ok {
-		return ModeleGroupe{}, fmt.Errorf("Format de modèle invalide (objet JSON attendu).")
+		return ModeleGroupe{}, fmt.Errorf("Invalid template format (JSON object expected).")
 	}
 	modele := ModeleDepuisDict(carte)
 	if erreurs := modele.Validate(); len(erreurs) > 0 {
-		return ModeleGroupe{}, fmt.Errorf("Modèle invalide : %s", strings.Join(erreurs, "; "))
+		return ModeleGroupe{}, fmt.Errorf("Invalid template: %s", strings.Join(erreurs, "; "))
 	}
 	return modele, nil
 }

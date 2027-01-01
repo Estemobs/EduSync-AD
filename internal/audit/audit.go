@@ -90,7 +90,7 @@ func Open(path string) (*Log, error) {
 
 	db, err := sql.Open("sqlite", dsn(path))
 	if err != nil {
-		return nil, fmt.Errorf("audit: ouverture de %s: %w", path, err)
+		return nil, fmt.Errorf("audit: opening %s: %w", path, err)
 	}
 	// SQLite does not allow a pool of concurrent writes: a single
 	// connection, as on the Python side (sqlite3.connect).
@@ -127,7 +127,7 @@ func (l *Log) Record(e models.ActionLogEntry) error {
 		e.Domaine = l.currentDomain
 	}
 	if e.Timestamp == "" {
-		return fmt.Errorf("audit: horodatage manquant pour l'action %q", e.ActionType)
+		return fmt.Errorf("audit: missing timestamp for the action %q", e.ActionType)
 	}
 
 	_, err := l.db.Exec(`
@@ -139,7 +139,7 @@ func (l *Log) Record(e models.ActionLogEntry) error {
 		e.Resultat, e.SessionID, boolToInt(e.Simulation), e.Detail, e.Utilisateur, e.Domaine,
 	)
 	if err != nil {
-		return fmt.Errorf("audit: écriture de l'action %q: %w", e.ActionType, err)
+		return fmt.Errorf("audit: writing the action %q: %w", e.ActionType, err)
 	}
 	return nil
 }
@@ -207,7 +207,7 @@ func (l *Log) List(f Filter) ([]Entry, error) {
 
 	rows, err := l.db.Query(query, args...)
 	if err != nil {
-		return nil, fmt.Errorf("audit: lecture du journal: %w", err)
+		return nil, fmt.Errorf("audit: reading the log: %w", err)
 	}
 	defer rows.Close()
 
@@ -226,7 +226,7 @@ func (l *Log) List(f Filter) ([]Entry, error) {
 			&e.ID, &e.Timestamp, &e.ActionType, &e.Compte, &ouSource, &ouDest,
 			&e.Resultat, &e.SessionID, &simulation, &detail, &utilisateur, &domaine,
 		); err != nil {
-			return nil, fmt.Errorf("audit: lecture d'une entrée: %w", err)
+			return nil, fmt.Errorf("audit: reading an entry: %w", err)
 		}
 		e.OUSource = ouSource.String
 		e.OUDestination = ouDest.String
@@ -237,7 +237,7 @@ func (l *Log) List(f Filter) ([]Entry, error) {
 		out = append(out, e)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("audit: itération du journal: %w", err)
+		return nil, fmt.Errorf("audit: iterating over the log: %w", err)
 	}
 	return out, nil
 }
@@ -246,7 +246,7 @@ func (l *Log) List(f Filter) ([]Entry, error) {
 func (l *Log) Count() (int, error) {
 	var n int
 	if err := l.db.QueryRow(`SELECT COUNT(*) FROM actions`).Scan(&n); err != nil {
-		return 0, fmt.Errorf("audit: comptage: %w", err)
+		return 0, fmt.Errorf("audit: counting: %w", err)
 	}
 	return n, nil
 }
@@ -269,14 +269,14 @@ func (l *Log) distinct(colonne string) ([]string, error) {
 	lignes, err := l.db.Query(`SELECT DISTINCT ` + colonne + ` FROM actions
 		WHERE ` + colonne + ` IS NOT NULL AND ` + colonne + ` != '' ORDER BY ` + colonne)
 	if err != nil {
-		return nil, fmt.Errorf("audit: lecture de %s: %w", colonne, err)
+		return nil, fmt.Errorf("audit: reading %s: %w", colonne, err)
 	}
 	defer func() { _ = lignes.Close() }()
 	var valeurs []string
 	for lignes.Next() {
 		var valeur string
 		if err := lignes.Scan(&valeur); err != nil {
-			return nil, fmt.Errorf("audit: lecture d'une valeur de %s: %w", colonne, err)
+			return nil, fmt.Errorf("audit: reading a value of %s: %w", colonne, err)
 		}
 		valeurs = append(valeurs, valeur)
 	}
@@ -317,7 +317,7 @@ func (l *Log) RecordPendingDeletion(userDN, samAccountName, nomComplet, sessionI
 		userDN, samAccountName, nomComplet, time.Now().UTC().Format(time.RFC3339), sessionID, delaiJours,
 	)
 	if err != nil {
-		return fmt.Errorf("audit: enregistrement suppression planifiée %s: %w", samAccountName, err)
+		return fmt.Errorf("audit: recording the planned deletion %s: %w", samAccountName, err)
 	}
 	return nil
 }
@@ -329,7 +329,7 @@ func (l *Log) ListPendingDeletions() ([]PendingDeletion, error) {
 		FROM pending_deletions
 		ORDER BY moved_at`)
 	if err != nil {
-		return nil, fmt.Errorf("audit: lecture suppressions planifiées: %w", err)
+		return nil, fmt.Errorf("audit: reading the planned deletions: %w", err)
 	}
 	defer rows.Close()
 
@@ -337,7 +337,7 @@ func (l *Log) ListPendingDeletions() ([]PendingDeletion, error) {
 	for rows.Next() {
 		var p PendingDeletion
 		if err := rows.Scan(&p.ID, &p.UserDN, &p.SAMAccountName, &p.NomComplet, &p.MovedAt, &p.SessionID, &p.DelaiJours); err != nil {
-			return nil, fmt.Errorf("audit: lecture suppression planifiée: %w", err)
+			return nil, fmt.Errorf("audit: reading a planned deletion: %w", err)
 		}
 		out = append(out, p)
 	}
@@ -352,7 +352,7 @@ func (l *Log) PurgeExpiredDeletions(delaiJours int) (int64, error) {
 		DELETE FROM pending_deletions
 		WHERE moved_at <= ?`, butoir)
 	if err != nil {
-		return 0, fmt.Errorf("audit: purge suppressions expirées: %w", err)
+		return 0, fmt.Errorf("audit: purging the expired deletions: %w", err)
 	}
 	n, _ := res.RowsAffected()
 	return n, nil
@@ -375,7 +375,7 @@ func (l *Log) ensureSchema() error {
 			simulation INTEGER NOT NULL,
 			detail TEXT
 		)`); err != nil {
-		return fmt.Errorf("audit: création de la table actions: %w", err)
+		return fmt.Errorf("audit: creating the actions table: %w", err)
 	}
 
 	existing, err := l.columns("actions")
@@ -385,7 +385,7 @@ func (l *Log) ensureSchema() error {
 	for _, col := range []string{"utilisateur", "domaine"} {
 		if !existing[col] {
 			if _, err := l.db.Exec("ALTER TABLE actions ADD COLUMN " + col + " TEXT"); err != nil {
-				return fmt.Errorf("audit: ajout de la colonne %s: %w", col, err)
+				return fmt.Errorf("audit: adding the column %s: %w", col, err)
 			}
 		}
 	}
@@ -399,7 +399,7 @@ func (l *Log) ensureSchema() error {
 			moved_at TEXT NOT NULL,
 			session_id TEXT NOT NULL
 		)`); err != nil {
-		return fmt.Errorf("audit: création de la table pending_deletions: %w", err)
+		return fmt.Errorf("audit: creating the pending_deletions table: %w", err)
 	}
 
 	pending, err := l.columns("pending_deletions")
@@ -408,7 +408,7 @@ func (l *Log) ensureSchema() error {
 	}
 	if !pending["delai_jours"] {
 		if _, err := l.db.Exec(`ALTER TABLE pending_deletions ADD COLUMN delai_jours INTEGER`); err != nil {
-			return fmt.Errorf("audit: ajout de la colonne delai_jours: %w", err)
+			return fmt.Errorf("audit: adding the column delai_jours: %w", err)
 		}
 	}
 	return nil
@@ -417,7 +417,7 @@ func (l *Log) ensureSchema() error {
 func (l *Log) columns(table string) (map[string]bool, error) {
 	rows, err := l.db.Query("PRAGMA table_info(" + table + ")")
 	if err != nil {
-		return nil, fmt.Errorf("audit: lecture du schéma de %s: %w", table, err)
+		return nil, fmt.Errorf("audit: reading the schema of %s: %w", table, err)
 	}
 	defer rows.Close()
 
@@ -433,7 +433,7 @@ func (l *Log) columns(table string) (map[string]bool, error) {
 		)
 		// columns: cid, name, type, notnull, dflt_value, pk
 		if err := rows.Scan(&cid, &name, &typeName, &notNull, &defaultVal, &primaryKey); err != nil {
-			return nil, fmt.Errorf("audit: lecture du schéma: %w", err)
+			return nil, fmt.Errorf("audit: reading the schema: %w", err)
 		}
 		out[name] = true
 	}

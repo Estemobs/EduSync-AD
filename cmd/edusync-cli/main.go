@@ -29,7 +29,7 @@ var version = "dev"
 
 func main() {
 	if err := run(os.Args[1:], os.Stdout, os.Stderr); err != nil {
-		fmt.Fprintf(os.Stderr, "erreur: %v\n", err)
+		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		var exitCode *codeSortie
 		if errors.As(err, &exitCode) {
 			os.Exit(exitCode.code)
@@ -191,7 +191,7 @@ Toutes les commandes --json produisent une sortie stable pour scripts/IA.
 func run(args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
 		usage(stdout)
-		return &codeSortie{code: 2, err: errors.New("commande manquante")}
+		return &codeSortie{code: 2, err: errors.New("missing command")}
 	}
 
 	switch args[0] {
@@ -264,7 +264,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 	case "connect":
 		return cmdConnect(args[1:], stdout, stderr)
 	default:
-		return &codeSortie{code: 2, err: fmt.Errorf("commande inconnue %q (voir « edusync-cli help »)", args[0])}
+		return &codeSortie{code: 2, err: fmt.Errorf("unknown command %q (see 'edusync-cli help')", args[0])}
 	}
 }
 
@@ -272,7 +272,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 // to back up, migrate or diagnose a computer.
 func cmdPaths(args []string, stdout, _ io.Writer) error {
 	fs := flag.NewFlagSet("paths", flag.ContinueOnError)
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -312,7 +312,7 @@ func cmdPaths(args []string, stdout, _ io.Writer) error {
 		return ecrireJSON(stdout, valeurs)
 	}
 	fmt.Fprintf(stdout, "configuration : %s\n", valeurs.Configuration)
-	fmt.Fprintf(stdout, "données       : %s\n", valeurs.Donnees)
+	fmt.Fprintf(stdout, "data          : %s\n", valeurs.Donnees)
 	fmt.Fprintf(stdout, "cache         : %s\n", valeurs.Cache)
 	fmt.Fprintf(stdout, "journal       : %s\n", valeurs.Journal)
 	return nil
@@ -321,21 +321,21 @@ func cmdPaths(args []string, stdout, _ io.Writer) error {
 // cmdConfig displays the effective configuration.
 func cmdConfig(args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
-		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « show »")}
+		return &codeSortie{code: 2, err: errors.New("missing subcommand: show")}
 	}
 	if args[0] != "show" {
-		return &codeSortie{code: 2, err: fmt.Errorf("sous-commande inconnue %q", args[0])}
+		return &codeSortie{code: 2, err: fmt.Errorf("unknown subcommand %q", args[0])}
 	}
 
 	fs := flag.NewFlagSet("config show", flag.ContinueOnError)
-	chemin := fs.String("f", "", "chemin d'un config.json alternatif")
+	chemin := fs.String("f", "", "path of an alternative config.json")
 	if err := fs.Parse(args[1:]); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 
 	cfg, err := config.Load(*chemin)
 	if err != nil {
-		fmt.Fprintf(stderr, "avertissement: %v (valeurs par défaut utilisées)\n", err)
+		fmt.Fprintf(stderr, "warning: %v (default values used)\n", err)
 	}
 	return ecrireJSON(stdout, cfg)
 }
@@ -343,21 +343,21 @@ func cmdConfig(args []string, stdout, stderr io.Writer) error {
 // cmdAudit lists the action log with filters (same criteria as the UI).
 func cmdAudit(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
-		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « list »")}
+		return &codeSortie{code: 2, err: errors.New("missing subcommand: list")}
 	}
 	if args[0] != "list" {
-		return &codeSortie{code: 2, err: fmt.Errorf("sous-commande inconnue %q", args[0])}
+		return &codeSortie{code: 2, err: fmt.Errorf("unknown subcommand %q", args[0])}
 	}
 
 	fs := flag.NewFlagSet("audit list", flag.ContinueOnError)
-	limite := fs.Int("limit", 50, "nombre maximum d'entrées")
-	typeAction := fs.String("type", "", "filtre par type d'action")
-	resultat := fs.String("resultat", "", "filtre par résultat")
-	domaine := fs.String("domaine", "", "filtre par domaine")
-	operateur := fs.String("operateur", "", "filtre par opérateur")
-	recherche := fs.String("search", "", "recherche dans le compte ou le détail")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
-	chemin := fs.String("f", "", "chemin d'un journal.db alternatif")
+	limite := fs.Int("limit", 50, "maximum number of entries")
+	typeAction := fs.String("type", "", "filter by action type")
+	resultat := fs.String("resultat", "", "filter by result")
+	domaine := fs.String("domaine", "", "filter by domain")
+	operateur := fs.String("operateur", "", "filter by operator")
+	recherche := fs.String("search", "", "search in the account or the detail")
+	jsonOut := fs.Bool("json", false, "JSON output")
+	chemin := fs.String("f", "", "path of an alternative journal.db")
 	if err := fs.Parse(args[1:]); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -387,7 +387,7 @@ func cmdAudit(args []string, stdout, _ io.Writer) error {
 		return ecrireJSON(stdout, entries)
 	}
 	if len(entries) == 0 {
-		fmt.Fprintln(stdout, "(journal vide)")
+		fmt.Fprintln(stdout, "(empty log)")
 		return nil
 	}
 	for _, e := range entries {
@@ -403,7 +403,7 @@ func ecrireJSON(w io.Writer, valeur any) error {
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
 	if err := enc.Encode(valeur); err != nil {
-		return fmt.Errorf("sérialisation JSON: %w", err)
+		return fmt.Errorf("JSON serialization: %w", err)
 	}
 	return nil
 }

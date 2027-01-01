@@ -36,21 +36,21 @@ type PermissionLookup struct {
 
 // PermissionsStandards lists the recognized permissions.
 var PermissionsStandards = []PermissionLookup{
-	{"*", "Accès complet (admin API)"},
-	{"users:read", "Lister/voir les utilisateurs"},
-	{"users:write", "Créer/modifier/supprimer des utilisateurs"},
-	{"users:password", "Réinitialiser les mots de passe"},
-	{"groups:read", "Lister/voir les groupes"},
-	{"groups:write", "Créer/modifier/supprimer des groupes"},
-	{"ous:read", "Lister/voir les OUs"},
-	{"ous:write", "Créer/modifier/supprimer des OUs"},
-	{"audit:read", "Consulter le journal d'audit"},
-	{"config:read", "Lire la configuration"},
-	{"config:write", "Modifier la configuration"},
-	{"portal:read", "Consulter le portail auto-service"},
-	{"portal:write", "Gérer le portail (démarrer/arrêter, valider demandes)"},
-	{"webhooks:read", "Lister les webhooks"},
-	{"webhooks:write", "Créer/modifier/supprimer des webhooks"},
+	{"*", "Full access (API admin)"},
+	{"users:read", "List/view users"},
+	{"users:write", "Create/edit/delete users"},
+	{"users:password", "Reset passwords"},
+	{"groups:read", "List/view groups"},
+	{"groups:write", "Create/edit/delete groups"},
+	{"ous:read", "List/view OUs"},
+	{"ous:write", "Create/edit/delete OUs"},
+	{"audit:read", "View the audit log"},
+	{"config:read", "Read the configuration"},
+	{"config:write", "Edit the configuration"},
+	{"portal:read", "View the self-service portal"},
+	{"portal:write", "Manage the portal (start/stop, approve requests)"},
+	{"webhooks:read", "List webhooks"},
+	{"webhooks:write", "Create/edit/delete webhooks"},
 }
 
 // permissionsConnues indexes the valid permissions.
@@ -137,7 +137,7 @@ func OuvrirMagasinCles(chemin string) (*MagasinCles, error) {
 		chemin = defaut
 	}
 	if err := os.MkdirAll(filepath.Dir(chemin), 0o700); err != nil {
-		return nil, fmt.Errorf("api: création du dossier des clés: %w", err)
+		return nil, fmt.Errorf("api: creating the keys folder: %w", err)
 	}
 	magasin := &MagasinCles{
 		chemin:   chemin,
@@ -189,10 +189,10 @@ func (m *MagasinCles) enregistrer() error {
 	}
 	donnees, err := json.MarshalIndent(liste, "", "  ")
 	if err != nil {
-		return fmt.Errorf("api: sérialisation des clés: %w", err)
+		return fmt.Errorf("api: serializing the keys: %w", err)
 	}
 	if err := os.WriteFile(m.chemin, donnees, 0o600); err != nil {
-		return fmt.Errorf("api: écriture de %s: %w", m.chemin, err)
+		return fmt.Errorf("api: writing %s: %w", m.chemin, err)
 	}
 	return nil
 }
@@ -209,7 +209,7 @@ func (m *MagasinCles) Enregistrer() error {
 func (m *MagasinCles) Creer(nom string, permissions []string, joursValidite int,
 	maintenant time.Time) (string, CleAPIInfo, error) {
 	if strings.TrimSpace(nom) == "" {
-		return "", CleAPIInfo{}, nouvelleErreurAPI(422, "validation_error", "Nom requis", nil)
+		return "", CleAPIInfo{}, nouvelleErreurAPI(422, "validation_error", "Name required", nil)
 	}
 	valides := []string{}
 	for _, permission := range permissions {
@@ -219,7 +219,7 @@ func (m *MagasinCles) Creer(nom string, permissions []string, joursValidite int,
 	}
 	if len(valides) == 0 {
 		return "", CleAPIInfo{}, nouvelleErreurAPI(422, "validation_error",
-			"Aucune permission valide", nil)
+			"No valid permission", nil)
 	}
 
 	complet, prefixe, err := genererCle()
@@ -374,7 +374,7 @@ func (m *MagasinCles) DefinirPermissions(identifiant string, permissions []strin
 func genererCle() (string, string, error) {
 	octets := make([]byte, 24)
 	if _, err := rand.Read(octets); err != nil {
-		return "", "", fmt.Errorf("api: génération de la clé: %w", err)
+		return "", "", fmt.Errorf("api: generating the key: %w", err)
 	}
 	complet := PrefixeCle + base64.RawURLEncoding.EncodeToString(octets)
 	return complet, complet[:12], nil
@@ -384,7 +384,7 @@ func genererCle() (string, string, error) {
 func identifiantAleatoire(prefixe string, octets int) (string, error) {
 	tampon := make([]byte, octets)
 	if _, err := rand.Read(tampon); err != nil {
-		return "", fmt.Errorf("api: génération de l'identifiant: %w", err)
+		return "", fmt.Errorf("api: generating the identifier: %w", err)
 	}
 	return prefixe + hex.EncodeToString(tampon), nil
 }

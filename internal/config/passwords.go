@@ -159,7 +159,7 @@ func (c *AppConfig) GenererMotDePasse(policy models.PasswordPolicy, prenom, nom 
 // Equivalent of `passwords.validate_password`.
 func ValiderMotDePasse(policy models.PasswordPolicy, motDePasse string, interdits ...string) []string {
 	if motDePasse == "" {
-		return []string{"Le mot de passe est obligatoire."}
+		return []string{"The password is required."}
 	}
 
 	var erreurs []string
@@ -170,22 +170,22 @@ func ValiderMotDePasse(policy models.PasswordPolicy, motDePasse string, interdit
 	longueur := utf8.RuneCountInString(motDePasse)
 	if longueur < minimum {
 		erreurs = append(erreurs, fmt.Sprintf(
-			"Le mot de passe doit contenir au moins %d caractères.", minimum))
+			"The password must contain at least %d characters.", minimum))
 	}
 	if longueur > MdpLongueurMaxSaisie {
 		erreurs = append(erreurs, fmt.Sprintf(
-			"Le mot de passe ne doit pas dépasser %d caractères.", MdpLongueurMaxSaisie))
+			"The password must not exceed %d characters.", MdpLongueurMaxSaisie))
 	}
 	if policy.Majuscules && !contientRune(motDePasse, unicode.IsUpper) {
-		erreurs = append(erreurs, "Le mot de passe doit contenir au moins une majuscule.")
+		erreurs = append(erreurs, "The password must contain at least one uppercase letter.")
 	}
 	if policy.Chiffres && !contientRune(motDePasse, unicode.IsDigit) {
-		erreurs = append(erreurs, "Le mot de passe doit contenir au moins un chiffre.")
+		erreurs = append(erreurs, "The password must contain at least one digit.")
 	}
 	if policy.CaracteresSpeciaux && !contientRune(motDePasse, func(r rune) bool {
 		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
 	}) {
-		erreurs = append(erreurs, "Le mot de passe doit contenir au moins un caractère spécial.")
+		erreurs = append(erreurs, "The password must contain at least one special character.")
 	}
 
 	minuscule := strings.ToLower(motDePasse)
@@ -193,7 +193,7 @@ func ValiderMotDePasse(policy models.PasswordPolicy, motDePasse string, interdit
 		if strings.TrimSpace(candidat) != "" &&
 			minuscule == strings.ToLower(strings.TrimSpace(candidat)) {
 			erreurs = append(erreurs,
-				"Le mot de passe ne doit pas être identique à votre identifiant.")
+				"The password must not be identical to your identifier.")
 			break
 		}
 	}

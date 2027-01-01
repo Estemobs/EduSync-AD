@@ -41,7 +41,7 @@ func (p *Pool) MigrationPlanFromCSV(ctx context.Context, rows []MigrationRow) (*
 		// If UserDN is already given, use it directly
 		if row.UserDN != "" {
 			if _, err := p.UserGet(ctx, row.UserDN); err != nil {
-				row.Error = fmt.Sprintf("utilisateur DN introuvable: %v", err)
+				row.Error = fmt.Sprintf("user DN not found: %v", err)
 				plan.Errors = append(plan.Errors, fmt.Sprintf("%s: %s", row.SAMAccountName, row.Error))
 				plan.WillSkip++
 				continue
@@ -59,7 +59,7 @@ func (p *Pool) MigrationPlanFromCSV(ctx context.Context, rows []MigrationRow) (*
 
 		// Otherwise resolve by sAMAccountName
 		if row.SAMAccountName == "" {
-			row.Error = "sAMAccountName manquant"
+			row.Error = "missing sAMAccountName"
 			plan.Errors = append(plan.Errors, row.Error)
 			plan.WillSkip++
 			continue
@@ -77,14 +77,14 @@ func (p *Pool) MigrationPlanFromCSV(ctx context.Context, rows []MigrationRow) (*
 		res, err := conn.Search(req)
 		p.Put(conn)
 		if err != nil {
-			row.Error = fmt.Sprintf("recherche: %v", err)
+			row.Error = fmt.Sprintf("search: %v", err)
 			plan.Errors = append(plan.Errors, fmt.Sprintf("%s: %s", row.SAMAccountName, row.Error))
 			plan.WillSkip++
 			continue
 		}
 
 		if len(res.Entries) == 0 {
-			row.Error = "utilisateur introuvable dans l'AD"
+			row.Error = "user not found in AD"
 			plan.Errors = append(plan.Errors, fmt.Sprintf("%s: %s", row.SAMAccountName, row.Error))
 			plan.WillSkip++
 			continue
@@ -113,7 +113,7 @@ func (p *Pool) MigrationSimulate(ctx context.Context, plan *MigrationPlan) (*Sim
 			continue
 		}
 		changes = append(changes,
-			fmt.Sprintf("Déplacer %s (%s) de %s vers %s",
+			fmt.Sprintf("Move %s (%s) from %s to %s",
 				row.SAMAccountName, row.DisplayName, row.SourceOU, row.TargetOU))
 	}
 
@@ -138,12 +138,12 @@ func (p *Pool) MigrationExecute(ctx context.Context, plan *MigrationPlan) error 
 			continue // already in the right place
 		}
 		if row.UserDN == "" {
-			row.Error = "UserDN manquant"
+			row.Error = "missing UserDN"
 			continue
 		}
 
 		if err := p.UserMove(ctx, row.UserDN, row.TargetOU); err != nil {
-			row.Error = fmt.Sprintf("déplacement: %v", err)
+			row.Error = fmt.Sprintf("move: %v", err)
 			continue
 		}
 
@@ -161,7 +161,7 @@ func (p *Pool) MigrationExecute(ctx context.Context, plan *MigrationPlan) error 
 func (p *Pool) MigrationGroupsByOU(ctx context.Context, ou string, groupPrefix string) error {
 	users, err := p.UserSearch(ctx, ou, "(&(objectClass=user)(objectCategory=person))", []string{"dn", "sAMAccountName"}, 0)
 	if err != nil {
-		return fmt.Errorf("recherche élèves: %w", err)
+		return fmt.Errorf("searching for students: %w", err)
 	}
 
 	// Build the name of the expected group
@@ -179,7 +179,7 @@ func (p *Pool) MigrationGroupsByOU(ctx context.Context, ou string, groupPrefix s
 	req := ldap.NewSearchRequest(p.cfg.BaseDN, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 1, 0, false, filter, []string{"dn"}, nil)
 	res, err := conn.Search(req)
 	if err != nil || len(res.Entries) == 0 {
-		return fmt.Errorf("groupe %s introuvable", groupCN)
+		return fmt.Errorf("group %s not found", groupCN)
 	}
 	groupDN := res.Entries[0].DN
 
@@ -188,10 +188,10 @@ func (p *Pool) MigrationGroupsByOU(ctx context.Context, ou string, groupPrefix s
 		"(objectClass=group)", []string{"member"}, nil)
 	res, err = conn.Search(req)
 	if err != nil {
-		return fmt.Errorf("lecture membres groupe: %w", err)
+		return fmt.Errorf("reading the group members: %w", err)
 	}
 	if len(res.Entries) == 0 {
-		return fmt.Errorf("groupe %s introuvable", groupCN)
+		return fmt.Errorf("group %s not found", groupCN)
 	}
 	if err := completeMembers(conn, res.Entries); err != nil {
 		return err
@@ -211,7 +211,7 @@ func (p *Pool) MigrationGroupsByOU(ctx context.Context, ou string, groupPrefix s
 	for dn := range desiredMembers {
 		if !currentMembers[dn] {
 			if err := p.GroupAddMember(ctx, groupDN, dn); err != nil {
-				fmt.Printf("ad: avertissement: ajout %s à %s: %v\n", dn, groupCN, err)
+				fmt.Printf("ad: warning: adding %s to %s: %v\n", dn, groupCN, err)
 			}
 		}
 	}
@@ -220,7 +220,7 @@ func (p *Pool) MigrationGroupsByOU(ctx context.Context, ou string, groupPrefix s
 	for dn := range currentMembers {
 		if !desiredMembers[dn] {
 			if err := p.GroupRemoveMember(ctx, groupDN, dn); err != nil {
-				fmt.Printf("ad: avertissement: retrait %s de %s: %v\n", dn, groupCN, err)
+				fmt.Printf("ad: warning: removing %s from %s: %v\n", dn, groupCN, err)
 			}
 		}
 	}

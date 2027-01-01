@@ -66,7 +66,7 @@ func (s *Serveur) EnEcoute() bool {
 func (s *Serveur) Demarrer() error {
 	if erreurs := s.Config.Valider(); len(erreurs) > 0 {
 		return nouvelleErreurAPI(http.StatusBadRequest, "invalid_config",
-			"Configuration API invalide : "+strings.Join(erreurs, "; "), nil)
+			"Invalid API configuration: "+strings.Join(erreurs, "; "), nil)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -77,7 +77,7 @@ func (s *Serveur) Demarrer() error {
 	adresse := fmt.Sprintf("%s:%d", s.Config.Hote, s.Config.Port)
 	ecouteur, err := net.Listen("tcp", adresse)
 	if err != nil {
-		return fmt.Errorf("api: écoute sur %s: %w", adresse, err)
+		return fmt.Errorf("api: listening on %s: %w", adresse, err)
 	}
 	// Port 0 lets the system choose: the tests and the interface
 	// then show the address really opened.
@@ -97,7 +97,7 @@ func (s *Serveur) Demarrer() error {
 	go func() {
 		if err := serveur.Serve(ecouteur); err != nil && err != http.ErrServerClosed {
 			if s.Journalise {
-				log.Printf("api: serveur arrêté: %v", err)
+				log.Printf("api: server stopped: %v", err)
 			}
 		}
 	}()
@@ -155,12 +155,12 @@ func (s *Serveur) servir(w http.ResponseWriter, r *http.Request) {
 		if s.Routeur.Existe(chemin) {
 			s.ecrire(w, http.StatusMethodNotAllowed,
 				ReponseErreur("method_not_allowed",
-					"Méthode non autorisée pour cette ressource", nil))
+					"Method not allowed for this resource", nil))
 			return
 		}
 		s.ecrire(w, http.StatusNotFound,
 			ReponseErreur("not_found",
-				fmt.Sprintf("Route inconnue : %s %s", r.Method, chemin), nil))
+				fmt.Sprintf("Unknown route: %s %s", r.Method, chemin), nil))
 		return
 	}
 
@@ -185,14 +185,14 @@ func (s *Serveur) servir(w http.ResponseWriter, r *http.Request) {
 	if !route.Publique {
 		if s.Magasin == nil {
 			s.ecrire(w, http.StatusUnauthorized,
-				ReponseErreur("unauthorized", "Clé API invalide ou absente", nil))
+				ReponseErreur("unauthorized", "Invalid or missing API key", nil))
 			return
 		}
 		cle := extraireCle(r)
 		info := s.Magasin.Valider(cle, time.Now().UTC())
 		if info == nil {
 			s.ecrire(w, http.StatusUnauthorized,
-				ReponseErreur("unauthorized", "Clé API invalide ou absente", nil))
+				ReponseErreur("unauthorized", "Invalid or missing API key", nil))
 			return
 		}
 		requete.CleAPI = cle
@@ -203,7 +203,7 @@ func (s *Serveur) servir(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Retry-After", "60")
 				s.ecrire(w, http.StatusTooManyRequests,
 					ReponseErreur("rate_limited",
-						fmt.Sprintf("Limite de %d requêtes/minute atteinte", limite), nil))
+						fmt.Sprintf("Limit of %d requests/minute reached", limite), nil))
 				return
 			} else {
 				w.Header().Set("X-RateLimit-Limit", fmt.Sprintf("%d", limite))
@@ -227,10 +227,10 @@ func (s *Serveur) executer(handler HandlerAPI, requete *Requete) (statut int, ch
 	defer func() {
 		if probleme := recover(); probleme != nil {
 			if s.Journalise {
-				log.Printf("api: panique sur %s : %v", requete.Chemin, probleme)
+				log.Printf("api: panic on %s: %v", requete.Chemin, probleme)
 			}
 			statut, charge = http.StatusInternalServerError,
-				ReponseErreur("internal_error", "Erreur interne du serveur", nil)
+				ReponseErreur("internal_error", "Internal server error", nil)
 		}
 	}()
 	return handler(requete)
@@ -243,7 +243,7 @@ func (s *Serveur) ecrire(w http.ResponseWriter, statut int, charge any) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(http.StatusInternalServerError)
 		_, _ = w.Write([]byte(`{"success":false,"error":{"code":"internal_error",` +
-			`"message":"Erreur de sérialisation","details":{}}}`))
+			`"message":"Serialization error","details":{}}}`))
 		return
 	}
 	donnees = append(donnees, '\n')
@@ -280,15 +280,15 @@ func lireCorps(r *http.Request) ([]byte, error) {
 		return nil, nil
 	}
 	if r.ContentLength > CorpsMax {
-		return nil, fmt.Errorf("corps trop volumineux (maximum %d octets)", CorpsMax)
+		return nil, fmt.Errorf("body too large (maximum %d bytes)", CorpsMax)
 	}
 	limite := io.LimitReader(r.Body, CorpsMax+1)
 	corps, err := io.ReadAll(limite)
 	if err != nil {
-		return nil, fmt.Errorf("lecture du corps impossible : %w", err)
+		return nil, fmt.Errorf("cannot read the body: %w", err)
 	}
 	if len(corps) > CorpsMax {
-		return nil, fmt.Errorf("corps trop volumineux (maximum %d octets)", CorpsMax)
+		return nil, fmt.Errorf("body too large (maximum %d bytes)", CorpsMax)
 	}
 	return corps, nil
 }

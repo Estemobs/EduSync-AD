@@ -20,10 +20,10 @@ func TestComplianceMFA(t *testing.T) {
 	if err != nil {
 		t.Fatalf("compliance mfa: %v", err)
 	}
-	if !strings.Contains(out, "Statut MFA : none") {
+	if !strings.Contains(out, "MFA status: none") {
 		t.Errorf("statut attendu none, obtenu: %s", out)
 	}
-	if !strings.Contains(out, "MFA non activé") {
+	if !strings.Contains(out, "MFA not enabled") {
 		t.Errorf("détail manquant: %s", out)
 	}
 }
@@ -37,10 +37,10 @@ func TestComplianceRGPD(t *testing.T) {
 	if err != nil {
 		t.Fatalf("compliance rgpd: %v", err)
 	}
-	if !strings.Contains(out, "Rapport RGPD") {
+	if !strings.Contains(out, "GDPR report") {
 		t.Errorf("titre manquant: %s", out)
 	}
-	if !strings.Contains(out, "comptes : 0") {
+	if !strings.Contains(out, "accounts: 0") {
 		t.Errorf("inventaire comptes manquant: %s", out)
 	}
 }
@@ -54,7 +54,7 @@ func TestCompliancePSO(t *testing.T) {
 	if err != nil {
 		t.Fatalf("compliance pso: %v", err)
 	}
-	if !strings.Contains(out, "Score de conformité") {
+	if !strings.Contains(out, "Compliance score") {
 		t.Errorf("score manquant: %s", out)
 	}
 	if !strings.Contains(out, "PSO-Eleves") || !strings.Contains(out, "PSO-Personnels") {
@@ -95,7 +95,7 @@ func TestComplianceSignVerify(t *testing.T) {
 	if err != nil {
 		t.Fatalf("compliance verify: %v\n%s", err, out)
 	}
-	if !strings.Contains(out, "Signature valide") {
+	if !strings.Contains(out, "Valid signature") {
 		t.Errorf("vérification échouée: %s", out)
 	}
 
@@ -123,7 +123,7 @@ func TestComplianceSecret(t *testing.T) {
 	}
 	var res map[string]any
 	if err := json.Unmarshal([]byte(out), &res); err != nil {
-		t.Fatalf("JSON invalide: %v", err)
+		t.Fatalf("invalid JSON: %v", err)
 	}
 	if res["mfa_secret"] == "" {
 		t.Error("secret manquant")
@@ -156,7 +156,7 @@ func TestComplianceSession(t *testing.T) {
 	}
 	var res compliance.RapportSessionUnique
 	if err := json.Unmarshal([]byte(out), &res); err != nil {
-		t.Fatalf("JSON invalide: %v", err)
+		t.Fatalf("invalid JSON: %v", err)
 	}
 	if res.Statut != "compliant" {
 		t.Errorf("statut attendu compliant, obtenu: %s", res.Statut)

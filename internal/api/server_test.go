@@ -59,7 +59,7 @@ func TestAuthentificationObligatoire(t *testing.T) {
 // TestPermissionsRefusees checks the permission control per key.
 func TestPermissionsRefusees(t *testing.T) {
 	b := nouveauBanc(t)
-	cle, _, err := b.magasin.Creer("Lecture seule", []string{"users:read"}, 0, time.Now().UTC())
+	cle, _, err := b.magasin.Creer("Read only", []string{"users:read"}, 0, time.Now().UTC())
 	if err != nil {
 		t.Fatalf("création de la clé: %v", err)
 	}

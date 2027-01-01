@@ -277,7 +277,7 @@ func (s *Server) backupRestore(w http.ResponseWriter, r *http.Request, sess *ses
 		s.backupMessage(w, Tr(langue, "backup.restauration_echec"), []string{err.Error()}, true)
 		return
 	}
-	s.journaliserSauvegarde(sess, "restauration", nom, "succes", "en attente du redémarrage")
+	s.journaliserSauvegarde(sess, "restauration", nom, "succes", "waiting for the restart")
 	w.Header().Set("HX-Trigger", "sauvegardes-modifiees")
 	s.backupMessage(w, Tr(langue, "backup.restauration_ok", len(res.ElementsRestores)),
 		append([]string{Tr(langue, "backup.securite", filepath.Base(securite.ArchiveChemin), filepath.Base(cleSecurite))}, res.Avertissements...), false)

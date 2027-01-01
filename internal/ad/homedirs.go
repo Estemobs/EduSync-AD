@@ -40,11 +40,11 @@ func (t HomeDirType) Valide() bool {
 // ErrUserDNManquant is defined in profiles.go (same package).
 var (
 	// ErrHomeDirTypeInvalide is returned when the directory type is unknown.
-	ErrHomeDirTypeInvalide = errors.New("ad: type de dossier personnel invalide")
+	ErrHomeDirTypeInvalide = errors.New("ad: invalid home folder type")
 	// ErrCheminHomeDirManquant is returned when the path is required but missing.
-	ErrCheminHomeDirManquant = errors.New("ad: chemin de dossier personnel obligatoire")
+	ErrCheminHomeDirManquant = errors.New("ad: home folder path required")
 	// ErrLettreLecteurInvalide is returned when the drive letter is invalid.
-	ErrLettreLecteurInvalide = errors.New("ad: lettre de lecteur invalide")
+	ErrLettreLecteurInvalide = errors.New("ad: invalid drive letter")
 )
 
 // HomeDirParams describes the parameters that set a home directory.
@@ -105,7 +105,7 @@ func (p *Pool) HomeDirSimulate(ctx context.Context, params HomeDirParams) (*Home
 			UserDN:   params.UserDN,
 			Type:     params.Type,
 			Statut:   "echec",
-			Detaille: fmt.Sprintf("utilisateur introuvable: %v", err),
+			Detaille: fmt.Sprintf("user not found: %v", err),
 		}, nil
 	}
 
@@ -118,7 +118,7 @@ func (p *Pool) HomeDirSimulate(ctx context.Context, params HomeDirParams) (*Home
 		Chemin:         cheminResolve,
 		LettreLecteur:  params.LettreLecteur,
 		Statut:         "succes",
-		Detaille:       fmt.Sprintf("dossier personnel a appliquer pour %s (%s)", u.SAMAccountName, cheminResolve),
+		Detaille:       fmt.Sprintf("home folder to apply for %s (%s)", u.SAMAccountName, cheminResolve),
 	}, nil
 }
 
@@ -134,7 +134,7 @@ func (p *Pool) HomeDirExecute(ctx context.Context, params HomeDirParams) (*HomeD
 		return nil, err
 	}
 	if sim.Statut == "echec" {
-		return sim, fmt.Errorf("simulation echouee: %s", sim.Detaille)
+		return sim, fmt.Errorf("simulation failed: %s", sim.Detaille)
 	}
 
 	conn, err := p.Get(ctx)
@@ -153,7 +153,7 @@ func (p *Pool) HomeDirExecute(ctx context.Context, params HomeDirParams) (*HomeD
 			Chemin:         sim.Chemin,
 			LettreLecteur:  params.LettreLecteur,
 			Statut:         "echec",
-			Detaille:       fmt.Sprintf("ecriture homeDirectory: %v", err),
+			Detaille:       fmt.Sprintf("writing homeDirectory: %v", err),
 		}, nil
 	}
 
@@ -169,13 +169,13 @@ func (p *Pool) HomeDirExecute(ctx context.Context, params HomeDirParams) (*HomeD
 				Chemin:         sim.Chemin,
 				LettreLecteur:  params.LettreLecteur,
 				Statut:         "echec",
-				Detaille:       fmt.Sprintf("ecriture homeDrive: %v", err),
+				Detaille:       fmt.Sprintf("writing homeDrive: %v", err),
 			}, nil
 		}
 	}
 
 	sim.Statut = "succes"
-	sim.Detaille = fmt.Sprintf("dossier personnel applique pour %s (%s, lecteur %s)",
+	sim.Detaille = fmt.Sprintf("home folder applied for %s (%s, drive %s)",
 		sim.SAMAccountName, sim.Chemin, params.LettreLecteur)
 	return sim, nil
 }
@@ -192,7 +192,7 @@ type HomeDirBulkParams struct {
 // Validate checks the bulk parameters.
 func (p *HomeDirBulkParams) Validate() error {
 	if len(p.UserDNs) == 0 && p.OU == "" {
-		return errors.New("ad: au moins un user DN ou une OU est obligatoire")
+		return errors.New("ad: at least one user DN or one OU is required")
 	}
 	if !p.Type.Valide() {
 		return ErrHomeDirTypeInvalide
@@ -224,7 +224,7 @@ func (p *Pool) HomeDirBulkExecute(ctx context.Context, params HomeDirBulkParams)
 			"(&(objectClass=user)(objectCategory=person))",
 			[]string{"dn", "sAMAccountName", "displayName"}, 0)
 		if err != nil {
-			return nil, fmt.Errorf("recherche utilisateurs dans %s: %w", params.OU, err)
+			return nil, fmt.Errorf("searching for users in %s: %w", params.OU, err)
 		}
 	}
 

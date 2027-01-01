@@ -65,7 +65,7 @@ func TestBuildTLSConfigLitLeCA(t *testing.T) {
 	}
 
 	cfg.TLSCAPath = filepath.Join(dir, "absent.pem")
-	if _, err := buildTLSConfig(cfg); err == nil || !strings.Contains(err.Error(), "lecture CA") {
+	if _, err := buildTLSConfig(cfg); err == nil || !strings.Contains(err.Error(), "reading CA") {
 		t.Fatalf("erreur attendue sur fichier absent, obtenu %v", err)
 	}
 }

@@ -54,9 +54,9 @@ const (
 
 // ModesSourceLDAP is the display label of each mode.
 var ModesSourceLDAP = map[string]string{
-	SourceLDAPOU:     "Depuis une OU",
-	SourceLDAPGroupe: "Depuis un groupe AD",
-	SourceLDAPFiltre: "Filtre LDAP personnalisé",
+	SourceLDAPOU:     "From an OU",
+	SourceLDAPGroupe: "From an AD group",
+	SourceLDAPFiltre: "Custom LDAP filter",
 }
 
 // FiltreUtilisateurs selects the user accounts.
@@ -139,14 +139,14 @@ func premiereValeur(e EntreeLDAP, attributs ...string) string {
 func ValiderFiltreLDAP(filtre string) []string {
 	texte := strings.TrimSpace(filtre)
 	if texte == "" {
-		return []string{"Filtre LDAP vide."}
+		return []string{"Empty LDAP filter."}
 	}
 	var erreurs []string
 	if strings.ContainsRune(texte, '\x00') {
-		erreurs = append(erreurs, "Le filtre contient un octet nul.")
+		erreurs = append(erreurs, "The filter contains a null byte.")
 	}
 	if !(strings.HasPrefix(texte, "(") && strings.HasSuffix(texte, ")")) {
-		erreurs = append(erreurs, "Le filtre doit être entre parenthèses (ex : (&(objectClass=user)(objectCategory=person))).")
+		erreurs = append(erreurs, "The filter must be in parentheses (e.g. (&(objectClass=user)(objectCategory=person))).")
 	}
 	profondeur := 0
 	equilibre := true
@@ -165,10 +165,10 @@ func ValiderFiltreLDAP(filtre string) []string {
 		}
 	}
 	if !equilibre || profondeur != 0 {
-		erreurs = append(erreurs, "Parenthèses déséquilibrées dans le filtre.")
+		erreurs = append(erreurs, "Unbalanced parentheses in the filter.")
 	}
 	if len(texte) > 2048 {
-		erreurs = append(erreurs, "Filtre trop long (2048 caractères maximum).")
+		erreurs = append(erreurs, "Filter too long (2048 characters maximum).")
 	}
 	return erreurs
 }
@@ -198,29 +198,29 @@ func NouvelleSourceLDAP() SourceLDAP {
 func (s *SourceLDAP) Validate() []string {
 	var erreurs []string
 	if _, ok := ModesSourceLDAP[s.Mode]; !ok {
-		erreurs = append(erreurs, "Source LDAP inconnue (ou / groupe / filtre).")
+		erreurs = append(erreurs, "Unknown LDAP source (ou / groupe / filtre).")
 	}
 	if len(s.Attributs) == 0 {
-		erreurs = append(erreurs, "Aucun attribut sélectionné.")
+		erreurs = append(erreurs, "No attribute selected.")
 	}
 	if s.Limite <= 0 || s.Limite > LimiteTailleMax {
-		erreurs = append(erreurs, fmt.Sprintf("Limite invalide (1 à %d).", LimiteTailleMax))
+		erreurs = append(erreurs, fmt.Sprintf("Invalid limit (1 to %d).", LimiteTailleMax))
 	}
 	switch s.Mode {
 	case SourceLDAPOU:
 		if strings.TrimSpace(s.OUDN) == "" {
-			erreurs = append(erreurs, "OU vide.")
+			erreurs = append(erreurs, "Empty OU.")
 		}
 	case SourceLDAPGroupe:
 		if strings.TrimSpace(s.GroupDN) == "" {
-			erreurs = append(erreurs, "Groupe vide.")
+			erreurs = append(erreurs, "Empty group.")
 		}
 		if strings.TrimSpace(s.BaseDN) == "" {
-			erreurs = append(erreurs, "Base DN vide (domaine non résolu).")
+			erreurs = append(erreurs, "Empty base DN (domain not resolved).")
 		}
 	case SourceLDAPFiltre:
 		if strings.TrimSpace(s.BaseDN) == "" {
-			erreurs = append(erreurs, "Base DN vide (domaine non résolu).")
+			erreurs = append(erreurs, "Empty base DN (domain not resolved).")
 		}
 		erreurs = append(erreurs, ValiderFiltreLDAP(s.Filtre)...)
 	}
@@ -242,7 +242,7 @@ func (s *SourceLDAP) RequeteLDAP() (string, string) {
 // ImporterDepuisAD loads the LDAP objects described by the source.
 func (p *Pool) ImporterDepuisAD(ctx context.Context, source SourceLDAP) ([]EntreeLDAP, error) {
 	if erreurs := source.Validate(); len(erreurs) > 0 {
-		return nil, fmt.Errorf("ad: source LDAP invalide: %s", strings.Join(erreurs, "; "))
+		return nil, fmt.Errorf("ad: invalid LDAP source: %s", strings.Join(erreurs, "; "))
 	}
 	base, filtre := source.RequeteLDAP()
 	entrees, err := p.rechercherLDAP(ctx, base, filtre, source.Attributs, source.Limite)
@@ -271,7 +271,7 @@ func (p *Pool) rechercherLDAP(ctx context.Context, base, filtre string, attribut
 		req := ldap.NewSearchRequest(base, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 0, 0, false, filtre, attributs, []ldap.Control{ctrl})
 		res, err := conn.Search(req)
 		if err != nil {
-			return nil, fmt.Errorf("ad: recherche LDAP sous %s: %w", base, err)
+			return nil, fmt.Errorf("ad: LDAP search under %s: %w", base, err)
 		}
 		entrees = append(entrees, res.Entries...)
 		if limite > 0 && len(entrees) >= limite {
@@ -338,11 +338,11 @@ func entreeDepuisLDAPEntry(e *ldap.Entry, attributs []string) EntreeLDAP {
 func ExportEntreesCSV(entrees []EntreeLDAP, dest string) (string, error) {
 	colonnes := colonnesUnion(entrees)
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
-		return "", fmt.Errorf("ad: création du dossier d'export: %w", err)
+		return "", fmt.Errorf("ad: creating the export folder: %w", err)
 	}
 	f, err := os.Create(dest)
 	if err != nil {
-		return "", fmt.Errorf("ad: création de %s: %w", dest, err)
+		return "", fmt.Errorf("ad: creating %s: %w", dest, err)
 	}
 	defer func() { _ = f.Close() }()
 
@@ -509,10 +509,10 @@ func ExportLDIF(entrees []EntreeLDAP, dest string, attributs []string, changetyp
 		contenu = strings.Join(blocs, "\n\n") + "\n"
 	}
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
-		return "", fmt.Errorf("ad: création du dossier LDIF: %w", err)
+		return "", fmt.Errorf("ad: creating the LDIF folder: %w", err)
 	}
 	if err := os.WriteFile(dest, []byte(contenu), 0o644); err != nil {
-		return "", fmt.Errorf("ad: écriture LDIF %s: %w", dest, err)
+		return "", fmt.Errorf("ad: writing LDIF %s: %w", dest, err)
 	}
 	return dest, nil
 }
@@ -632,10 +632,10 @@ func ExportVCards(entrees []EntreeLDAP, dest string, inclurePhoto bool) (string,
 		contenu = strings.Join(cartes, "\r\n") + "\r\n"
 	}
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
-		return "", fmt.Errorf("ad: création du dossier vCard: %w", err)
+		return "", fmt.Errorf("ad: creating the vCard folder: %w", err)
 	}
 	if err := os.WriteFile(dest, []byte(contenu), 0o644); err != nil {
-		return "", fmt.Errorf("ad: écriture vCard %s: %w", dest, err)
+		return "", fmt.Errorf("ad: writing vCard %s: %w", dest, err)
 	}
 	return dest, nil
 }
@@ -741,20 +741,20 @@ func formaterMotif(motif string, ligne EntreeLDAP) (string, bool) {
 // Returns the list of the generated paths.
 func MergeHTML(gabarit string, lignes []EntreeLDAP, dossier string, motifNom string, faireIndex bool) ([]string, error) {
 	if strings.TrimSpace(gabarit) == "" {
-		return nil, errors.New("ad: gabarit HTML vide")
+		return nil, errors.New("ad: empty HTML template")
 	}
 	if len(lignes) == 0 {
-		return nil, errors.New("ad: aucun objet à publiposter")
+		return nil, errors.New("ad: no object to merge")
 	}
 	if len(TrouverPlaceholders(gabarit)) == 0 {
-		return nil, errors.New("ad: gabarit sans champ valide (syntaxe attendue : {{champ}})")
+		return nil, errors.New("ad: template without a valid field (expected syntax: {{champ}})")
 	}
 	if motifNom == "" {
 		motifNom = "{sAMAccountName}_document.html"
 	}
 
 	if err := os.MkdirAll(dossier, 0o755); err != nil {
-		return nil, fmt.Errorf("ad: création du dossier de publipostage: %w", err)
+		return nil, fmt.Errorf("ad: creating the mail merge folder: %w", err)
 	}
 
 	type genere struct{ fichier, libelle string }
@@ -776,7 +776,7 @@ func MergeHTML(gabarit string, lignes []EntreeLDAP, dossier string, motifNom str
 			libelle = nom
 		}
 		if err := os.WriteFile(chemin, []byte(RendererTemplate(gabarit, ligne)), 0o644); err != nil {
-			return nil, fmt.Errorf("ad: écriture %s: %w", chemin, err)
+			return nil, fmt.Errorf("ad: writing %s: %w", chemin, err)
 		}
 		generes = append(generes, genere{fichier: nom, libelle: libelle})
 		chemins = append(chemins, chemin)
@@ -787,10 +787,10 @@ func MergeHTML(gabarit string, lignes []EntreeLDAP, dossier string, motifNom str
 		for _, g := range generes {
 			fmt.Fprintf(&items, "<li><a href=\"%s\">%s</a></li>\n", html.EscapeString(g.fichier), html.EscapeString(g.libelle))
 		}
-		index := fmt.Sprintf("<!doctype html>\n<html lang=\"fr\">\n<head><meta charset=\"utf-8\"><title>Publipostage — %d document(s)</title></head>\n<body><h1>Publipostage (%d document(s))</h1>\n<ul>\n%s</ul>\n</body>\n</html>\n",
+		index := fmt.Sprintf("<!doctype html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>Mail merge — %d document(s)</title></head>\n<body><h1>Mail merge (%d document(s))</h1>\n<ul>\n%s</ul>\n</body>\n</html>\n",
 			len(generes), len(generes), items.String())
 		if err := os.WriteFile(filepath.Join(dossier, "index.html"), []byte(index), 0o644); err != nil {
-			return nil, fmt.Errorf("ad: écriture index.html: %w", err)
+			return nil, fmt.Errorf("ad: writing index.html: %w", err)
 		}
 	}
 	return chemins, nil
@@ -992,11 +992,11 @@ func tronque(texte string, n int) string {
 // GEPToEduSyncCSV converts the GEP rows to the EduSync import format (';' BOM).
 func GEPToEduSyncCSV(lignes []EntreeLDAP, dest string) (string, error) {
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
-		return "", fmt.Errorf("ad: création du dossier d'import: %w", err)
+		return "", fmt.Errorf("ad: creating the import folder: %w", err)
 	}
 	f, err := os.Create(dest)
 	if err != nil {
-		return "", fmt.Errorf("ad: création de %s: %w", dest, err)
+		return "", fmt.Errorf("ad: creating %s: %w", dest, err)
 	}
 	defer func() { _ = f.Close() }()
 
@@ -1048,14 +1048,14 @@ func ChargerConfigAdvIO(dir string) ConfigAdvIO {
 // EnregistrerConfigAdvIO writes the configuration to a folder.
 func EnregistrerConfigAdvIO(dir string, cfg ConfigAdvIO) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return fmt.Errorf("ad: création dossier config adv_io: %w", err)
+		return fmt.Errorf("ad: creating the adv_io config folder: %w", err)
 	}
 	donnees, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {
-		return fmt.Errorf("ad: encodage adv_io: %w", err)
+		return fmt.Errorf("ad: encoding adv_io: %w", err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, FichierConfigAdvIO), donnees, 0o600); err != nil {
-		return fmt.Errorf("ad: écriture adv_io.json: %w", err)
+		return fmt.Errorf("ad: writing adv_io.json: %w", err)
 	}
 	return nil
 }
@@ -1070,11 +1070,11 @@ func DossierConfigAdvIO() (string, error) {
 func LancerOutilExterne(cfg ConfigAdvIO) error {
 	chemin := strings.TrimSpace(cfg.CheminOutilGEP)
 	if chemin == "" {
-		return errors.New("aucun outil tiers configuré")
+		return errors.New("no third-party tool configured")
 	}
 	info, err := os.Stat(chemin)
 	if err != nil || info.IsDir() {
-		return fmt.Errorf("outil introuvable : %s", chemin)
+		return fmt.Errorf("tool not found: %s", chemin)
 	}
 	absolu, err := filepath.Abs(chemin)
 	if err != nil {
@@ -1083,7 +1083,7 @@ func LancerOutilExterne(cfg ConfigAdvIO) error {
 	cmd := exec.Command(absolu)
 	cmd.Dir = filepath.Dir(absolu)
 	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("lancement impossible : %w", err)
+		return fmt.Errorf("cannot start: %w", err)
 	}
 	return nil
 }
