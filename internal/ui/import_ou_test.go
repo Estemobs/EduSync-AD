@@ -21,14 +21,6 @@ func TestNormaliserOU(t *testing.T) {
 	}
 }
 
-func TestDetectCSVSeparatorIgnoresDNCommas(t *testing.T) {
-	s := newTestServer(t)
-	csv := "identifiant;ou_source;ou_cible\nhugo;OU=Eleves,DC=a,DC=b;OU=Personnels,DC=a,DC=b\n"
-	if got := s.detectCSVSeparator(strings.NewReader(csv)); got != ';' {
-		t.Errorf("separator = %q, want ';'", got)
-	}
-}
-
 func TestPasswordExecuteShowsResults(t *testing.T) {
 	s := newTestServer(t)
 	d := donneesTestCompletes()
