@@ -1454,7 +1454,7 @@ func (s *Server) simulerCreationUsers(sess *session, pool *ad.Pool, rows []impor
 	// Determine the account type (student by default)
 	accountType := models.AccountEleve
 
-	existingIdents := s.getExistingSAMAccountNames(sess, pool)
+	existingIdents, identsErr := s.getExistingSAMAccountNames(sess, pool)
 
 	hasOU := ouExists(context.Background(), pool)
 	findGroups := findClassGroups(context.Background(), pool, config.DomaineToBaseDN(sess.Domaine))
@@ -1493,6 +1493,9 @@ func (s *Server) simulerCreationUsers(sess *session, pool *ad.Pool, rows []impor
 		if existingIdents[strings.ToLower(gu.Identifiant)] {
 			gu.DoublonAD = true
 			gu.Erreur = Tr(langue, "users.doublon_ad")
+		} else if identsErr != nil {
+			// Without the list, a duplicate would only show up at the creation.
+			gu.Erreur = Tr(langue, "erreur.connexion_ad") + ": " + identsErr.Error()
 		}
 
 		// Password generation
@@ -1541,18 +1544,18 @@ func (s *Server) simulerCreationUsers(sess *session, pool *ad.Pool, rows []impor
 }
 
 // getExistingSAMAccountNames gets all the sAMAccountName values existing in the AD
-func (s *Server) getExistingSAMAccountNames(sess *session, pool *ad.Pool) map[string]bool {
+func (s *Server) getExistingSAMAccountNames(sess *session, pool *ad.Pool) (map[string]bool, error) {
 	result := make(map[string]bool)
 	// Search in the domain base
 	baseDN := config.DomaineToBaseDN(sess.Domaine)
 	users, err := pool.UserSearch(context.Background(), baseDN, "", nil, 1000)
 	if err != nil {
-		return result
+		return nil, err
 	}
 	for _, u := range users {
 		result[strings.ToLower(u.SAMAccountName)] = true
 	}
-	return result
+	return result, nil
 }
 
 // contains checks whether a string is in a slice
@@ -1642,7 +1645,7 @@ func (s *Server) usersExecute(w http.ResponseWriter, r *http.Request, sess *sess
 
 	var resultLines []MigrationExecLine
 	groupesVus := make(map[string]bool)
-	classOUs := &classOUCreator{create: pool.OUCreate}
+	classOUs := &classOUCreator{exists: ouExists(r.Context(), pool), create: pool.OUCreate}
 	if r.FormValue("create_ous") == "1" {
 		classOUs.missing = missingClassOUs(sessionData.DerniereSimulation)
 	}

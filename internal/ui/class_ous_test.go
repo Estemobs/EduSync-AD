@@ -29,7 +29,8 @@ func TestMissingClassOUs(t *testing.T) {
 func TestClassOUCreator(t *testing.T) {
 	var calls []ad.OUCreateParams
 	c := &classOUCreator{
-		missing: []string{`OU=6\,A,OU=Eleves,DC=x`, "OU=Refused,DC=x"},
+		missing: []string{`OU=6\,A,OU=Eleves,DC=x`, "OU=Refused,DC=x", "OU=Created since,DC=x"},
+		exists:  func(dn string) bool { return dn == "OU=Created since,DC=x" },
 		create: func(_ context.Context, p ad.OUCreateParams) (*ad.OU, error) {
 			calls = append(calls, p)
 			if p.Name == "Refused" {
@@ -47,6 +48,9 @@ func TestClassOUCreator(t *testing.T) {
 	}
 	if created, err := c.ensure(ctx, "OU=Typed by hand,DC=x"); created || err != nil {
 		t.Errorf("OU that is not in the list: %v, %v", created, err)
+	}
+	if created, err := c.ensure(ctx, "OU=Created since,DC=x"); created || err != nil {
+		t.Errorf("OU created after the simulation: %v, %v", created, err)
 	}
 	for range 2 {
 		if _, err := c.ensure(ctx, "OU=Refused,DC=x"); err == nil {

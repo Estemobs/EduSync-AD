@@ -28,6 +28,7 @@ func missingClassOUs(users []models.GeneratedUser) []string {
 // created: a typing mistake must fail, not add an OU to the directory.
 type classOUCreator struct {
 	missing []string
+	exists  func(dn string) bool
 	create  func(ctx context.Context, params ad.OUCreateParams) (*ad.OU, error)
 	done    map[string]error
 }
@@ -44,6 +45,11 @@ func (c *classOUCreator) ensure(ctx context.Context, ou string) (bool, error) {
 	}
 	if c.done == nil {
 		c.done = map[string]error{}
+	}
+	// The simulation may be old: the OU can have been created since then.
+	if c.exists(ou) {
+		c.done[key] = nil
+		return false, nil
 	}
 	_, parent := config.CutDN(ou)
 	_, err := c.create(ctx, ad.OUCreateParams{Name: config.DNName(ou), ParentDN: parent})
