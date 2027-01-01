@@ -1,8 +1,8 @@
-// Package ad fournit la gestion des départs (désactivation + archivage
-// planifié) des comptes utilisateurs Active Directory.
+// Package ad handles the departures (disabling + scheduled archiving) of the
+// Active Directory user accounts.
 //
-// Chaque opération suit le pattern : Validate() → Simulate() → Execute() → Audit()
-// (ROADMAP_GO_MIGRATION.md §3). Le mode simulation est le chemin par défaut.
+// Every operation follows the pattern: Validate() → Simulate() → Execute() → Audit()
+// (ROADMAP_GO_MIGRATION.md §3). The simulation mode is the default path.
 package ad
 
 import (
@@ -11,24 +11,24 @@ import (
 	"fmt"
 )
 
-// DepartMode définit le mode de traitement d'un départ.
+// DepartMode is the way a departure is processed.
 type DepartMode string
 
 const (
-	DepartModeImmediat  DepartMode = "immediat"  // désactivation immédiate
-	DepartModeDiffere   DepartMode = "differe"   // désactivation + purge planifiée
-	DepartModeRestaurer DepartMode = "restaurer" // réactivation d'un compte
+	DepartModeImmediat  DepartMode = "immediat"  // immediate disabling
+	DepartModeDiffere   DepartMode = "differe"   // disabling + scheduled purge
+	DepartModeRestaurer DepartMode = "restaurer" // an account is enabled again
 )
 
-// DepartParams décrit les paramètres d'un départ individuel.
+// DepartParams describes the parameters of a single departure.
 type DepartParams struct {
-	UserDN     string     // DN de l'utilisateur
+	UserDN     string     // DN of the user
 	Mode       DepartMode // mode de traitement
-	DelaiJours int        // délai avant purge (jours, 0 = défaut 30)
-	Motif      string     // motif du départ (audit)
+	DelaiJours int        // delay before the purge (days, 0 = default 30)
+	Motif      string     // reason of the departure (audit)
 }
 
-// Validate vérifie la cohérence des paramètres.
+// Validate checks that the parameters are consistent.
 func (p *DepartParams) Validate() error {
 	if p.UserDN == "" {
 		return errors.New("ad: user DN obligatoire pour un départ")
@@ -39,12 +39,12 @@ func (p *DepartParams) Validate() error {
 		return errors.New("ad: mode de départ invalide")
 	}
 	if p.Mode == DepartModeDiffere && p.DelaiJours <= 0 {
-		p.DelaiJours = 30 // défaut : 30 jours
+		p.DelaiJours = 30 // default: 30 days
 	}
 	return nil
 }
 
-// DepartResult décrit le résultat d'une opération de départ.
+// DepartResult describes the result of a departure operation.
 type DepartResult struct {
 	UserDN         string
 	SAMAccountName string
@@ -55,7 +55,7 @@ type DepartResult struct {
 	Detail         string
 }
 
-// DepartSimulate simule un départ (vérifie l'existence et l'état du compte).
+// DepartSimulate simulates a departure (checks that the account exists, and its state).
 func (p *Pool) DepartSimulate(ctx context.Context, params DepartParams) (*DepartResult, error) {
 	if err := params.Validate(); err != nil {
 		return nil, err
@@ -143,7 +143,7 @@ func (p *Pool) DepartSimulate(ctx context.Context, params DepartParams) (*Depart
 	}, nil
 }
 
-// DepartExecute exécute un départ (désactivation / réactivation).
+// DepartExecute executes a departure (disabling / enabling again).
 func (p *Pool) DepartExecute(ctx context.Context, params DepartParams) (*DepartResult, error) {
 	if err := params.Validate(); err != nil {
 		return nil, err
@@ -193,16 +193,16 @@ func (p *Pool) DepartExecute(ctx context.Context, params DepartParams) (*DepartR
 	return sim, nil
 }
 
-// DepartBulkParams décrit une opération de départs en masse (par OU ou liste de DNs).
+// DepartBulkParams describes a bulk departure operation (by OU or list of DNs).
 type DepartBulkParams struct {
-	UserDNs    []string // DN des utilisateurs (vide = tous de l'OU)
-	OU         string   // OU pour sélectionner tous les utilisateurs
+	UserDNs    []string // DNs of the users (empty = everyone in the OU)
+	OU         string   // OU used to select all its users
 	Mode       DepartMode
 	DelaiJours int
 	Motif      string
 }
 
-// Validate vérifie les paramètres en masse.
+// Validate checks the bulk parameters.
 func (p *DepartBulkParams) Validate() error {
 	if len(p.UserDNs) == 0 && p.OU == "" {
 		return errors.New("ad: au moins un user DN ou une OU est obligatoire")
@@ -218,7 +218,7 @@ func (p *DepartBulkParams) Validate() error {
 	return nil
 }
 
-// DepartBulkExecute traite plusieurs départs en une opération.
+// DepartBulkExecute processes several departures in one operation.
 func (p *Pool) DepartBulkExecute(ctx context.Context, params DepartBulkParams) ([]DepartResult, error) {
 	if err := params.Validate(); err != nil {
 		return nil, err
@@ -245,7 +245,7 @@ func (p *Pool) DepartBulkExecute(ctx context.Context, params DepartBulkParams) (
 
 	results := make([]DepartResult, 0, len(users))
 	for _, u := range users {
-		// Skip les comptes déjà dans l'état cible
+		// Skip the accounts that are already in the target state
 		alreadyDisabled := !u.Enabled
 		if params.Mode == DepartModeImmediat && alreadyDisabled {
 			results = append(results, DepartResult{

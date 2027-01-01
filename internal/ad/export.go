@@ -1,5 +1,5 @@
-// Package ad fournit les données d'export : CSV et photos des comptes. La mise
-// en page PDF (étiquettes, trombinoscope) est dans internal/label.
+// Package ad provides the export data: CSV and photos of the accounts. The PDF
+// layout (labels, photo directory) is in internal/label.
 package ad
 
 import (
@@ -14,7 +14,7 @@ import (
 	"github.com/go-ldap/ldap/v3"
 )
 
-// ExportField champ sélectionnable pour l'export.
+// ExportField is a field that can be selected for the export.
 type ExportField string
 
 const (
@@ -31,10 +31,10 @@ const (
 	FieldTitle             ExportField = "title"
 	FieldTelephone         ExportField = "telephoneNumber"
 	FieldMobile            ExportField = "mobile"
-	FieldPassword          ExportField = "password" // jamais exporté
+	FieldPassword          ExportField = "password" // never exported
 )
 
-// AllExportFields liste tous les champs disponibles.
+// AllExportFields lists all available fields.
 var AllExportFields = []ExportField{
 	FieldSAMAccountName, FieldDisplayName, FieldGivenName, FieldSN,
 	FieldEmail, FieldOU, FieldUserPrincipalName, FieldDescription,
@@ -42,15 +42,15 @@ var AllExportFields = []ExportField{
 	FieldTelephone, FieldMobile, FieldPassword,
 }
 
-// ExportParams paramètres d'export.
+// ExportParams are the export parameters.
 type ExportParams struct {
 	Fields        []ExportField
 	IncludeHeader bool
-	Separator     rune // ';' par défaut
+	Separator     rune // ';' by default
 	Users         []*User
 }
 
-// Validate vérifie les paramètres.
+// Validate checks the parameters.
 func (p *ExportParams) Validate() error {
 	if len(p.Users) == 0 {
 		return errors.New("ad: aucun utilisateur à exporter")
@@ -61,7 +61,7 @@ func (p *ExportParams) Validate() error {
 	return nil
 }
 
-// ExportCSV génère un CSV en mémoire.
+// ExportCSV generates a CSV in memory.
 func (p *Pool) ExportCSV(ctx context.Context, params ExportParams) ([]byte, error) {
 	if err := params.Validate(); err != nil {
 		return nil, err
@@ -72,7 +72,7 @@ func (p *Pool) ExportCSV(ctx context.Context, params ExportParams) ([]byte, erro
 	writer.Comma = params.Separator
 	writer.UseCRLF = true
 
-	// En-tête
+	// Header
 	if params.IncludeHeader {
 		header := make([]string, len(params.Fields))
 		for i, f := range params.Fields {
@@ -83,7 +83,7 @@ func (p *Pool) ExportCSV(ctx context.Context, params ExportParams) ([]byte, erro
 		}
 	}
 
-	// Données
+	// Data
 	for _, u := range params.Users {
 		row := make([]string, len(params.Fields))
 		for i, f := range params.Fields {
@@ -101,7 +101,7 @@ func (p *Pool) ExportCSV(ctx context.Context, params ExportParams) ([]byte, erro
 	return buf.Bytes(), nil
 }
 
-// getFieldValue extrait la valeur d'un champ pour un utilisateur.
+// getFieldValue extracts the value of a field for a user.
 func (p *Pool) getFieldValue(u *User, field ExportField) string {
 	switch field {
 	case FieldSAMAccountName:
@@ -130,7 +130,7 @@ func (p *Pool) getFieldValue(u *User, field ExportField) string {
 		return u.Telephone
 	case FieldMobile:
 		return u.Mobile
-	default: // dont FieldPassword, jamais exporté
+	default: // including FieldPassword, never exported
 		return ""
 	}
 }
@@ -162,7 +162,7 @@ func (p *Pool) UserPhotos(ctx context.Context, ou string) (map[string][]byte, er
 	return photos, nil
 }
 
-// SortUsers trie les utilisateurs selon un champ.
+// SortUsers sorts the users by a field.
 func SortUsers(users []*User, field ExportField, asc bool) {
 	sort.Slice(users, func(i, j int) bool {
 		a, b := users[i], users[j]

@@ -35,13 +35,13 @@ func TestProfileParamsValidate(t *testing.T) {
 		t.Errorf("Validate type invalide: err=%v, attendu ErrProfileTypeInvalide", err)
 	}
 
-	// Chemin manquant pour itinérant/obligatoire
+	// Missing path for roaming/mandatory
 	p = &ProfileParams{UserDN: "CN=Test,OU=Users,DC=X", Type: ProfileTypeItinerant, Chemin: ""}
 	if err := p.Validate(); err == nil || !errors.Is(err, ErrCheminProfilManquant) {
 		t.Errorf("Validate chemin vide: err=%v, attendu ErrCheminProfilManquant", err)
 	}
 
-	// Local sans chemin : valide
+	// Local without a path: valid
 	p = &ProfileParams{UserDN: "CN=Test,OU=Users,DC=X", Type: ProfileTypeLocal, Chemin: ""}
 	if err := p.Validate(); err != nil {
 		t.Errorf("Validate local sans chemin: err=%v, attendu nil", err)
@@ -77,11 +77,11 @@ func TestProfileResolveVariables(t *testing.T) {
 }
 
 func TestProfileResolveVariablesVide(t *testing.T) {
-	// SAM vide → variable remplacée par vide
+	// Empty SAM → variable replaced with nothing
 	if got := resoudreVariables("%USERNAME%", "", "Eleves"); got != "" {
 		t.Errorf("resoudreVariables %%USERNAME%% vide = %q, attendu %q", got, "")
 	}
-	// OU vide → variable remplacée par vide
+	// Empty OU → variable replaced with nothing
 	if got := resoudreVariables("%OU%", "j.durand", ""); got != "" {
 		t.Errorf("resoudreVariables %%OU%% vide = %q, attendu %q", got, "")
 	}

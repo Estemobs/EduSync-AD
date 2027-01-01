@@ -43,7 +43,7 @@ func TestValidateScriptPathResolved(t *testing.T) {
 	}
 }
 
-// TestResoudreVariablesScript vérifie la substitution des variables.
+// TestResoudreVariablesScript checks the substitution of the variables.
 func TestResoudreVariablesScript(t *testing.T) {
 	cas := []struct {
 		contenu string

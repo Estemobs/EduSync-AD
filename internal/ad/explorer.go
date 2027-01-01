@@ -1,5 +1,5 @@
-// Package ad fournit l'explorateur AD : recherche unifiée, arborescence OU/groupes,
-// cache pour navigation fluide sur gros domaines (10k+ objets).
+// Package ad provides the AD explorer: unified search, tree of OUs/groups,
+// cache for a smooth navigation on large domains (10k+ objects).
 package ad
 
 import (
@@ -12,7 +12,7 @@ import (
 	"github.com/go-ldap/ldap/v3"
 )
 
-// ExplorerNode représente un nœud de l'arborescence (OU ou Groupe).
+// ExplorerNode is a node of the tree (OU or group).
 type ExplorerNode struct {
 	DN          string
 	Name        string
@@ -21,10 +21,10 @@ type ExplorerNode struct {
 	Expanded    bool
 	Selected    bool
 	ParentDN    string
-	HasChildren bool // pour lazy loading
+	HasChildren bool // for lazy loading
 }
 
-// SearchResultEntry représente un résultat de recherche unifiée.
+// SearchResultEntry is a result of the unified search.
 type SearchResultEntry struct {
 	DN             string
 	ObjectType     string // "user" | "group" | "ou" | "computer" | "contact"
@@ -36,24 +36,24 @@ type SearchResultEntry struct {
 	Description    string
 }
 
-// SearchFilter décrit les critères de recherche.
+// SearchFilter describes the search criteria.
 type SearchFilter struct {
-	Query           string   // texte libre (prénom, nom, identifiant, email)
-	ObjectTypes     []string // ["user", "group", "ou"] - vide = tous
-	BaseDN          string   // OU de départ (vide = BaseDN du pool)
+	Query           string   // free text (first name, last name, identifier, email)
+	ObjectTypes     []string // ["user", "group", "ou"] - empty = all
+	BaseDN          string   // starting OU (empty = BaseDN of the pool)
 	PageSize        int
-	Cookie          string // pour pagination
+	Cookie          string // for paging
 	IncludeDisabled bool
 }
 
-// SearchResult contient les résultats paginés.
+// SearchResult holds the paged results.
 type SearchResult struct {
 	Entries []SearchResultEntry
-	Cookie  string // pour page suivante
-	Total   int    // estimation si dispo
+	Cookie  string // for the next page
+	Total   int    // estimate if available
 }
 
-// ExplorerCache met en cache l'arborescence et les recherches récentes.
+// ExplorerCache caches the tree and the recent searches.
 type ExplorerCache struct {
 	mu           sync.RWMutex
 	tree         *ExplorerNode
@@ -64,7 +64,7 @@ type ExplorerCache struct {
 	maxEntries   int
 }
 
-// NewExplorerCache crée un cache avec TTL configurable.
+// NewExplorerCache creates a cache with a configurable TTL.
 func NewExplorerCache(ttl time.Duration, maxEntries int) *ExplorerCache {
 	if ttl == 0 {
 		ttl = 5 * time.Minute
@@ -80,7 +80,7 @@ func NewExplorerCache(ttl time.Duration, maxEntries int) *ExplorerCache {
 	}
 }
 
-// GetTree retourne l'arbre en cache ou nil s'expiré.
+// GetTree returns the cached tree, or nil if it expired.
 func (c *ExplorerCache) GetTree() *ExplorerNode {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
@@ -90,7 +90,7 @@ func (c *ExplorerCache) GetTree() *ExplorerNode {
 	return nil
 }
 
-// SetTree stocke l'arbre en cache.
+// SetTree stores the tree in the cache.
 func (c *ExplorerCache) SetTree(tree *ExplorerNode) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -98,7 +98,7 @@ func (c *ExplorerCache) SetTree(tree *ExplorerNode) {
 	c.treeExpiry = time.Now().Add(c.ttl)
 }
 
-// GetSearch retourne un résultat de recherche en cache.
+// GetSearch returns a cached search result.
 func (c *ExplorerCache) GetSearch(key string) *SearchResult {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
@@ -108,14 +108,14 @@ func (c *ExplorerCache) GetSearch(key string) *SearchResult {
 	return nil
 }
 
-// SetSearch stocke un résultat de recherche.
+// SetSearch stores a search result.
 func (c *ExplorerCache) SetSearch(key string, result *SearchResult) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	// Éviction simple si trop d'entrées
+	// Simple eviction when there are too many entries
 	if len(c.searchCache) >= c.maxEntries {
-		// Supprimer les plus anciens (naïf mais efficace pour petite taille)
+		// Delete the oldest ones (naive but good enough for a small size)
 		oldest := ""
 		oldestTime := time.Now()
 		for k, t := range c.searchExpiry {
@@ -134,7 +134,7 @@ func (c *ExplorerCache) SetSearch(key string, result *SearchResult) {
 	c.searchExpiry[key] = time.Now().Add(c.ttl)
 }
 
-// Invalidate invalide le cache (ex: après écriture AD).
+// Invalidate invalidates the cache (e.g. after an AD write).
 func (c *ExplorerCache) Invalidate() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -143,7 +143,7 @@ func (c *ExplorerCache) Invalidate() {
 	c.searchExpiry = make(map[string]time.Time)
 }
 
-// Pool étendu avec explorer.
+// Pool extended with the explorer.
 func (p *Pool) getCache() *ExplorerCache {
 	if p.cache == nil {
 		p.cache = NewExplorerCache(5*time.Minute, 100)
@@ -151,9 +151,9 @@ func (p *Pool) getCache() *ExplorerCache {
 	return p.cache
 }
 
-// BuildTree construit l'arborescence complète des OU et groupes (lazy loading possible).
+// BuildTree builds the whole tree of OUs and groups (lazy loading possible).
 func (p *Pool) BuildTree(ctx context.Context, baseDN string, maxDepth int, includeGroups bool) (*ExplorerNode, error) {
-	// Vérifier le cache
+	// Check the cache
 	if cached := p.getCache().GetTree(); cached != nil {
 		return cached, nil
 	}
@@ -172,7 +172,7 @@ func (p *Pool) BuildTree(ctx context.Context, baseDN string, maxDepth int, inclu
 		Expanded: true,
 	}
 
-	// Construire récursivement
+	// Build recursively
 	if err := p.buildTreeRecursive(ctx, conn, root, 0, maxDepth, includeGroups); err != nil {
 		return nil, err
 	}
@@ -186,7 +186,7 @@ func (p *Pool) buildTreeRecursive(ctx context.Context, conn *ldap.Conn, parent *
 		return nil
 	}
 
-	// Rechercher les OU enfants
+	// Search the child OUs
 	filter := "(objectClass=organizationalUnit)"
 	req := ldap.NewSearchRequest(parent.DN, ldap.ScopeSingleLevel, ldap.NeverDerefAliases, 0, 0, false, filter,
 		[]string{"dn", "ou", "description"}, nil)
@@ -204,18 +204,18 @@ func (p *Pool) buildTreeRecursive(ctx context.Context, conn *ldap.Conn, parent *
 			Children:    []*ExplorerNode{},
 			Expanded:    false,
 			ParentDN:    parent.DN,
-			HasChildren: true, // on suppose qu'il peut y avoir des enfants
+			HasChildren: true, // assume there may be children
 		}
 		parent.Children = append(parent.Children, child)
 
-		// Récursif pour les sous-OU
+		// Recursive for the sub-OUs
 		if err := p.buildTreeRecursive(ctx, conn, child, depth+1, maxDepth, includeGroups); err != nil {
 			return err
 		}
 	}
 
 	if includeGroups {
-		// Groupes directement sous cette OU (pas récursif pour les groupes)
+		// Groups directly under this OU (not recursive for groups)
 		filter := "(objectClass=group)"
 		req := ldap.NewSearchRequest(parent.DN, ldap.ScopeSingleLevel, ldap.NeverDerefAliases, 0, 0, false, filter,
 			[]string{"dn", "cn", "description", "groupType"}, nil)
@@ -239,9 +239,9 @@ func (p *Pool) buildTreeRecursive(ctx context.Context, conn *ldap.Conn, parent *
 	return nil
 }
 
-// Search unifiée : utilisateurs, groupes, OU dans une même requête.
+// Search is unified: users, groups and OUs in one request.
 func (p *Pool) Search(ctx context.Context, filter SearchFilter) (*SearchResult, error) {
-	// Clé de cache
+	// Cache key
 	cacheKey := fmt.Sprintf("%s|%s|%d|%s|%v",
 		filter.Query, strings.Join(filter.ObjectTypes, ","), filter.PageSize, filter.BaseDN, filter.IncludeDisabled)
 	if filter.Cookie == "" {
@@ -265,18 +265,18 @@ func (p *Pool) Search(ctx context.Context, filter SearchFilter) (*SearchResult, 
 		pageSize = 100
 	}
 
-	// Construire le filtre LDAP
+	// Build the LDAP filter
 	ldapFilter := p.buildSearchFilter(filter)
 
 	var allEntries []SearchResultEntry
 	var cookie string
 
-	// Pagination manuelle : on boucle jusqu'à avoir assez de résultats ou pas de cookie
+	// Manual paging: loop until there are enough results or no cookie
 	for {
 		req := ldap.NewSearchRequest(baseDN, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 0, 0, false, ldapFilter,
 			[]string{"dn", "objectClass", "cn", "displayName", "sAMAccountName", "ou", "userAccountControl", "mail", "description"}, nil)
-		// Contrôle de pagination : première page sans cookie, pages suivantes
-		// avec le cookie retourné par la requête précédente.
+		// Paging control: first page without a cookie, next pages
+		// with the cookie returned by the previous request.
 		if pageSize > 0 {
 			ctrl := ldap.NewControlPaging(uint32(pageSize))
 			if filter.Cookie != "" {
@@ -297,7 +297,7 @@ func (p *Pool) Search(ctx context.Context, filter SearchFilter) (*SearchResult, 
 			}
 		}
 
-		// Extraire le cookie de pagination
+		// Extract the paging cookie
 		for _, ctrl := range res.Controls {
 			if paging, ok := ctrl.(*ldap.ControlPaging); ok {
 				cookie = string(paging.Cookie)
@@ -308,7 +308,7 @@ func (p *Pool) Search(ctx context.Context, filter SearchFilter) (*SearchResult, 
 		if cookie == "" || len(allEntries) >= pageSize {
 			break
 		}
-		filter.Cookie = cookie // pour itération suivante
+		filter.Cookie = cookie // for the next iteration
 	}
 
 	result := &SearchResult{
@@ -317,18 +317,18 @@ func (p *Pool) Search(ctx context.Context, filter SearchFilter) (*SearchResult, 
 		Total:   len(allEntries), // estimation locale
 	}
 
-	if filter.Cookie == "" { // pas de cache si pagination explicite
+	if filter.Cookie == "" { // no cache with explicit paging
 		p.getCache().SetSearch(cacheKey, result)
 	}
 
 	return result, nil
 }
 
-// buildSearchFilter construit le filtre LDAP à partir de SearchFilter.
+// buildSearchFilter builds the LDAP filter from a SearchFilter.
 func (p *Pool) buildSearchFilter(f SearchFilter) string {
 	var parts []string
 
-	// Types d'objets
+	// Object types
 	if len(f.ObjectTypes) > 0 {
 		var typeFilters []string
 		for _, t := range f.ObjectTypes {
@@ -351,11 +351,11 @@ func (p *Pool) buildSearchFilter(f SearchFilter) string {
 			parts = append(parts, "(|"+strings.Join(typeFilters, "")+")")
 		}
 	} else {
-		// Par défaut : users + groups + OU
+		// Default: users + groups + OUs
 		parts = append(parts, "(|(objectClass=user)(objectClass=group)(objectClass=organizationalUnit))")
 	}
 
-	// Désactivés
+	// Disabled accounts
 	if !f.IncludeDisabled {
 		parts = append(parts, "(!(userAccountControl:1.2.840.113556.1.4.803:=2))")
 	}
@@ -370,7 +370,7 @@ func (p *Pool) buildSearchFilter(f SearchFilter) string {
 	return "(&" + strings.Join(parts, "") + ")"
 }
 
-// entryToSearchResult convertit une entrée LDAP en SearchResultEntry.
+// entryToSearchResult converts an LDAP entry to a SearchResultEntry.
 func (p *Pool) entryToSearchResult(e *ldap.Entry) *SearchResultEntry {
 	objClasses := e.GetAttributeValues("objectClass")
 	objType := "unknown"
@@ -406,9 +406,9 @@ func (p *Pool) entryToSearchResult(e *ldap.Entry) *SearchResultEntry {
 	}
 }
 
-// GetSubTree retourne les enfants d'un nœud (lazy loading pour l'UI).
+// GetSubTree returns the children of a node (lazy loading for the UI).
 func (p *Pool) GetSubTree(ctx context.Context, parentDN string, includeGroups bool) ([]*ExplorerNode, error) {
-	// Cache AD SQLite (T2) : sert l'arborescence sans requête LDAP si frais.
+	// SQLite AD cache (T2): serves the tree without an LDAP request if fresh.
 	if p.cacheAD != nil && !p.cacheAD.IsStale() {
 		if nodes, err := p.cacheAD.EnfantsExplorateur(parentDN, includeGroups); err == nil && len(nodes) > 0 {
 			return nodes, nil
@@ -423,7 +423,7 @@ func (p *Pool) GetSubTree(ctx context.Context, parentDN string, includeGroups bo
 
 	var nodes []*ExplorerNode
 
-	// OU enfants
+	// Child OUs
 	filter := "(objectClass=organizationalUnit)"
 	req := ldap.NewSearchRequest(parentDN, ldap.ScopeSingleLevel, ldap.NeverDerefAliases, 0, 0, false, filter,
 		[]string{"dn", "ou", "description"}, nil)
@@ -464,7 +464,7 @@ func (p *Pool) GetSubTree(ctx context.Context, parentDN string, includeGroups bo
 	return nodes, nil
 }
 
-// InvalidateCache invalide le cache explorateur (à appeler après toute écriture AD).
+// InvalidateCache invalidates the explorer cache (call it after any AD write).
 func (p *Pool) InvalidateCache() {
 	if p.cache != nil {
 		p.getCache().Invalidate()

@@ -1,15 +1,15 @@
-// Package ad : cache AD local SQLite (T2).
+// Package ad: local AD cache in SQLite (T2).
 //
-// Le cache reprend le schéma **identique** à celui de la version Python
-// (src/edusync_ad/core/ad/cache.py) : un fichier `ad_cache.sqlite` créé par
-// Python se rouvre en Go, et inversement, sans migration. Il permet un
-// explorateur instantané sur les gros domaines (>5k objets).
+// The cache uses the **same** schema as the Python version
+// (src/edusync_ad/core/ad/cache.py): an `ad_cache.sqlite` file created by
+// Python opens in Go, and the other way round, without migration. It gives an
+// instant explorer on large domains (>5k objects).
 //
-// Synchronisation complète (OUs → groupes → utilisateurs) ou incrémentale via
-// `uSNChanged` depuis le dernier USN enregistré. Le TTL (par défaut 5 min)
-// sert de repli quand `uSNChanged` n'est pas exploitable. Les suppressions ne
-// sont pas détectées par la synchronisation incrémentale : elle repose sur la
-// synchronisation complète (limite documentée, comme côté Python).
+// Full synchronisation (OUs → groups → users) or incremental, through
+// `uSNChanged` since the last recorded USN. The TTL (5 min by default) is
+// the fallback when `uSNChanged` cannot be used. Deletions are not
+// detected by the incremental synchronisation: it relies on the full
+// synchronisation (documented limit, as in Python).
 package ad
 
 import (
@@ -23,22 +23,22 @@ import (
 	"time"
 
 	"github.com/go-ldap/ldap/v3"
-	_ "modernc.org/sqlite" // pilote pur Go, sans CGO
+	_ "modernc.org/sqlite" // pure Go driver, without CGO
 
 	"github.com/estemobs/EduSync-AD/internal/config"
 )
 
 const (
-	// NomFichierCache est le nom du fichier SQLite du cache AD.
+	// NomFichierCache is the name of the SQLite file of the AD cache.
 	NomFichierCache = "ad_cache.sqlite"
-	// CacheTTLDefaut est la durée de vie par défaut du cache (5 min).
+	// CacheTTLDefaut is the default lifetime of the cache (5 min).
 	CacheTTLDefaut = 5 * time.Minute
-	// CacheIntervallePollDefaut est la cadence de vérification uSNChanged.
+	// CacheIntervallePollDefaut is the interval between uSNChanged checks.
 	CacheIntervallePollDefaut = 30 * time.Second
 )
 
-// CacheStats résume l'état du cache. Les noms JSON correspondent aux champs du
-// dataclass Python CacheStats (parité des sorties).
+// CacheStats sums up the state of the cache. The JSON names match the fields of
+// the Python dataclass CacheStats (same output).
 type CacheStats struct {
 	OUsCount       int     `json:"ous_count"`
 	GroupsCount    int     `json:"groups_count"`
@@ -48,7 +48,7 @@ type CacheStats struct {
 	SyncDurationMs int     `json:"sync_duration_ms"`
 }
 
-// CacheOU représente une unité d'organisation mise en cache.
+// CacheOU is a cached organisational unit.
 type CacheOU struct {
 	DN         string `json:"dn"`
 	Name       string `json:"name"`
@@ -57,7 +57,7 @@ type CacheOU struct {
 	USNChanged int64  `json:"usn_changed,omitempty"`
 }
 
-// CacheGroup représente un groupe mis en cache.
+// CacheGroup is a cached group.
 type CacheGroup struct {
 	DN          string `json:"dn"`
 	CN          string `json:"cn"`
@@ -67,7 +67,7 @@ type CacheGroup struct {
 	USNChanged  int64  `json:"usn_changed,omitempty"`
 }
 
-// CacheUser représente un utilisateur mis en cache.
+// CacheUser is a cached user.
 type CacheUser struct {
 	DN          string `json:"dn"`
 	SAM         string `json:"sam"`
@@ -82,7 +82,7 @@ type CacheUser struct {
 	Desactive   bool   `json:"disabled"`
 }
 
-// EnfantOU décrit un enfant direct d'une OU (sous-OU, groupe ou utilisateur).
+// EnfantOU describes a direct child of an OU (sub-OU, group or user).
 type EnfantOU struct {
 	DN        string `json:"dn"`
 	CN        string `json:"cn"`
@@ -91,7 +91,7 @@ type EnfantOU struct {
 	Desactive bool   `json:"disabled,omitempty"`
 }
 
-// ADCache est un cache local SQLite des objets AD (OUs, groupes, utilisateurs).
+// ADCache is a local SQLite cache of the AD objects (OUs, groups, users).
 type ADCache struct {
 	mu     sync.Mutex
 	db     *sql.DB
@@ -100,8 +100,8 @@ type ADCache struct {
 	stats  CacheStats
 }
 
-// CheminCacheParDefaut retourne le chemin du cache par défaut, partagé avec
-// Python (~/.config/EduSyncAD/ad_cache.sqlite sous Linux).
+// CheminCacheParDefaut returns the default path of the cache, shared with
+// Python (~/.config/EduSyncAD/ad_cache.sqlite on Linux).
 func CheminCacheParDefaut() (string, error) {
 	dir, err := config.ConfigDir()
 	if err != nil {
@@ -110,8 +110,8 @@ func CheminCacheParDefaut() (string, error) {
 	return filepath.Join(dir, NomFichierCache), nil
 }
 
-// NewADCache ouvre (et crée) le cache situé à « chemin ». Un chemin vide
-// utilise le chemin par défaut. Un TTL non positif utilise CacheTTLDefaut.
+// NewADCache opens (and creates) the cache at "chemin". An empty path means
+// the default path. A TTL that is not positive means CacheTTLDefaut.
 func NewADCache(chemin string, ttl time.Duration) (*ADCache, error) {
 	if chemin == "" {
 		var err error
@@ -127,7 +127,7 @@ func NewADCache(chemin string, ttl time.Duration) (*ADCache, error) {
 	if err != nil {
 		return nil, fmt.Errorf("ad: ouverture du cache %s: %w", chemin, err)
 	}
-	// SQLite n'autorise pas un pool d'écritures concurrentes : une connexion.
+	// SQLite does not allow a pool of concurrent writers: one connection.
 	db.SetMaxOpenConns(1)
 
 	c := &ADCache{db: db, chemin: chemin, ttl: ttl}
@@ -138,7 +138,7 @@ func NewADCache(chemin string, ttl time.Duration) (*ADCache, error) {
 	return c, nil
 }
 
-// initialiser applique les pragmas, crée le schéma et recharge l'état.
+// initialiser applies the pragmas, creates the schema and reloads the state.
 func (c *ADCache) initialiser() error {
 	for _, pragma := range []string{
 		"PRAGMA journal_mode=WAL",
@@ -155,7 +155,7 @@ func (c *ADCache) initialiser() error {
 	return c.chargerEtat()
 }
 
-// creerSchema crée les tables et index (schéma identique à Python).
+// creerSchema creates the tables and indexes (same schema as Python).
 func (c *ADCache) creerSchema() error {
 	instructions := []string{
 		`CREATE TABLE IF NOT EXISTS ous (
@@ -209,13 +209,13 @@ func (c *ADCache) creerSchema() error {
 	return nil
 }
 
-// chargerEtat relit les compteurs et les métadonnées depuis la base.
+// chargerEtat reads the counters and the metadata again from the database.
 func (c *ADCache) chargerEtat() error {
 	c.stats.OUsCount = c.compter("ous")
 	c.stats.GroupsCount = c.compter("groups")
 	c.stats.UsersCount = c.compter("users")
 
-	// La base fait autorité : réinitialisation avant relecture.
+	// The database is the reference: reset before reading.
 	c.stats.LastSync = 0
 	c.stats.LastUSNChanged = 0
 
@@ -232,17 +232,17 @@ func (c *ADCache) chargerEtat() error {
 	return nil
 }
 
-// compter retourne le nombre de lignes d'une table connue.
+// compter returns the number of rows of a known table.
 func (c *ADCache) compter(table string) int {
 	var n int
-	// Table contrôlée par l'appelant (constantes internes uniquement).
+	// Table controlled by the caller (internal constants only).
 	if err := c.db.QueryRow("SELECT COUNT(*) FROM " + table).Scan(&n); err != nil {
 		return 0
 	}
 	return n
 }
 
-// lireMeta lit une métadonnée.
+// lireMeta reads a metadata value.
 func (c *ADCache) lireMeta(cle string) (string, bool) {
 	var valeur string
 	err := c.db.QueryRow("SELECT value FROM meta WHERE key = ?", cle).Scan(&valeur)
@@ -252,26 +252,26 @@ func (c *ADCache) lireMeta(cle string) (string, bool) {
 	return valeur, true
 }
 
-// sauverMeta écrit (ou remplace) une métadonnée.
+// sauverMeta writes (or replaces) a metadata value.
 func (c *ADCache) sauverMeta(cle, valeur string) error {
 	_, err := c.db.Exec("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", cle, valeur)
 	return err
 }
 
-// Chemin retourne le chemin du fichier de cache.
+// Chemin returns the path of the cache file.
 func (c *ADCache) Chemin() string { return c.chemin }
 
-// TTL retourne la durée de vie configurée.
+// TTL returns the configured lifetime.
 func (c *ADCache) TTL() time.Duration { return c.ttl }
 
-// Stats retourne une copie des statistiques courantes.
+// Stats returns a copy of the current statistics.
 func (c *ADCache) Stats() CacheStats {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.stats
 }
 
-// IsStale indique si le cache est périmé (jamais synchronisé ou TTL dépassé).
+// IsStale tells whether the cache is out of date (never synchronised or TTL over).
 func (c *ADCache) IsStale() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -281,7 +281,7 @@ func (c *ADCache) IsStale() bool {
 	return time.Since(time.Unix(0, int64(c.stats.LastSync*float64(time.Second)))) > c.ttl
 }
 
-// Close ferme la connexion SQLite.
+// Close closes the SQLite connection.
 func (c *ADCache) Close() error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -293,9 +293,9 @@ func (c *ADCache) Close() error {
 	return err
 }
 
-// Sync synchronise le cache depuis l'annuaire. « full » force une
-// synchronisation complète ; sinon une synchronisation incrémentale par
-// uSNChanged est tentée (repli automatique sur le complet au premier appel).
+// Sync synchronises the cache from the directory. "full" forces a full
+// synchronisation; otherwise an incremental one through uSNChanged is
+// tried (automatic fallback to the full one on the first call).
 func (c *ADCache) Sync(ctx context.Context, p *Pool, full bool) (CacheStats, error) {
 	debut := time.Now()
 	base := p.BaseDN()
@@ -322,7 +322,7 @@ func (c *ADCache) Sync(ctx context.Context, p *Pool, full bool) (CacheStats, err
 	return c.stats, nil
 }
 
-// syncComplet remplace intégralement le contenu du cache.
+// syncComplet replaces the whole content of the cache.
 func (c *ADCache) syncComplet(ctx context.Context, p *Pool, base string) error {
 	ous, err := p.listerOUsAD(ctx, base, 0)
 	if err != nil {
@@ -354,7 +354,7 @@ func (c *ADCache) syncComplet(ctx context.Context, p *Pool, base string) error {
 	return nil
 }
 
-// syncIncremental applique les objets modifiés depuis le dernier USN connu.
+// syncIncremental applies the objects changed since the last known USN.
 func (c *ADCache) syncIncremental(ctx context.Context, p *Pool, base string, depuis int64) error {
 	ous, err := p.listerOUsAD(ctx, base, depuis)
 	if err != nil {
@@ -431,7 +431,7 @@ func (c *ADCache) memesDN(ctx context.Context, p *Pool, base string) (bool, erro
 	return enCache == len(annuaire), rows.Err()
 }
 
-// maxUSNCache retourne le plus grand uSNChanged parmi tous les objets fournis.
+// maxUSNCache returns the highest uSNChanged of all the given objects.
 func maxUSNCache(ous []CacheOU, groupes []CacheGroup, utilisateurs []CacheUser) int64 {
 	var max int64
 	for _, o := range ous {
@@ -452,18 +452,18 @@ func maxUSNCache(ous []CacheOU, groupes []CacheGroup, utilisateurs []CacheUser) 
 	return max
 }
 
-// dsnCache construit la chaîne de connexion du pilote modernc.org/sqlite.
-// Les clés étrangères ne sont pas activées : comme Python, le schéma les
-// déclare mais l'insertion reste tolérante (ordre de synchronisation libre).
+// dsnCache builds the connection string of the modernc.org/sqlite driver.
+// The foreign keys are not enabled: as in Python, the schema declares them
+// but the insertion stays tolerant (free synchronisation order).
 func dsnCache(chemin string) string {
 	safe := strings.ReplaceAll(chemin, "?", "%3F")
 	safe = strings.ReplaceAll(safe, "#", "%23")
 	return "file:" + safe + "?_pragma=busy_timeout(5000)"
 }
 
-// ─── Écriture ─────────────────────────────────────────────────────────────
+// ─── Writing ──────────────────────────────────────────────────────────────
 
-// remplacerOUs vide la table puis insère les OUs fournies.
+// remplacerOUs empties the table then inserts the given OUs.
 func (c *ADCache) remplacerOUs(ous []CacheOU) error {
 	tx, err := c.db.Begin()
 	if err != nil {
@@ -483,7 +483,7 @@ func (c *ADCache) remplacerOUs(ous []CacheOU) error {
 	return tx.Commit()
 }
 
-// remplacerGroupes vide la table puis insère les groupes fournis.
+// remplacerGroupes empties the table then inserts the given groups.
 func (c *ADCache) remplacerGroupes(groupes []CacheGroup) error {
 	tx, err := c.db.Begin()
 	if err != nil {
@@ -503,7 +503,7 @@ func (c *ADCache) remplacerGroupes(groupes []CacheGroup) error {
 	return tx.Commit()
 }
 
-// remplacerUtilisateurs vide la table puis insère les utilisateurs fournis.
+// remplacerUtilisateurs empties the table then inserts the given users.
 func (c *ADCache) remplacerUtilisateurs(utilisateurs []CacheUser) error {
 	tx, err := c.db.Begin()
 	if err != nil {
@@ -524,7 +524,7 @@ func (c *ADCache) remplacerUtilisateurs(utilisateurs []CacheUser) error {
 	return tx.Commit()
 }
 
-// upsertOUs insère ou met à jour les OUs fournies.
+// upsertOUs inserts or updates the given OUs.
 func (c *ADCache) upsertOUs(ous []CacheOU) error {
 	tx, err := c.db.Begin()
 	if err != nil {
@@ -542,7 +542,7 @@ func (c *ADCache) upsertOUs(ous []CacheOU) error {
 	return tx.Commit()
 }
 
-// upsertGroupes insère ou met à jour les groupes fournis.
+// upsertGroupes inserts or updates the given groups.
 func (c *ADCache) upsertGroupes(groupes []CacheGroup) error {
 	tx, err := c.db.Begin()
 	if err != nil {
@@ -560,7 +560,7 @@ func (c *ADCache) upsertGroupes(groupes []CacheGroup) error {
 	return tx.Commit()
 }
 
-// upsertUtilisateurs insère ou met à jour les utilisateurs fournis.
+// upsertUtilisateurs inserts or updates the given users.
 func (c *ADCache) upsertUtilisateurs(utilisateurs []CacheUser) error {
 	tx, err := c.db.Begin()
 	if err != nil {
@@ -583,12 +583,12 @@ func (c *ADCache) upsertUtilisateurs(utilisateurs []CacheUser) error {
 
 // ─── Lecture ──────────────────────────────────────────────────────────────
 
-// colonnesUtilisateur est la liste ordonnée des colonnes lues pour un
-// utilisateur (les colonnes nullables sont ramenées à la chaîne vide, comme le
-// None de la version Python).
+// colonnesUtilisateur is the ordered list of the columns read for a user
+// (nullable columns are turned into an empty string, like the None of the
+// Python version).
 const colonnesUtilisateur = `dn, sam, cn, COALESCE(given_name,''), COALESCE(sn,''), COALESCE(display_name,''), COALESCE(mail,''), COALESCE(ou_dn,''), user_account_control, usn_changed`
 
-// GetOUs retourne les OUs (filtrées par parent si fourni).
+// GetOUs returns the OUs (filtered by parent if given).
 func (c *ADCache) GetOUs(parentDN string) ([]CacheOU, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -616,7 +616,7 @@ func (c *ADCache) GetOUs(parentDN string) ([]CacheOU, error) {
 	return resultat, rows.Err()
 }
 
-// GetGroups retourne les groupes (filtrés par OU si fourni).
+// GetGroups returns the groups (filtered by OU if given).
 func (c *ADCache) GetGroups(ouDN string) ([]CacheGroup, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -644,7 +644,7 @@ func (c *ADCache) GetGroups(ouDN string) ([]CacheGroup, error) {
 	return resultat, rows.Err()
 }
 
-// GetUsersInOU retourne les utilisateurs d'une OU.
+// GetUsersInOU returns the users of an OU.
 func (c *ADCache) GetUsersInOU(ouDN string) ([]CacheUser, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -659,7 +659,7 @@ func (c *ADCache) GetUsersInOU(ouDN string) ([]CacheUser, error) {
 	return scannerUtilisateurs(rows)
 }
 
-// SearchUsers recherche des utilisateurs par SAM ou CN (LIKE).
+// SearchUsers searches users by SAM or CN (LIKE).
 func (c *ADCache) SearchUsers(query string, limit int) ([]CacheUser, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -679,7 +679,7 @@ func (c *ADCache) SearchUsers(query string, limit int) ([]CacheUser, error) {
 	return scannerUtilisateurs(rows)
 }
 
-// scannerUtilisateurs lit un jeu de lignes utilisateurs.
+// scannerUtilisateurs reads a set of user rows.
 func scannerUtilisateurs(rows *sql.Rows) ([]CacheUser, error) {
 	var resultat []CacheUser
 	for rows.Next() {
@@ -693,7 +693,7 @@ func scannerUtilisateurs(rows *sql.Rows) ([]CacheUser, error) {
 	return resultat, rows.Err()
 }
 
-// SearchOUs recherche des OUs par nom.
+// SearchOUs searches OUs by name.
 func (c *ADCache) SearchOUs(query string, limit int) ([]CacheOU, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -720,7 +720,7 @@ func (c *ADCache) SearchOUs(query string, limit int) ([]CacheOU, error) {
 	return resultat, rows.Err()
 }
 
-// GetOUChildren retourne les enfants directs d'une OU (OUs, groupes, users).
+// GetOUChildren returns the direct children of an OU (OUs, groups, users).
 func (c *ADCache) GetOUChildren(ouDN string) ([]EnfantOU, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -773,8 +773,8 @@ func (c *ADCache) GetOUChildren(ouDN string) ([]EnfantOU, error) {
 	return resultat, nil
 }
 
-// EnfantsExplorateur retourne les enfants d'une OU sous forme de nœuds
-// d'explorateur (intégration avec l'arborescence de l'UI).
+// EnfantsExplorateur returns the children of an OU as explorer nodes
+// (integration with the tree of the UI).
 func (c *ADCache) EnfantsExplorateur(parentDN string, includeGroups bool) ([]*ExplorerNode, error) {
 	enfants, err := c.GetOUChildren(parentDN)
 	if err != nil {
@@ -799,9 +799,9 @@ func (c *ADCache) EnfantsExplorateur(parentDN string, includeGroups bool) ([]*Ex
 	return noeuds, nil
 }
 
-// ─── Enumération AD ───────────────────────────────────────────────────────
+// ─── AD listing ───────────────────────────────────────────────────────────
 
-// listerEntrees effectue une recherche LDAP complète avec pagination.
+// listerEntrees runs a full LDAP search with paging.
 func (p *Pool) listerEntrees(ctx context.Context, base, filter string, attrs []string) ([]*ldap.Entry, error) {
 	conn, err := p.Get(ctx)
 	if err != nil {
@@ -833,7 +833,7 @@ func (p *Pool) listerEntrees(ctx context.Context, base, filter string, attrs []s
 	return entrees, nil
 }
 
-// listerOUsAD liste les OUs (delta depuis « depuis » si > 0).
+// listerOUsAD lists the OUs (delta since "depuis" if > 0).
 func (p *Pool) listerOUsAD(ctx context.Context, base string, depuis int64) ([]CacheOU, error) {
 	filter := "(objectClass=organizationalUnit)"
 	if depuis > 0 {
@@ -861,7 +861,7 @@ func (p *Pool) listerOUsAD(ctx context.Context, base string, depuis int64) ([]Ca
 	return ous, nil
 }
 
-// listerGroupesAD liste les groupes (delta depuis « depuis » si > 0).
+// listerGroupesAD lists the groups (delta since "depuis" if > 0).
 func (p *Pool) listerGroupesAD(ctx context.Context, base string, depuis int64) ([]CacheGroup, error) {
 	filter := "(objectClass=group)"
 	if depuis > 0 {
@@ -887,7 +887,7 @@ func (p *Pool) listerGroupesAD(ctx context.Context, base string, depuis int64) (
 	return groupes, nil
 }
 
-// listerUtilisateursAD liste les utilisateurs (delta depuis « depuis » si > 0).
+// listerUtilisateursAD lists the users (delta since "depuis" if > 0).
 func (p *Pool) listerUtilisateursAD(ctx context.Context, base string, depuis int64) ([]CacheUser, error) {
 	filter := "(&(objectClass=user)(objectCategory=person))"
 	if depuis > 0 {
@@ -925,7 +925,7 @@ func (p *Pool) listerUtilisateursAD(ctx context.Context, base string, depuis int
 	return utilisateurs, nil
 }
 
-// attrsEntier lit un attribut LDAP numérique (0 si absent ou invalide).
+// attrsEntier reads a numeric LDAP attribute (0 if missing or invalid).
 func attrsEntier(e *ldap.Entry, attr string) int64 {
 	v := e.GetAttributeValue(attr)
 	if v == "" {
@@ -938,10 +938,10 @@ func attrsEntier(e *ldap.Entry, attr string) int64 {
 	return n
 }
 
-// ─── Intégration Pool ─────────────────────────────────────────────────────
+// ─── Pool integration ─────────────────────────────────────────────────────
 
-// SetADCache attache un cache SQLite au pool (utilisé par l'explorateur).
+// SetADCache attaches a SQLite cache to the pool (used by the explorer).
 func (p *Pool) SetADCache(c *ADCache) { p.cacheAD = c }
 
-// ADCache retourne le cache SQLite attaché (ou nil).
+// ADCache returns the attached SQLite cache (or nil).
 func (p *Pool) ADCache() *ADCache { return p.cacheAD }

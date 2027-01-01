@@ -1,4 +1,4 @@
-// Package ad fournit les opérations sur les groupes Active Directory.
+// Package ad provides the operations on Active Directory groups.
 package ad
 
 import (
@@ -9,7 +9,7 @@ import (
 	"github.com/go-ldap/ldap/v3"
 )
 
-// Group représente un groupe AD.
+// Group is an AD group.
 type Group struct {
 	DN             string
 	CN             string
@@ -20,18 +20,18 @@ type Group struct {
 	OU             string
 }
 
-// GroupCreateParams décrit les paramètres de création d'un groupe.
+// GroupCreateParams describes the parameters of a group creation.
 type GroupCreateParams struct {
 	CN             string
 	SAMAccountName string
 	Description    string
 	OU             string
-	GroupType      string   // "security" ou "distribution"
-	Scope          string   // "" (global), "global", "domainlocal" ou "universal"
-	Members        []string // DN des membres initiaux
+	GroupType      string   // "security" or "distribution"
+	Scope          string   // "" (global), "global", "domainlocal" or "universal"
+	Members        []string // DNs of the initial members
 }
 
-// Validate vérifie la cohérence.
+// Validate checks the consistency.
 func (p *GroupCreateParams) Validate() error {
 	if p.CN == "" {
 		return errors.New("ad: CN obligatoire")
@@ -51,7 +51,7 @@ func (p *GroupCreateParams) Validate() error {
 	return nil
 }
 
-// porteeGroupe retourne la portée effective (défaut : globale).
+// porteeGroupe returns the effective scope (default: global).
 func (p *GroupCreateParams) porteeGroupe() string {
 	if p.Scope == "" {
 		return "global"
@@ -59,14 +59,14 @@ func (p *GroupCreateParams) porteeGroupe() string {
 	return p.Scope
 }
 
-// GroupTypeValue retourne la valeur groupType pour LDAP.
+// GroupTypeValue returns the groupType value for LDAP.
 // 2 = Global Security, 8 = Universal Security, 4 = Domain Local Security
-// Pour distribution : même valeurs sans le bit SECURITY_ENABLED (0x80000000).
+// For distribution: same values without the SECURITY_ENABLED bit (0x80000000).
 func GroupTypeValue(groupType string, scope string) int {
-	// Par défaut : groupe de sécurité global (2)
+	// Default: global security group (2)
 	val := 2 | 0x80000000 // SECURITY_ENABLED
 	if groupType == "distribution" {
-		val = 2 // sans SECURITY_ENABLED
+		val = 2 // without SECURITY_ENABLED
 	}
 	if scope == "universal" {
 		val = (val &^ 0xF) | 8
@@ -76,7 +76,7 @@ func GroupTypeValue(groupType string, scope string) int {
 	return val
 }
 
-// GroupCreateSimulate simule la création d'un groupe.
+// GroupCreateSimulate simulates the creation of a group.
 func (p *Pool) GroupCreateSimulate(ctx context.Context, params GroupCreateParams) (*SimulateResult, error) {
 	if err := params.Validate(); err != nil {
 		return nil, err
@@ -130,7 +130,7 @@ func (p *Pool) GroupCreateSimulate(ctx context.Context, params GroupCreateParams
 	}, nil
 }
 
-// GroupCreate crée réellement le groupe.
+// GroupCreate really creates the group.
 func (p *Pool) GroupCreate(ctx context.Context, params GroupCreateParams) (*Group, error) {
 	if err := params.Validate(); err != nil {
 		return nil, err
@@ -174,7 +174,7 @@ func (p *Pool) GroupCreate(ctx context.Context, params GroupCreateParams) (*Grou
 		return nil, fmt.Errorf("ad: création groupe %s: %w", dn, err)
 	}
 
-	// Ajouter les membres initiaux
+	// Add the initial members
 	for _, memberDN := range params.Members {
 		modReq := ldap.NewModifyRequest(dn, nil)
 		modReq.Add("member", []string{memberDN})
@@ -186,7 +186,7 @@ func (p *Pool) GroupCreate(ctx context.Context, params GroupCreateParams) (*Grou
 	return p.GroupGet(ctx, dn)
 }
 
-// GroupGet récupère un groupe par son DN.
+// GroupGet gets a group by its DN.
 func (p *Pool) GroupGet(ctx context.Context, dn string) (*Group, error) {
 	conn, err := p.Get(ctx)
 	if err != nil {
@@ -211,7 +211,7 @@ func (p *Pool) GroupGet(ctx context.Context, dn string) (*Group, error) {
 	return entryToGroup(res.Entries[0])
 }
 
-// entryToGroup convertit une entrée LDAP en Group.
+// entryToGroup converts an LDAP entry to a Group.
 func entryToGroup(e *ldap.Entry) (*Group, error) {
 	return &Group{
 		DN:             e.DN,
@@ -224,7 +224,7 @@ func entryToGroup(e *ldap.Entry) (*Group, error) {
 	}, nil
 }
 
-// GroupAddMember ajoute un membre à un groupe.
+// GroupAddMember adds a member to a group.
 func (p *Pool) GroupAddMember(ctx context.Context, groupDN, memberDN string) error {
 	if err := p.verifier("manage_groups", groupDN); err != nil {
 		return err
@@ -243,7 +243,7 @@ func (p *Pool) GroupAddMember(ctx context.Context, groupDN, memberDN string) err
 	return nil
 }
 
-// GroupRemoveMember retire un membre d'un groupe.
+// GroupRemoveMember removes a member from a group.
 func (p *Pool) GroupRemoveMember(ctx context.Context, groupDN, memberDN string) error {
 	if err := p.verifier("manage_groups", groupDN); err != nil {
 		return err
@@ -262,7 +262,7 @@ func (p *Pool) GroupRemoveMember(ctx context.Context, groupDN, memberDN string) 
 	return nil
 }
 
-// GroupDelete supprime un groupe.
+// GroupDelete deletes a group.
 func (p *Pool) GroupDelete(ctx context.Context, dn string) error {
 	if err := p.verifier("delete_group", dn); err != nil {
 		return err
@@ -280,7 +280,7 @@ func (p *Pool) GroupDelete(ctx context.Context, dn string) error {
 	return nil
 }
 
-// GroupSearch recherche des groupes.
+// GroupSearch searches groups.
 func (p *Pool) GroupSearch(ctx context.Context, ou, filter string, attrs []string, pageSize int) ([]*Group, error) {
 	conn, err := p.Get(ctx)
 	if err != nil {

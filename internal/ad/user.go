@@ -1,6 +1,6 @@
-// Package ad fournit les opérations utilisateur Active Directory.
-// Chaque opération suit le pattern : Validate() → Simulate() → Execute() → Audit()
-// (ROADMAP_GO_MIGRATION.md §3). Le mode simulation est le chemin par défaut.
+// Package ad provides the Active Directory user operations.
+// Every operation follows the pattern: Validate() → Simulate() → Execute() → Audit()
+// (ROADMAP_GO_MIGRATION.md §3). The simulation mode is the default path.
 package ad
 
 import (
@@ -16,7 +16,7 @@ import (
 	"github.com/go-ldap/ldap/v3"
 )
 
-// User représente un compte utilisateur AD.
+// User is an AD user account.
 type User struct {
 	DN                string
 	SAMAccountName    string
@@ -38,7 +38,7 @@ type User struct {
 	Mobile            string
 }
 
-// UserCreateParams décrit les paramètres de création d'un utilisateur.
+// UserCreateParams describes the parameters of a user creation.
 type UserCreateParams struct {
 	SAMAccountName    string
 	UserPrincipalName string
@@ -46,14 +46,14 @@ type UserCreateParams struct {
 	GivenName         string
 	SN                string
 	InitialPassword   string
-	OU                string // DN de l'OU parente
+	OU                string // DN of the parent OU
 	Description       string
 	Email             string
-	Enabled           bool     // true par défaut
-	Groups            []string // DN des groupes à ajouter
+	Enabled           bool     // true by default
+	Groups            []string // DNs of the groups to add
 }
 
-// Validate vérifie la cohérence des paramètres de création.
+// Validate checks that the creation parameters are consistent.
 func (p *UserCreateParams) Validate() error {
 	if p.SAMAccountName == "" {
 		return errors.New("ad: SAMAccountName obligatoire")
@@ -98,7 +98,7 @@ func (p *UserCreateParams) Validate() error {
 	return nil
 }
 
-// SimulateResult décrit le résultat d'une simulation.
+// SimulateResult describes the result of a simulation.
 type SimulateResult struct {
 	Action       string
 	TargetDN     string
@@ -107,13 +107,13 @@ type SimulateResult struct {
 	Error        string
 }
 
-// UserCreateSimulate simule la création d'un utilisateur (sans écrire).
+// UserCreateSimulate simulates the creation of a user (without writing).
 func (p *Pool) UserCreateSimulate(ctx context.Context, params UserCreateParams) (*SimulateResult, error) {
 	return p.userCreateSimulateConn(ctx, params, nil)
 }
 
-// userCreateSimulateConn est UserCreateSimulate sur une connexion déjà
-// empruntée (conn != nil) ou sur une connexion du pool (conn == nil).
+// userCreateSimulateConn is UserCreateSimulate on a connection already
+// taken (conn != nil) or on a connection of the pool (conn == nil).
 func (p *Pool) userCreateSimulateConn(ctx context.Context, params UserCreateParams, conn *ldap.Conn) (*SimulateResult, error) {
 	if err := params.Validate(); err != nil {
 		return nil, err
@@ -127,7 +127,7 @@ func (p *Pool) userCreateSimulateConn(ctx context.Context, params UserCreatePara
 		defer p.Put(conn)
 	}
 
-	// Vérifier si l'utilisateur existe déjà
+	// Check whether the user already exists
 	filter := fmt.Sprintf("(&(objectClass=user)(sAMAccountName=%s))", ldap.EscapeFilter(params.SAMAccountName))
 
 	req := ldap.NewSearchRequest(params.OU, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 1, 0, false, filter, []string{"dn"}, nil)
@@ -178,27 +178,27 @@ func (p *Pool) userCreateSimulateConn(ctx context.Context, params UserCreatePara
 	}, nil
 }
 
-// UserCreate crée réellement l'utilisateur.
+// UserCreate really creates the user.
 func (p *Pool) UserCreate(ctx context.Context, params UserCreateParams) (*User, error) {
 	if err := params.Validate(); err != nil {
 		return nil, err
 	}
-	// Le RDN est échappé comme `ldap3.utils.dn.escape_rdn` côté Python : un nom
-	// contenant « , » ou « + » ne doit pas couper le DN en deux.
+	// The RDN is escaped like `ldap3.utils.dn.escape_rdn` in Python: a name
+	// with "," or "+" must not cut the DN in two.
 
 	dn := fmt.Sprintf("CN=%s,%s", EchapperRDN(params.DisplayName), params.OU)
 	if err := p.verifier("create_user", dn, params.OU); err != nil {
 		return nil, err
 	}
-	// L'ajout aux groupes relève de manage_groups (comme Python, où chaque
-	// add_user_to_group est contrôlé séparément).
+	// Adding to groups needs manage_groups (as in Python, where each
+	// add_user_to_group is checked separately).
 	for _, groupDN := range params.Groups {
 		if err := p.verifier("manage_groups", groupDN); err != nil {
 			return nil, err
 		}
 	}
 
-	// Une seule connexion du pool, réutilisée pour toutes les étapes.
+	// A single connection of the pool, reused for every step.
 	conn, err := p.Get(ctx)
 	if err != nil {
 		return nil, err
@@ -213,7 +213,7 @@ func (p *Pool) UserCreate(ctx context.Context, params UserCreateParams) (*User, 
 		return nil, errors.New(sim.Error)
 	}
 
-	// Attributs de l'utilisateur
+	// Attributes of the user
 	attrs := map[string][]string{
 		"objectClass":       {"top", "person", "organizationalPerson", "user"},
 		"cn":                {params.DisplayName},
@@ -253,7 +253,7 @@ func (p *Pool) UserCreate(ctx context.Context, params UserCreateParams) (*User, 
 		return nil, fmt.Errorf("ad: création utilisateur %s: %w", dn, err)
 	}
 
-	// Mot de passe initial (nécessite connexion SSL/TLS), puis activation.
+	// Initial password (needs an SSL/TLS connection), then enabling.
 	// Same order as the Python version: add disabled → set password → enable;
 	// on failure the half-created account is removed.
 	if err := setUnicodePwd(conn, dn, params.InitialPassword); err != nil {
@@ -269,7 +269,7 @@ func (p *Pool) UserCreate(ctx context.Context, params UserCreateParams) (*User, 
 		}
 	}
 
-	// Ajouter aux groupes
+	// Add to the groups
 	for _, groupDN := range params.Groups {
 		modReq := ldap.NewModifyRequest(groupDN, nil)
 		modReq.Add("member", []string{dn})
@@ -281,11 +281,11 @@ func (p *Pool) UserCreate(ctx context.Context, params UserCreateParams) (*User, 
 		}
 	}
 
-	// Récupérer l'utilisateur créé (réutilise la même connexion)
+	// Get the created user (reuses the same connection)
 	return p.userGetConn(ctx, dn, conn)
 }
 
-// userAccountControl calcule la valeur de userAccountControl.
+// userAccountControl computes the value of userAccountControl.
 // 512 = NORMAL_ACCOUNT, 2 = ACCOUNTDISABLE.
 func userAccountControl(enabled bool) int {
 	if enabled {
@@ -294,13 +294,13 @@ func userAccountControl(enabled bool) int {
 	return 514
 }
 
-// UserGet récupère un utilisateur par son DN.
+// UserGet gets a user by its DN.
 func (p *Pool) UserGet(ctx context.Context, dn string) (*User, error) {
 	return p.userGetConn(ctx, dn, nil)
 }
 
-// userGetConn récupère un utilisateur par son DN en réutilisant conn si elle
-// est fournie (sinon une connexion est empruntée au pool puis rendue).
+// userGetConn gets a user by its DN, reusing conn if it is given
+// (otherwise a connection is taken from the pool then given back).
 func (p *Pool) userGetConn(ctx context.Context, dn string, conn *ldap.Conn) (*User, error) {
 	if conn == nil {
 		var err error
@@ -327,7 +327,7 @@ func (p *Pool) userGetConn(ctx context.Context, dn string, conn *ldap.Conn) (*Us
 	return entryToUser(res.Entries[0])
 }
 
-// entryToUser convertit une entrée LDAP en User.
+// entryToUser converts an LDAP entry to a User.
 func entryToUser(e *ldap.Entry) (*User, error) {
 	uac := 512
 	if v := e.GetAttributeValue("userAccountControl"); v != "" {
@@ -356,13 +356,13 @@ func entryToUser(e *ldap.Entry) (*User, error) {
 	}, nil
 }
 
-// parentDN retourne le DN parent (OU=...,DC=...).
+// parentDN returns the parent DN (OU=...,DC=...).
 func parentDN(dn string) string {
 	_, parent, _ := strings.Cut(dn[len(rdnFromDN(dn)):], ",")
 	return parent
 }
 
-// UserEnable active ou désactive un utilisateur.
+// UserEnable enables or disables a user.
 func (p *Pool) UserEnable(ctx context.Context, dn string, enable bool) error {
 	if err := p.verifier("disable_account", dn); err != nil {
 		return err
@@ -382,16 +382,16 @@ func (p *Pool) UserEnable(ctx context.Context, dn string, enable bool) error {
 	return nil
 }
 
-// AttributeUpdate décrit le remplacement des valeurs d'un attribut LDAP.
+// AttributeUpdate describes the replacement of the values of an LDAP attribute.
 type AttributeUpdate struct {
-	// Nom de l'attribut LDAP (ex. « mail », « proxyAddresses »).
+	// Name of the LDAP attribute (e.g. "mail", "proxyAddresses").
 	Nom string `json:"name"`
-	// Valeurs à écrire (remplacement complet).
+	// Values to write (full replacement).
 	Valeurs []string `json:"values"`
 }
 
-// UserSetAttributes remplace les valeurs des attributs fournis sur un objet AD
-// (utilisateur ou groupe). Les attributs absents de la requête sont inchangés.
+// UserSetAttributes replaces the values of the given attributes on an AD object
+// (user or group). The attributes missing from the request are left unchanged.
 func (p *Pool) UserSetAttributes(ctx context.Context, dn string, majs []AttributeUpdate) error {
 	if len(majs) == 0 {
 		return nil
@@ -418,7 +418,7 @@ func (p *Pool) UserSetAttributes(ctx context.Context, dn string, majs []Attribut
 	return nil
 }
 
-// UserMove déplace un utilisateur vers une autre OU.
+// UserMove moves a user to another OU.
 func (p *Pool) UserMove(ctx context.Context, dn, newOU string) error {
 	if err := p.verifier("move_user", dn, newOU); err != nil {
 		return err
@@ -429,7 +429,7 @@ func (p *Pool) UserMove(ctx context.Context, dn, newOU string) error {
 	}
 	defer p.Put(conn)
 
-	// MODDN pour déplacer
+	// MODDN to move
 	modDNReq := ldap.NewModifyDNRequest(dn, rdnFromDN(dn), true, newOU)
 	if err := conn.ModifyDN(modDNReq); err != nil {
 		return fmt.Errorf("ad: déplacement utilisateur %s vers %s: %w", dn, newOU, err)
@@ -437,7 +437,7 @@ func (p *Pool) UserMove(ctx context.Context, dn, newOU string) error {
 	return nil
 }
 
-// rdnFromDN extrait le RDN (CN=...) d'un DN complet.
+// rdnFromDN extracts the RDN (CN=...) of a full DN.
 func rdnFromDN(dn string) string {
 	// First comma that is not escaped (CN=Martin\, Léa,OU=...).
 	for i := 0; i < len(dn); i++ {
@@ -451,7 +451,7 @@ func rdnFromDN(dn string) string {
 	return dn
 }
 
-// UserSetPassword change le mot de passe d'un utilisateur.
+// UserSetPassword changes the password of a user.
 func (p *Pool) UserSetPassword(ctx context.Context, dn, oldPwd, newPwd string) error {
 	if err := p.verifier("reset_password", dn); err != nil {
 		return err
@@ -480,7 +480,7 @@ func (p *Pool) UserSetPassword(ctx context.Context, dn, oldPwd, newPwd string) e
 	return nil
 }
 
-// UserResetPassword réinitialise le mot de passe (admin, sans ancien mot de passe).
+// UserResetPassword resets the password (admin, without the old password).
 func (p *Pool) UserResetPassword(ctx context.Context, dn, newPwd string) error {
 	if err := p.verifier("reset_password", dn); err != nil {
 		return err
@@ -498,7 +498,7 @@ func (p *Pool) UserResetPassword(ctx context.Context, dn, newPwd string) error {
 	return nil
 }
 
-// UserAddToGroup ajoute un utilisateur à un groupe.
+// UserAddToGroup adds a user to a group.
 func (p *Pool) UserAddToGroup(ctx context.Context, userDN, groupDN string) error {
 	if err := p.verifier("manage_groups", groupDN); err != nil {
 		return err
@@ -517,7 +517,7 @@ func (p *Pool) UserAddToGroup(ctx context.Context, userDN, groupDN string) error
 	return nil
 }
 
-// UserRemoveFromGroup retire un utilisateur d'un groupe.
+// UserRemoveFromGroup removes a user from a group.
 func (p *Pool) UserRemoveFromGroup(ctx context.Context, userDN, groupDN string) error {
 	if err := p.verifier("manage_groups", groupDN); err != nil {
 		return err
@@ -536,7 +536,7 @@ func (p *Pool) UserRemoveFromGroup(ctx context.Context, userDN, groupDN string) 
 	return nil
 }
 
-// UserDelete supprime un utilisateur (purge, pas archivage).
+// UserDelete deletes a user (purge, not archiving).
 func (p *Pool) UserDelete(ctx context.Context, dn string) error {
 	if err := p.verifier("delete_user", dn); err != nil {
 		return err
@@ -554,7 +554,7 @@ func (p *Pool) UserDelete(ctx context.Context, dn string) error {
 	return nil
 }
 
-// UserSearch recherche des utilisateurs dans une OU (pagination supportée).
+// UserSearch searches users in an OU (paging supported).
 func (p *Pool) UserSearch(ctx context.Context, ou, filter string, attrs []string, pageSize int) ([]*User, error) {
 	conn, err := p.Get(ctx)
 	if err != nil {
@@ -571,13 +571,13 @@ func (p *Pool) UserSearch(ctx context.Context, ou, filter string, attrs []string
 
 	var allUsers []*User
 	pageSize = max(pageSize, 100)
-	var cookie []byte // curseur de pagination entre itérations
+	var cookie []byte // paging cursor between iterations
 
 	for {
 		req := ldap.NewSearchRequest(ou, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 0, 0, false, filter, attrs, nil)
 		if pageSize > 0 {
-			// Le cookie reprend la page là où la précédente s'est arrêtée ;
-			// sans lui, le serveur renverrait la première page en boucle.
+			// The cookie resumes the page where the previous one stopped;
+			// without it, the server would return the first page forever.
 			ctrl := ldap.NewControlPaging(uint32(pageSize))
 			ctrl.Cookie = cookie
 			req.Controls = []ldap.Control{ctrl}
@@ -591,7 +591,7 @@ func (p *Pool) UserSearch(ctx context.Context, ou, filter string, attrs []string
 		for _, entry := range res.Entries {
 			u, err := entryToUser(entry)
 			if err != nil {
-				continue // skip entrées invalides
+				continue // skip invalid entries
 			}
 			allUsers = append(allUsers, u)
 		}

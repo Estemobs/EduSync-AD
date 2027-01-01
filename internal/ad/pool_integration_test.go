@@ -1,7 +1,7 @@
-// Package ad_test fournit les tests d'intégration du pool AD contre
-// un vrai Samba AD DC (container). Voir docs/AD_TEST_ENV.md.
+// Package ad_test provides the integration tests of the AD pool against
+// a real Samba AD DC (container). See docs/AD_TEST_ENV.md.
 //
-// Exécution : go test -tags=integration ./internal/ad/...
+// Run: go test -tags=integration ./internal/ad/...
 package ad
 
 import (
@@ -15,16 +15,16 @@ import (
 	"github.com/go-ldap/ldap/v3"
 )
 
-// skipIfNoSamba permet d'ignorer les tests d'intégration si l'AD n'est pas
-// disponible (variable d'env AD_TEST non positionnée).
+// skipIfNoSamba skips the integration tests if the AD is not
+// available (environment variable AD_TEST not set).
 func skipIfNoSamba(t *testing.T) {
 	if os.Getenv("AD_TEST") == "" {
 		t.Skip("AD_TEST non défini — exécute : export AD_TEST=1 (voir docs/AD_TEST_ENV.md)")
 	}
 }
 
-// TestPoolConnexionSimple vérifie qu'on peut obtenir une connexion du pool
-// et la remettre, sans rien casser.
+// TestPoolConnexionSimple checks that a connection can be taken from the pool
+// and given back without breaking anything.
 func TestPoolConnexionSimple(t *testing.T) {
 	skipIfNoSamba(t)
 
@@ -36,7 +36,7 @@ func TestPoolConnexionSimple(t *testing.T) {
 		BindDN:        "CN=Administrator,CN=Users,DC=EDUSYNC,DC=LOCAL",
 		BindPassword:  "TestPass123",
 		BaseDN:        "DC=EDUSYNC,DC=LOCAL",
-		TLSSkipVerify: true, // certificat auto-signé du container
+		TLSSkipVerify: true, // self-signed certificate of the container
 		Timeout:       10 * time.Second,
 		MaxConns:      5,
 	})
@@ -53,7 +53,7 @@ func TestPoolConnexionSimple(t *testing.T) {
 		t.Fatal("connexion nil")
 	}
 
-	// Vérifier qu'une recherche simple fonctionne
+	// Check that a simple search works
 	res, err := conn.Search(ldap.NewSearchRequest(
 		"DC=EDUSYNC,DC=LOCAL", ldap.ScopeWholeSubtree, ldap.NeverDerefAliases,
 		1, 0, false, "(objectClass=domain)", []string{"dn"}, nil,
@@ -68,7 +68,7 @@ func TestPoolConnexionSimple(t *testing.T) {
 
 	p.Put(conn)
 
-	// Deuxième Get doit réutiliser la connexion
+	// The second Get must reuse the connection
 	conn2, err := p.Get(context.Background())
 	if err != nil {
 		t.Fatalf("Get #2: %v", err)
@@ -79,7 +79,7 @@ func TestPoolConnexionSimple(t *testing.T) {
 	p.Put(conn2)
 }
 
-// TestPoolMultiConnexions vérifie que le pool gère la concurrence.
+// TestPoolMultiConnexions checks that the pool handles concurrency.
 func TestPoolMultiConnexions(t *testing.T) {
 	skipIfNoSamba(t)
 
@@ -108,7 +108,7 @@ func TestPoolMultiConnexions(t *testing.T) {
 				done <- err
 				return
 			}
-			time.Sleep(50 * time.Millisecond) // simule un travail
+			time.Sleep(50 * time.Millisecond) // simulates some work
 			p.Put(conn)
 			done <- nil
 		}()
@@ -121,8 +121,8 @@ func TestPoolMultiConnexions(t *testing.T) {
 	}
 }
 
-// TestPoolLimiteMaxConnexions : une 4ème goroutine doit attendre un slot
-// (timeout contextuel) ou échouer si le pool est fermé.
+// TestPoolLimiteMaxConnexions: a fourth goroutine must wait for a slot
+// (context timeout) or fail if the pool is closed.
 func TestPoolLimiteMaxConnexions(t *testing.T) {
 	skipIfNoSamba(t)
 
@@ -143,14 +143,14 @@ func TestPoolLimiteMaxConnexions(t *testing.T) {
 	}
 	defer p.Close()
 
-	// Prendre les 2 slots
+	// Take the 2 slots
 	c1, _ := p.Get(context.Background())
 	c2, _ := p.Get(context.Background())
 
 	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 	defer cancel()
 
-	// Le 3ème doit attendre (slot non disponible)
+	// The third one must wait (no slot available)
 	_, err = p.Get(ctx)
 	if err == nil {
 		t.Error("Get aurait dû échouer par timeout")
@@ -163,8 +163,8 @@ func TestPoolLimiteMaxConnexions(t *testing.T) {
 	p.Put(c2)
 }
 
-// TestPoolHealthCheck : une connexion dont le socket est coupé doit être
-// rejetée par isHealthy (pas remise dans le pool).
+// TestPoolHealthCheck: a connection whose socket is cut must be
+// rejected by isHealthy (not put back in the pool).
 func TestPoolHealthCheck(t *testing.T) {
 	skipIfNoSamba(t)
 
@@ -190,14 +190,14 @@ func TestPoolHealthCheck(t *testing.T) {
 		t.Fatalf("Get: %v", err)
 	}
 
-	// Casser la connexion sous-jacente
+	// Break the underlying connection
 	_ = conn.Close()
 
-	// Remettre dans le pool : Put doit détecter qu'elle est morte
-	// (via isHealthy au prochain Get) et la jeter.
+	// Give it back: Put must find out that it is dead
+	// (through isHealthy on the next Get) and drop it.
 	p.Put(conn)
 
-	// Le prochain Get doit créer une nouvelle connexion
+	// The next Get must create a new connection
 	conn2, err := p.Get(context.Background())
 	if err != nil {
 		t.Fatalf("Get après connexion morte: %v", err)
@@ -208,7 +208,7 @@ func TestPoolHealthCheck(t *testing.T) {
 	p.Put(conn2)
 }
 
-// TestPoolStartTLS vérifie le mode LDAP + StartTLS (port 389).
+// TestPoolStartTLS checks the LDAP + StartTLS mode (port 389).
 func TestPoolStartTLS(t *testing.T) {
 	skipIfNoSamba(t)
 
@@ -239,13 +239,13 @@ func TestPoolStartTLS(t *testing.T) {
 	p.Put(conn)
 }
 
-// TestPoolCertificatCustom valide l'usage d'une CA interne.
+// TestPoolCertificatCustom validates the use of an internal CA.
 func TestPoolCertificatCustom(t *testing.T) {
 	skipIfNoSamba(t)
 
-	// Le container provision-ad.sh génère un certificat auto-signé pour LDAPS.
-	// On récupère le certificat du serveur via une première connexion
-	// TLS sans vérification, puis on le réutilise comme CA de confiance.
+	// provision-ad.sh generates a self-signed certificate for LDAPS.
+	// The server certificate is fetched through a first TLS connection
+	// without verification, then reused as the trusted CA.
 	p0, err := NewPool(Config{
 		Domain:        "EDUSYNC.LOCAL",
 		Controller:    "localhost",
@@ -266,7 +266,7 @@ func TestPoolCertificatCustom(t *testing.T) {
 		t.Fatalf("Get initial: %v", err)
 	}
 
-	// Extraire le certificat serveur
+	// Extract the server certificate
 	tlsState, ok := conn.TLSConnectionState()
 	if !ok || len(tlsState.PeerCertificates) == 0 {
 		t.Fatal("aucun certificat pair")
@@ -275,7 +275,7 @@ func TestPoolCertificatCustom(t *testing.T) {
 	p0.Put(conn)
 	p0.Close()
 
-	// Écrire le PEM dans un fichier temporaire
+	// Write the PEM to a temporary file
 	caFile := filepath.Join(t.TempDir(), "adcs-root.pem")
 	pemBlock := pem.EncodeToMemory(&pem.Block{
 		Type:  "CERTIFICATE",
@@ -285,7 +285,7 @@ func TestPoolCertificatCustom(t *testing.T) {
 		t.Fatalf("écriture CA: %v", err)
 	}
 
-	// Nouveau pool avec cette CA — doit vérifier sans TLSSkipVerify
+	// New pool with this CA — must verify without TLSSkipVerify
 	p, err := NewPool(Config{
 		Domain:        "EDUSYNC.LOCAL",
 		Controller:    "localhost",
@@ -311,7 +311,7 @@ func TestPoolCertificatCustom(t *testing.T) {
 	p.Put(conn2)
 }
 
-// TestPasswordGenerate génère des MDP conformes aux politiques.
+// TestPasswordGenerate generates passwords that follow the policies.
 func TestPasswordGenerate(t *testing.T) {
 	student := DefaultStudentPolicy()
 	for i := 0; i < 50; i++ {
@@ -342,7 +342,7 @@ func TestPasswordGenerate(t *testing.T) {
 	}
 }
 
-// TestPasswordValidate vérifie la validation contre la politique.
+// TestPasswordValidate checks the validation against the policy.
 func TestPasswordValidate(t *testing.T) {
 	p := DefaultStaffPolicy() // 12, upper, digit, special
 
@@ -351,9 +351,9 @@ func TestPasswordValidate(t *testing.T) {
 		shouldOK bool
 	}{
 		{"Abcdefgh123!", true},   // 12 chars
-		{"abcdefgh123!", false},  // pas de majuscule
-		{"Abcdefghijkl!", false}, // pas de chiffre
-		{"Abcdefgh12345", false}, // pas de spécial
+		{"abcdefgh123!", false},  // no uppercase
+		{"Abcdefghijkl!", false}, // no digit
+		{"Abcdefgh12345", false}, // no special character
 		{"Ab1!", false},          // trop court
 	}
 	for _, c := range cas {
@@ -379,7 +379,7 @@ func TestPasswordValidate(t *testing.T) {
 	}
 }
 
-// TestPoolContexteAnnulation : un contexte annulé doit libérer le slot.
+// TestPoolContexteAnnulation: a cancelled context must free the slot.
 func TestPoolContexteAnnulation(t *testing.T) {
 	skipIfNoSamba(t)
 

@@ -1,7 +1,7 @@
-// Package ad gère la connexion et les opérations Active Directory.
+// Package ad handles the Active Directory connection and operations.
 //
-// Pattern universel par opération : Validate() → Simulate() → Execute() → Audit()
-// (ROADMAP_GO_MIGRATION.md §3). Aucune écriture AD sans prévisualisation.
+// Universal pattern of every operation: Validate() → Simulate() → Execute() → Audit()
+// (ROADMAP_GO_MIGRATION.md §3). No AD write without a preview.
 package ad
 
 import (
@@ -24,39 +24,39 @@ import (
 	"github.com/jcmturner/gokrb5/v8/keytab"
 )
 
-// AuthMethod définit la méthode d'authentification.
+// AuthMethod is the authentication method.
 type AuthMethod string
 
 const (
-	AuthSimple AuthMethod = "simple" // Bind simple (DN + mot de passe)
+	AuthSimple AuthMethod = "simple" // Simple bind (DN + password)
 	AuthSASL   AuthMethod = "sasl"   // SASL/GSSAPI (Kerberos)
 	AuthNTLM   AuthMethod = "ntlm"   // NTLM (fallback)
 )
 
-// Config décrit la cible AD et les paramètres de connexion.
+// Config describes the AD target and the connection settings.
 type Config struct {
 	Domain        string        // ex. "EDUSYNC.LOCAL"
-	Controller    string        // FQDN ou IP du DC
-	Port          int           // 636 (LDAPS) ou 389 (LDAP + StartTLS)
+	Controller    string        // FQDN or IP of the DC
+	Port          int           // 636 (LDAPS) or 389 (LDAP + StartTLS)
 	UseLDAPS      bool          // true = LDAPS direct, false = LDAP + StartTLS
 	AuthMethod    AuthMethod    // simple, sasl (GSSAPI), ntlm
 	BindDN        string        // DN de liaison (simple/ntlm)
-	BindPassword  string        // mot de passe (simple/ntlm)
+	BindPassword  string        // password (simple/ntlm)
 	BaseDN        string        // base de recherche (ex. "DC=EDUSYNC,DC=LOCAL")
-	TLSCAPath     string        // certificat CA racine (PEM) — absent = magasin système
-	TLSSkipVerify bool          // désactive la vérification (labo uniquement)
-	Timeout       time.Duration // délai par opération (défaut 10 s)
-	MaxConns      int           // taille max du pool (défaut 10)
+	TLSCAPath     string        // root CA certificate (PEM) — missing = system store
+	TLSSkipVerify bool          // disables the verification (lab only)
+	Timeout       time.Duration // delay per operation (default 10 s)
+	MaxConns      int           // maximum size of the pool (default 10)
 
 	// Kerberos/GSSAPI
 	Krb5Realm      string // Realm Kerberos (ex. "EDUSYNC.LOCAL")
-	Krb5Principal  string // Principal client du keytab (ex. "svc_edusync") ; vide = premier principal du keytab
-	Krb5KeytabPath string // Chemin vers le keytab (pour SASL)
+	Krb5Principal  string // Client principal of the keytab (e.g. "svc_edusync"); empty = first principal of the keytab
+	Krb5KeytabPath string // Path to the keytab (for SASL)
 	Krb5SPN        string // Service Principal Name (ex. "ldap/dc.edusync.local@EDUSYNC.LOCAL")
-	Krb5ConfigPath string // Chemin vers krb5.conf (optionnel, défaut système)
+	Krb5ConfigPath string // Path to krb5.conf (optional, system default)
 }
 
-// Validate vérifie la cohérence de la configuration.
+// Validate checks that the configuration is consistent.
 func (c *Config) Validate() error {
 	if c.Domain == "" {
 		return errors.New("ad: domaine manquant")
@@ -85,7 +85,7 @@ func (c *Config) Validate() error {
 		c.BaseDN = domainToBaseDN(c.Domain)
 	}
 
-	// Validation selon la méthode d'auth
+	// Validation for the authentication method
 	switch c.AuthMethod {
 	case AuthSimple, AuthNTLM:
 		if c.BindDN == "" {
@@ -151,31 +151,31 @@ func join(parts []string, sep string) string {
 	return res
 }
 
-// Pool maintient un ensemble de connexions LDAP réutilisables.
+// Pool keeps a set of reusable LDAP connections.
 type Pool struct {
 	cfg      Config
-	sem      chan struct{}   // limite le nombre de connexions simultanées
+	sem      chan struct{}   // limits the number of simultaneous connections
 	idle     chan *ldap.Conn // connexions disponibles
-	tlsCfg   *tls.Config     // configuration TLS partagée
+	tlsCfg   *tls.Config     // shared TLS configuration
 	closed   bool
-	closeMu  sync.Mutex // protège closed
+	closeMu  sync.Mutex // protects closed
 	dialFunc func(ctx context.Context, addr string) (net.Conn, error)
 	cache    *ExplorerCache                // cache explorateur (arbre, recherches)
 	cacheAD  *ADCache                      // cache AD SQLite (T2), optionnel
-	krb5Cli  *client.Client                // client Kerberos pour SASL/GSSAPI
+	krb5Cli  *client.Client                // Kerberos client for SASL/GSSAPI
 	policyFn atomic.Pointer[func() Policy] // garde-fou RBAC (M26), optionnel
 }
 
-// Policy est le garde-fou de permissions (M26). Un *rbac.Policy la satisfait.
-// Check retourne une erreur si l'action est refusée pour les cibles données.
+// Policy is the permission guard (M26). An *rbac.Policy satisfies it.
+// Check returns an error if the action is refused for the given targets.
 type Policy interface {
 	Check(permission string, dns ...string) error
 }
 
-// ErrInsufficientRights signale une action refusée par le garde-fou RBAC.
+// ErrInsufficientRights reports an action refused by the RBAC guard.
 var ErrInsufficientRights = errors.New("ad: droits insuffisants")
 
-// SetPolicy attache (ou détache avec nil) un garde-fou RBAC fixe.
+// SetPolicy attaches (or detaches with nil) a fixed RBAC guard.
 func (p *Pool) SetPolicy(policy Policy) {
 	if policy == nil {
 		p.policyFn.Store(nil)
@@ -195,8 +195,8 @@ func (p *Pool) SetPolicyProvider(provider func() Policy) {
 	p.policyFn.Store(&provider)
 }
 
-// verifier verifie une permission pour les cibles données. Sans politique
-// attachée, aucune vérification n'est appliquée (tests, scripts).
+// verifier checks a permission for the given targets. Without an attached
+// policy, nothing is checked (tests, scripts).
 func (p *Pool) verifier(permission string, dns ...string) error {
 	fn := p.policyFn.Load()
 	if fn == nil {
@@ -212,7 +212,7 @@ func (p *Pool) verifier(permission string, dns ...string) error {
 	return nil
 }
 
-// NewPool crée un pool de connexions AD.
+// NewPool creates a pool of AD connections.
 func NewPool(cfg Config) (*Pool, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
@@ -237,7 +237,7 @@ func NewPool(cfg Config) (*Pool, error) {
 		},
 	}
 
-	// Initialiser le client Kerberos pour SASL/GSSAPI
+	// Initialise the Kerberos client for SASL/GSSAPI
 	if cfg.AuthMethod == AuthSASL {
 		krb5Cli, err := newKrb5Client(cfg)
 		if err != nil {
@@ -246,8 +246,8 @@ func NewPool(cfg Config) (*Pool, error) {
 		p.krb5Cli = krb5Cli
 	}
 
-	// Pré-remplir avec une connexion pour valider dès maintenant, puis la
-	// rendre au pool (sinon elle occupe une place jusqu'à la fermeture).
+	// Pre-fill with one connection to validate right now, then give it
+	// back to the pool (otherwise it holds a slot until the pool is closed).
 	// Bounded by the configured timeout: a controller that accepts TCP but
 	// never answers must not block sign-in until the OS gives up (#41).
 	ctx, cancel := context.WithTimeout(context.Background(), cfg.Timeout)
@@ -260,8 +260,8 @@ func NewPool(cfg Config) (*Pool, error) {
 	return p, nil
 }
 
-// NewPoolNoValidate crée un pool sans pré-validation de connexion.
-// Utile pour les tests où on veut contrôler quand la première connexion est faite.
+// NewPoolNoValidate creates a pool without validating a connection first.
+// Useful for tests that control when the first connection is made.
 func NewPoolNoValidate(cfg Config) (*Pool, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
@@ -286,7 +286,7 @@ func NewPoolNoValidate(cfg Config) (*Pool, error) {
 		},
 	}
 
-	// Initialiser le client Kerberos pour SASL/GSSAPI
+	// Initialise the Kerberos client for SASL/GSSAPI
 	if cfg.AuthMethod == AuthSASL {
 		krb5Cli, err := newKrb5Client(cfg)
 		if err != nil {
@@ -295,11 +295,11 @@ func NewPoolNoValidate(cfg Config) (*Pool, error) {
 		p.krb5Cli = krb5Cli
 	}
 
-	// Pas de pré-validation
+	// No validation beforehand
 	return p, nil
 }
 
-// newKrb5Client crée un client Kerberos à partir du keytab.
+// newKrb5Client creates a Kerberos client from the keytab.
 func newKrb5Client(cfg Config) (*client.Client, error) {
 	kt, err := keytab.Load(cfg.Krb5KeytabPath)
 	if err != nil {
@@ -313,7 +313,7 @@ func newKrb5Client(cfg Config) (*client.Client, error) {
 			return nil, fmt.Errorf("chargement krb5.conf %s: %w", cfg.Krb5ConfigPath, err)
 		}
 	} else {
-		// Config minimale par défaut
+		// Minimal default configuration
 		krb5Conf = config.New()
 		krb5Conf.LibDefaults.DefaultRealm = cfg.Krb5Realm
 		krb5Conf.Realms = append(krb5Conf.Realms, config.Realm{
@@ -322,8 +322,8 @@ func newKrb5Client(cfg Config) (*client.Client, error) {
 		})
 	}
 
-	// Le keytab authentifie le compte de service (principal client) ; le SPN
-	// désigne le service LDAP cible et n'est utilisé qu'au moment du bind.
+	// The keytab authenticates the service account (client principal); the SPN
+	// is the target LDAP service and is only used when binding.
 	principal := cfg.Krb5Principal
 	if principal == "" {
 		// Older configs have no principal field: use the keytab's first entry.
@@ -339,7 +339,7 @@ func newKrb5Client(cfg Config) (*client.Client, error) {
 	return cl, nil
 }
 
-// buildTLSConfig construit la configuration TLS à partir de la Config.
+// buildTLSConfig builds the TLS configuration from the Config.
 func buildTLSConfig(cfg Config) (*tls.Config, error) {
 	tlsCfg := &tls.Config{
 		ServerName:         cfg.Controller,
@@ -361,8 +361,8 @@ func buildTLSConfig(cfg Config) (*tls.Config, error) {
 	return tlsCfg, nil
 }
 
-// Get récupère une connexion du pool (crée si nécessaire).
-// La connexion est déjà liée (Bind) et prête à l'emploi.
+// Get takes a connection from the pool (creates one if needed).
+// The connection is already bound and ready to use.
 func (p *Pool) Get(ctx context.Context) (*ldap.Conn, error) {
 	if p.isClosed() {
 		return nil, errors.New("ad: pool fermé")
@@ -380,7 +380,7 @@ func (p *Pool) Get(ctx context.Context) (*ldap.Conn, error) {
 		return nil, errors.New("ad: pool fermé")
 	}
 
-	// Essayer de réutiliser une connexion idle
+	// Try to reuse an idle connection
 	select {
 	case conn := <-p.idle:
 		if p.isHealthy(conn) {
@@ -388,10 +388,10 @@ func (p *Pool) Get(ctx context.Context) (*ldap.Conn, error) {
 		}
 		_ = conn.Close()
 	default:
-		// Pas de connexion idle saine
+		// No healthy idle connection
 	}
 
-	// Créer une nouvelle connexion
+	// Create a new connection
 	conn, err := p.dial(ctx)
 	if err != nil {
 		<-p.sem
@@ -400,7 +400,7 @@ func (p *Pool) Get(ctx context.Context) (*ldap.Conn, error) {
 	return conn, nil
 }
 
-// Put remet une connexion dans le pool (ou la ferme si le pool est plein/fermé).
+// Put gives a connection back to the pool (or closes it if the pool is full/closed).
 func (p *Pool) Put(conn *ldap.Conn) {
 	if conn == nil {
 		return
@@ -417,13 +417,13 @@ func (p *Pool) Put(conn *ldap.Conn) {
 	case p.idle <- conn:
 		<-p.sem
 	default:
-		// Pool plein : on ferme la connexion excédentaire
+		// Pool full: close the extra connection
 		_ = conn.Close()
 		<-p.sem
 	}
 }
 
-// dial établit une nouvelle connexion LDAP, effectue TLS/StartTLS et Bind.
+// dial opens a new LDAP connection, then does TLS/StartTLS and the bind.
 func (p *Pool) dial(ctx context.Context) (*ldap.Conn, error) {
 	addr := net.JoinHostPort(p.cfg.Controller, fmt.Sprint(p.cfg.Port))
 
@@ -450,14 +450,14 @@ func (p *Pool) dial(ctx context.Context) (*ldap.Conn, error) {
 	ldapConn.SetTimeout(p.cfg.Timeout)
 
 	if !p.cfg.UseLDAPS {
-		// StartTLS sur le port 389
+		// StartTLS on port 389
 		if err := ldapConn.StartTLS(p.tlsCfg); err != nil {
 			_ = ldapConn.Close()
 			return nil, fmt.Errorf("ad: StartTLS sur %s: %w", addr, err)
 		}
 	}
 
-	// Bind selon la méthode d'authentification
+	// Bind with the authentication method
 	switch p.cfg.AuthMethod {
 	case AuthSimple:
 		if err := ldapConn.Bind(p.cfg.BindDN, p.cfg.BindPassword); err != nil {
@@ -465,7 +465,7 @@ func (p *Pool) dial(ctx context.Context) (*ldap.Conn, error) {
 			return nil, fmt.Errorf("ad: bind simple %s: %w", p.cfg.BindDN, err)
 		}
 	case AuthNTLM:
-		// NTLM bind via SASL (similaire à simple pour go-ldap)
+		// NTLM bind through SASL (similar to simple for go-ldap)
 		if err := ldapConn.Bind(p.cfg.BindDN, p.cfg.BindPassword); err != nil {
 			_ = ldapConn.Close()
 			return nil, fmt.Errorf("ad: bind NTLM %s: %w", p.cfg.BindDN, err)
@@ -487,9 +487,9 @@ func (p *Pool) dial(ctx context.Context) (*ldap.Conn, error) {
 	return ldapConn, nil
 }
 
-// bindSASLGSSAPI effectue l'authentification SASL/GSSAPI (Kerberos).
+// bindSASLGSSAPI does the SASL/GSSAPI authentication (Kerberos).
 func (p *Pool) bindSASLGSSAPI(conn *ldap.Conn) error {
-	// go-ldap attend le SPN sans realm (ex. "ldap/dc.edusync.local").
+	// go-ldap expects the SPN without the realm (e.g. "ldap/dc.edusync.local").
 	spn, _, _ := strings.Cut(p.cfg.Krb5SPN, "@")
 	gss := &gssapi.Client{Client: p.krb5Cli}
 	if err := conn.GSSAPIBind(gss, spn, ""); err != nil {
@@ -498,9 +498,9 @@ func (p *Pool) bindSASLGSSAPI(conn *ldap.Conn) error {
 	return nil
 }
 
-// isHealthy vérifie qu'une connexion idle est encore valide (ping LDAP).
+// isHealthy checks that an idle connection still works (LDAP ping).
 func (p *Pool) isHealthy(conn *ldap.Conn) bool {
-	// Une recherche minimale sur la racine (base DN) suffit
+	// A minimal search on the root (base DN) is enough
 	_, err := conn.SearchWithPaging(ldap.NewSearchRequest(
 		p.cfg.BaseDN, ldap.ScopeBaseObject, ldap.NeverDerefAliases,
 		1, 0, false, "(objectClass=*)", []string{"1.1"}, nil,
@@ -508,8 +508,8 @@ func (p *Pool) isHealthy(conn *ldap.Conn) bool {
 	return err == nil
 }
 
-// Close ferme toutes les connexions du pool.
-// Les connexions encore empruntées sont fermées lors de leur Put.
+// Close closes all the connections of the pool.
+// The connections still in use are closed by their Put.
 func (p *Pool) Close() error {
 	p.closeMu.Lock()
 	defer p.closeMu.Unlock()
@@ -530,15 +530,15 @@ func (p *Pool) isClosed() bool {
 	return p.closed
 }
 
-// BaseDN retourne le DN de base du domaine.
+// BaseDN returns the base DN of the domain.
 func (p *Pool) BaseDN() string {
 	return p.cfg.BaseDN
 }
 
-// readFile lit un fichier (certificat CA) ; remplaçable dans les tests.
+// readFile reads a file (CA certificate); can be replaced in the tests.
 var readFile = os.ReadFile
 
-// SetReadFile permet d'injecter une fonction de lecture pour les tests.
+// SetReadFile injects a read function for the tests.
 func SetReadFile(f func(string) ([]byte, error)) {
 	readFile = f
 }

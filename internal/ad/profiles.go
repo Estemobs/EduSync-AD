@@ -1,8 +1,8 @@
-// Package ad fournit la gestion des profils utilisateurs (itinérant, local,
-// obligatoire) selon M13 de la roadmap.
+// Package ad handles the user profiles (roaming, local, mandatory),
+// M13 of the roadmap.
 //
-// Chaque opération suit le pattern : Validate() → Simulate() → Execute() → Audit()
-// (ROADMAP_GO_MIGRATION.md §3). Le mode simulation est le chemin par défaut.
+// Every operation follows the pattern: Validate() → Simulate() → Execute() → Audit()
+// (ROADMAP_GO_MIGRATION.md §3). The simulation mode is the default path.
 package ad
 
 import (
@@ -15,19 +15,19 @@ import (
 	"github.com/go-ldap/ldap/v3"
 )
 
-// ProfileType définit le type de profil utilisateur.
+// ProfileType is the type of user profile.
 type ProfileType string
 
 const (
-	// ProfileTypeItinerant : profil itinérant stocké sur un serveur.
+	// ProfileTypeItinerant: roaming profile stored on a server.
 	ProfileTypeItinerant ProfileType = "itinérant"
-	// ProfileTypeLocal : profil stocké localement sur la machine.
+	// ProfileTypeLocal: profile stored locally on the computer.
 	ProfileTypeLocal ProfileType = "local"
-	// ProfileTypeObligatoire : profil obligatoire (.man), non modifiable.
+	// ProfileTypeObligatoire: mandatory profile (.man), cannot be changed.
 	ProfileTypeObligatoire ProfileType = "obligatoire"
 )
 
-// Valide vérifie que le type de profil est connu.
+// Valide checks that the profile type is known.
 func (t ProfileType) Valide() bool {
 	switch t {
 	case ProfileTypeItinerant, ProfileTypeLocal, ProfileTypeObligatoire:
@@ -36,24 +36,24 @@ func (t ProfileType) Valide() bool {
 	return false
 }
 
-// Sentinelles d'erreur pour les profils.
+// Sentinel errors for the profiles.
 var (
-	// ErrUserDNManquant est retournée quand le DN de l'utilisateur est absent.
+	// ErrUserDNManquant is returned when the DN of the user is missing.
 	ErrUserDNManquant = errors.New("ad: DN de l'utilisateur obligatoire pour le profil")
-	// ErrProfileTypeInvalide est retournée quand le type de profil est inconnu.
+	// ErrProfileTypeInvalide is returned when the profile type is unknown.
 	ErrProfileTypeInvalide = errors.New("ad: type de profil invalide")
-	// ErrCheminProfilManquant est retournée quand le chemin est obligatoire mais absent.
+	// ErrCheminProfilManquant is returned when the path is required but missing.
 	ErrCheminProfilManquant = errors.New("ad: chemin de profil obligatoire pour ce type")
 )
 
-// ProfileParams décrit les paramètres de définition d'un profil utilisateur.
+// ProfileParams describes the parameters that set a user profile.
 type ProfileParams struct {
-	UserDN string      // DN de l'utilisateur cible
-	Type   ProfileType // type de profil (itinérant, local, obligatoire)
-	Chemin string      // chemin du profil (ex: \\srv\profil\%USERNAME%)
+	UserDN string      // DN of the target user
+	Type   ProfileType // profile type (roaming, local, mandatory)
+	Chemin string      // profile path (e.g. \\srv\profil\%USERNAME%)
 }
 
-// Validate vérifie la cohérence des paramètres.
+// Validate checks that the parameters are consistent.
 func (p *ProfileParams) Validate() error {
 	if p.UserDN == "" {
 		return ErrUserDNManquant
@@ -61,24 +61,24 @@ func (p *ProfileParams) Validate() error {
 	if !p.Type.Valide() {
 		return ErrProfileTypeInvalide
 	}
-	// Le chemin est obligatoire pour itinérant et obligatoire.
+	// The path is required for roaming and mandatory profiles.
 	if (p.Type == ProfileTypeItinerant || p.Type == ProfileTypeObligatoire) && p.Chemin == "" {
 		return ErrCheminProfilManquant
 	}
 	return nil
 }
 
-// ProfileResult décrit le résultat d'une opération de profil.
+// ProfileResult describes the result of a profile operation.
 type ProfileResult struct {
-	UserDN         string      // DN de l'utilisateur
-	SAMAccountName string      // identifiant de l'utilisateur
-	Type           ProfileType // type appliqué
-	CheminResolve  string      // chemin après résolution des variables
+	UserDN         string      // DN of the user
+	SAMAccountName string      // identifier of the user
+	Type           ProfileType // applied type
+	CheminResolve  string      // path after the variables are resolved
 	Statut         string      // "succes" | "echec" | "skip"
-	Detaille       string      // détail / message d'erreur
+	Detaille       string      // detail / error message
 }
 
-// resoudreVariables remplace %USERNAME%, %SAM% et %OU% par leurs valeurs.
+// resoudreVariables replaces %USERNAME%, %SAM% and %OU% with their values.
 func resoudreVariables(chemin, samAccountName, ouNom string) string {
 	chemin = strings.ReplaceAll(chemin, "%USERNAME%", samAccountName)
 	chemin = strings.ReplaceAll(chemin, "%SAM%", samAccountName)
@@ -86,7 +86,7 @@ func resoudreVariables(chemin, samAccountName, ouNom string) string {
 	return chemin
 }
 
-// ProfileSimulate simule l'application d'un profil (vérifie l'existence, résout les variables).
+// ProfileSimulate simulates the change of a profile (checks that the user exists, resolves the variables).
 func (p *Pool) ProfileSimulate(ctx context.Context, params ProfileParams) (*ProfileResult, error) {
 	if err := params.Validate(); err != nil {
 		return nil, err
@@ -114,7 +114,7 @@ func (p *Pool) ProfileSimulate(ctx context.Context, params ProfileParams) (*Prof
 	}, nil
 }
 
-// ProfileExecute applique réellement le profil (écrit l'attribut profilePath sur l'utilisateur).
+// ProfileExecute really applies the profile (writes the profilePath attribute on the user).
 func (p *Pool) ProfileExecute(ctx context.Context, params ProfileParams) (*ProfileResult, error) {
 	if err := params.Validate(); err != nil {
 		return nil, err
@@ -128,13 +128,13 @@ func (p *Pool) ProfileExecute(ctx context.Context, params ProfileParams) (*Profi
 		return sim, fmt.Errorf("simulation échouée: %s", sim.Detaille)
 	}
 
-	// Déterminer la valeur à écrire sur l'attribut profilePath.
+	// Work out the value to write to the profilePath attribute.
 	var profilePath string
 	switch params.Type {
 	case ProfileTypeLocal:
-		profilePath = "" // profil local : pas de chemin de profil
+		profilePath = "" // local profile: no profile path
 	case ProfileTypeObligatoire:
-		// Le chemin doit se terminer par .man pour être obligatoire.
+		// The path must end with .man to be mandatory.
 		if !strings.HasSuffix(strings.ToLower(sim.CheminResolve), ".man") {
 			sim.CheminResolve += ".man"
 		}
@@ -172,15 +172,15 @@ func (p *Pool) ProfileExecute(ctx context.Context, params ProfileParams) (*Profi
 	return sim, nil
 }
 
-// ProfileBulkParams décrit une opération de profils en masse (par OU ou liste de DNs).
+// ProfileBulkParams describes a bulk profile operation (by OU or list of DNs).
 type ProfileBulkParams struct {
-	UserDNs []string // DN des utilisateurs (vide = tous de l'OU)
-	OU      string   // OU pour sélectionner tous les utilisateurs
+	UserDNs []string // DNs of the users (empty = everyone in the OU)
+	OU      string   // OU used to select all its users
 	Type    ProfileType
 	Chemin  string
 }
 
-// Validate vérifie les paramètres en masse.
+// Validate checks the bulk parameters.
 func (p *ProfileBulkParams) Validate() error {
 	if len(p.UserDNs) == 0 && p.OU == "" {
 		return errors.New("ad: au moins un user DN ou une OU est obligatoire")
@@ -194,7 +194,7 @@ func (p *ProfileBulkParams) Validate() error {
 	return nil
 }
 
-// ProfileBulkExecute applique le profil à plusieurs utilisateurs.
+// ProfileBulkExecute applies the profile to several users.
 func (p *Pool) ProfileBulkExecute(ctx context.Context, params ProfileBulkParams) ([]ProfileResult, error) {
 	if err := params.Validate(); err != nil {
 		return nil, err
@@ -242,4 +242,4 @@ func (p *Pool) ProfileBulkExecute(ctx context.Context, params ProfileBulkParams)
 	return results, nil
 }
 
-var _ = ldap.EscapeFilter // conservé pour cohérence avec les autres fichiers du paquet
+var _ = ldap.EscapeFilter // kept for consistency with the other files of the package

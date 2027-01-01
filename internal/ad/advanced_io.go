@@ -1,14 +1,14 @@
-// Package ad : import/export avancés (M22).
+// Package ad: advanced import/export (M22).
 //
-//   - Import LDAP : depuis une OU, un groupe AD ou un filtre personnalisé.
-//   - Export LDIF (RFC 2849) : attributs au choix, base64 automatique, pliage 76.
-//   - Export vCard 3.0 : cartes de visite, photo JPEG optionnelle, CRLF, pliage 75.
-//   - Publipostage HTML : un fichier par objet ({{champ}}) + index.html.
-//   - Import GEP / base Éducation nationale : association automatique des
-//     colonnes puis conversion au format d'import EduSync.
+//   - LDAP import: from an OU, an AD group or a custom filter.
+//   - LDIF export (RFC 2849): chosen attributes, automatic base64, folding at 76.
+//   - vCard 3.0 export: contact cards, optional JPEG photo, CRLF, folding at 75.
+//   - HTML mail merge: one file per object ({{champ}}) + index.html.
+//   - GEP / French national education database import: automatic matching of
+//     the columns, then conversion to the EduSync import format.
 //
-// La logique reprend fidèlement src/edusync_ad/core/advanced_io.py pour rester
-// compatible avec les fichiers produits par la version Python.
+// The logic follows src/edusync_ad/core/advanced_io.py closely, to stay
+// compatible with the files produced by the Python version.
 package ad
 
 import (
@@ -32,11 +32,11 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/config"
 )
 
-// ColonnesImportEduSync sont les colonnes attendues du CSV d'import (identiques
-// à csv_io.EXPECTED_COLUMNS côté Python).
+// ColonnesImportEduSync are the columns expected in the import CSV (same as
+// csv_io.EXPECTED_COLUMNS in Python).
 var ColonnesImportEduSync = []string{"prenom", "nom", "classe", "ou", "email", "date_naissance", "numero"}
 
-// AttributsExportDefaut sont les attributs exportés par défaut.
+// AttributsExportDefaut are the attributes exported by default.
 var AttributsExportDefaut = []string{
 	"cn", "givenName", "sn", "displayName",
 	"sAMAccountName", "userPrincipalName", "mail",
@@ -45,34 +45,34 @@ var AttributsExportDefaut = []string{
 	"description", "memberOf",
 }
 
-// Modes d'une source LDAP d'import.
+// Modes of an LDAP import source.
 const (
 	SourceLDAPOU     = "ou"
 	SourceLDAPGroupe = "groupe"
 	SourceLDAPFiltre = "filtre"
 )
 
-// ModesSourceLDAP est le libellé affichable de chaque mode.
+// ModesSourceLDAP is the display label of each mode.
 var ModesSourceLDAP = map[string]string{
 	SourceLDAPOU:     "Depuis une OU",
 	SourceLDAPGroupe: "Depuis un groupe AD",
 	SourceLDAPFiltre: "Filtre LDAP personnalisé",
 }
 
-// FiltreUtilisateurs sélectionne les comptes utilisateurs.
+// FiltreUtilisateurs selects the user accounts.
 const FiltreUtilisateurs = "(&(objectClass=user)(objectCategory=person))"
 
-// LimiteTailleMax est la taille maximale d'un import (protection mémoire).
+// LimiteTailleMax is the maximum size of an import (memory protection).
 const LimiteTailleMax = 50000
 
-// FichierConfigAdvIO est le nom du fichier de configuration du module.
+// FichierConfigAdvIO is the name of the configuration file of the module.
 const FichierConfigAdvIO = "adv_io.json"
 
-// EntreeLDAP désigne un objet LDAP générique : attribut → valeur (string,
-// []string pour multi-valué, []byte pour binaire). Les clés sont en minuscules.
+// EntreeLDAP is a generic LDAP object: attribute → value (string,
+// []string when multi-valued, []byte when binary). The keys are in lower case.
 type EntreeLDAP map[string]any
 
-// valeurTexte retourne la première valeur textuelle d'un attribut.
+// valeurTexte returns the first text value of an attribute.
 func valeurTexte(v any) string {
 	switch t := v.(type) {
 	case nil:
@@ -91,7 +91,7 @@ func valeurTexte(v any) string {
 	}
 }
 
-// valeurOctets retourne la valeur brute (octets) d'un attribut.
+// valeurOctets returns the raw value (bytes) of an attribute.
 func valeurOctets(v any) []byte {
 	switch t := v.(type) {
 	case nil:
@@ -110,8 +110,8 @@ func valeurOctets(v any) []byte {
 	}
 }
 
-// premiereValeur retourne la première valeur non binaire et non vide parmi les
-// attributs demandés.
+// premiereValeur returns the first non-binary, non-empty value among the
+// requested attributes.
 func premiereValeur(e EntreeLDAP, attributs ...string) string {
 	for _, attr := range attributs {
 		var v any = e[attr]
@@ -134,8 +134,8 @@ func premiereValeur(e EntreeLDAP, attributs ...string) string {
 
 // ─── Import LDAP ──────────────────────────────────────────────────────────
 
-// ValiderFiltreLDAP contrôle la syntaxe d'un filtre avant envoi au serveur
-// (parenthèses équilibrées, entre parenthèses, pas d'octet nul, longueur).
+// ValiderFiltreLDAP checks the syntax of a filter before sending it to the server
+// (balanced parentheses, enclosing parentheses, no null byte, length).
 func ValiderFiltreLDAP(filtre string) []string {
 	texte := strings.TrimSpace(filtre)
 	if texte == "" {
@@ -173,7 +173,7 @@ func ValiderFiltreLDAP(filtre string) []string {
 	return erreurs
 }
 
-// SourceLDAP décrit la source d'un import : OU, groupe ou filtre personnalisé.
+// SourceLDAP describes the source of an import: OU, group or custom filter.
 type SourceLDAP struct {
 	Mode      string   `json:"mode"`
 	BaseDN    string   `json:"base_dn"`
@@ -184,7 +184,7 @@ type SourceLDAP struct {
 	Limite    int      `json:"size_limit"`
 }
 
-// NouvelleSourceLDAP retourne une source vide avec les valeurs par défaut.
+// NouvelleSourceLDAP returns an empty source with the default values.
 func NouvelleSourceLDAP() SourceLDAP {
 	return SourceLDAP{
 		Mode:      SourceLDAPOU,
@@ -194,7 +194,7 @@ func NouvelleSourceLDAP() SourceLDAP {
 	}
 }
 
-// Validate vérifie la cohérence de la source.
+// Validate checks that the source is consistent.
 func (s *SourceLDAP) Validate() []string {
 	var erreurs []string
 	if _, ok := ModesSourceLDAP[s.Mode]; !ok {
@@ -227,7 +227,7 @@ func (s *SourceLDAP) Validate() []string {
 	return erreurs
 }
 
-// RequeteLDAP retourne le couple (base, filtre) correspondant à la source.
+// RequeteLDAP returns the pair (base, filter) of the source.
 func (s *SourceLDAP) RequeteLDAP() (string, string) {
 	switch s.Mode {
 	case SourceLDAPOU:
@@ -239,7 +239,7 @@ func (s *SourceLDAP) RequeteLDAP() (string, string) {
 	}
 }
 
-// ImporterDepuisAD charge les objets LDAP décrits par la source.
+// ImporterDepuisAD loads the LDAP objects described by the source.
 func (p *Pool) ImporterDepuisAD(ctx context.Context, source SourceLDAP) ([]EntreeLDAP, error) {
 	if erreurs := source.Validate(); len(erreurs) > 0 {
 		return nil, fmt.Errorf("ad: source LDAP invalide: %s", strings.Join(erreurs, "; "))
@@ -256,8 +256,8 @@ func (p *Pool) ImporterDepuisAD(ctx context.Context, source SourceLDAP) ([]Entre
 	return resultat, nil
 }
 
-// rechercherLDAP effectue une recherche LDAP paginée, tronquée à « limite »
-// entrées (0 = illimité) — protection mémoire côté client.
+// rechercherLDAP runs a paged LDAP search, cut at "limite" entries
+// (0 = unlimited) — memory protection on the client side.
 func (p *Pool) rechercherLDAP(ctx context.Context, base, filtre string, attributs []string, limite int) ([]*ldap.Entry, error) {
 	conn, err := p.Get(ctx)
 	if err != nil {
@@ -290,14 +290,14 @@ func (p *Pool) rechercherLDAP(ctx context.Context, base, filtre string, attribut
 	return entrees, nil
 }
 
-// attributsBinaires liste les attributs dont la valeur doit rester brute.
+// attributsBinaires lists the attributes whose value must stay raw.
 var attributsBinaires = map[string]bool{
 	"jpegphoto": true, "thumbnailphoto": true, "objectguid": true,
 	"objectsid": true, "ntsecuritydescriptor": true, "logonhours": true,
 	"cacertificate": true, "usercertificate": true,
 }
 
-// attributLDAP retrouve un attribut par son nom (insensible à la casse).
+// attributLDAP finds an attribute by name (case-insensitive).
 func attributLDAP(e *ldap.Entry, nom string) *ldap.EntryAttribute {
 	for _, a := range e.Attributes {
 		if strings.EqualFold(a.Name, nom) {
@@ -307,7 +307,7 @@ func attributLDAP(e *ldap.Entry, nom string) *ldap.EntryAttribute {
 	return nil
 }
 
-// entreeDepuisLDAPEntry convertit une entrée LDAP en EntreeLDAP.
+// entreeDepuisLDAPEntry converts an LDAP entry to an EntreeLDAP.
 func entreeDepuisLDAPEntry(e *ldap.Entry, attributs []string) EntreeLDAP {
 	entree := EntreeLDAP{"dn": e.DN}
 	for _, attr := range attributs {
@@ -334,7 +334,7 @@ func entreeDepuisLDAPEntry(e *ldap.Entry, attributs []string) EntreeLDAP {
 
 // ─── Export CSV ───────────────────────────────────────────────────────────
 
-// ExportEntreesCSV écrit un CSV générique des entrées (';' UTF-8 BOM).
+// ExportEntreesCSV writes a generic CSV of the entries (';' UTF-8 BOM).
 func ExportEntreesCSV(entrees []EntreeLDAP, dest string) (string, error) {
 	colonnes := colonnesUnion(entrees)
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
@@ -351,7 +351,7 @@ func ExportEntreesCSV(entrees []EntreeLDAP, dest string) (string, error) {
 	}
 	w := csv.NewWriter(f)
 	w.Comma = ';'
-	w.UseCRLF = true // comme le csv.writer Python (fin de ligne \r\n)
+	w.UseCRLF = true // like the Python csv.writer (line ending \r\n)
 	if err := w.Write(colonnes); err != nil {
 		return "", err
 	}
@@ -378,9 +378,9 @@ func ExportEntreesCSV(entrees []EntreeLDAP, dest string) (string, error) {
 	return dest, nil
 }
 
-// colonnesUnion construit la liste des colonnes de toutes les entrées.
-// « dn » en tête, puis les autres par ordre alphabétique (déterminisme : les
-// maps Go n'ont pas d'ordre d'insertion, contrairement aux dicts Python).
+// colonnesUnion builds the list of the columns of all entries.
+// "dn" first, then the others in alphabetical order (deterministic: Go
+// maps have no insertion order, unlike Python dicts).
 func colonnesUnion(entrees []EntreeLDAP) []string {
 	vus := map[string]bool{}
 	var autres []string
@@ -404,10 +404,10 @@ func colonnesUnion(entrees []EntreeLDAP) []string {
 
 // ─── Export LDIF (RFC 2849) ───────────────────────────────────────────────
 
-// LDIFLigneMax est la longueur maximale d'une ligne LDIF avant pliage.
+// LDIFLigneMax is the maximum length of an LDIF line before folding.
 const LDIFLigneMax = 76
 
-// LDIFNeedsBase64 indique si une valeur doit être encodée en base64 (RFC 2849).
+// LDIFNeedsBase64 tells whether a value must be encoded in base64 (RFC 2849).
 func LDIFNeedsBase64(data []byte) bool {
 	if len(data) == 0 {
 		return false
@@ -424,7 +424,7 @@ func LDIFNeedsBase64(data []byte) bool {
 	return false
 }
 
-// plierLigne plie une ligne à LDIFLigneMax caractères (RFC 2849).
+// plierLigne folds a line at LDIFLigneMax characters (RFC 2849).
 func plierLigne(ligne string) []string {
 	if len(ligne) <= LDIFLigneMax {
 		return []string{ligne}
@@ -442,7 +442,7 @@ func plierLigne(ligne string) []string {
 	return plie
 }
 
-// LigneLDIF construit une ligne LDIF (pliée) : « attr: valeur » ou « attr:: base64 ».
+// LigneLDIF builds a (folded) LDIF line: "attr: value" or "attr:: base64".
 func LigneLDIF(attribut string, valeur any) string {
 	data := valeurOctets(valeur)
 	if len(data) == 0 {
@@ -457,7 +457,7 @@ func LigneLDIF(attribut string, valeur any) string {
 	return strings.Join(plierLigne(brute), "\n")
 }
 
-// EntreeLDIF construit le bloc LDIF d'une entrée.
+// EntreeLDIF builds the LDIF block of an entry.
 func EntreeLDIF(e EntreeLDAP, attributs []string, changetype string) string {
 	lignes := []string{LigneLDIF("dn", e["dn"])}
 	if changetype != "" {
@@ -470,7 +470,7 @@ func EntreeLDIF(e EntreeLDAP, attributs []string, changetype string) string {
 				keys = append(keys, k)
 			}
 		}
-		// Ordre déterministe : les clés d'une map Go ne le sont pas.
+		// Deterministic order: the keys of a Go map have none.
 		sort.Strings(keys)
 	}
 	for _, attr := range keys {
@@ -498,7 +498,7 @@ func EntreeLDIF(e EntreeLDAP, attributs []string, changetype string) string {
 	return strings.Join(lignes, "\n")
 }
 
-// ExportLDIF écrit un fichier LDIF (UTF-8), entrées séparées par une ligne vide.
+// ExportLDIF writes an LDIF file (UTF-8), entries separated by an empty line.
 func ExportLDIF(entrees []EntreeLDAP, dest string, attributs []string, changetype string) (string, error) {
 	blocs := make([]string, 0, len(entrees))
 	for _, e := range entrees {
@@ -519,10 +519,10 @@ func ExportLDIF(entrees []EntreeLDAP, dest string, attributs []string, changetyp
 
 // ─── Export vCard 3.0 ─────────────────────────────────────────────────────
 
-// VCardLigneMax est la longueur maximale d'une ligne vCard avant pliage.
+// VCardLigneMax is the maximum length of a vCard line before folding.
 const VCardLigneMax = 75
 
-// VCardEscape échappe une valeur vCard (barre inverse, sauts, « ; » et « , »).
+// VCardEscape escapes a vCard value (backslash, line breaks, ";" and ",").
 func VCardEscape(v any) string {
 	texte := valeurTexte(v)
 	texte = strings.ReplaceAll(texte, "\\", "\\\\")
@@ -534,7 +534,7 @@ func VCardEscape(v any) string {
 	return texte
 }
 
-// plierVCard plie une ligne à VCardLigneMax caractères.
+// plierVCard folds a line at VCardLigneMax characters.
 func plierVCard(ligne string) []string {
 	if len(ligne) <= VCardLigneMax {
 		return []string{ligne}
@@ -552,7 +552,7 @@ func plierVCard(ligne string) []string {
 	return plie
 }
 
-// VCardPour construit une carte vCard 3.0 (lignes CRLF, pliées à 75).
+// VCardPour builds a vCard 3.0 card (CRLF lines, folded at 75).
 func VCardPour(e EntreeLDAP, inclurePhoto bool) string {
 	famille := premiereValeur(e, "sn")
 	prenom := premiereValeur(e, "givenName")
@@ -621,7 +621,7 @@ func VCardPour(e EntreeLDAP, inclurePhoto bool) string {
 	return strings.Join(pliees, "\r\n")
 }
 
-// ExportVCards écrit toutes les cartes dans un unique fichier .vcf (UTF-8).
+// ExportVCards writes all cards to a single .vcf file (UTF-8).
 func ExportVCards(entrees []EntreeLDAP, dest string, inclurePhoto bool) (string, error) {
 	cartes := make([]string, 0, len(entrees))
 	for _, e := range entrees {
@@ -644,7 +644,7 @@ func ExportVCards(entrees []EntreeLDAP, dest string, inclurePhoto bool) (string,
 
 var placeholderRe = regexp.MustCompile(`\{\{\s*([A-Za-z0-9_]+)\s*\}\}`)
 
-// GabaritHTMLDefaut est le gabarit de convention fourni par défaut.
+// GabaritHTMLDefaut is the agreement template provided by default.
 const GabaritHTMLDefaut = `<!doctype html>
 <html lang="fr">
 <head>
@@ -672,7 +672,7 @@ const GabaritHTMLDefaut = `<!doctype html>
 </html>
 `
 
-// TrouverPlaceholders retourne les champs {{…}} du gabarit, sans doublon.
+// TrouverPlaceholders returns the {{…}} fields of the template, without duplicates.
 func TrouverPlaceholders(gabarit string) []string {
 	var trouves []string
 	vus := map[string]bool{}
@@ -686,8 +686,8 @@ func TrouverPlaceholders(gabarit string) []string {
 	return trouves
 }
 
-// RendererTemplate remplace {{champ}} par la valeur HTML-échappée. Un champ
-// absent de la ligne est laissé tel quel (visible = erreur signalée).
+// RendererTemplate replaces {{champ}} with the HTML-escaped value. A field
+// missing from the row is left as is (visible = the mistake is noticed).
 func RendererTemplate(gabarit string, ligne EntreeLDAP) string {
 	return placeholderRe.ReplaceAllStringFunc(gabarit, func(match string) string {
 		sous := placeholderRe.FindStringSubmatch(match)
@@ -709,7 +709,7 @@ func RendererTemplate(gabarit string, ligne EntreeLDAP) string {
 
 var nomFichierRe = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
 
-// NomFichierSur assainit un nom de fichier.
+// NomFichierSur sanitises a file name.
 func NomFichierSur(nom string) string {
 	nettoye := nomFichierRe.ReplaceAllString(nom, "_")
 	nettoye = strings.Trim(nettoye, "._")
@@ -721,8 +721,8 @@ func NomFichierSur(nom string) string {
 
 var motifRe = regexp.MustCompile(`\{([A-Za-z0-9_]+)\}`)
 
-// formaterMotif remplace les {champ} du motif par les valeurs de la ligne.
-// Retourne ok=false si un champ référencé est absent.
+// formaterMotif replaces the {champ} of the pattern with the values of the row.
+// Returns ok=false if a referenced field is missing.
 func formaterMotif(motif string, ligne EntreeLDAP) (string, bool) {
 	ok := true
 	resultat := motifRe.ReplaceAllStringFunc(motif, func(match string) string {
@@ -737,8 +737,8 @@ func formaterMotif(motif string, ligne EntreeLDAP) (string, bool) {
 	return resultat, ok
 }
 
-// MergeHTML génère un fichier HTML par objet + un index.html de synthèse.
-// Retourne la liste des chemins générés.
+// MergeHTML generates one HTML file per object + an index.html summary.
+// Returns the list of the generated paths.
 func MergeHTML(gabarit string, lignes []EntreeLDAP, dossier string, motifNom string, faireIndex bool) ([]string, error) {
 	if strings.TrimSpace(gabarit) == "" {
 		return nil, errors.New("ad: gabarit HTML vide")
@@ -796,9 +796,9 @@ func MergeHTML(gabarit string, lignes []EntreeLDAP, dossier string, motifNom str
 	return chemins, nil
 }
 
-// ─── Import GEP / base Éducation nationale ────────────────────────────────
+// ─── GEP / French national education database import ───────────────────────
 
-// GEPFieldAliases associe chaque colonne attendue à ses en-têtes possibles.
+// GEPFieldAliases maps each expected column to its possible headers.
 var GEPFieldAliases = map[string][]string{
 	"prenom":         {"prenom", "prénom", "first name", "firstname", "given name"},
 	"nom":            {"nom", "lastname", "last name", "surname", "family name", "nom de famille"},
@@ -809,7 +809,7 @@ var GEPFieldAliases = map[string][]string{
 	"numero":         {"numero", "numéro", "matricule", "numero etudiant", "num etudiant", "id eleve"},
 }
 
-// stripAccents minuscule la chaîne et retire les accents (NFKD simplifié).
+// stripAccents lowercases the string and removes the accents (simplified NFKD).
 func stripAccents(texte string) string {
 	var b strings.Builder
 	for _, r := range strings.ToLower(texte) {
@@ -829,8 +829,8 @@ func stripAccents(texte string) string {
 		case 'ñ':
 			b.WriteRune('n')
 		default:
-			// Comme Python (encode ascii/ignore) : les caractères hors ASCII
-			// non repliés sont supprimés.
+			// Like Python (encode ascii/ignore): the non-ASCII characters
+			// that were not folded are removed.
 			if r > unicode.MaxASCII {
 				continue
 			}
@@ -840,9 +840,9 @@ func stripAccents(texte string) string {
 	return b.String()
 }
 
-// SuggererMappingGEP associe chaque colonne attendue à l'en-tête réel :
-// correspondance exacte d'abord (accents/casse ignorés), puis sous-chaîne.
-// L'ordre des en-têtes est préservé (déterminisme, parité Python).
+// SuggererMappingGEP maps each expected column to the real header:
+// exact match first (accents/case ignored), then substring.
+// The order of the headers is kept (deterministic, same as Python).
 func SuggererMappingGEP(headers []string) map[string]string {
 	type enteteNormalise struct {
 		normalise string
@@ -878,7 +878,7 @@ func SuggererMappingGEP(headers []string) map[string]string {
 		}
 	}
 
-	// 2. Correspondance par sous-chaîne (en-têtes déjà attribués exclus).
+	// 2. Substring match (headers already taken are excluded).
 	utilises := map[string]bool{}
 	for _, v := range mapping {
 		if v != "" {
@@ -912,7 +912,7 @@ func SuggererMappingGEP(headers []string) map[string]string {
 	return mapping
 }
 
-// ResultatGEP décrit le résultat d'un import GEP.
+// ResultatGEP describes the result of a GEP import.
 type ResultatGEP struct {
 	Lignes         []EntreeLDAP
 	LignesIgnorees []int
@@ -920,7 +920,7 @@ type ResultatGEP struct {
 	Separateur     string
 }
 
-// DetecterSeparateur devine le séparateur CSV d'un échantillon.
+// DetecterSeparateur guesses the CSV separator of a sample.
 func DetecterSeparateur(echantillon string) string {
 	candidats := []string{";", ",", "\t"}
 	meilleur := ";"
@@ -934,7 +934,7 @@ func DetecterSeparateur(echantillon string) string {
 	return meilleur
 }
 
-// ParseGEPCSV parse le CSV libre produit par l'outil tiers GEP.
+// ParseGEPCSV parses the free-form CSV produced by the third-party GEP tool.
 func ParseGEPCSV(texte string, mapping map[string]string) ResultatGEP {
 	separateur := DetecterSeparateur(tronque(texte, 4096))
 	reader := csv.NewReader(strings.NewReader(texte))
@@ -981,7 +981,7 @@ func ParseGEPCSV(texte string, mapping map[string]string) ResultatGEP {
 	return ResultatGEP{Lignes: lignes, LignesIgnorees: ignorees, Mapping: mapping, Separateur: separateur}
 }
 
-// tronque limite une chaîne à n octets (sans casser l'encodage au mieux).
+// tronque limits a string to n bytes (without breaking the encoding if possible).
 func tronque(texte string, n int) string {
 	if len(texte) <= n {
 		return texte
@@ -989,7 +989,7 @@ func tronque(texte string, n int) string {
 	return texte[:n]
 }
 
-// GEPToEduSyncCSV convertit les lignes GEP au format d'import EduSync (';' BOM).
+// GEPToEduSyncCSV converts the GEP rows to the EduSync import format (';' BOM).
 func GEPToEduSyncCSV(lignes []EntreeLDAP, dest string) (string, error) {
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
 		return "", fmt.Errorf("ad: création du dossier d'import: %w", err)
@@ -1005,7 +1005,7 @@ func GEPToEduSyncCSV(lignes []EntreeLDAP, dest string) (string, error) {
 	}
 	w := csv.NewWriter(f)
 	w.Comma = ';'
-	w.UseCRLF = true // comme le csv.writer Python (fin de ligne \r\n)
+	w.UseCRLF = true // like the Python csv.writer (line ending \r\n)
 	if err := w.Write(ColonnesImportEduSync); err != nil {
 		return "", err
 	}
@@ -1027,12 +1027,12 @@ func GEPToEduSyncCSV(lignes []EntreeLDAP, dest string) (string, error) {
 
 // ─── Configuration (outil tiers GEP) ──────────────────────────────────────
 
-// ConfigAdvIO est la configuration du module (outil tiers GEP).
+// ConfigAdvIO is the configuration of the module (third-party GEP tool).
 type ConfigAdvIO struct {
 	CheminOutilGEP string `json:"gep_tool_path"`
 }
 
-// ChargerConfigAdvIO lit la configuration depuis un dossier (défaut : vide).
+// ChargerConfigAdvIO reads the configuration from a folder (default: empty).
 func ChargerConfigAdvIO(dir string) ConfigAdvIO {
 	donnees, err := os.ReadFile(filepath.Join(dir, FichierConfigAdvIO))
 	if err != nil {
@@ -1045,7 +1045,7 @@ func ChargerConfigAdvIO(dir string) ConfigAdvIO {
 	return cfg
 }
 
-// EnregistrerConfigAdvIO écrit la configuration dans un dossier.
+// EnregistrerConfigAdvIO writes the configuration to a folder.
 func EnregistrerConfigAdvIO(dir string, cfg ConfigAdvIO) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf("ad: création dossier config adv_io: %w", err)
@@ -1060,13 +1060,13 @@ func EnregistrerConfigAdvIO(dir string, cfg ConfigAdvIO) error {
 	return nil
 }
 
-// DossierConfigAdvIO retourne le dossier de configuration partagé avec Python.
+// DossierConfigAdvIO returns the configuration folder shared with Python.
 func DossierConfigAdvIO() (string, error) {
 	return config.ConfigDir()
 }
 
-// LancerOutilExterne lance l'outil tiers GEP. Retourne nil si le lancement est
-// parti, sinon une erreur explicite.
+// LancerOutilExterne starts the third-party GEP tool. Returns nil if it was
+// started, otherwise an explicit error.
 func LancerOutilExterne(cfg ConfigAdvIO) error {
 	chemin := strings.TrimSpace(cfg.CheminOutilGEP)
 	if chemin == "" {

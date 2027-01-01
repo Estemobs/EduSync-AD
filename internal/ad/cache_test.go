@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// cacheTest crée un cache vide dans un dossier temporaire.
+// cacheTest creates an empty cache in a temporary folder.
 func cacheTest(t *testing.T) *ADCache {
 	t.Helper()
 	c, err := NewADCache(filepath.Join(t.TempDir(), NomFichierCache), 0)
@@ -19,7 +19,7 @@ func cacheTest(t *testing.T) *ADCache {
 	return c
 }
 
-// marquerSynchronise ecrit une date de dernière synchro (secondes epoch).
+// marquerSynchronise writes a last synchronisation date (epoch seconds).
 func marquerSynchronise(t *testing.T, c *ADCache, quand time.Time) {
 	t.Helper()
 	if err := c.sauverMeta("last_sync", strconv.FormatFloat(float64(quand.Unix()), 'f', -1, 64)); err != nil {
@@ -168,7 +168,7 @@ func TestCacheTTLEtPersistance(t *testing.T) {
 	if err := c.sauverMeta("last_usn_changed", "42"); err != nil {
 		t.Fatalf("sauverMeta: %v", err)
 	}
-	// Synchro vieille de 10 minutes → périmé malgré un TTL court.
+	// Synchronised 10 minutes ago → stale with a short TTL.
 	marquerSynchronise(t, c, time.Now().Add(-10*time.Minute))
 	if !c.IsStale() {
 		t.Error("le cache datant de 10 min doit être périmé")
@@ -195,7 +195,7 @@ func TestCacheFraisNonStale(t *testing.T) {
 		t.Error("un cache synchronisé à l'instant ne doit pas être périmé")
 	}
 
-	// Une date non numérique laisse le cache périmé (repli sûr).
+	// A non-numeric date leaves the cache stale (safe fallback).
 	if err := c.sauverMeta("last_sync", "pas-un-nombre"); err != nil {
 		t.Fatalf("sauverMeta: %v", err)
 	}
@@ -232,7 +232,7 @@ func TestEnfantsExplorateurEtGetSubTree(t *testing.T) {
 		t.Fatalf("EnfantsExplorateur = %d nœuds, attendu 3", len(nodes))
 	}
 
-	// Intégration : GetSubTree doit servir depuis le cache sans connexion LDAP.
+	// Integration: GetSubTree must be served from the cache without an LDAP connection.
 	pool, err := NewPoolNoValidate(Config{
 		Domain:       "lycee.local",
 		Controller:   "dc.lycee.local",

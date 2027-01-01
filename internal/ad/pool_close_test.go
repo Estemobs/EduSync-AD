@@ -22,8 +22,8 @@ func testConfigSimple() Config {
 	}
 }
 
-// Close() ne doit jamais bloquer, même sans connexion idle (régression :
-// `range p.idle` sur un channel jamais fermé bloquait indéfiniment).
+// Close() must never block, even without an idle connection (regression:
+// `range p.idle` on a channel that was never closed blocked forever).
 func TestPoolCloseNeBloquePas(t *testing.T) {
 	p, err := NewPoolNoValidate(testConfigSimple())
 	if err != nil {
@@ -45,8 +45,8 @@ func TestPoolCloseNeBloquePas(t *testing.T) {
 	}
 }
 
-// Le certificat CA personnalisé doit être lu depuis le disque (régression :
-// readFile était un stub qui échouait toujours).
+// The custom CA certificate must be read from disk (regression:
+// readFile was a stub that always failed).
 func TestBuildTLSConfigLitLeCA(t *testing.T) {
 	dir := t.TempDir()
 

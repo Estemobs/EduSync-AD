@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// TestHomeDirTypeValide vérifie les types de dossier personnel.
+// TestHomeDirTypeValide checks the types of home directory.
 func TestHomeDirTypeValide(t *testing.T) {
 	cas := []struct {
 		typ    HomeDirType
@@ -22,7 +22,7 @@ func TestHomeDirTypeValide(t *testing.T) {
 	}
 }
 
-// TestHomeDirParamsValidate vérifie la validation des paramètres.
+// TestHomeDirParamsValidate checks the validation of the parameters.
 func TestHomeDirParamsValidate(t *testing.T) {
 	// DN manquant.
 	p := &HomeDirParams{Type: HomeDirTypeStandard, Chemin: "\\\\srv\\homes\\%USERNAME%"}
@@ -36,13 +36,13 @@ func TestHomeDirParamsValidate(t *testing.T) {
 		t.Errorf("Validate type invalide: err=%v, attendu ErrHomeDirTypeInvalide", err)
 	}
 
-	// Chemin vide pour standard/personnalise.
+	// Empty path for standard/custom.
 	p = &HomeDirParams{UserDN: "CN=Test,OU=Users,DC=X", Type: HomeDirTypeStandard, Chemin: ""}
 	if err := p.Validate(); err == nil || !errors.Is(err, ErrCheminHomeDirManquant) {
 		t.Errorf("Validate chemin vide: err=%v, attendu ErrCheminHomeDirManquant", err)
 	}
 
-	// Lettre de lecteur invalide (plus d'un caractere).
+	// Invalid drive letter (more than one character).
 	p = &HomeDirParams{UserDN: "CN=Test,OU=Users,DC=X", Type: HomeDirTypeStandard, Chemin: "\\\\srv\\homes\\%USERNAME%", LettreLecteur: "AB"}
 	if err := p.Validate(); err == nil || !errors.Is(err, ErrLettreLecteurInvalide) {
 		t.Errorf("Validate lettre invalide: err=%v, attendu ErrLettreLecteurInvalide", err)
@@ -55,7 +55,7 @@ func TestHomeDirParamsValidate(t *testing.T) {
 	}
 }
 
-// TestResoudreVariablesHomeDir verifie la substitution des variables.
+// TestResoudreVariablesHomeDir checks the substitution of the variables.
 func TestResoudreVariablesHomeDir(t *testing.T) {
 	cas := []struct {
 		chemin  string
@@ -91,21 +91,21 @@ func TestResoudreVariablesHomeDir(t *testing.T) {
 	}
 }
 
-// TestHomeDirBulkParamsValidate verifie la validation en masse.
+// TestHomeDirBulkParamsValidate checks the bulk validation.
 func TestHomeDirBulkParamsValidate(t *testing.T) {
-	// Aucun DN ni OU.
+	// Neither DN nor OU.
 	p := &HomeDirBulkParams{}
 	if err := p.Validate(); err == nil {
 		t.Error("Validate sans DN ni OU devrait echouer")
 	}
 
-	// Avec OU seulement.
+	// With an OU only.
 	p = &HomeDirBulkParams{OU: "OU=Users,DC=X", Type: HomeDirTypeStandard, Chemin: "\\\\srv\\homes\\%USERNAME%"}
 	if err := p.Validate(); err != nil {
 		t.Errorf("Validate avec OU: err=%v, attendu nil", err)
 	}
 
-	// Avec UserDNs seulement.
+	// With UserDNs only.
 	p = &HomeDirBulkParams{UserDNs: []string{"CN=Test,OU=Users,DC=X"}, Type: HomeDirTypeStandard, Chemin: "\\\\srv\\homes\\%USERNAME%"}
 	if err := p.Validate(); err != nil {
 		t.Errorf("Validate avec UserDNs: err=%v, attendu nil", err)

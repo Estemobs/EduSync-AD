@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// ─── Filtre et source LDAP ────────────────────────────────────────────────
+// ─── LDAP filter and source ───────────────────────────────────────────────
 
 func TestValiderFiltreLDAP(t *testing.T) {
 	if errs := ValiderFiltreLDAP("(&(objectClass=user)(objectCategory=person))"); len(errs) != 0 {
@@ -79,7 +79,7 @@ func TestSourceLDAPRequete(t *testing.T) {
 		t.Errorf("requête groupe = %q / %q", base, filtre)
 	}
 
-	// Les caractères spéciaux du DN doivent être échappés dans le filtre.
+	// The special characters of the DN must be escaped in the filter.
 	src.GroupDN = "CN=a(b),DC=l"
 	_, filtre = src.RequeteLDAP()
 	if strings.Contains(filtre, "(memberOf=CN=a(b)") {
@@ -543,7 +543,7 @@ func TestLancerOutilExterne(t *testing.T) {
 	}
 }
 
-// contient indique si un slice de chaînes contient une valeur.
+// contient tells whether a slice of strings holds a value.
 func contient(valeurs []string, cible string) bool {
 	for _, v := range valeurs {
 		if v == cible {

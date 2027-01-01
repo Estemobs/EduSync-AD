@@ -2,7 +2,7 @@ package ad
 
 import "testing"
 
-// TestFormateTaille vérifie le formatage de taille.
+// TestFormateTaille checks the size formatting.
 func TestFormateTaille(t *testing.T) {
 	cas := []struct {
 		octets  int64
