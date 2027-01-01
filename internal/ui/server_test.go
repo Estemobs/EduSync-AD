@@ -64,7 +64,7 @@ func ouvrirSession(t *testing.T, s *Server) *http.Cookie {
 		"domaine":     {"EDUSYNC.LOCAL"},
 		"controleur":  {"dc1.edusync.local"},
 		"utilisateur": {"Administrator"},
-		"motdepasse":  {"TestPass123"},
+		"motdepasse":  {"TestPass123"}, "verify_cert": {"0"},
 	}, nil)
 
 	if w.Code != http.StatusSeeOther {
@@ -123,7 +123,7 @@ func TestConnexionReussie(t *testing.T) {
 		"domaine":     {"EDUSYNC.LOCAL"},
 		"controleur":  {"dc1"},
 		"utilisateur": {"admin"},
-		"motdepasse":  {"TestPass123"},
+		"motdepasse":  {"TestPass123"}, "verify_cert": {"0"},
 	}, nil)
 
 	if w.Code != http.StatusSeeOther {
@@ -155,7 +155,7 @@ func TestConnexionViaHTMX(t *testing.T) {
 		"domaine":     {"EDUSYNC.LOCAL"},
 		"controleur":  {"dc1"},
 		"utilisateur": {"admin"},
-		"motdepasse":  {"TestPass123"},
+		"motdepasse":  {"TestPass123"}, "verify_cert": {"0"},
 	}, map[string]string{"HX-Request": "true"})
 
 	if w.Code != http.StatusOK {

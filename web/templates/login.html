@@ -42,6 +42,21 @@
                class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:border-slate-700 dark:bg-slate-800 dark:focus:ring-indigo-900">
       </div>
 
+      <div>
+        <input type="hidden" name="verify_cert" value="0">
+        <label class="flex items-center gap-2 text-sm font-medium">
+          <input type="checkbox" name="verify_cert" value="1" {{if .VerifyCert}}checked{{end}} class="rounded border-slate-300">
+          {{tr .Langue "login.verify_cert"}}
+        </label>
+      </div>
+
+      <div>
+        <label for="ca_cert_path" class="block text-sm font-medium">{{tr .Langue "login.ca_cert"}}</label>
+        <input id="ca_cert_path" name="ca_cert_path" type="text" autocomplete="off" value="{{.CACertPath}}" aria-describedby="ca_cert_help"
+               class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:border-slate-700 dark:bg-slate-800 dark:focus:ring-indigo-900">
+        <p id="ca_cert_help" class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{tr .Langue "login.ca_cert_aide"}}</p>
+      </div>
+
       <div id="erreurs" role="alert" aria-live="polite"></div>
 
       <button type="submit"

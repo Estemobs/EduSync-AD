@@ -38,7 +38,7 @@ func TestUsersExecuteSkipsUntickedRowsOnRealAD(t *testing.T) {
 		"domaine":     {"EDUSYNC.LOCAL"},
 		"controleur":  {"127.0.0.1"},
 		"utilisateur": {"Administrator"},
-		"motdepasse":  {"TestPass123"},
+		"motdepasse":  {"TestPass123"}, "verify_cert": {"0"},
 	}, nil)
 	if w.Code != http.StatusSeeOther {
 		t.Fatalf("login: code %d: %.300s", w.Code, w.Body.String())
