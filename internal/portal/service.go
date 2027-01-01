@@ -19,9 +19,9 @@ type CompteCreation struct {
 	OU string
 	// Nom is the full name ("First Last") used as cn and displayName.
 	Nom string
-	// Famille alimente sn (nom de famille).
+	// Famille feeds sn (family name).
 	Famille string
-	// Prenom alimente givenName.
+	// Prenom feeds givenName.
 	Prenom string
 	// Identifiant is the sAMAccountName chosen (unique).
 	Identifiant string
