@@ -1136,7 +1136,7 @@ var messages = map[string]map[string]string{
 		"users.import_titre":  "CSV Import",
 		"users.import_desc":   "Upload a CSV file to create accounts in bulk.",
 		"users.fichier_csv":   "CSV File",
-		"users.csv_format":    "Expected columns: prenom;nom;ou;classe;email (separator ; or , auto-detected, UTF-8 or Windows-1252)",
+		"users.csv_format":    "Expected columns: first_name;last_name;ou;class;email (separator ; or , auto-detected, UTF-8 or Windows-1252)",
 		"users.simuler":       "Simulate import",
 		"users.liste_titre":   "User list",
 		"users.liste_bientot": "Coming soon.",
