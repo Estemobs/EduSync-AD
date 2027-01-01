@@ -35,7 +35,7 @@ const CorpsMax = 1024 * 1024
 // NomFichier is the configuration file of the server (config folder).
 const NomFichier = "api.json"
 
-// ─── Erreurs ───────────────────────────────────────────────────────────────
+// ─── Errors ────────────────────────────────────────────────────────────────
 
 // ErreurAPI is a business error translated into a JSON response.
 type ErreurAPI struct {
@@ -227,7 +227,7 @@ func SauvegarderConfig(cfg Config, chemin string) (string, error) {
 	return chemin, nil
 }
 
-// ─── Routage ───────────────────────────────────────────────────────────────
+// ─── Routing ───────────────────────────────────────────────────────────────
 
 // motifParam replaces `{name}` with a named capture group.
 var motifParam = regexp.MustCompile(`\{([a-zA-Z_][a-zA-Z0-9_]*)\}`)

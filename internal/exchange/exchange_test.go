@@ -117,7 +117,7 @@ func TestMotifsAlias(t *testing.T) {
 	}
 }
 
-// ─── Adresses ─────────────────────────────────────────────────────────────
+// ─── Addresses ────────────────────────────────────────────────────────────
 
 func TestNormaliserPartieLocale(t *testing.T) {
 	cas := []struct{ entree, attendu string }{
@@ -344,7 +344,7 @@ func TestScriptPolitiqueAdresses(t *testing.T) {
 	}
 }
 
-// ─── Sorties ──────────────────────────────────────────────────────────────
+// ─── Outputs ──────────────────────────────────────────────────────────────
 
 func TestSauvegarderScriptBOM(t *testing.T) {
 	dest := filepath.Join(t.TempDir(), "out.ps1")
@@ -383,7 +383,7 @@ func TestRapportCSV(t *testing.T) {
 	}
 }
 
-// ─── Application AD (volet LDAP) ──────────────────────────────────────────
+// ─── AD application (LDAP side) ───────────────────────────────────────────
 
 func TestAppliquerAdressesSansConnexion(t *testing.T) {
 	plans := ConstruirePlansBals(utilisateursExemple(), configSurSite(), "lycee.local")

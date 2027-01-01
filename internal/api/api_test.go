@@ -287,7 +287,7 @@ func (a *annuaireFactice) CreerCompte(compte portal.CompteCreation, motDePasse s
 	return nil
 }
 
-// ─── Montage ───────────────────────────────────────────────────────────────
+// ─── Assembly ──────────────────────────────────────────────────────────────
 
 // banc groups a ready-to-use server and its dependencies.
 type banc struct {

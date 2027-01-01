@@ -131,7 +131,7 @@ func dsnSQLite(chemin string) string {
 	return "file:" + chemin + "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"
 }
 
-// charger relit `webhooks.json` (jamais bloquant).
+// charger reloads `webhooks.json` (never blocking).
 func (s *Store) charger() {
 	donnees, err := os.ReadFile(s.cheminConfig)
 	if err != nil {
@@ -276,7 +276,7 @@ func (s *Store) Abonnes(evenement string) []WebhookConfig {
 	return abonnes
 }
 
-// Journaliser records a delivery attempt.
+// Log records a delivery attempt.
 func (s *Store) Journaliser(livraison Livraison) error {
 	donnees, err := json.Marshal(livraison.Donnees)
 	if err != nil {

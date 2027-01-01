@@ -382,7 +382,7 @@ func TestHasAnyEtDescribe(t *testing.T) {
 	}
 }
 
-// ─── Persistance (delegations.json) ──────────────────────────────────────
+// ─── Persistence (delegations.json) ──────────────────────────────────────
 
 func TestDelegationsAllerRetourEnClair(t *testing.T) {
 	chemin := filepath.Join(t.TempDir(), "delegations.json")

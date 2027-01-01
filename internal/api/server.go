@@ -22,9 +22,9 @@ import (
 type Serveur struct {
 	// Config: listening settings (host, port, CORS, rate limit).
 	Config Config
-	// Routeur: declared routes.
+	// Routeur holds the declared routes.
 	Routeur *Routeur
-	// Magasin: API keys (nil = authentication impossible).
+	// Magasin holds the API keys (nil = authentication impossible).
 	Magasin *MagasinCles
 	// Version: application version returned by /health.
 	Version string

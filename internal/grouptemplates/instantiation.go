@@ -253,7 +253,7 @@ func Instancier(
 		conteneur = ouDN
 	}
 
-	// 2. Groupes auto — idempotents.
+	// 2. Automatic groups (idempotent).
 	existants, err := annuaire.ListerGroupes(ctx, conteneur)
 	if err != nil {
 		return nil, err

@@ -79,7 +79,7 @@ func (p *UserCreateParams) Validate() error {
 		return errors.New("ad: GivenName required")
 	}
 	if p.SN == "" {
-		return errors.New("ad: SN obligatoire")
+		return errors.New("ad: SN required")
 	}
 	if p.InitialPassword == "" {
 		return errors.New("ad: initial password required")

@@ -294,7 +294,7 @@ func ConstruireMappingPhotos(dossier string, comptes []CompteAD, domaine string)
 	return mapping, nil
 }
 
-// ─── Client Graph (interface injectable) ──────────────────────────────────
+// ─── Graph client (injectable interface) ──────────────────────────────────
 
 // ClientGraph describes the Graph operations used by module M19.
 type ClientGraph interface {
@@ -583,7 +583,7 @@ func (m *Manager) SyncPhotos(mapping map[string]string, usersByUPN map[string]st
 	return resultats, nil
 }
 
-// ─── Hybride (PHS / ADFS / PTA) ───────────────────────────────────────────
+// ─── Hybrid (PHS / ADFS / PTA) ────────────────────────────────────────────
 
 // HybridChecklist returns the operating steps of the AD ↔ Entra ID
 // hybrid identity (title, detail).

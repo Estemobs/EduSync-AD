@@ -180,7 +180,7 @@ func ecrireJSON(chemin string, valeur any) error {
 	return nil
 }
 
-// ─── Adresses ─────────────────────────────────────────────────────────────
+// ─── Addresses ────────────────────────────────────────────────────────────
 
 var (
 	localInvalideRe = regexp.MustCompile(`[^a-z0-9._-]`)
@@ -399,7 +399,7 @@ type ResultatAlias struct {
 // OK tells whether the write succeeded.
 func (r ResultatAlias) OK() bool { return r.Action != "error" }
 
-// ─── Application LDAP ─────────────────────────────────────────────────────
+// ─── LDAP application ─────────────────────────────────────────────────────
 
 // AppliquerAdressesAD writes "mail" + "proxyAddresses" (SMTP:/smtp:) on
 // each object over LDAP. Exchange reads these attributes for routing (hybrid
@@ -439,7 +439,7 @@ func AppliquerAdressesAD(ctx context.Context, pool *ad.Pool, plans []PlanBal) []
 	return resultats
 }
 
-// ─── Scripts PowerShell ───────────────────────────────────────────────────
+// ─── PowerShell scripts ───────────────────────────────────────────────────
 
 // psQuote escapes a value for a single-quoted PowerShell string.
 func psQuote(valeur string) string {

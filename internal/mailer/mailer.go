@@ -402,7 +402,7 @@ func (envoyeurSMTP) Envoyer(cfg *MailConfig, msg *Message) error {
 		_ = conn.Close()
 		return erreurMail("Cannot send: %v", err)
 	}
-	defer client.Close() //nolint:errcheck // fermeture best-effort
+	defer client.Close() //nolint:errcheck // best-effort close
 
 	if !cfg.UseSSL && cfg.UseTLS {
 		if err := client.StartTLS(tlsConfig(cfg.Host)); err != nil {
@@ -441,7 +441,7 @@ func (envoyeurSMTP) Envoyer(cfg *MailConfig, msg *Message) error {
 	return nil
 }
 
-// ─── Utilitaires ─────────────────────────────────────────────────────────
+// ─── Helpers ─────────────────────────────────────────────────────────────
 
 // tlsConfig returns the TLS configuration used for SMTP.
 func tlsConfig(serveur string) *tls.Config {
