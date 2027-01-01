@@ -34,7 +34,7 @@ The connection screen appears at startup.
 | Field | Description | Example |
 |-------|-------------|---------|
 | Domain name | Full DNS name of the domain | `lycee-victor-hugo.local` |
-| Domain controller | IP address or name of the AD server | `10.0.0.5` |
+| Domain controller | Name (recommended) or IP address of the AD server | `dc01.lycee-victor-hugo.local` |
 | Username | Administrator account of the domain | `admin` |
 | Password | Password of the account (never stored) | — |
 
@@ -44,23 +44,28 @@ The coloured indicator shows the state of the connection:
 - **Green** — Connected
 
 The encrypted **LDAPS** connection (port 636) is tried first. If it is
-unavailable, the application falls back to unencrypted LDAP with a warning.
+unavailable, the application uses port 389 encrypted with StartTLS and shows a
+warning. It never sends the password over an unencrypted connection.
 
 Tick **Remember the connection** to save the domain and the username (encrypted
 with AES-256). The password is never kept.
 
-### LDAPS certificate verification
+### Controller certificate verification
 
-Two more fields control how the certificate presented by the domain controller
-over LDAPS is validated:
+Two more fields control how the certificate presented by the domain controller is
+validated:
 
 | Field | Role |
 |-------|------|
-| **Verify the controller certificate over LDAPS** (ticked by default) | Checks that the certificate is valid and really belongs to the controller — protects against traffic interception. |
-| **CA certificate (optional)** | Path to the root certificate of the authority that issued the controller certificate (`.pem`/`.crt` file), with a **Browse…** button. |
+| **Verify the controller certificate** (ticked by default) | Checks that the certificate is valid and really belongs to the controller — protects against traffic interception. |
+| **Authority certificate (PEM, optional)** | Path of the root certificate of the authority that issued the controller certificate (text file in PEM format). Needed when the controller uses an internal authority. |
 
-If the connection fails with a message saying that the certificate presented by
-the domain controller over LDAPS could not be validated, see the section
+With the verification on, enter the **name** of the controller (for example
+`dc01.lycee-victor-hugo.local`) rather than its IP address: a certificate is
+normally issued for a name.
+
+If the connection fails with a message saying that the controller certificate
+could not be verified, see the section
 [11. Troubleshooting — LDAPS certificate error](#11-troubleshooting--ldaps-certificate-error).
 
 ### Top bar
@@ -534,10 +539,10 @@ recognised public authority (as usual websites do) — it uses a certificate iss
 therefore cannot validate by default. This is normal, not a fault of the domain
 controller.
 
-The message of EduSync AD says that the certificate presented by the domain
-controller over LDAPS could not be validated (unknown authority or host name that
-does not match), and suggests giving its root certificate (.pem/.crt) in the
-connection settings, or explicitly disabling the verification if you accept the risk.
+The message of EduSync AD says that the controller certificate could not be verified.
+It suggests giving the certificate of your authority, entering the name of the
+controller instead of its IP address, or unticking the verification on a trusted
+network.
 
 Two solutions: fix LDAPS properly (recommended), or bypass the verification (quick
 help / test lab only).
@@ -590,18 +595,17 @@ really need — it is **`ca_root_pem.cer`**, not `ca_root.cer`.
 Copy this file to the computer that runs EduSync AD (USB stick, network share…), then
 on the connection screen:
 
-1. **CA certificate (optional)** field → **Browse…** → select the file
-   `ca_root_pem.cer`.
-2. Leave **Verify the controller certificate over LDAPS** ticked.
+1. In **Authority certificate (PEM, optional)**, enter the full path of the file, for
+   example `C:\EduSync\ca_root_pem.cer`.
+2. Leave **Verify the controller certificate** ticked.
 3. Connect — the connection should now use LDAPS, with a real identity check of the
    controller.
 
 ### Quick solution (temporary help / test lab) — disable the verification
 
 If you cannot get the certificate right away (quick test, isolated lab without
-administrator access to the controller), untick **Verify the controller certificate
-over LDAPS** and leave the certificate field empty. The connection stays encrypted
-(LDAPS active), but the identity of the domain controller is no longer checked —
+administrator access to the controller), untick **Verify the controller certificate**
+and leave the certificate field empty. The connection stays encrypted, but the identity of the domain controller is no longer checked —
 someone able to intercept the network traffic between the computer and the controller
 could then impersonate it.
 
