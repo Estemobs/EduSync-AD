@@ -418,7 +418,7 @@ func TestFichiersDeConfigEcrites(t *testing.T) {
 	}
 }
 
-// ─── Progression (A12) ───────────────────────────────────────────────
+// ─── Progress (A12) ──────────────────────────────────────────────────
 
 func TestProgressListVide(t *testing.T) {
 	s, _ := nouveauServeur(t)
@@ -490,7 +490,7 @@ func TestProgressAnnulerSansSession(t *testing.T) {
 	}
 }
 
-// ─── Profils (M13) ───────────────────────────────────────────────
+// ─── Profiles (M13) ──────────────────────────────────────────────
 
 func TestProfilsPage(t *testing.T) {
 	s, _ := nouveauServeur(t)
@@ -553,7 +553,7 @@ func TestProfilsSansSession(t *testing.T) {
 	}
 }
 
-// ─── Heures de connexion (M16) ───────────────────────────────────────────────
+// ─── Logon hours (M16) ───────────────────────────────────────────────────────
 
 func TestLogonHoursPage(t *testing.T) {
 	s, _ := nouveauServeur(t)
@@ -609,7 +609,7 @@ func TestLogonHoursSansSession(t *testing.T) {
 	}
 }
 
-// ─── Scripts de connexion (M15) ───────────────────────────────────────────────
+// ─── Logon scripts (M15) ──────────────────────────────────────────────────────
 
 func TestLogonScriptsPage(t *testing.T) {
 	s, _ := nouveauServeur(t)
@@ -681,7 +681,7 @@ func TestLogonScriptsRejectsContent(t *testing.T) {
 	}
 }
 
-// ─── Dossiers personnels (M17) ───────────────────────────────────────────────
+// ─── Home folders (M17) ──────────────────────────────────────────────────────
 
 func TestHomeDirsPage(t *testing.T) {
 	s, _ := nouveauServeur(t)
@@ -938,7 +938,7 @@ func TestClassSpacesMarkSyncedSansAd(t *testing.T) {
 	}
 }
 
-// ─── Cache AD SQLite (T2) ─────────────────────────────────────────────────
+// ─── SQLite AD cache (T2) ─────────────────────────────────────────────────
 
 func TestADCachePage(t *testing.T) {
 	s, _ := nouveauServeur(t)
@@ -1481,7 +1481,7 @@ func TestVaultSansSession(t *testing.T) {
 	}
 }
 
-// ─── Multisite / multi-domaine (M25) ─────────────────────────────────────
+// ─── Multi-site / multi-domain (M25) ─────────────────────────────────────
 
 func TestMultisitePage(t *testing.T) {
 	s, _ := nouveauServeur(t)

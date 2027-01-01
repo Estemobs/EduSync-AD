@@ -197,7 +197,7 @@ func cmdUsersImportSimulate(args []string, stdout io.Writer) error {
 			l.OUCible = *ouParente
 		}
 
-		// Groupe classe auto
+		// Automatic class group
 		if cfg.GroupesClasseAuto && classe != "" {
 			l.Groupe = "CN=" + config.SanitizeDNPart(classe) + ",OU=Groupes," + config.DomaineToBaseDN("EDUSYNC.LOCAL")
 		}

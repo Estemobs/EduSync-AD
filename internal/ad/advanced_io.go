@@ -868,7 +868,7 @@ func SuggererMappingGEP(headers []string) map[string]string {
 		mapping[col] = ""
 	}
 
-	// 1. Correspondance exacte.
+	// 1. Exact match.
 	for _, attendu := range ColonnesImportEduSync {
 		for _, alias := range GEPFieldAliases[attendu] {
 			if original, ok := normalise[stripAccents(alias)]; ok {
@@ -1025,7 +1025,7 @@ func GEPToEduSyncCSV(lignes []EntreeLDAP, dest string) (string, error) {
 	return dest, nil
 }
 
-// ─── Configuration (outil tiers GEP) ──────────────────────────────────────
+// ─── Configuration (GEP third-party tool) ─────────────────────────────────
 
 // ConfigAdvIO is the configuration of the module (third-party GEP tool).
 type ConfigAdvIO struct {

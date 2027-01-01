@@ -258,7 +258,7 @@ func TestAPIRoutesEtSpec(t *testing.T) {
 		t.Fatalf("routes texte: %v", err)
 	}
 	if !strings.Contains(texte, "POST   /api/v1/users") ||
-		!strings.Contains(texte, "/openapi.json [publique]") {
+		!strings.Contains(texte, "/openapi.json [public]") {
 		t.Errorf("sortie = %s", texte)
 	}
 

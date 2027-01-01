@@ -63,7 +63,7 @@ var (
 	reNomSur     = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
 )
 
-// -- Motifs {champ} ---------------------------------------------------------
+// -- {field} patterns -------------------------------------------------------
 
 // analyserMotif goes through a `{field}` pattern and returns the fields met
 // in order of appearance (empty fields `{}` are kept so that the
@@ -189,7 +189,7 @@ func SamGroupe(nom string) string {
 	return sam
 }
 
-// -- Groupe -----------------------------------------------------------------
+// -- Group ------------------------------------------------------------------
 
 // SpecGroupe describes a group created automatically by the template.
 type SpecGroupe struct {
@@ -861,7 +861,7 @@ func ModelesIntegres() []ModeleGroupe {
 	}
 }
 
-// -- Persistance ------------------------------------------------------------
+// -- Persistence ------------------------------------------------------------
 
 // CheminParDefaut returns the path of the template file.
 func CheminParDefaut(dossierConfig string) string {
@@ -1008,7 +1008,7 @@ func ImporterModele(chemin string) (ModeleGroupe, error) {
 	return modele, nil
 }
 
-// -- Utilitaires ------------------------------------------------------------
+// -- Helpers ----------------------------------------------------------------
 
 func contientChaine(liste []string, valeur string) bool {
 	for _, item := range liste {

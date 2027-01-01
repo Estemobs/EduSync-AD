@@ -44,10 +44,10 @@ type releaseAPI struct {
 // UpdateInfo describes an available update.
 type UpdateInfo struct {
 	Version      string // ex: "v0.1.0-alpha.2"
-	Current      string // version courante
+	Current      string // current version
 	DownloadURL  string // URL of the artifact for the current platform
 	ChecksumURL  string // URL of the matching .sha256 file
-	ReleaseNotes string // notes de version (markdown)
+	ReleaseNotes string // release notes (markdown)
 }
 
 // checkForUpdateImpl allows simulating the OS in the tests.

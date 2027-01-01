@@ -13,7 +13,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/config"
 )
 
-// ─── Assistant IA (M29) ───────────────────────────────────────────────────
+// ─── AI assistant (M29) ───────────────────────────────────────────────────
 
 // formatsAssistant returns the identifier formats offered in the
 // form: presets of the specification then camelCase variants.

@@ -14,7 +14,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/portal"
 )
 
-// ─── Portail auto-service (M27) ───────────────────────────────────────────
+// ─── Self-service portal (M27) ────────────────────────────────────────────
 
 // portailEnCours groups the HTTP server of the portal and the database it uses:
 // the database must stay open as long as the server is listening.

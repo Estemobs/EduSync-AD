@@ -151,7 +151,7 @@ func OuvrirMagasinCles(chemin string) (*MagasinCles, error) {
 // Chemin returns the path of the key file.
 func (m *MagasinCles) Chemin() string { return m.chemin }
 
-// charger relit `api_keys.json` (jamais bloquant).
+// charger reloads `api_keys.json` (never blocking).
 func (m *MagasinCles) charger() {
 	donnees, err := os.ReadFile(m.chemin)
 	if err != nil {

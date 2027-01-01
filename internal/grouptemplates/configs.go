@@ -96,7 +96,7 @@ func SauvegarderConfigsDossierPerso(dossier string, configs ConfigsDossierPerso)
 	return ecrireJSON(dossier, FichierConfigDossierPerso, donnees)
 }
 
-// -- Utilitaires ------------------------------------------------------------
+// -- Helpers ----------------------------------------------------------------
 
 func profilsVersDicts(source map[string]ConfigProfil) map[string]any {
 	donnees := make(map[string]any, len(source))

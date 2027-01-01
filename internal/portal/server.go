@@ -214,7 +214,7 @@ func (s *Serveur) diffuser(w http.ResponseWriter, r *http.Request) {
 	gerer(w, r, formulaire)
 }
 
-// ─── Utilitaires ──────────────────────────────────────────────────────────
+// ─── Helpers ──────────────────────────────────────────────────────────────
 
 // entetesAppliques sets the headers common to all the responses.
 func entetesAppliques(w http.ResponseWriter) {

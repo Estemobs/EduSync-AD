@@ -13,7 +13,7 @@ import (
 	"testing"
 )
 
-// ─── Utilitaires ─────────────────────────────────────────────────────────
+// ─── Helpers ─────────────────────────────────────────────────────────────
 
 func lignesTest(n int) []map[string]any {
 	lignes := make([]map[string]any, 0, n)
@@ -50,7 +50,7 @@ func ids(modeles []ModeleLabel) []string {
 	return out
 }
 
-// ─── Planches ────────────────────────────────────────────────────────────
+// ─── Sheets ──────────────────────────────────────────────────────────────
 
 func TestPlanchesIntegreesValides(t *testing.T) {
 	for cle, planche := range Planches {
@@ -363,7 +363,7 @@ func TestModeleCloneProfond(t *testing.T) {
 	}
 }
 
-// ─── Persistance ─────────────────────────────────────────────────────────
+// ─── Persistence ─────────────────────────────────────────────────────────
 
 func TestSauvegardeEtChargement(t *testing.T) {
 	chemin := filepath.Join(t.TempDir(), NomFichier)
@@ -462,7 +462,7 @@ func TestImportRejetteNonObjet(t *testing.T) {
 	}
 }
 
-// ─── Rendu PDF ───────────────────────────────────────────────────────────
+// ─── PDF rendering ───────────────────────────────────────────────────────
 
 func TestRenduMultiPages(t *testing.T) {
 	modele := ModelesIntegres()[0] // 21 labels/sheet
@@ -559,7 +559,7 @@ func TestListeVideProduitUnePage(t *testing.T) {
 	}
 }
 
-// ─── Trombinoscope ───────────────────────────────────────────────────────
+// ─── Photo directory ─────────────────────────────────────────────────────
 
 func TestTrombinoscopeA4EtA3(t *testing.T) {
 	for _, page := range []string{"A4", "A3"} {

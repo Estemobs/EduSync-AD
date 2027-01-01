@@ -117,7 +117,7 @@ type Portail interface {
 	RefuserDemande(demandeID, note string) error
 }
 
-// ─── Enregistrement ────────────────────────────────────────────────────────
+// ─── Registration ──────────────────────────────────────────────────────────
 
 // EnregistrerRoutes declares all the API routes on the router, with and
 // without the `/api/v1` prefix (like `api_routes.py`).
@@ -133,7 +133,7 @@ func EnregistrerRoutes(routeur *Routeur, deps Dependances) {
 		}
 	}
 
-	// ── Utilisateurs ──────────────────────────────────────────────────────
+	// ── Users ─────────────────────────────────────────────────────────────
 	enregistrer(http.MethodGet, "/users", proteger(deps.listerUtilisateurs, "users:read"))
 	enregistrer(http.MethodPost, "/users", proteger(deps.creerUtilisateur, "users:write"))
 	enregistrer(http.MethodGet, "/users/{sam}", proteger(deps.obtenirUtilisateur, "users:read"))
@@ -142,7 +142,7 @@ func EnregistrerRoutes(routeur *Routeur, deps Dependances) {
 	enregistrer(http.MethodPost, "/users/{sam}/password",
 		proteger(deps.reinitialiserMotDePasse, "users:password"))
 
-	// ── Groupes ───────────────────────────────────────────────────────────
+	// ── Groups ────────────────────────────────────────────────────────────
 	enregistrer(http.MethodGet, "/groups", proteger(deps.listerGroupes, "groups:read"))
 	enregistrer(http.MethodPost, "/groups", proteger(deps.creerGroupe, "groups:write"))
 	enregistrer(http.MethodGet, "/groups/{cn}", proteger(deps.obtenirGroupe, "groups:read"))
@@ -152,7 +152,7 @@ func EnregistrerRoutes(routeur *Routeur, deps Dependances) {
 	enregistrer(http.MethodPost, "/ous", proteger(deps.creerOU, "ous:write"))
 	enregistrer(http.MethodGet, "/ous/{dn}", proteger(deps.obtenirOU, "ous:read"))
 
-	// ── Portail auto-service ──────────────────────────────────────────────
+	// ── Self-service portal ───────────────────────────────────────────────
 	enregistrer(http.MethodGet, "/portal/requests", proteger(deps.listerDemandes, "portal:read"))
 	enregistrer(http.MethodPost, "/portal/requests/{demande_id}/approve",
 		proteger(deps.approuverDemande, "portal:write"))
@@ -232,7 +232,7 @@ func (d Dependances) annuaireOuErreur() (Annuaire, error) {
 	return d.Annuaire, nil
 }
 
-// ─── Utilisateurs ──────────────────────────────────────────────────────────
+// ─── Users ─────────────────────────────────────────────────────────────────
 
 func (d Dependances) listerUtilisateurs(requete *Requete) (int, any) {
 	annuaire, err := d.annuaireOuErreur()
@@ -434,7 +434,7 @@ func (d Dependances) reinitialiserMotDePasse(requete *Requete) (int, any) {
 	return ReponseOK(donnees)
 }
 
-// ─── Groupes ───────────────────────────────────────────────────────────────
+// ─── Groups ────────────────────────────────────────────────────────────────
 
 func (d Dependances) listerGroupes(requete *Requete) (int, any) {
 	annuaire, err := d.annuaireOuErreur()
@@ -568,7 +568,7 @@ func (d Dependances) creerOU(requete *Requete) (int, any) {
 	return ReponseCree(unite, PrefixeAPI+"/ous/"+unite.DN)
 }
 
-// ─── Portail ───────────────────────────────────────────────────────────────
+// ─── Portal ────────────────────────────────────────────────────────────────
 
 func (d Dependances) portailOuErreur() (Portail, error) {
 	if d.Portail == nil {

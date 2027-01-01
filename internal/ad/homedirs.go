@@ -23,7 +23,7 @@ type HomeDirType string
 const (
 	// HomeDirTypeStandard dossier personnel standard.
 	HomeDirTypeStandard HomeDirType = "standard"
-	// HomeDirTypePersonnalise dossier personnel personnalise.
+	// HomeDirTypePersonnalise is a custom home folder.
 	HomeDirTypePersonnalise HomeDirType = "personnalise"
 )
 
@@ -50,9 +50,9 @@ var (
 // HomeDirParams describes the parameters that set a home directory.
 type HomeDirParams struct {
 	UserDN        string      // DN of the target user
-	Type          HomeDirType // type de dossier (standard, personnalise)
-	Chemin        string      // chemin UNC (ex: \\srv\homes\%USERNAME%)
-	LettreLecteur string      // lettre de lecteur (ex: H)
+	Type          HomeDirType // folder type (standard, personnalise)
+	Chemin        string      // UNC path (ex: \\srv\homes\%USERNAME%)
+	LettreLecteur string      // drive letter (ex: H)
 }
 
 // Validate checks that the parameters are consistent.
@@ -77,8 +77,8 @@ type HomeDirResult struct {
 	UserDN         string      // DN of the user
 	SAMAccountName string      // identifier of the user
 	Type           HomeDirType // type applique
-	Chemin         string      // chemin resolu
-	LettreLecteur  string      // lettre de lecteur
+	Chemin         string      // resolved path
+	LettreLecteur  string      // drive letter
 	Statut         string      // "succes" | "echec" | "skip"
 	Detaille       string      // detail / error message
 }
@@ -184,9 +184,9 @@ func (p *Pool) HomeDirExecute(ctx context.Context, params HomeDirParams) (*HomeD
 type HomeDirBulkParams struct {
 	UserDNs       []string    // DNs of the users (empty = everyone in the OU)
 	OU            string      // OU used to select all its users
-	Type          HomeDirType // type de dossier
-	Chemin        string      // chemin UNC
-	LettreLecteur string      // lettre de lecteur
+	Type          HomeDirType // folder type
+	Chemin        string      // UNC path
+	LettreLecteur string      // drive letter
 }
 
 // Validate checks the bulk parameters.

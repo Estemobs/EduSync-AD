@@ -36,7 +36,7 @@ func TestGroupTemplateOnRealAD(t *testing.T) {
 		for _, e := range res.Entries {
 			dns = append(dns, e.DN)
 		}
-		// The server guarantees no order: a parent DN is always shorter.
+		// The directory returns them in any order: parents first.
 		slices.SortFunc(dns, func(a, b string) int { return len(a) - len(b) })
 		return dns
 	}

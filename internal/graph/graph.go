@@ -625,7 +625,7 @@ func mapObjet(reponse any) map[string]any {
 	return map[string]any{}
 }
 
-// ─── Organisation / utilisateurs ──────────────────────────────────────────
+// ─── Organisation / users ─────────────────────────────────────────────────
 
 // Organization returns the tenant information.
 func (c *Client) Organization() (map[string]any, error) {
@@ -705,7 +705,7 @@ func (c *Client) DeleteUser(id string) error {
 	return err
 }
 
-// ─── Groupes ──────────────────────────────────────────────────────────────
+// ─── Groups ───────────────────────────────────────────────────────────────
 
 // ListGroups returns the groups of the tenant (all pages).
 func (c *Client) ListGroups() ([]map[string]any, error) {

@@ -45,7 +45,7 @@ func TestValiderMessages(t *testing.T) {
 			"url vide",
 			WebhookConfig{Nom: "n", Evenements: []string{"user.created"},
 				RetraitsMax: 5, DelaiSecondes: 10},
-			"URL requise",
+			"URL required",
 		},
 		{
 			"schéma inconnu",

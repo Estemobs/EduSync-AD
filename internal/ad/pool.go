@@ -40,9 +40,9 @@ type Config struct {
 	Port          int           // 636 (LDAPS) or 389 (LDAP + StartTLS)
 	UseLDAPS      bool          // true = LDAPS direct, false = LDAP + StartTLS
 	AuthMethod    AuthMethod    // simple, sasl (GSSAPI), ntlm
-	BindDN        string        // DN de liaison (simple/ntlm)
+	BindDN        string        // bind DN (simple/ntlm)
 	BindPassword  string        // password (simple/ntlm)
-	BaseDN        string        // base de recherche (ex. "DC=EDUSYNC,DC=LOCAL")
+	BaseDN        string        // search base (ex. "DC=EDUSYNC,DC=LOCAL")
 	TLSCAPath     string        // root CA certificate (PEM) — missing = system store
 	TLSSkipVerify bool          // disables the verification (lab only)
 	Timeout       time.Duration // delay per operation (default 10 s)
@@ -111,7 +111,7 @@ func (c *Config) Validate() error {
 	return nil
 }
 
-// domainToBaseDN convertit "EDUSYNC.LOCAL" → "DC=EDUSYNC,DC=LOCAL".
+// domainToBaseDN converts "EDUSYNC.LOCAL" → "DC=EDUSYNC,DC=LOCAL".
 func domainToBaseDN(domain string) string {
 	var parts []string
 	for _, p := range splitDomain(domain) {
@@ -155,15 +155,15 @@ func join(parts []string, sep string) string {
 type Pool struct {
 	cfg      Config
 	sem      chan struct{}   // limits the number of simultaneous connections
-	idle     chan *ldap.Conn // connexions disponibles
+	idle     chan *ldap.Conn // available connections
 	tlsCfg   *tls.Config     // shared TLS configuration
 	closed   bool
 	closeMu  sync.Mutex // protects closed
 	dialFunc func(ctx context.Context, addr string) (net.Conn, error)
-	cache    *ExplorerCache                // cache explorateur (arbre, recherches)
-	cacheAD  *ADCache                      // cache AD SQLite (T2), optionnel
+	cache    *ExplorerCache                // explorer cache (tree, searches)
+	cacheAD  *ADCache                      // SQLite AD cache (T2), optional
 	krb5Cli  *client.Client                // Kerberos client for SASL/GSSAPI
-	policyFn atomic.Pointer[func() Policy] // garde-fou RBAC (M26), optionnel
+	policyFn atomic.Pointer[func() Policy] // RBAC guard (M26), optional
 }
 
 // Policy is the permission guard (M26). An *rbac.Policy satisfies it.
@@ -344,7 +344,7 @@ func buildTLSConfig(cfg Config) (*tls.Config, error) {
 	tlsCfg := &tls.Config{
 		ServerName:         cfg.Controller,
 		MinVersion:         tls.VersionTLS12,
-		InsecureSkipVerify: cfg.TLSSkipVerify, //nolint:gosec // option explicite
+		InsecureSkipVerify: cfg.TLSSkipVerify, //nolint:gosec // explicit option
 	}
 
 	if cfg.TLSCAPath != "" {
@@ -370,7 +370,7 @@ func (p *Pool) Get(ctx context.Context) (*ldap.Conn, error) {
 
 	select {
 	case p.sem <- struct{}{}:
-		// Slot obtenu
+		// Slot obtained
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}

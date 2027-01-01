@@ -149,7 +149,7 @@ func TestModesProfil(t *testing.T) {
 	}
 }
 
-// ─── Utilitaires ──────────────────────────────────────────────────────────
+// ─── Helpers ──────────────────────────────────────────────────────────────
 
 func TestSplitMulti(t *testing.T) {
 	got := SplitMulti("a ; b, c;; a")
@@ -189,7 +189,7 @@ func TestCreerAlias(t *testing.T) {
 	}
 }
 
-// ─── Plan de collection ───────────────────────────────────────────────────
+// ─── Collection plan ──────────────────────────────────────────────────────
 
 func TestPlanCollectionDedoublonnageEtNormalisation(t *testing.T) {
 	plan := planExemple(configUPD())
@@ -224,7 +224,7 @@ func TestValiderCollection(t *testing.T) {
 	}
 }
 
-// ─── Script de collection ─────────────────────────────────────────────────
+// ─── Collection script ────────────────────────────────────────────────────
 
 func TestScriptCollections(t *testing.T) {
 	script, err := ScriptCollections([]PlanCollection{planExemple(configUPD())}, configUPD())
@@ -310,7 +310,7 @@ func TestScriptCollectionsErreurs(t *testing.T) {
 	}
 }
 
-// ─── Script RemoteApp ─────────────────────────────────────────────────────
+// ─── RemoteApp script ─────────────────────────────────────────────────────
 
 func TestScriptRemoteApp(t *testing.T) {
 	script, err := ScriptRemoteApp([]PlanRemoteApp{appExemple()}, configSimple())
@@ -396,7 +396,7 @@ func TestValiderRemoteApp(t *testing.T) {
 	}
 }
 
-// ─── Script FSLogix ───────────────────────────────────────────────────────
+// ─── FSLogix script ───────────────────────────────────────────────────────
 
 func TestScriptFSLogix(t *testing.T) {
 	script, err := ScriptFSLogix(configFSLogix())
@@ -503,7 +503,7 @@ func TestPlansClesInconnuesEtDefauts(t *testing.T) {
 	}
 }
 
-// ─── Sauvegarde de script ─────────────────────────────────────────────────
+// ─── Script saving ────────────────────────────────────────────────────────
 
 func TestSauvegarderScript(t *testing.T) {
 	dest := filepath.Join(t.TempDir(), "sous", "script.ps1")
