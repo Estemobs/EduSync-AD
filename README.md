@@ -6,10 +6,10 @@
 
 **Active Directory lifecycle management — without ever opening a Microsoft console.**
 
-CSV import → accounts created. Restructuring → accounts moved. Departure → account archived.
+CSV import → accounts created. Restructuring → accounts moved. Departure → account disabled.
 In a few clicks, not in PowerShell.
 
-📖 [User guide](docs/guide_utilisateur.md) · 📥 [Download the latest version](../../releases/latest) · 🗺️ [Go roadmap](ROADMAP_GO_MIGRATION.md) · 📊 [Status](docs/STATUS.md)
+📖 [User guide](docs/guide_utilisateur.md) · 📥 [Download the latest version](../../releases/latest) · 🗺️ [Roadmap](docs/ROADMAP.md) · 📊 [Status](docs/STATUS.md)
 
 </div>
 
@@ -163,7 +163,7 @@ edusync-cli migrate --from-python --dry-run   # checks without writing anything
 edusync-cli migrate --from-python
 ```
 
-📖 [Roadmap](ROADMAP_GO_MIGRATION.md) ·
+📖 [Roadmap](docs/ROADMAP.md) ·
 [Architecture](docs/ARCHITECTURE.md) ·
 [Status](docs/STATUS.md) ·
 [`CLAUDE.md`](CLAUDE.md) / [`AGENTS.md`](AGENTS.md) (AI context)
@@ -177,19 +177,8 @@ edusync-cli migrate --from-python
 | [Status](docs/STATUS.md) | Quick view of the real progress (modules, tests, build, next action) |
 | [Go architecture](docs/ARCHITECTURE.md) | Architecture, UI flow, packages, formats inherited from 1.x |
 | [AD test environment](docs/AD_TEST_ENV.md) | Samba AD DC in a container (LDAPS, Kerberos, DNS, GPO, PSO) |
-| [User guide](docs/guide_utilisateur.md) | Full v1.x manual (modules, connection, troubleshooting) |
-| **Go migration** | |
-| [Migration summary](docs/migration/README.md) | 3 priorities, phases, acceptance criteria, risks |
-| [Phase 0 + core M1-M11](docs/migration/01-core.md) | Foundations + end-to-end wiring (batch A) |
-| [Advanced modules M12-M24](docs/migration/02-modules-avances.md) | Photos, profiles, scripts, M365, Exchange, RDS, T2 cache (batch B) |
-| [v4.0 modules M25-M32](docs/migration/03-modules-v4.md) | Multisite, RBAC, portal, API, AI, compliance, backup (batch C) |
-| [Windows/Linux alpha](docs/migration/04-alpha.md) | InnoSetup packaging, AppImage, auto-update, checklist |
-| [Post-alpha test campaign](docs/migration/05-tests.md) | Samba integration, Playwright e2e, benchmarks, coverage |
-| **Modules (detailed sheets)** | `docs/modules/MXX-*.md`: one sheet per module (goal, Python reference, Go work, validation) |
-| **Python v1.x (history, removed)** | |
-| [Features](docs/python/FEATURES.md) | Full scope M1-M32 + foundations T0-T2 |
-| [Real status](docs/python/STATUS.md) | Status checked in the code, known test debt |
-| [Missing tests](docs/python/TEST_GAPS.md) | Gaps to fill in Go (M26-M32, error scenarios, performance) |
+| [User guide](docs/guide_utilisateur.md) | How to use each page, connection, troubleshooting |
+| [Roadmap](docs/ROADMAP.md) | What is left to do before and after v2.0.0 |
 
 ---
 

@@ -2,7 +2,7 @@
 // roadmap.
 //
 // Every operation follows the pattern: Validate() → Simulate() → Execute() → Audit()
-// (ROADMAP_GO_MIGRATION.md §3). The simulation mode is the default path.
+// (docs/ARCHITECTURE.md). The simulation mode is the default path.
 //
 // The LDAP attribute logonHours is a field of 21 bytes (168 bits): one bit
 // per hour of the week (7 days × 24 hours). Bit 1 = access allowed,

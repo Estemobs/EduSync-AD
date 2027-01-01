@@ -2,7 +2,7 @@
 //
 // The interface is entirely served by internal/ui (HTML + HTMX) and
 // embedded in the binary: no external file, no JavaScript dependency
-// to install (ROADMAP_GO_MIGRATION.md §3).
+// to install (docs/ARCHITECTURE.md).
 //
 // The Go ⇄ JS calls (Wails services) are deliberately missing from the starter
 // kit: server rendering covers the scope of Phase 0. They will be added

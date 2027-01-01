@@ -7,7 +7,7 @@
 // Append-only log: this package deliberately exposes no method to delete
 // or update an entry. Any erasure goes through an export then a
 // documented manual purge (traceability requirement,
-// ROADMAP_GO_MIGRATION.md §12).
+// docs/ARCHITECTURE.md).
 package audit
 
 import (

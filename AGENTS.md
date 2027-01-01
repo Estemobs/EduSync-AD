@@ -1,8 +1,8 @@
 # AGENTS.md — Instructions for agents
 
 This document describes **how to work** in this repository. The **what** (scope,
-priorities, statuses) is in `ROADMAP_GO_MIGRATION.md` and
-`docs/ROADMAP_python_v1.md`. The detailed context (commands, patterns, golden
+priorities, statuses) is in `docs/STATUS.md` and
+`docs/ROADMAP.md`. The detailed context (commands, patterns, golden
 rules) is in `CLAUDE.md`.
 
 ## Work loop
@@ -33,7 +33,7 @@ A piece of work is done only if **all** these points are true:
 - [ ] the i18n keys added exist in French **and** in English;
 - [ ] the files of version 1.x (`config.json`, `secret.key`,
       `journal.db`) can still be read;
-- [ ] the roadmap reflects the new status;
+- [ ] `docs/STATUS.md` and `docs/ROADMAP.md` reflect the new status;
 - [ ] no sensitive data is written in clear text, no secret is committed.
 
 ## Forbidden

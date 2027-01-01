@@ -1,295 +1,204 @@
 # User guide — EduSync AD
 
-**Version 1.1**
-
 EduSync AD manages the life cycle of user accounts in an Active Directory. It is
 made for the network administrators of schools.
 
-> This manual was written for version 1.x. The principles are the same in the Go
-> version (2.x), but some screens, labels and CSV formats differ: when in doubt,
-> follow the help shown on the screen itself.
+This guide describes the Go version (2.x and its alphas). The interface is in
+English or French: switch with **FR / EN** in the top bar.
 
 ---
 
 ## Contents
 
-1. [First connection](#1-first-connection)
-2. [Module 1 — Account creation / Arrivals during the year](#2-module-1--account-creation--arrivals-during-the-year)
-3. [Module 2 — Class migration](#3-module-2--class-migration)
-4. [Module 3 — Departures](#4-module-3--departures)
-5. [Module 4 — Password reset](#5-module-4--password-reset)
-6. [Module 5 — AD Explorer](#6-module-5--ad-explorer)
-7. [Export (CSV / labels)](#7-export-csv--labels)
+1. [Sign in](#1-sign-in)
+2. [User management — create accounts](#2-user-management--create-accounts)
+3. [Migration / Restructuring](#3-migration--restructuring)
+4. [Departures](#4-departures)
+5. [Password reset](#5-password-reset)
+6. [AD Explorer](#6-ad-explorer)
+7. [Export / Labels](#7-export--labels)
 8. [Action log](#8-action-log)
-9. [Global settings](#9-global-settings)
-10. [Self-service portal (M27)](#10-self-service-portal-m27)
+9. [Password vault](#9-password-vault)
+10. [Global settings and self-service portal](#10-global-settings-and-self-service-portal)
 11. [Troubleshooting — LDAPS certificate error](#11-troubleshooting--ldaps-certificate-error)
 
 ---
 
-## 1. First connection
+## 1. Sign in
 
-The connection screen appears at startup.
+The sign-in page appears at startup.
 
 | Field | Description | Example |
 |-------|-------------|---------|
-| Domain name | Full DNS name of the domain | `lycee-victor-hugo.local` |
+| Domain | Full DNS name of the domain | `lycee-victor-hugo.local` |
 | Domain controller | Name (recommended) or IP address of the AD server | `dc01.lycee-victor-hugo.local` |
-| Username | Administrator account of the domain | `admin` |
-| Password | Password of the account (never stored) | — |
+| User | Administrator account of the domain | `admin` |
+| Password | Password of the account; kept in memory until you sign out, never written to disk | — |
+| Verify the controller certificate | Ticked by default; leave it ticked in production | — |
+| Authority certificate (PEM, optional) | Path of the root certificate of your internal authority | `C:\EduSync\ca_root_pem.cer` |
 
-The coloured indicator shows the state of the connection:
-- **Red** — Disconnected
-- **Orange** — Connecting
-- **Green** — Connected
+The encrypted **LDAPS** connection (port 636) is tried first. If it is not
+available, the application uses port 389 encrypted with StartTLS and shows a
+warning. It never sends the password over an unencrypted connection. A wrong
+password or a refused certificate does not trigger this second attempt: see
+[section 11](#11-troubleshooting--ldaps-certificate-error).
 
-The encrypted **LDAPS** connection (port 636) is tried first. If it is
-unavailable, the application uses port 389 encrypted with StartTLS and shows a
-warning. It never sends the password over an unencrypted connection.
+The two certificate settings are remembered for the next time.
 
-Tick **Remember the connection** to save the domain and the username (encrypted
-with AES-256). The password is never kept.
+### After signing in
 
-### Controller certificate verification
+- **Top bar**: version, signed-in account, light or dark theme, language, **Sign
+  out**.
+- **Menu**: every page, in five groups: *Accounts*, *Workstations and files*,
+  *Exports and data*, *Mail, cloud and API*, *Administration*.
+- **Updates** (*Administration*): **Check for updates**, then **Install update**.
 
-Two more fields control how the certificate presented by the domain controller is
-validated:
+### Simulate, then execute
 
-| Field | Role |
-|-------|------|
-| **Verify the controller certificate** (ticked by default) | Checks that the certificate is valid and really belongs to the controller — protects against traffic interception. |
-| **Authority certificate (PEM, optional)** | Path of the root certificate of the authority that issued the controller certificate (text file in PEM format). Needed when the controller uses an internal authority. |
+The pages that change accounts work in two steps. **Simulate** shows what would
+happen without writing anything to the directory; **Execute** (or **Create
+accounts**) applies it. Every operation is recorded in the
+[action log](#8-action-log).
 
-With the verification on, enter the **name** of the controller (for example
-`dc01.lycee-victor-hugo.local`) rather than its IP address: a certificate is
-normally issued for a name.
+### CSV files
 
-If the connection fails with a message saying that the controller certificate
-could not be verified, see the section
-[11. Troubleshooting — LDAPS certificate error](#11-troubleshooting--ldaps-certificate-error).
-
-### Top bar
-
-Once connected, the top bar stays visible on every page:
-
-- **Connection indicator** (domain, LDAPS/LDAP protocol)
-- **🐞 Report a problem**: opens your browser on a pre-filled GitHub issue
-  (version, system, last lines of the application log) — nothing is sent
-  automatically, you read it again and click "Submit" yourself.
-- **⟳ Updates**: checks for a new version and installs it
-- **Version number** — with the suffix `-win` or `-lin` depending on whether you
-  use the Windows or the Linux version, to tell them apart at a glance.
+The separator (`;` or `,`) and the encoding (UTF-8 or Windows-1252, the one Excel
+often uses) are detected automatically. French column names are accepted too:
+`prenom`, `nom`, `classe`, `identifiant`, `ou_source`, `ou_cible`.
 
 ---
 
-## 2. Module 1 — Account creation / Arrivals during the year
+## 2. User management — create accounts
 
-**Typical use**: create the student or staff accounts, at the start of the year
-from an export of your school management software (PRONOTE, etc.), or one by one
-for an arrival during the year.
+**Typical use**: create the accounts at the start of the year from an export of
+your school management software, or a few accounts during the year.
 
-### Workflow
-
-**Step 1 — Import the CSV file**
-
-Click **Choose a CSV file…** and select your file. A preview of the first 5 rows
-is shown so that you can check it.
-
-Expected format (separator `;` or `,`) — **two ways to target the OU, do not mix
-them**:
+### The file
 
 ```
-prenom;nom;classe
+first_name;last_name;class
 Thomas;Martin;3emeA
 ```
 
-or, if you already know the full AD path:
+| Column | Required | Description |
+|--------|----------|-------------|
+| `first_name`, `last_name` | yes | Name of the person |
+| `class` | no | Class name. The account goes to the OU of this class, and to its group if **Automatically create class groups** is ticked in the settings |
+| `ou` | no | **Full path** of the target OU (`OU=3emeA,OU=Eleves,DC=lycee,DC=local`), used instead of the OU of the class |
+| `email` | no | Accepted, but not used: the address is generated with the format of the settings |
 
-```
-prenom;nom;ou
-Thomas;Martin;OU=3emeA,OU=Eleves,DC=lycee,DC=local
-```
+There is no column matching screen: rename your headers if they are different.
 
-The column names are in French, like the exports of French school software:
-`prenom` = first name, `nom` = last name, `classe` = class.
+The OU of a class is searched under the **Classes parent OU** of the
+[global settings](#10-global-settings-and-self-service-portal), or under the root of
+the domain when this setting is empty. A row with neither `class` nor `ou` goes to
+`OU=Eleves` at the root of the domain.
 
-**Required** columns: `prenom`, `nom`.
-**Optional** columns: `classe` **or** `ou` (one of the two, not both — see
-below), `email_perso`, `date_naissance`, `numero`.
+### Steps
 
-> ⚠️ **Common trap**: on the mapping screen, the `ou` column expects a **full AD
-> path** (`OU=...,DC=...`), never a simple class name. If your file only has a
-> `classe` column (the most common case), map it to the **`classe`** field and
-> leave **`ou`** on **"(unused)"**. If you map `ou` to your `classe` column by
-> mistake, the creation would fail with `noSuchObject` — the application now
-> detects this case and says so clearly in the table instead of failing without
-> an explanation.
+1. Choose the file and click **Simulate import**. Every account gets a username, a
+   password and an email address, with the student format and the student password
+   policy.
+2. Check the table. You can change the **username**, the **email**, the **password**,
+   the **target OU** and the **group** directly in the cells, and untick the rows you
+   do not want.
+   - *duplicate resolved*: the username was already taken, so the duplicate rule of
+     the settings was applied.
+   - *This account already exists in the directory*: the row is left out.
+   - A class that has the name of an administration or system group is refused.
+3. Choose the options:
+   - **Force password change at first logon**;
+   - **Create the missing class OUs**: if class OUs do not exist, they are listed.
+     Unless you tick this, the accounts of these classes will fail.
+4. Click **Create accounts**. The result is shown row by row.
 
-If your headers are different, use the mapping drop-down lists to match each
-column.
-
-**Step 2 — Choose the account type and the identifier format**
-
-- **Type**: Student or Staff (decides the password policy)
-- **Format**: choose a predefined format or enter your own
-
-Predefined formats: `prenom.nom`, `p.nom`, `pnom`, `nom.pp`, `prenomNom`,
-`NomPrenom`, etc.
-
-Custom format with variables:
-
-| Variable | Result (Thomas Martin) |
-|----------|------------------------|
-| `{P}` | `thomas` |
-| `{N}` | `martin` |
-| `{p1}` | `t` |
-| `{p2}` | `th` |
-| `{n3}` | `mar` |
-| `{AN}` | `25` |
-| `{ANNEE}` | `2025` |
-
-Example: `{p1}{p2}.{N}` → `th.martin`
-
-A live preview (Thomas Martin) is shown to the right of the field.
-
-**Step 3 — Generate the preview**
-
-Click **Generate the preview**. For each row, the table shows: identifier, full
-name, password, email address, target OU, class group, status.
-
-- **Resolved duplicates** are flagged (⚠ Duplicate resolved) — the rule chosen in
-  the settings was applied automatically.
-- An automatic check in the AD detects whether an account with the same first and
-  last name already exists in the target OU (⚠ AD duplicate) — useful both at the
-  start of the year and for an arrival during the year in a class that already
-  has students. The row is then skipped.
-- You can **edit** each identifier and password by double-clicking the cell.
-
-**Step 4 — Confirm**
-
-Click **Confirm**. The tool creates the accounts in the AD and then offers a CSV
-export with: first name, last name, identifier, clear-text password, email
-address. This file is meant to be printed and handed out.
+> ⚠️ **Write down the passwords before you click Create accounts**: the result page
+> does not show them, and **Export labels** only opens the [export](#7-export--labels)
+> page, which has no password field. Afterwards, read them one by one in the
+> [password vault](#9-password-vault) (issue #110).
 
 ---
 
-## 3. Module 2 — Class migration
+## 3. Migration / Restructuring
 
-**Typical use**: move from 4ème A to 3ème A at the end of the school year.
+**Typical use**: move the students from 4ème A to 3ème A at the end of the year.
 
-Two modes are available (tabs):
-
-### With a CSV file
-
-Expected format — **plain first name, last name and class names**, no AD path to
-know or type:
 ```
-prenom;nom;classe_source;classe_destination
-Thomas;Martin;4emeA;3emeA
+identifier;source_ou;target_ou
+thomas.martin;OU=4emeA,OU=Eleves,DC=lycee,DC=local;OU=3emeA,OU=Eleves,DC=lycee,DC=local
 ```
 
-`classe_source` and `classe_destination` are resolved automatically to full OUs:
-with the **Classes parent OU** setting if it is set, otherwise from the root of
-the connected domain (see [9. Global settings](#9-global-settings)). The student
-is then found by first and last name in the resolved source OU — no AD identifier
-to know.
+`identifier` is the username of the account (sAMAccountName). The two OUs are full
+paths: class names are not accepted here.
 
-Other common column names are recognised for `classe_source`/`classe_destination`:
-`ancienne_classe`/`nouvelle_classe`, `classe_actuelle`/`nouvelle_classe`.
-Otherwise, match them by hand in the mapping.
+1. Choose the file and click **Load plan**.
+2. Check the plan, then click **Simulate**. Each row is *Move*, *Unchanged* (already
+   in the right OU) or *Error* (account not found, for example). Untick the rows you
+   do not want.
+3. Click **Execute**. A row that fails does not stop the others.
+4. The result is shown row by row. **Export CSV** opens the
+   [export](#7-export--labels) page.
 
-1. Import the CSV file
-2. Check the column mapping
-3. Click **Resolve in the AD** — users that are not found are flagged
-4. Click **Confirm the migration**
-
-### With the interface
-
-Without a CSV file, choose directly in the drop-down lists (filled from the AD, no
-path to type):
-- **Source OU**: where the accounts are now
-- **Target OU**: where they go
-
-Click **Refresh the OU list** if a new OU does not appear yet, then **Load the
-users of the source OU** to list every account of the OU, and **Confirm the
-migration**.
-
-### What the migration does
-
-- Moves each user to the target OU
-- If the **automatic class groups** are enabled in the settings: removes the user
-  from the group of the source OU and adds them to the group of the target OU
-  (creates the group if needed)
-- Users that are not found give a warning without blocking the others
+If **Automatically create class groups** is ticked in the settings, the members of
+the group `Classe_<name of the target OU>` are then made the same as the accounts of
+that OU. This group must already exist. The group of the **former** class is not
+changed.
 
 ---
 
-## 4. Module 3 — Departures
+## 4. Departures
 
-**Typical use**: process the students or staff who leave the school.
+**Typical use**: disable the account of someone who leaves the school, or enable it
+again. One account at a time.
 
-### Modes
+1. Enter the **User DN**, e.g. `CN=Thomas Martin,OU=3emeA,OU=Eleves,DC=lycee,DC=local`.
+   You can find it in the [AD Explorer](#6-ad-explorer).
+2. Choose the mode, and a reason if you want one in the log.
+3. Click **Simulate**, check, then **Execute**.
 
 | Mode | What happens |
 |------|--------------|
-| **Immediate disable** | Removes the user from all their groups and disables the account (it stays in the AD) |
-| **Scheduled deletion** | Removes the user from their groups, moves them to the archive OU, and schedules the deletion after the configured delay |
+| **Immediate disable** | The account is disabled. It stays in its OU and keeps its groups |
+| **Disable + scheduled purge** | Same, and a planned deletion is recorded on this computer with the delay (30 days by default) |
+| **Reactivate** | The account is enabled again |
 
-### Workflow
-
-1. Import a CSV file — two formats are possible:
-   - **`prenom;nom`** (recommended, no AD identifier to know) — search by name in
-     the whole directory.
-   - **`identifiant`** — if you already have the AD identifiers (exact search,
-     used before first name + last name when both are present).
-2. Match the columns if the automatic mapping did not find them
-3. Choose the mode
-4. Click **Resolve in the AD**
-5. Check the preview (groups found, status)
-6. Click **Confirm**
-
-### Pending deletions
-
-The **Pending deletions** panel lists the accounts waiting for their deletion,
-with their archive date and their due date.
-
-- **Delete the due accounts**: permanently deletes every account whose delay is
-  over
-- **Cancel the scheduled deletion**: select a row and click this button to take
-  the account out of the queue (the account stays in the archive OU)
+> ⚠️ **The planned deletion is never carried out in the directory**, even when the
+> delay is over: delete the account yourself with your usual tool. The planned deletions are
+> a local list: `edusync-cli departs pending list` shows it, and
+> `edusync-cli departs pending purge` only removes the old lines from that list.
 
 ---
 
-## 5. Module 4 — Password reset
+## 5. Password reset
 
-**Typical use**: reset the passwords of a whole class or group at the start of the
-year.
+**Typical use**: reset the passwords of a whole class at the start of the year.
 
-### Available sources
+1. Choose the accounts:
 
-| Source | Description |
-|--------|-------------|
-| **Whole OU** | All the users of an OU (and its sub-OUs) |
-| **AD group** | Members of a group (click **Refresh** to load the list) |
-| **CSV file** | `prenom;nom` (search by name, no AD identifier needed) — or a direct `identifiant`/`login`/`sam` column if you have it, used first when present |
+   | Source | What to enter |
+   |--------|---------------|
+   | OU | Path of the OU |
+   | Group | Path (DN) of the group |
+   | CSV | A file with an `identifier` column (username or DN) |
 
-### Workflow
+2. Choose the policy: **Students** (8 characters, with a digit) or **Staff** (12
+   characters, complex).
+3. Tick **Force change at next logon** if you want it.
+4. Click **Simulate**. The new passwords appear in the table: you can change them and
+   untick rows.
+5. Click **Execute**.
 
-1. Choose the source and set it up
-2. Click **Load the users**
-3. Adjust the password policy if needed (length, complexity)
-4. Tick **Force a password change at next logon** if you want it
-5. Click **Generate the passwords** — the new passwords appear in the table
-6. Click **Confirm the reset**
-7. Use **Export CSV** to get the identifiers/passwords file
+> ⚠️ **Write down the passwords before you click Execute**: **Export CSV** only opens
+> the [export](#7-export--labels) page, which has no password field. Afterwards, read
+> them one by one in the [password vault](#9-password-vault).
 
 ---
 
-## 6. Module 5 — AD Explorer
+## 6. AD Explorer
 
 The AD Explorer lets you browse and search the directory. It only reads: to change
-accounts, use the other modules ([password reset](#5-module-4--password-reset),
-[departures](#4-module-3--departures), [class migration](#3-module-2--class-migration)).
+accounts, use the other modules ([password reset](#5-password-reset),
+[departures](#4-departures), [migration](#3-migration--restructuring)).
 
 ### Navigation
 
@@ -313,219 +222,124 @@ knows the passwords set by EduSync AD; a password changed by another tool
 (ADUC, PowerShell) cannot be found.
 
 The passwords are encrypted (AES-256) in a file local to the administrator, never
-on the AD server. See also [Export](#7-export-csv--labels) to include them in a
-CSV/labels, and [Global settings](#9-global-settings) to empty this vault.
+on the AD server. See [Password vault](#9-password-vault).
 
 ---
 
-## 7. Export (CSV / labels)
+## 7. Export / Labels
 
-A dedicated module to extract data from the AD without going through the Explorer —
-handy to print labels for the start of the year or to give a list to another
-department.
-
-### Source
-
-1. Choose an **OU** in the drop-down list (filled from the AD — "(domain root)" is
-   offered to export the whole directory).
-2. Tick **Include sub-OUs** to go through the whole tree under this OU (e.g. a
-   "Classes" OU with several class OUs) — untick it to only take the accounts
-   directly in the chosen OU.
-3. Click **Load the accounts** to preview the list.
-
-### Available fields
-
-Identifier, full name, first name, last name, class/OU, email address, status
-(enabled/disabled), **password** — tick the ones to include. For labels, the ticked
-fields are stacked vertically on each label.
-
-The **Password** field is never ticked by default and shows a warning as soon as it
-is enabled: it only returns the passwords that EduSync AD set itself (see
-[AD Explorer](#6-module-5--ad-explorer)) — empty for an account that is not
-recorded, never an error. Be careful when handing out a file or a label sheet that
-contains clear-text passwords.
-
-### Export formats
+1. Enter the **Source OU** (full path). Its sub-OUs are always included.
+2. Choose the **format** and the **fields**, then click **Generate**.
 
 | Format | Description |
 |--------|-------------|
-| **CSV** | One column per ticked field, same convention as the rest of the application (`;`, UTF-8) |
-| **PDF labels** | Printable A4 sheet, standard commercial formats (Avery L7160 — 21 labels/sheet; Avery L7163 — 14 labels/sheet, wide format) — several sheets are generated automatically if needed |
+| **CSV** | One column per field. Separator: semicolon, comma or tab; header line optional |
+| **PDF labels** | A4 sheets, Avery L7160 (63.5 × 38.1 mm) or L7163 (99.1 × 38.1 mm), with an optional QR code of the username |
+| **PDF photo directory** | Photos and names, with the title of your choice |
 
-Two more options appear for labels:
+Fields: username, full name, first name, last name, email, OU, UPN, description, job
+title, department, employee ID, phone, mobile.
 
-- **Colour**: a pastel background of your choice (Blue, Green, Yellow, Coral, Grey)
-  instead of plain white — one glance is enough to spot a sheet among others.
-- **QR code (identifier)**: adds a QR code with the identifier to each label (quick
-  scan in a computer room, for example to enter an identifier without typing it) —
-  left out automatically for an account without an identifier.
-
-Click **Export…** and choose where to save the file.
+Passwords are never in this export: see the [password vault](#9-password-vault).
 
 ---
 
 ## 8. Action log
 
-The log records every operation: action type, account, source and target OU, result
-(success/failure), session identifier.
+The log lists every operation: date and time, action, account, result, operator and
+detail. Filter it by **start date**, **end date**, **action type**, **result**,
+**operator**, or with a free **search**. **Reset** clears the filters.
 
-### Filters
-
-| Filter | Options |
-|--------|---------|
-| **From / To** | Date range (calendar) |
-| **Action type** | Creation, migration, disabling, password reset, etc. |
-| **Result** | All / Success / Failure |
-
-Click **Apply the filters** to refresh, **Reset** to go back to the last 30 days.
-
-### Export
-
-Click **Export as CSV** to download all the filtered entries. The file contains:
-timestamp, type, account, OUs, result, detail.
-
-The log is stored locally on the administrator's computer (SQLite database in the
-user data directory).
+Entries can never be changed or deleted from the application.
 
 ---
 
-## 9. Global settings
+## 9. Password vault
 
-Open them with **Global settings** in the sidebar. They are grouped in 3 tabs:
-**Accounts** (identifiers, mail, class groups, departures), **Passwords**
-(student/staff policies, vault) and **Appearance**.
+EduSync AD records the passwords it sets itself (creation, reset, accounts approved
+from the portal) in a file on this computer, encrypted with AES-256. Nothing is
+written to the AD server.
 
-### Identifier naming
+- **Search**: enter an identifier to read its password. A password changed with
+  another tool cannot be found.
+- **Delete**: removes one entry.
+- **Purge vault**: removes them all. This cannot be undone, but the accounts keep
+  working.
 
-- **Student / staff format**: predefined or custom format
-- **Duplicate rule**: what to do if `thomas.martin` already exists
-
-| Rule | Example |
-|------|---------|
-| Numeric suffix | `thomas.martin2` |
-| Numeric suffix with separator | `thomas.martin-2` |
-| Numeric prefix | `2.thomas.martin` |
-| More letters of the first name | `tho.martin` → `thor.martin` |
-| More letters of the last name | `thomas.mart` → `thomas.marti` |
-| Year as suffix | `thomas.martin2025` |
-
-- **Compound first names**: First one only / Concatenation / Cut at the hyphen
-
-### Email addresses
-
-- **Mail domain**: domain of the generated addresses (e.g. `lycee-victor-hugo.fr`)
-- **Format**: uses the same variables as the identifiers (`{P}`, `{N}`, `{p1}`…)
-
-### Class groups
-
-Enable **Automatically create class groups** so that a group named after the OU is
-created automatically and users are added to it when they are created or migrated.
-
-**Classes parent OU**: the OU under which the class OUs (`classe` column of a
-Module 1 import) are searched or created, e.g. `OU=eleves,DC=lycee,DC=local`. This
-setting is remembered once and for all — no need to enter it for each import (it can
-still be replaced for one import with the same field in Module 1). **When it is
-empty, the root of the connected domain is used automatically**: a simple `classe`
-column in the CSV is enough to create/fill the right OU without any prior setup.
-
-### Departures
-
-- **Archive OU**: DN of the OU where the accounts waiting for deletion are moved
-  (e.g. `OU=Archives,DC=lycee,DC=local`)
-- **Delay before purge**: number of days between the archiving and the permanent
-  deletion (free value, 1 to 3650 days)
-
-### Password policies
-
-Set separately for students and staff:
-
-| Option | Description |
-|--------|-------------|
-| Length | 6 to 32 characters |
-| Uppercase | At least one uppercase letter required |
-| Digits | At least one digit required |
-| Special characters | Includes `!@#$%^&*-_+=?` |
-| Same password | Same password for every account of the batch |
-| Fixed pattern | E.g. `Ecole{AN}!` → `Ecole25!` |
-
-### Appearance
-
-- **Theme**: Light / Dark
-- **Language**: French / English
-
-### Security — password vault
-
-EduSync AD remembers, encrypted (AES-256), the passwords it sets itself (creation,
-reset) — see [AD Explorer](#6-module-5--ad-explorer). This page shows the number of
-recorded passwords and offers **Empty the password vault…**: it permanently deletes
-them all (confirmation required). The accounts keep working — you only lose the
-ability to read their password here again; a reset will record it again.
+Searching needs the `reset_password` right; deleting and purging need the `admin`
+right (*Administration* → *RBAC*).
 
 ---
 
-## 10. Self-service portal (M27)
+## 10. Global settings and self-service portal
 
-The **Self-service portal** tab publishes a small web server, reachable from a
-browser (school intranet), so that students, parents or staff can act on their own:
+### Accounts tab
 
-### 10.1. What the portal allows
+**Identifier format**, one for students and one for staff. Either a predefined
+format (`prenom.nom`, `p.nom`, `pnom`, `nom.pp`, `prenomNom`…, where `prenom` is the
+first name and `nom` the last name) or your own, with these variables:
 
-| Action | Description |
-|--------|-------------|
-| **Reset one's password** | The user enters their identifier or email address, receives a 6-digit code by email, then chooses a new password (student or staff policy). |
-| **Look up one's identifier / email** | Same verification by code, useful for a student who forgot their identifier. |
-| **Request an account** | Pre-registration (profile, first name, last name, email, class, reason). The administrator approves the request from the "Requests" tab: the account is created in the AD, the credentials are generated and (optionally) sent by email. |
+| Variable | Result (Thomas Martin, in 2025) |
+|----------|------------------------|
+| `{P}` / `{N}` | `thomas` / `martin` |
+| `{p1}`, `{p2}`… | `t`, `th`… |
+| `{n1}`, `{n3}`… | `m`, `mar`… |
+| `{AN}` / `{ANNEE}` | `25` / `2025` |
 
-### 10.2. "Server" tab — Configuration
+Example: `{p2}.{N}` → `th.martin`
 
 | Setting | Effect |
 |---------|--------|
-| **Start with the application** | Ticked = the portal is published automatically each time EduSync AD opens. |
-| **Listen interface** | `127.0.0.1` = reachable only from the admin computer (test). `0.0.0.0` = reachable from the internal network (production). |
-| **Port** | 8787 by default. Must be free on the computer. |
-| **Title shown to users** | Text shown in the browser (e.g. "EduSync portal — Lycée Victor Hugo"). |
-| **Code validity** | Lifetime of a code (1 to 60 minutes). |
-| **Attempts per code** | Maximum number of tries (right or wrong) before the code is cancelled (1 to 10). |
-| **Sends per identifier (15 min)** | Anti-spam limit per identifier (1 to 20). |
-| **Password policy** | Rules applied to the reset (students or staff). |
-| **Home OU for created accounts** | DN of the OU where approved accounts are created (e.g. `OU=Eleves,DC=lycee,DC=local`). The "List the OUs…" button lets you pick it visually. |
-| **Send credentials by email** | If ticked, the user receives their credentials by email when their request is approved. |
+| Duplicate rule | What to do when a username is taken: numeric suffix (with or without separator), numeric prefix, more letters of the first or last name, year + suffix |
+| Compound first name rule | First name only, concatenation or truncation |
+| Automatically create class groups | Puts new accounts in the group of their class, created if needed. See also [Migration](#3-migration--restructuring) |
+| Classes parent OU | Where the class OUs are searched and created. Empty: root of the domain |
+| Mail domain, email address format | Used to generate the addresses, with the same variables |
+| Delay before purge | Default delay for [departures](#4-departures) |
+| Archive OU (departures) | Not used yet: accounts are not moved when someone leaves |
 
-**Requirement**: an SMTP server must be set up in *Labels & photo sheets* → *Send by
-email* tab. Without it, the codes cannot be sent (a warning is shown in the tab).
+### Passwords tab
 
-### 10.3. "Requests" tab — Approval
+One policy for students and one for staff: minimum length, uppercase, digit, special
+character, and whether the name or the identifier may appear in the password.
 
-Lists all the requests submitted from the portal. Filters: *Pending* (default),
-*Approved*, *Rejected*, *All*.
+### Appearance tab
 
-* **Create account**: generates a unique identifier (with the configured format) and
-  a password that follows the policy, creates the account in the home OU, records it
-  in the password vault, and (if ticked) sends the credentials by email. A window
-  shows the generated credentials — copy them before closing it.
-* **Reject**: marks the request as rejected; the user receives nothing (the
-  administrator answers through another channel).
+Theme (light or dark) and language (French or English).
 
-> **Security**: the portal needs the `reset_password` or `create_user` right (M26
-> RBAC). A *Read-only* or *Helpdesk* operator does not see the tab, or, if they reach
-> it, a safeguard prevents them from starting the server.
+### Self-service portal
 
-### 10.4. "Help" tab
+*Mail, cloud and API* → **Self-service portal** publishes a small web site on the
+school network. Without calling you, users can:
 
-Text ready to print or display to explain the portal to its users.
+- **reset their password**: they enter their identifier or email address, receive a
+  6-digit code by email, then choose a new password;
+- **look up their identifier**, with the same code;
+- **request an account**, which you approve or reject.
 
-### 10.5. Audit log
+**Before you start**: set up the mail server in *Photo sheets* → **SMTP
+configuration**. Without it, the codes cannot be sent.
 
-Every action of the portal is recorded in the log (*Action log* tab) with the user
-`portail` and the AD domain. Actions to filter on:
-- `portail_code` — a code was sent
-- `portail_reinitialisation` — successful or failed reset
-- `portail_consultation` — identifier/email lookup
-- `portail_demande_compte` — request, approval or rejection
+| Setting | Effect |
+|---------|--------|
+| Listen interface | `127.0.0.1`: this computer only (test). `0.0.0.0`: the whole network |
+| Port | 8787 by default |
+| Code validity | 1 to 60 minutes |
+| Attempts per code | Tries before the code is cancelled (1 to 10) |
+| Sends per identifier (15 min) | Codes sent in 15 minutes (1 to 20) |
+| Password policy | Students or staff |
+| Home OU for created accounts | OU where approved accounts are created |
+| Title shown to users | Name of the site |
+| Send credentials by email | The user receives them when you approve the request |
+| Start with the application | Publishes the portal each time EduSync AD opens |
 
-> **Note**: the codes are stored as a PBKDF2-HMAC-SHA256 derivation (60,000
-> iterations, 16-byte salt), for a single use, with an expiry. Accounts cannot be
-> enumerated: the message is the same whether the account exists or not.
+Save, then use **Start** and **Stop**. Requests waiting for an answer are listed on
+the same page: **Create account** creates it and shows the credentials, **Reject**
+refuses it, with a reason if you want.
+
+Codes are used once, expire, and are stored as a PBKDF2 derivation. The answer is the
+same whether the account exists or not, so the portal cannot be used to guess
+accounts. In the log, the actions of the portal start with `portail_`.
 
 ---
 

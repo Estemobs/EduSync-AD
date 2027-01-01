@@ -2,7 +2,7 @@
 // Active Directory user accounts.
 //
 // Every operation follows the pattern: Validate() → Simulate() → Execute() → Audit()
-// (ROADMAP_GO_MIGRATION.md §3). The simulation mode is the default path.
+// (docs/ARCHITECTURE.md). The simulation mode is the default path.
 package ad
 
 import (

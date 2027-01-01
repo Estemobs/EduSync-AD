@@ -1,7 +1,5 @@
 # 🧪 Active Directory test environment (Samba AD DC)
 
-> **Reference**: `ROADMAP_GO_MIGRATION.md` — §5 (AD test environment) and
-> §3 (target architecture).
 > **Files**: `Dockerfile.samba-ad` and `provision-ad.sh` (repository root),
 > this guide in `docs/`.
 >
@@ -545,8 +543,8 @@ Validated on **12 October 2026** with `ubuntu:24.04` + `samba 4.19.5`, Docker 29
 
 1. **`ldap server require strong auth = no`**: by default Samba requires TLS or
    SASL (error 8 on a clear-text simple bind); Windows accepts the clear-text
-   simple bind. Without this setting, the "LDAP 389 fallback" test of the
-   roadmap would be impossible.
+   simple bind. Without this setting, the "LDAP 389 fallback" test
+   would be impossible.
 2. **Password expiry disabled** (`max-pwd-age = 0` at domain level, instead of
    42 d by default): a container kept in a CI cache must never see its
    passwords expire. The PSOs keep real lifetimes (90 d / 180 d).

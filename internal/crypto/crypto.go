@@ -9,7 +9,7 @@
 //
 // This parity allows the migration without a reset: a
 // secret.key produced by Python is read by Go and the other way round
-// (see ROADMAP_GO_MIGRATION.md §8).
+// (see docs/ARCHITECTURE.md).
 package crypto
 
 import (

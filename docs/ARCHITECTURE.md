@@ -1,6 +1,5 @@
 # Architecture — EduSync AD (Go version)
 
-> Target of the migration described in `ROADMAP_GO_MIGRATION.md`.
 > This document describes **what exists**. Any difference with the code is a
 > bug to fix, here or in the code.
 

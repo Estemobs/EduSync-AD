@@ -7,7 +7,7 @@
 #   ./build/cross-build.sh desktop    # the desktop application only
 #   VERSION=0.2.0 ./build/cross-build.sh
 #
-# Principles (ROADMAP_GO_MIGRATION.md §9):
+# Principles:
 #   * the CLI is 100% pure Go (CGO_ENABLED=0) → every target can be
 #     built from any machine, without system tools;
 #   * the desktop application embeds WebView (cgo) → each target needs its
