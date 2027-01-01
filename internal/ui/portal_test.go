@@ -162,7 +162,7 @@ func TestPortailPageEtConfig(t *testing.T) {
 	if w.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("code = %d, attendu 422", w.Code)
 	}
-	if body := w.Body.String(); !strings.Contains(body, "Port invalide") {
+	if body := w.Body.String(); !strings.Contains(body, "Invalid port") {
 		t.Fatalf("message d'erreur absent : %.200s", body)
 	}
 	if relu := portal.ChargerConfig(filepath.Join(dir, portal.FichierConfig)); relu.Port != 18787 {
@@ -284,7 +284,7 @@ func TestPortailCycleDeVieServeur(t *testing.T) {
 	if w.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("code = %d, attendu 422", w.Code)
 	}
-	if body := w.Body.String(); !strings.Contains(body, "Politique inconnue") {
+	if body := w.Body.String(); !strings.Contains(body, "Unknown policy") {
 		t.Fatalf("corps = %.200s", body)
 	}
 }
@@ -318,7 +318,7 @@ func TestPortailRefuserDemande(t *testing.T) {
 	if w.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("code = %d, attendu 422", w.Code)
 	}
-	if body := w.Body.String(); !strings.Contains(body, "existe plus") {
+	if body := w.Body.String(); !strings.Contains(body, "no longer exists") {
 		t.Fatalf("corps = %.200s", body)
 	}
 }

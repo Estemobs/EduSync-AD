@@ -95,7 +95,7 @@ func TestMigrateDryRunChangesNothing(t *testing.T) {
 	if !r.Simulation || r.Migrations == nil || len(r.Migrations.MigrationsEnAttente) != 3 {
 		t.Errorf("rapport: %+v", r.Migrations)
 	}
-	if r.Validation["coffre"] != "ok (1 entrée(s))" || !strings.HasPrefix(r.Validation["journal"], "ok") {
+	if r.Validation["coffre"] != "ok (1 entries)" || !strings.HasPrefix(r.Validation["journal"], "ok") {
 		t.Errorf("validation: %v", r.Validation)
 	}
 	apres := lireTout(t, configDir, dataDir)

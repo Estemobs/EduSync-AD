@@ -153,7 +153,7 @@ func (s *Server) complianceRGPD(w http.ResponseWriter, r *http.Request, sess *se
 		sources.Demandes = demandes
 	}
 
-	// Coffre-fort local
+	// Vault-fort local
 	if coffre, err := s.ouvrirCoffreUI(); err == nil {
 		if sams, err := coffre.Liste(); err == nil {
 			sources.Secrets = sams

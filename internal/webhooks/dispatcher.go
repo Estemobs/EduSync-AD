@@ -124,7 +124,7 @@ func (d *Dispatcher) dechiffrerSecret(secret string) string {
 // log of the deliveries made (one entry per immediate attempt).
 func (d *Dispatcher) Diffuser(evenement string, donnees map[string]any) ([]Livraison, error) {
 	if d.Store == nil {
-		return nil, nouvelleErreurWebhooks("webhooks: aucun magasin configuré")
+		return nil, nouvelleErreurWebhooks("webhooks: no store configured")
 	}
 	if donnees == nil {
 		donnees = map[string]any{}
@@ -148,7 +148,7 @@ func (d *Dispatcher) Diffuser(evenement string, donnees map[string]any) ([]Livra
 func (d *Dispatcher) Livrer(webhook WebhookConfig, evenement string,
 	donnees map[string]any, tentative int) (*Livraison, error) {
 	if d.Store == nil {
-		return nil, nouvelleErreurWebhooks("webhooks: aucun magasin configuré")
+		return nil, nouvelleErreurWebhooks("webhooks: no store configured")
 	}
 	moment := d.maintenant()
 	commence := moment.Format(formatISO)
@@ -159,7 +159,7 @@ func (d *Dispatcher) Livrer(webhook WebhookConfig, evenement string,
 		"data":      donnees,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("webhooks: sérialisation de l'événement: %w", err)
+		return nil, fmt.Errorf("webhooks: serializing the event: %w", err)
 	}
 
 	livraison := &Livraison{
@@ -185,7 +185,7 @@ func (d *Dispatcher) Livrer(webhook WebhookConfig, evenement string,
 
 	requete, err := http.NewRequest(http.MethodPost, webhook.URL, bytes.NewReader(corps))
 	if err != nil {
-		return nil, fmt.Errorf("webhooks: requête vers %s: %w", webhook.URL, err)
+		return nil, fmt.Errorf("webhooks: request to %s: %w", webhook.URL, err)
 	}
 	for nom, valeur := range entetes {
 		requete.Header.Set(nom, valeur)
@@ -316,7 +316,7 @@ func (d *Dispatcher) Arreter() {
 // deliveries made.
 func (d *Dispatcher) ExecuterRetraits() ([]Livraison, error) {
 	if d.Store == nil {
-		return nil, nouvelleErreurWebhooks("webhooks: aucun magasin configuré")
+		return nil, nouvelleErreurWebhooks("webhooks: no store configured")
 	}
 	enAttente, err := d.Store.TentativesEnAttente(d.maintenant(), 20)
 	if err != nil {
@@ -344,7 +344,7 @@ func (d *Dispatcher) ExecuterRetraits() ([]Livraison, error) {
 		// more line: a fix of form, schema unchanged).
 		if ancienne.ID != livraison.ID {
 			if _, err := d.Store.base.Exec(`DELETE FROM deliveries WHERE id = ?`, ancienne.ID); err != nil {
-				return effectuees, fmt.Errorf("webhooks: suppression de la tentative: %w", err)
+				return effectuees, fmt.Errorf("webhooks: deleting the attempt: %w", err)
 			}
 		}
 		effectuees = append(effectuees, *livraison)
@@ -357,7 +357,7 @@ func (d *Dispatcher) annulerRetrait(livraison Livraison) error {
 	_, err := d.Store.base.Exec(`UPDATE deliveries SET next_retry_at = NULL WHERE id = ?`,
 		livraison.ID)
 	if err != nil {
-		return fmt.Errorf("webhooks: annulation de la tentative: %w", err)
+		return fmt.Errorf("webhooks: cancelling the attempt: %w", err)
 	}
 	return nil
 }

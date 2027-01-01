@@ -40,9 +40,9 @@ type Config struct {
 	Port          int           // 636 (LDAPS) or 389 (LDAP + StartTLS)
 	UseLDAPS      bool          // true = LDAPS direct, false = LDAP + StartTLS
 	AuthMethod    AuthMethod    // simple, sasl (GSSAPI), ntlm
-	BindDN        string        // DN de liaison (simple/ntlm)
+	BindDN        string        // bind DN (simple/ntlm)
 	BindPassword  string        // password (simple/ntlm)
-	BaseDN        string        // base de recherche (ex. "DC=EDUSYNC,DC=LOCAL")
+	BaseDN        string        // search base (ex. "DC=EDUSYNC,DC=LOCAL")
 	TLSCAPath     string        // root CA certificate (PEM) — missing = system store
 	TLSSkipVerify bool          // disables the verification (lab only)
 	Timeout       time.Duration // delay per operation (default 10 s)
@@ -59,10 +59,10 @@ type Config struct {
 // Validate checks that the configuration is consistent.
 func (c *Config) Validate() error {
 	if c.Domain == "" {
-		return errors.New("ad: domaine manquant")
+		return errors.New("ad: missing domain")
 	}
 	if c.Controller == "" {
-		return errors.New("ad: contrôleur manquant")
+		return errors.New("ad: missing controller")
 	}
 	if c.Port == 0 {
 		c.Port = 636
@@ -89,29 +89,29 @@ func (c *Config) Validate() error {
 	switch c.AuthMethod {
 	case AuthSimple, AuthNTLM:
 		if c.BindDN == "" {
-			return errors.New("ad: BindDN obligatoire pour auth simple/NTLM")
+			return errors.New("ad: BindDN required for simple/NTLM auth")
 		}
 		if c.BindPassword == "" {
-			return errors.New("ad: BindPassword obligatoire pour auth simple/NTLM")
+			return errors.New("ad: BindPassword required for simple/NTLM auth")
 		}
 	case AuthSASL:
 		if c.Krb5Realm == "" {
-			return errors.New("ad: Krb5Realm obligatoire pour SASL/GSSAPI")
+			return errors.New("ad: Krb5Realm required for SASL/GSSAPI")
 		}
 		if c.Krb5KeytabPath == "" {
-			return errors.New("ad: Krb5KeytabPath obligatoire pour SASL/GSSAPI")
+			return errors.New("ad: Krb5KeytabPath required for SASL/GSSAPI")
 		}
 		if c.Krb5SPN == "" {
-			return errors.New("ad: Krb5SPN obligatoire pour SASL/GSSAPI")
+			return errors.New("ad: Krb5SPN required for SASL/GSSAPI")
 		}
 	default:
-		return fmt.Errorf("ad: méthode d'authentification inconnue: %s", c.AuthMethod)
+		return fmt.Errorf("ad: unknown authentication method: %s", c.AuthMethod)
 	}
 
 	return nil
 }
 
-// domainToBaseDN convertit "EDUSYNC.LOCAL" → "DC=EDUSYNC,DC=LOCAL".
+// domainToBaseDN converts "EDUSYNC.LOCAL" → "DC=EDUSYNC,DC=LOCAL".
 func domainToBaseDN(domain string) string {
 	var parts []string
 	for _, p := range splitDomain(domain) {
@@ -174,7 +174,7 @@ type Policy interface {
 }
 
 // ErrInsufficientRights reports an action refused by the RBAC guard.
-var ErrInsufficientRights = errors.New("ad: droits insuffisants")
+var ErrInsufficientRights = errors.New("ad: insufficient rights")
 
 // SetPolicy attaches (or detaches with nil) a fixed RBAC guard.
 func (p *Pool) SetPolicy(policy Policy) {
@@ -221,7 +221,7 @@ func NewPool(cfg Config) (*Pool, error) {
 
 	tlsCfg, err := buildTLSConfig(cfg)
 	if err != nil {
-		return nil, fmt.Errorf("ad: configuration TLS: %w", err)
+		return nil, fmt.Errorf("ad: TLS configuration: %w", err)
 	}
 
 	dialer := &net.Dialer{
@@ -242,7 +242,7 @@ func NewPool(cfg Config) (*Pool, error) {
 	if cfg.AuthMethod == AuthSASL {
 		krb5Cli, err := newKrb5Client(cfg)
 		if err != nil {
-			return nil, fmt.Errorf("ad: initialisation Kerberos: %w", err)
+			return nil, fmt.Errorf("ad: Kerberos initialization: %w", err)
 		}
 		p.krb5Cli = krb5Cli
 	}
@@ -270,7 +270,7 @@ func NewPoolNoValidate(cfg Config) (*Pool, error) {
 
 	tlsCfg, err := buildTLSConfig(cfg)
 	if err != nil {
-		return nil, fmt.Errorf("ad: configuration TLS: %w", err)
+		return nil, fmt.Errorf("ad: TLS configuration: %w", err)
 	}
 
 	dialer := &net.Dialer{
@@ -291,7 +291,7 @@ func NewPoolNoValidate(cfg Config) (*Pool, error) {
 	if cfg.AuthMethod == AuthSASL {
 		krb5Cli, err := newKrb5Client(cfg)
 		if err != nil {
-			return nil, fmt.Errorf("ad: initialisation Kerberos: %w", err)
+			return nil, fmt.Errorf("ad: Kerberos initialization: %w", err)
 		}
 		p.krb5Cli = krb5Cli
 	}
@@ -304,14 +304,14 @@ func NewPoolNoValidate(cfg Config) (*Pool, error) {
 func newKrb5Client(cfg Config) (*client.Client, error) {
 	kt, err := keytab.Load(cfg.Krb5KeytabPath)
 	if err != nil {
-		return nil, fmt.Errorf("chargement keytab %s: %w", cfg.Krb5KeytabPath, err)
+		return nil, fmt.Errorf("loading keytab %s: %w", cfg.Krb5KeytabPath, err)
 	}
 
 	var krb5Conf *config.Config
 	if cfg.Krb5ConfigPath != "" {
 		krb5Conf, err = config.Load(cfg.Krb5ConfigPath)
 		if err != nil {
-			return nil, fmt.Errorf("chargement krb5.conf %s: %w", cfg.Krb5ConfigPath, err)
+			return nil, fmt.Errorf("loading krb5.conf %s: %w", cfg.Krb5ConfigPath, err)
 		}
 	} else {
 		// Minimal default configuration
@@ -329,13 +329,13 @@ func newKrb5Client(cfg Config) (*client.Client, error) {
 	if principal == "" {
 		// Older configs have no principal field: use the keytab's first entry.
 		if len(kt.Entries) == 0 {
-			return nil, fmt.Errorf("keytab %s vide", cfg.Krb5KeytabPath)
+			return nil, fmt.Errorf("empty keytab %s", cfg.Krb5KeytabPath)
 		}
 		principal = strings.Join(kt.Entries[0].Principal.Components, "/")
 	}
 	cl := client.NewWithKeytab(principal, cfg.Krb5Realm, kt, krb5Conf)
 	if err := cl.Login(); err != nil {
-		return nil, fmt.Errorf("login Kerberos: %w", err)
+		return nil, fmt.Errorf("Kerberos login: %w", err)
 	}
 	return cl, nil
 }
@@ -344,11 +344,11 @@ func newKrb5Client(cfg Config) (*client.Client, error) {
 func LoadCA(path string) (*x509.CertPool, error) {
 	caData, err := readFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("ad: lecture CA %s: %w", path, err)
+		return nil, fmt.Errorf("ad: reading CA %s: %w", path, err)
 	}
 	pool := x509.NewCertPool()
 	if !pool.AppendCertsFromPEM(caData) {
-		return nil, fmt.Errorf("ad: CA %s invalide (aucun certificat PEM)", path)
+		return nil, fmt.Errorf("ad: invalid CA %s (no PEM certificate)", path)
 	}
 	return pool, nil
 }
@@ -358,7 +358,7 @@ func buildTLSConfig(cfg Config) (*tls.Config, error) {
 	tlsCfg := &tls.Config{
 		ServerName:         cfg.Controller,
 		MinVersion:         tls.VersionTLS12,
-		InsecureSkipVerify: cfg.TLSSkipVerify, //nolint:gosec // option explicite
+		InsecureSkipVerify: cfg.TLSSkipVerify, //nolint:gosec // explicit option
 	}
 
 	if cfg.TLSCAPath != "" {
@@ -375,19 +375,19 @@ func buildTLSConfig(cfg Config) (*tls.Config, error) {
 // The connection is already bound and ready to use.
 func (p *Pool) Get(ctx context.Context) (*ldap.Conn, error) {
 	if p.isClosed() {
-		return nil, errors.New("ad: pool fermé")
+		return nil, errors.New("ad: pool closed")
 	}
 
 	select {
 	case p.sem <- struct{}{}:
-		// Slot obtenu
+		// Slot obtained
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
 	// Close may have run while we waited for a slot.
 	if p.isClosed() {
 		<-p.sem
-		return nil, errors.New("ad: pool fermé")
+		return nil, errors.New("ad: pool closed")
 	}
 
 	// Try to reuse an idle connection
@@ -463,7 +463,7 @@ func (p *Pool) dial(ctx context.Context) (*ldap.Conn, error) {
 		// StartTLS on port 389
 		if err := ldapConn.StartTLS(p.tlsCfg); err != nil {
 			_ = ldapConn.Close()
-			return nil, fmt.Errorf("ad: StartTLS sur %s: %w", addr, err)
+			return nil, fmt.Errorf("ad: StartTLS on %s: %w", addr, err)
 		}
 	}
 
@@ -472,26 +472,26 @@ func (p *Pool) dial(ctx context.Context) (*ldap.Conn, error) {
 	case AuthSimple:
 		if err := ldapConn.Bind(p.cfg.BindDN, p.cfg.BindPassword); err != nil {
 			_ = ldapConn.Close()
-			return nil, fmt.Errorf("ad: bind simple %s: %w", p.cfg.BindDN, err)
+			return nil, fmt.Errorf("ad: simple bind %s: %w", p.cfg.BindDN, err)
 		}
 	case AuthNTLM:
 		// NTLM bind through SASL (similar to simple for go-ldap)
 		if err := ldapConn.Bind(p.cfg.BindDN, p.cfg.BindPassword); err != nil {
 			_ = ldapConn.Close()
-			return nil, fmt.Errorf("ad: bind NTLM %s: %w", p.cfg.BindDN, err)
+			return nil, fmt.Errorf("ad: NTLM bind %s: %w", p.cfg.BindDN, err)
 		}
 	case AuthSASL:
 		if p.krb5Cli == nil {
 			_ = ldapConn.Close()
-			return nil, errors.New("ad: client Kerberos non initialisé pour SASL")
+			return nil, errors.New("ad: Kerberos client not initialized for SASL")
 		}
 		if err := p.bindSASLGSSAPI(ldapConn); err != nil {
 			_ = ldapConn.Close()
-			return nil, fmt.Errorf("ad: bind SASL/GSSAPI: %w", err)
+			return nil, fmt.Errorf("ad: SASL/GSSAPI bind: %w", err)
 		}
 	default:
 		_ = ldapConn.Close()
-		return nil, fmt.Errorf("ad: méthode d'auth non supportée: %s", p.cfg.AuthMethod)
+		return nil, fmt.Errorf("ad: unsupported auth method: %s", p.cfg.AuthMethod)
 	}
 
 	return ldapConn, nil
@@ -503,7 +503,7 @@ func (p *Pool) bindSASLGSSAPI(conn *ldap.Conn) error {
 	spn, _, _ := strings.Cut(p.cfg.Krb5SPN, "@")
 	gss := &gssapi.Client{Client: p.krb5Cli}
 	if err := conn.GSSAPIBind(gss, spn, ""); err != nil {
-		return fmt.Errorf("bind SASL/GSSAPI échoué: %w", err)
+		return fmt.Errorf("SASL/GSSAPI bind failed: %w", err)
 	}
 	return nil
 }

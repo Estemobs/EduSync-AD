@@ -138,7 +138,7 @@ func (s *Serveur) Demarrer() (string, error) {
 	if err != nil {
 		s.mu.Unlock()
 		return "", nouvelleErreurPortail(
-			"Impossible d'écouter sur %s:%d — %s", s.Hote, s.Port, err)
+			"Cannot listen on %s:%d — %s", s.Hote, s.Port, err)
 	}
 	serveur := &http.Server{
 		Handler:           s.routeur(),
@@ -214,7 +214,7 @@ func (s *Serveur) diffuser(w http.ResponseWriter, r *http.Request) {
 	gerer(w, r, formulaire)
 }
 
-// ─── Utilitaires ──────────────────────────────────────────────────────────
+// ─── Helpers ──────────────────────────────────────────────────────────────
 
 // entetesAppliques sets the headers common to all the responses.
 func entetesAppliques(w http.ResponseWriter) {

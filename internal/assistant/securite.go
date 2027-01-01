@@ -55,22 +55,22 @@ func AnalyserSecurite(cfg config.AppConfig, contexte ContexteSecurite) RapportSe
 	recommandations := []Recommandation{}
 
 	recommandations = append(recommandations,
-		verifierPolitique("élèves", cfg.PolitiqueMDPEleve)...)
+		verifierPolitique("students", cfg.PolitiqueMDPEleve)...)
 	recommandations = append(recommandations,
-		verifierPolitique("personnels", cfg.PolitiqueMDPPersonnel)...)
+		verifierPolitique("staff", cfg.PolitiqueMDPPersonnel)...)
 
 	if contexte.Role == string(rbac.SuperAdmin) {
 		recommandations = append(recommandations, Recommandation{
 			Type:    "rbac",
 			Niveau:  GraviteInfo,
-			Message: "Opérateur en super-administrateur : revoir les portées de délégation.",
+			Message: "Operator is a super administrator: review the delegation scopes.",
 		})
 	}
 	if contexte.PorteesVides {
 		recommandations = append(recommandations, Recommandation{
 			Type:    "rbac",
 			Niveau:  GraviteAvertissement,
-			Message: "Une délégation ne définit aucune portée : elle est sans effet ou trop large.",
+			Message: "A delegation defines no scope: it is ineffective or too broad.",
 		})
 	}
 
@@ -80,7 +80,7 @@ func AnalyserSecurite(cfg config.AppConfig, contexte ContexteSecurite) RapportSe
 			recommandations = append(recommandations, Recommandation{
 				Type:   "annuaire",
 				Niveau: GraviteInfo,
-				Message: fmt.Sprintf("%d comptes désactivés sur %d (%.0f%%) : envisager un archivage.",
+				Message: fmt.Sprintf("%d disabled accounts out of %d (%.0f%%): consider archiving them.",
 					contexte.ComptesDesactives, contexte.ComptesTotal, ratio*100),
 			})
 		}
@@ -108,13 +108,13 @@ func verifierPolitique(cible string, politique models.PasswordPolicy) []Recomman
 		recommandations = append(recommandations, Recommandation{
 			Type:    "mdp",
 			Niveau:  GraviteCritique,
-			Message: fmt.Sprintf("La politique mot de passe des %s est trop courte (%d caractères).", cible, politique.Longueur),
+			Message: fmt.Sprintf("The password policy of the %s is too short (%d characters).", cible, politique.Longueur),
 		})
 	case politique.Longueur < 12:
 		recommandations = append(recommandations, Recommandation{
 			Type:    "mdp",
 			Niveau:  GraviteAvertissement,
-			Message: fmt.Sprintf("La politique mot de passe des %s pourrait être allongée (%d caractères).", cible, politique.Longueur),
+			Message: fmt.Sprintf("The password policy of the %s could be longer (%d characters).", cible, politique.Longueur),
 		})
 	}
 
@@ -122,21 +122,21 @@ func verifierPolitique(cible string, politique models.PasswordPolicy) []Recomman
 		recommandations = append(recommandations, Recommandation{
 			Type:    "mdp",
 			Niveau:  GraviteAvertissement,
-			Message: fmt.Sprintf("La politique mot de passe des %s n'exige pas de majuscules.", cible),
+			Message: fmt.Sprintf("The password policy of the %s does not require uppercase letters.", cible),
 		})
 	}
 	if !politique.Chiffres {
 		recommandations = append(recommandations, Recommandation{
 			Type:    "mdp",
 			Niveau:  GraviteAvertissement,
-			Message: fmt.Sprintf("La politique mot de passe des %s n'exige pas de chiffres.", cible),
+			Message: fmt.Sprintf("The password policy of the %s does not require digits.", cible),
 		})
 	}
 	if !politique.CaracteresSpeciaux {
 		recommandations = append(recommandations, Recommandation{
 			Type:    "mdp",
 			Niveau:  GraviteInfo,
-			Message: fmt.Sprintf("La politique mot de passe des %s n'exige pas de caractères spéciaux.", cible),
+			Message: fmt.Sprintf("The password policy of the %s does not require special characters.", cible),
 		})
 	}
 	return recommandations
@@ -212,7 +212,7 @@ func AnalyserJournal(entrees []audit.Entry) RapportJournal {
 		rapport.Recommandations = append(rapport.Recommandations, Recommandation{
 			Type:   "journal",
 			Niveau: GraviteAvertissement,
-			Message: fmt.Sprintf("%d échecs sur %d actions récentes : vérifier les droits et l'annuaire.",
+			Message: fmt.Sprintf("%d failures in %d recent actions: check the rights and the directory.",
 				rapport.Echecs, rapport.Total),
 		})
 	}
@@ -220,7 +220,7 @@ func AnalyserJournal(entrees []audit.Entry) RapportJournal {
 		rapport.Recommandations = append(rapport.Recommandations, Recommandation{
 			Type:   "journal",
 			Niveau: GraviteInfo,
-			Message: fmt.Sprintf("%d suppression(s) enregistrée(s) : revoir les justificatifs.",
+			Message: fmt.Sprintf("%d deletion(s) recorded: review the supporting evidence.",
 				suppressions),
 		})
 	}
@@ -228,7 +228,7 @@ func AnalyserJournal(entrees []audit.Entry) RapportJournal {
 		rapport.Recommandations = append(rapport.Recommandations, Recommandation{
 			Type:   "journal",
 			Niveau: GraviteInfo,
-			Message: fmt.Sprintf("%d action(s) hors horaires ouvrés (avant %dh, après %dh).",
+			Message: fmt.Sprintf("%d action(s) outside working hours (before %d:00, after %d:00).",
 				rapport.HorsHoraires, HeureDebutJournee, HeureFinJournee),
 		})
 	}

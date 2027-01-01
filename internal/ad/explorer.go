@@ -196,7 +196,7 @@ func (p *Pool) buildTreeRecursive(ctx context.Context, conn *ldap.Conn, parent *
 		[]string{"dn", "ou", "description"}, nil)
 	res, err := conn.Search(req)
 	if err != nil {
-		return fmt.Errorf("recherche OU sous %s: %w", parent.DN, err)
+		return fmt.Errorf("searching for OUs under %s: %w", parent.DN, err)
 	}
 
 	for _, entry := range res.Entries {
@@ -225,7 +225,7 @@ func (p *Pool) buildTreeRecursive(ctx context.Context, conn *ldap.Conn, parent *
 			[]string{"dn", "cn", "description", "groupType"}, nil)
 		res, err := conn.Search(req)
 		if err != nil {
-			return fmt.Errorf("recherche groupes sous %s: %w", parent.DN, err)
+			return fmt.Errorf("searching for groups under %s: %w", parent.DN, err)
 		}
 		for _, entry := range res.Entries {
 			child := &ExplorerNode{
@@ -291,7 +291,7 @@ func (p *Pool) Search(ctx context.Context, filter SearchFilter) (*SearchResult, 
 
 		res, err := conn.Search(req)
 		if err != nil {
-			return nil, fmt.Errorf("recherche: %w", err)
+			return nil, fmt.Errorf("search: %w", err)
 		}
 
 		for _, entry := range res.Entries {
@@ -364,7 +364,7 @@ func (p *Pool) buildSearchFilter(f SearchFilter) string {
 		parts = append(parts, "(!(userAccountControl:1.2.840.113556.1.4.803:=2))")
 	}
 
-	// Texte libre
+	// Free text
 	if f.Query != "" {
 		escaped := ldap.EscapeFilter(f.Query)
 		parts = append(parts, fmt.Sprintf("(|(cn=*%[1]s*)(sAMAccountName=*%[1]s*)(displayName=*%[1]s*)(mail=*%[1]s*)(givenName=*%[1]s*)(sn=*%[1]s*)(ou=*%[1]s*))",

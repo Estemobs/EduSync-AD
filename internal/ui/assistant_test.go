@@ -151,7 +151,7 @@ func TestAssistantSecurite(t *testing.T) {
 	if !strings.Contains(corps, "Score de sécurité") {
 		t.Errorf("score absent : %.300s", corps)
 	}
-	if !strings.Contains(corps, "super-administrateur") {
+	if !strings.Contains(corps, "super administrator") {
 		t.Errorf("recommandation RBAC absente : %.300s", corps)
 	}
 }

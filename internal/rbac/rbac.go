@@ -63,10 +63,10 @@ const (
 // RoleLabels ties each role to its French label.
 var RoleLabels = map[Role]string{
 	SuperAdmin:   "Super-admin",
-	AdminSite:    "Admin site",
-	AdminClasse:  "Admin classe",
+	AdminSite:    "Site admin",
+	AdminClasse:  "Class admin",
 	Helpdesk:     "Helpdesk",
-	LectureSeule: "Lecture seule",
+	LectureSeule: "Read only",
 }
 
 // RoleOrder lists the roles from the widest to the most restricted.
@@ -75,24 +75,24 @@ var RoleOrder = []Role{SuperAdmin, AdminSite, AdminClasse, Helpdesk, LectureSeul
 // Permissions is the permission vocabulary (taken from the plugin
 // metadata): the keys are those checked by the AD connection.
 var Permissions = map[string]string{
-	"read_ad":         "Consulter l'annuaire (AD)",
-	"read_user":       "Consulter les comptes",
-	"read_audit":      "Consulter le journal d'actions",
-	"export_data":     "Exporter des données",
-	"create_user":     "Créer des comptes",
-	"modify_user":     "Modifier des comptes",
-	"move_user":       "Déplacer des comptes (migration)",
-	"disable_account": "Activer / désactiver un compte",
-	"delete_user":     "Supprimer définitivement un compte",
-	"reset_password":  "Réinitialiser un mot de passe",
-	"create_ou":       "Créer ou renommer une OU",
-	"delete_ou":       "Supprimer une OU",
-	"create_group":    "Créer un groupe",
-	"modify_group":    "Modifier un groupe",
-	"delete_group":    "Supprimer un groupe",
-	"manage_groups":   "Gérer l'appartenance aux groupes",
-	"modify_ad":       "Modifier l'annuaire (explorateur, scripts)",
-	"admin":           "Administrer la délégation et les paramètres",
+	"read_ad":         "View the directory (AD)",
+	"read_user":       "View accounts",
+	"read_audit":      "View the action log",
+	"export_data":     "Export data",
+	"create_user":     "Create accounts",
+	"modify_user":     "Edit accounts",
+	"move_user":       "Move accounts (migration)",
+	"disable_account": "Enable / disable an account",
+	"delete_user":     "Permanently delete an account",
+	"reset_password":  "Reset a password",
+	"create_ou":       "Create or rename an OU",
+	"delete_ou":       "Delete an OU",
+	"create_group":    "Create a group",
+	"modify_group":    "Edit a group",
+	"delete_group":    "Delete a group",
+	"manage_groups":   "Manage group membership",
+	"modify_ad":       "Edit the directory (explorer, scripts)",
+	"admin":           "Administer the delegation and the settings",
 }
 
 // ReadPermissions lists the read permissions: they ignore the scopes
@@ -265,18 +265,18 @@ func (g Grant) ScopeCount() int { return len(g.OUs) + len(g.Groupes) }
 func (g Grant) Validate() []string {
 	var erreurs []string
 	if strings.TrimSpace(g.Operateur) == "" {
-		erreurs = append(erreurs, "Le compte de l'opérateur est obligatoire.")
+		erreurs = append(erreurs, "The account of the operator is required.")
 	}
 	if _, ok := RolePermissions[g.Role]; !ok {
-		erreurs = append(erreurs, fmt.Sprintf("Rôle inconnu : %s", g.Role))
+		erreurs = append(erreurs, fmt.Sprintf("Unknown role: %s", g.Role))
 	}
 	if g.IsScoped() && len(g.OUs) == 0 && len(g.Groupes) == 0 {
 		erreurs = append(erreurs, fmt.Sprintf(
-			"Le rôle « %s » exige au moins une portée (OU ou groupe délégué).", g.RoleLabel()))
+			"The role \"%s\" requires at least one scope (delegated OU or group).", g.RoleLabel()))
 	}
 	for _, dn := range append(append([]string{}, g.OUs...), g.Groupes...) {
 		if !strings.Contains(dn, "=") {
-			erreurs = append(erreurs, fmt.Sprintf("Portée invalide (DN attendu) : %s", dn))
+			erreurs = append(erreurs, fmt.Sprintf("Invalid scope (DN expected): %s", dn))
 		}
 	}
 	return erreurs
@@ -403,10 +403,10 @@ func SauvegarderGrants(grants []Grant, chemin string) error {
 	payload := map[string]any{"version": VersionFormat, "grants": nettoyes}
 	donnees, err := json.MarshalIndent(payload, "", "  ")
 	if err != nil {
-		return fmt.Errorf("rbac: encodage des délégués: %w", err)
+		return fmt.Errorf("rbac: encoding the delegates: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(chemin), 0o700); err != nil {
-		return fmt.Errorf("rbac: création du dossier: %w", err)
+		return fmt.Errorf("rbac: creating the folder: %w", err)
 	}
 	return os.WriteFile(chemin, donnees, 0o600)
 }
@@ -479,13 +479,13 @@ func PolicyForGrants(operator, domain string, grants []Grant) *Policy {
 	}
 	if len(actifs) == 0 {
 		return &Policy{Operator: operator, Domain: domain, Role: SuperAdmin,
-			Source: "aucun délégué configuré (rôle complet)"}
+			Source: "no delegate configured (full role)"}
 	}
 
 	correspondances := MatchingGrants(grants, operator, domain)
 	if len(correspondances) == 0 {
 		return &Policy{Operator: operator, Domain: domain, Role: LectureSeule,
-			Source: "opérateur non référencé dans la délégation"}
+			Source: "operator not listed in the delegation"}
 	}
 
 	// Combination: the widest role (lowest rank) is kept, with the union
@@ -512,7 +512,7 @@ func PolicyForGrants(operator, domain string, grants []Grant) *Policy {
 		Role:     meilleur.Role,
 		OUs:      ous,
 		Groupes:  groupes,
-		Source:   "délégation : " + strings.Join(operateurs, ", "),
+		Source:   "delegation: " + strings.Join(operateurs, ", "),
 	}
 }
 
@@ -603,39 +603,39 @@ func estPermissionLecture(permission string) bool {
 }
 
 // ErrInsufficientRights reports a refusal of the RBAC safeguard.
-var ErrInsufficientRights = errors.New("droits insuffisants")
+var ErrInsufficientRights = errors.New("insufficient rights")
 
 // Check returns an error (ErrInsufficientRights) if the action is refused.
 func (p *Policy) Check(permission string, dns ...string) error {
 	libelle := Permissions[permission]
 	if permission == "" || libelle == "" {
-		return fmt.Errorf("%w : Action refusée « %s » : cette action n'a pas de permission RBAC déclarée (verrouillage de sécurité).",
+		return fmt.Errorf("%w: Action refused \"%s\": this action has no declared RBAC permission (security lock).",
 			ErrInsufficientRights, permission)
 	}
 	if !p.Has(permission) {
-		return fmt.Errorf("%w : Action refusée « %s » : le rôle « %s » de « %s » ne l'autorise pas.",
+		return fmt.Errorf("%w: Action refused \"%s\": the role \"%s\" of \"%s\" does not allow it.",
 			ErrInsufficientRights, libelle, p.Label(), operateurOuInconnu(p.Operator))
 	}
 	if !p.May(permission, dns...) {
-		return fmt.Errorf("%w : Action refusée « %s » : la cible est hors des OU/groupes délégués à « %s » (%s).",
+		return fmt.Errorf("%w: Action refused \"%s\": the target is outside the OUs/groups delegated to \"%s\" (%s).",
 			ErrInsufficientRights, libelle, p.Operator, porteesJointes(p))
 	}
 	return nil
 }
 
-// operateurOuInconnu returns the operator or "opérateur inconnu".
+// operateurOuInconnu returns the operator or "unknown operator".
 func operateurOuInconnu(operateur string) string {
 	if operateur == "" {
-		return "opérateur inconnu"
+		return "unknown operator"
 	}
 	return operateur
 }
 
-// porteesJointes joins the scopes of the policy (or "aucune portée").
+// porteesJointes joins the scopes of the policy (or "no scope").
 func porteesJointes(p *Policy) string {
 	toutes := append(append([]string{}, p.OUs...), p.Groupes...)
 	if len(toutes) == 0 {
-		return "aucune portée"
+		return "no scope"
 	}
 	return strings.Join(toutes, ", ")
 }
@@ -644,7 +644,7 @@ func porteesJointes(p *Policy) string {
 func (p *Policy) Describe() string {
 	texte := p.Label() + " — " + p.Source
 	if p.IsScoped() && (len(p.OUs) > 0 || len(p.Groupes) > 0) {
-		texte += fmt.Sprintf(" · %d OU, %d groupe(s)", len(p.OUs), len(p.Groupes))
+		texte += fmt.Sprintf(" · %d OU, %d group(s)", len(p.OUs), len(p.Groupes))
 	}
 	return texte
 }

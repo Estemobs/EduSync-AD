@@ -16,7 +16,7 @@ import (
 // cmdM365 handles the Microsoft 365 / Entra ID commands (M19).
 func cmdM365(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
-		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « config », « user-plans », « group-plans », « photo-mapping » ou « hybrid »")}
+		return &codeSortie{code: 2, err: errors.New("missing subcommand: config, user-plans, group-plans, photo-mapping or hybrid")}
 	}
 	switch args[0] {
 	case "config":
@@ -30,18 +30,18 @@ func cmdM365(args []string, stdout, _ io.Writer) error {
 	case "hybrid":
 		return cmdM365Hybrid(args[1:], stdout)
 	default:
-		return &codeSortie{code: 2, err: fmt.Errorf("sous-commande inconnue %q", args[0])}
+		return &codeSortie{code: 2, err: fmt.Errorf("unknown subcommand %q", args[0])}
 	}
 }
 
 // optionsGraph declares the Microsoft 365 connection options.
 func optionsGraph(fs *flag.FlagSet) func(graph.Config) graph.Config {
 	tenant := fs.String("tenant-id", "", "tenant ID (GUID)")
-	client := fs.String("client-id", "", "client ID de l'app registration")
-	secret := fs.String("client-secret", "", "secret client (mode « secret »)")
+	client := fs.String("client-id", "", "client ID of the app registration")
+	secret := fs.String("client-secret", "", "client secret ('secret' mode)")
 	mode := fs.String("auth-mode", "", "secret | certificate")
-	cert := fs.String("certificate-path", "", "fichier PEM (mode « certificate »)")
-	usage := fs.String("usage-location", "", "localisation d'usage (ex : FR)")
+	cert := fs.String("certificate-path", "", "PEM file ('certificate' mode)")
+	usage := fs.String("usage-location", "", "usage location (e.g. FR)")
 
 	return func(cfg graph.Config) graph.Config {
 		visites := map[string]bool{}
@@ -71,8 +71,8 @@ func optionsGraph(fs *flag.FlagSet) func(graph.Config) graph.Config {
 func cmdM365Config(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("m365 config", flag.ContinueOnError)
 	appliquer := optionsGraph(fs)
-	save := fs.Bool("save", false, "enregistrer la configuration (secret chiffré)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	save := fs.Bool("save", false, "save the configuration (secret encrypted)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -101,36 +101,36 @@ func cmdM365Config(args []string, stdout io.Writer) error {
 	}
 	fmt.Fprintf(stdout, "Tenant ID       : %s\n", cfg.TenantID)
 	fmt.Fprintf(stdout, "Client ID       : %s\n", cfg.ClientID)
-	fmt.Fprintf(stdout, "Mode d'auth     : %s\n", cfg.AuthMode)
-	fmt.Fprintf(stdout, "Certificat      : %s\n", cfg.CertificatePath)
-	fmt.Fprintf(stdout, "Localisation    : %s\n", cfg.UsageLocation)
-	fmt.Fprintf(stdout, "Secret défini   : %v\n", cfg.ClientSecret != "")
-	fmt.Fprintf(stdout, "Erreurs         : %s\n", strings.Join(cfg.Validate(), " ; "))
+	fmt.Fprintf(stdout, "Auth mode       : %s\n", cfg.AuthMode)
+	fmt.Fprintf(stdout, "Certificate     : %s\n", cfg.CertificatePath)
+	fmt.Fprintf(stdout, "Location        : %s\n", cfg.UsageLocation)
+	fmt.Fprintf(stdout, "Secret defined  : %v\n", cfg.ClientSecret != "")
+	fmt.Fprintf(stdout, "Errors          : %s\n", strings.Join(cfg.Validate(), " ; "))
 	return nil
 }
 
 // lireComptesM365 decodes a list of AD accounts from a JSON file.
 func lireComptesM365(src string) ([]m365.CompteAD, error) {
 	if src == "" {
-		return nil, &codeSortie{code: 2, err: errors.New("l'option --src est obligatoire")}
+		return nil, &codeSortie{code: 2, err: errors.New("the --src option is required")}
 	}
 	donnees, err := os.ReadFile(src)
 	if err != nil {
-		return nil, &codeSortie{code: 1, err: fmt.Errorf("lecture des comptes %s: %w", src, err)}
+		return nil, &codeSortie{code: 1, err: fmt.Errorf("reading the accounts %s: %w", src, err)}
 	}
 	var comptes []m365.CompteAD
 	if err := json.Unmarshal(donnees, &comptes); err != nil {
-		return nil, &codeSortie{code: 1, err: fmt.Errorf("décodage des comptes %s: %w", src, err)}
+		return nil, &codeSortie{code: 1, err: fmt.Errorf("decoding the accounts %s: %w", src, err)}
 	}
 	return comptes, nil
 }
 
 func cmdM365UserPlans(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("m365 user-plans", flag.ContinueOnError)
-	src := fs.String("src", "", "fichier JSON des comptes AD (obligatoire)")
-	domain := fs.String("domain", "", "domaine cloud (ex : lycee.onmicrosoft.com)")
-	existing := fs.String("existing-upns", "", "UPN déjà présents dans Entra ID (séparés par des virgules)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	src := fs.String("src", "", "JSON file of the AD accounts (required)")
+	domain := fs.String("domain", "", "cloud domain (e.g. lycee.onmicrosoft.com)")
+	existing := fs.String("existing-upns", "", "UPNs already present in Entra ID (comma-separated)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -154,25 +154,25 @@ func cmdM365UserPlans(args []string, stdout io.Writer) error {
 
 func cmdM365GroupPlans(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("m365 group-plans", flag.ContinueOnError)
-	src := fs.String("src", "", "fichier JSON des groupes (name, members) (obligatoire)")
+	src := fs.String("src", "", "JSON file of the groups (name, members) (required)")
 	kind := fs.String("kind", "m365", "m365 | distribution | security")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if *src == "" {
-		return &codeSortie{code: 2, err: errors.New("l'option --src est obligatoire")}
+		return &codeSortie{code: 2, err: errors.New("the --src option is required")}
 	}
 	donnees, err := os.ReadFile(*src)
 	if err != nil {
-		return &codeSortie{code: 1, err: fmt.Errorf("lecture des groupes %s: %w", *src, err)}
+		return &codeSortie{code: 1, err: fmt.Errorf("reading the groups %s: %w", *src, err)}
 	}
 	var specs []m365.SpecGroupe
 	if err := json.Unmarshal(donnees, &specs); err != nil {
-		return &codeSortie{code: 1, err: fmt.Errorf("décodage des groupes %s: %w", *src, err)}
+		return &codeSortie{code: 1, err: fmt.Errorf("decoding the groups %s: %w", *src, err)}
 	}
 	if _, ok := m365.TypesGroupe[*kind]; !ok {
-		return &codeSortie{code: 2, err: fmt.Errorf("type de groupe inconnu %q", *kind)}
+		return &codeSortie{code: 2, err: fmt.Errorf("unknown group type %q", *kind)}
 	}
 	plans := m365.ConstruirePlansGroupes(specs, *kind, nil)
 	if *jsonOut {
@@ -186,15 +186,15 @@ func cmdM365GroupPlans(args []string, stdout io.Writer) error {
 
 func cmdM365PhotoMapping(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("m365 photo-mapping", flag.ContinueOnError)
-	dir := fs.String("dir", "", "dossier des photos (obligatoire)")
-	src := fs.String("src", "", "fichier JSON des comptes AD (obligatoire)")
-	domain := fs.String("domain", "", "domaine cloud")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	dir := fs.String("dir", "", "folder of the photos (required)")
+	src := fs.String("src", "", "JSON file of the AD accounts (required)")
+	domain := fs.String("domain", "", "cloud domain")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if *dir == "" {
-		return &codeSortie{code: 2, err: errors.New("l'option --dir est obligatoire")}
+		return &codeSortie{code: 2, err: errors.New("the --dir option is required")}
 	}
 	comptes, err := lireComptesM365(*src)
 	if err != nil {
@@ -229,8 +229,8 @@ func trierCles(m map[string]string) []string {
 
 func cmdM365Hybrid(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("m365 hybrid", flag.ContinueOnError)
-	jsonOut := fs.Bool("json", false, "sortie JSON")
-	markdown := fs.Bool("markdown", false, "rapport Markdown")
+	jsonOut := fs.Bool("json", false, "JSON output")
+	markdown := fs.Bool("markdown", false, "Markdown report")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}

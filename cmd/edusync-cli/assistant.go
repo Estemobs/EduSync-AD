@@ -20,7 +20,7 @@ import (
 func cmdAssistant(args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New(
-			"sous-commande manquante : « anomalies », « cleanup », « smart-id », « security » ou « journal »")}
+			"missing subcommand: anomalies, cleanup, smart-id, security or journal")}
 	}
 	switch args[0] {
 	case "anomalies":
@@ -34,18 +34,18 @@ func cmdAssistant(args []string, stdout, stderr io.Writer) error {
 	case "journal":
 		return cmdAssistantJournal(args[1:], stdout)
 	default:
-		return &codeSortie{code: 2, err: fmt.Errorf("sous-commande inconnue %q", args[0])}
+		return &codeSortie{code: 2, err: fmt.Errorf("unknown subcommand %q", args[0])}
 	}
 }
 
 // optionsInventaire adds the common AD collection options (same options
 // as "portal approve": site, encrypted file, LDAPS).
 func optionsInventaire(fs *flag.FlagSet) (fichierSites, cleSites, site *string, ldaps, jsonOut *bool) {
-	fichierSites = fs.String("sites-file", "", "chemin de domaines.json (défaut : partagé)")
-	cleSites = fs.String("sites-key", "", "chemin de la clé des sites (défaut : partagé)")
-	site = fs.String("site", "", "identifiant du site enregistré (défaut : le premier)")
-	ldaps = fs.Bool("ldaps", true, "connexion LDAPS (port 636)")
-	jsonOut = fs.Bool("json", false, "sortie JSON")
+	fichierSites = fs.String("sites-file", "", "path of domaines.json (default: shared)")
+	cleSites = fs.String("sites-key", "", "path of the sites key (default: shared)")
+	site = fs.String("site", "", "identifier of the saved site (default: the first one)")
+	ldaps = fs.Bool("ldaps", true, "LDAPS connection (port 636)")
+	jsonOut = fs.Bool("json", false, "JSON output")
 	return
 }
 
@@ -64,7 +64,7 @@ func collecterInventaire(site, fichierSites, cleSites string, ldaps bool) (assis
 	}
 	if profil == nil {
 		return assistant.Inventaire{}, &codeSortie{code: 2, err: errors.New(
-			"aucun site enregistré : utilisez --site ou « multisite add »")}
+			"no saved site: use --site or 'multisite add'")}
 	}
 
 	pool, err := poolDepuisProfil(*profil, ldaps)
@@ -103,7 +103,7 @@ func cmdAssistantAnomalies(args []string, stdout io.Writer) error {
 		})
 	}
 	if len(anomalies) == 0 {
-		fmt.Fprintln(stdout, "Aucune anomalie détectée.")
+		fmt.Fprintln(stdout, "No anomaly detected.")
 		return nil
 	}
 	for _, anomalie := range anomalies {
@@ -135,7 +135,7 @@ func cmdAssistantCleanup(args []string, stdout io.Writer) error {
 		})
 	}
 	if len(suggestions) == 0 {
-		fmt.Fprintln(stdout, "Aucun nettoyage suggéré.")
+		fmt.Fprintln(stdout, "No cleanup suggested.")
 		return nil
 	}
 	for _, suggestion := range suggestions {
@@ -147,16 +147,16 @@ func cmdAssistantCleanup(args []string, stdout io.Writer) error {
 // cmdAssistantSmartID generates a unique identifier following the naming rules.
 func cmdAssistantSmartID(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("assistant smart-id", flag.ContinueOnError)
-	prenom := fs.String("prenom", "", "prénom de l'usager (obligatoire)")
-	nom := fs.String("nom", "", "nom de l'usager (obligatoire)")
-	format := fs.String("format", "", "format d'identifiant (défaut : format configuré)")
-	existants := fs.String("existing", "", "identifiants déjà pris, séparés par des virgules")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	prenom := fs.String("prenom", "", "first name of the user (required)")
+	nom := fs.String("nom", "", "last name of the user (required)")
+	format := fs.String("format", "", "identifier format (default: configured format)")
+	existants := fs.String("existing", "", "identifiers already taken, comma-separated")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if strings.TrimSpace(*prenom) == "" || strings.TrimSpace(*nom) == "" {
-		return &codeSortie{code: 2, err: errors.New("les options --prenom et --nom sont obligatoires")}
+		return &codeSortie{code: 2, err: errors.New("the --prenom and --nom options are required")}
 	}
 
 	cfg := config.DefaultAppConfig()
@@ -185,7 +185,7 @@ func cmdAssistantSmartID(args []string, stdout io.Writer) error {
 	}
 	fmt.Fprintf(stdout, "%s\n", identifiant)
 	if doublon {
-		fmt.Fprintln(stdout, "(doublon résolu)")
+		fmt.Fprintln(stdout, "(duplicate resolved)")
 	}
 	return nil
 }
@@ -201,11 +201,11 @@ func formatEffectif(cfg config.AppConfig, format string) string {
 // cmdAssistantSecurity produces a security analysis.
 func cmdAssistantSecurity(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("assistant security", flag.ContinueOnError)
-	role := fs.String("role", "", "rôle de l'opérateur (super_admin, admin_site, …)")
-	porteesVides := fs.Bool("portees-vides", false, "une délégation ne définit aucune portée")
-	comptesTotal := fs.Int("comptes-total", 0, "nombre de comptes de l'annuaire")
-	comptesDesactives := fs.Int("comptes-desactives", 0, "nombre de comptes désactivés")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	role := fs.String("role", "", "role of the operator (super_admin, admin_site, …)")
+	porteesVides := fs.Bool("portees-vides", false, "a delegation defines no scope")
+	comptesTotal := fs.Int("comptes-total", 0, "number of accounts in the directory")
+	comptesDesactives := fs.Int("comptes-desactives", 0, "number of disabled accounts")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -224,9 +224,9 @@ func cmdAssistantSecurity(args []string, stdout io.Writer) error {
 	if *jsonOut {
 		return ecrireJSON(stdout, rapport)
 	}
-	fmt.Fprintf(stdout, "Score de sécurité : %d/100\n", rapport.Score)
+	fmt.Fprintf(stdout, "Security score: %d/100\n", rapport.Score)
 	if len(rapport.Recommandations) == 0 {
-		fmt.Fprintln(stdout, "Aucune recommandation.")
+		fmt.Fprintln(stdout, "No recommendation.")
 		return nil
 	}
 	for _, recommandation := range rapport.Recommandations {
@@ -238,9 +238,9 @@ func cmdAssistantSecurity(args []string, stdout io.Writer) error {
 // cmdAssistantJournal analyses the action log.
 func cmdAssistantJournal(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("assistant journal", flag.ContinueOnError)
-	fichier := fs.String("journal", "", "chemin du journal (défaut : partagé)")
-	limite := fs.Int("limit", 500, "nombre maximum d'entrées analysées")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	fichier := fs.String("journal", "", "path of the log (default: shared)")
+	limite := fs.Int("limit", 500, "maximum number of entries analysed")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -267,7 +267,7 @@ func cmdAssistantJournal(args []string, stdout io.Writer) error {
 	if *jsonOut {
 		return ecrireJSON(stdout, rapport)
 	}
-	fmt.Fprintf(stdout, "Journal : %d entrées · %d simulations · %d échecs · %d hors horaires\n",
+	fmt.Fprintf(stdout, "Log: %d entries · %d simulations · %d failures · %d out of hours\n",
 		rapport.Total, rapport.Simulations, rapport.Echecs, rapport.HorsHoraires)
 	for _, recommandation := range rapport.Recommandations {
 		fmt.Fprintf(stdout, "[%s] %s\n", recommandation.Niveau, recommandation.Message)

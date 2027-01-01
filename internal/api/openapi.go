@@ -16,10 +16,10 @@ const NomFichierOpenAPI = "api-spec.json"
 const TitreDocument = "EduSync AD REST API"
 
 // DescriptionDocument describes the API in the OpenAPI document.
-const DescriptionDocument = "API REST pour la gestion du cycle de vie des comptes " +
-	"Active Directory — établissement scolaire, PME, collectivités. " +
-	"Architecture standard (http.server côté Python, net/http côté Go) : " +
-	"aucune dépendance externe."
+const DescriptionDocument = "REST API to manage the life cycle of " +
+	"Active Directory accounts — schools, small businesses, local authorities. " +
+	"Standard architecture (http.server on the Python side, net/http on the Go side): " +
+	"no external dependency."
 
 // openapi builds the OpenAPI 3.0.3 document (route `GET /openapi.json`).
 func (d Dependances) openapi(_ *Requete) (int, any) {
@@ -63,16 +63,16 @@ func DocumentOpenAPI(version string, routeur *Routeur) map[string]any {
 			"license":     map[string]any{"name": "MIT"},
 		},
 		"servers": []map[string]any{
-			{"url": PrefixeAPI, "description": "API locale"},
+			{"url": PrefixeAPI, "description": "Local API"},
 		},
 		"tags": []map[string]any{
-			{"name": "users", "description": "Gestion des comptes"},
-			{"name": "groups", "description": "Gestion des groupes"},
-			{"name": "ous", "description": "Unités d'organisation"},
-			{"name": "portal", "description": "Portail auto-service"},
-			{"name": "webhooks", "description": "Notifications événementielles"},
-			{"name": "audit", "description": "Journal d'actions"},
-			{"name": "meta", "description": "Santé et informations"},
+			{"name": "users", "description": "Account management"},
+			{"name": "groups", "description": "Group management"},
+			{"name": "ous", "description": "Organizational units"},
+			{"name": "portal", "description": "Self-service portal"},
+			{"name": "webhooks", "description": "Event notifications"},
+			{"name": "audit", "description": "Action log"},
+			{"name": "meta", "description": "Health and information"},
 		},
 		"components": map[string]any{
 			"securitySchemes": map[string]any{
@@ -104,9 +104,9 @@ func operationOpenAPI(route Route) map[string]any {
 		"summary":     resumeRoute(route),
 		"tags":        []string{etiquetteRoute(route.Motif)},
 		"responses": map[string]any{
-			"200": map[string]any{"description": "Succès"},
-			"401": map[string]any{"description": "Clé d'API absente ou invalide"},
-			"403": map[string]any{"description": "Permissions insuffisantes"},
+			"200": map[string]any{"description": "Success"},
+			"401": map[string]any{"description": "Missing or invalid API key"},
+			"403": map[string]any{"description": "Insufficient permissions"},
 		},
 	}
 	if parametres := parametresRoute(route.Motif); len(parametres) > 0 {
@@ -121,7 +121,7 @@ func operationOpenAPI(route Route) map[string]any {
 			},
 		}
 		operation["responses"].(map[string]any)["422"] =
-			map[string]any{"description": "Données invalides"}
+			map[string]any{"description": "Invalid data"}
 	}
 	return operation
 }
@@ -137,31 +137,31 @@ func operationID(route Route) string {
 func resumeRoute(route Route) string {
 	chemin := strings.TrimPrefix(route.Motif, PrefixeAPI)
 	libelles := map[string]string{
-		"GET /users":                 "Lister les utilisateurs",
-		"POST /users":                "Créer un utilisateur",
-		"GET /users/{sam}":           "Détail d'un utilisateur",
-		"PATCH /users/{sam}":         "Modifier un utilisateur",
-		"DELETE /users/{sam}":        "Supprimer un utilisateur",
-		"POST /users/{sam}/password": "Réinitialiser un mot de passe",
-		"GET /groups":                "Lister les groupes",
-		"POST /groups":               "Créer un groupe",
-		"GET /groups/{cn}":           "Détail d'un groupe",
-		"GET /ous":                   "Lister les unités d'organisation",
-		"POST /ous":                  "Créer une unité d'organisation",
-		"GET /ous/{dn}":              "Détail d'une unité d'organisation",
-		"GET /portal/requests":       "Lister les demandes de pré-inscription",
-		"POST /portal/requests/{demande_id}/approve": "Valider une demande",
-		"POST /portal/requests/{demande_id}/refuse":  "Refuser une demande",
-		"GET /webhooks":                    "Lister les webhooks",
-		"POST /webhooks":                   "Créer un webhook",
-		"GET /webhooks/{webhook_id}":       "Détail d'un webhook",
-		"PATCH /webhooks/{webhook_id}":     "Modifier un webhook",
-		"DELETE /webhooks/{webhook_id}":    "Supprimer un webhook",
-		"POST /webhooks/{webhook_id}/test": "Envoyer un événement de test",
-		"GET /webhooks/events":             "Lister les événements disponibles",
-		"GET /audit":                       "Consulter le journal d'actions",
-		"GET /health":                      "État du service",
-		"GET /info":                        "Informations et points d'entrée",
+		"GET /users":                 "List users",
+		"POST /users":                "Create a user",
+		"GET /users/{sam}":           "User details",
+		"PATCH /users/{sam}":         "Edit a user",
+		"DELETE /users/{sam}":        "Delete a user",
+		"POST /users/{sam}/password": "Reset a password",
+		"GET /groups":                "List groups",
+		"POST /groups":               "Create a group",
+		"GET /groups/{cn}":           "Group details",
+		"GET /ous":                   "List organizational units",
+		"POST /ous":                  "Create an organizational unit",
+		"GET /ous/{dn}":              "Organizational unit details",
+		"GET /portal/requests":       "List pre-registration requests",
+		"POST /portal/requests/{demande_id}/approve": "Approve a request",
+		"POST /portal/requests/{demande_id}/refuse":  "Refuse a request",
+		"GET /webhooks":                    "List webhooks",
+		"POST /webhooks":                   "Create a webhook",
+		"GET /webhooks/{webhook_id}":       "Webhook details",
+		"PATCH /webhooks/{webhook_id}":     "Edit a webhook",
+		"DELETE /webhooks/{webhook_id}":    "Delete a webhook",
+		"POST /webhooks/{webhook_id}/test": "Send a test event",
+		"GET /webhooks/events":             "List the available events",
+		"GET /audit":                       "View the action log",
+		"GET /health":                      "Service status",
+		"GET /info":                        "Information and entry points",
 	}
 	if libelle, ok := libelles[route.Methode+" "+chemin]; ok {
 		return libelle
@@ -269,7 +269,7 @@ func schemasOpenAPI() map[string]any {
 				"meta":    map[string]any{"type": "object"},
 			},
 		},
-		"Erreur": map[string]any{
+		"Error": map[string]any{
 			"type": "object",
 			"properties": map[string]any{
 				"success": map[string]any{"type": "boolean", "example": false},

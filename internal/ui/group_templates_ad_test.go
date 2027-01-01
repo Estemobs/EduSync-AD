@@ -98,7 +98,7 @@ func TestGroupTemplateOnRealAD(t *testing.T) {
 		t.Fatalf("import simulation: %+v", sim)
 	}
 	page := b.post("/app/users/execute", url.Values{"forcer_mdp": {"0"}, "skip_ad": {"0"}, champSelection: {"1"}, champLignes: {"0"}})
-	if !strings.Contains(page, "dossier personnel") {
+	if !strings.Contains(page, "home folder") {
 		t.Errorf("the settings applied are not shown: %.1500s", page)
 	}
 	res, err := admin.Search(ldap.NewSearchRequest(ou, ldap.ScopeSingleLevel, ldap.NeverDerefAliases, 0, 0, false,
@@ -110,6 +110,31 @@ func TestGroupTemplateOnRealAD(t *testing.T) {
 		sam := e.GetAttributeValue("sAMAccountName")
 		if p, h, d := e.GetAttributeValue("profilePath"), e.GetAttributeValue("homeDirectory"), e.GetAttributeValue("homeDrive"); p != `\\srv\profils\`+sam || h != `\\srv\homes\`+sam || d != "H:" {
 			t.Errorf("%s: profile %q, home %q on %q", sam, p, h, d)
+		}
+	}
+}
+
+// TestAssurerGroupeOnRealAD checks that a missing class group is created on
+// first use, and that an existing one is left alone.
+func TestAssurerGroupeOnRealAD(t *testing.T) {
+	b := newADBrowser(t)
+	pool, err := b.s.getPool(b.session())
+	if err != nil {
+		t.Fatal(err)
+	}
+	dn := fmt.Sprintf("CN=ClassGroup%d,OU=Eleves,%s", time.Now().UnixNano()%1_000_000, testBaseDN)
+	admin, err := dialAD(t, testAdminUPN, "TestPass123")
+	if err != nil {
+		t.Fatalf("admin bind: %v", err)
+	}
+	t.Cleanup(func() { _ = admin.Del(ldap.NewDelRequest(dn, nil)) })
+
+	for _, run := range []string{"missing group", "existing group"} {
+		if err := assurerGroupe(t.Context(), pool, dn, map[string]bool{}); err != nil {
+			t.Fatalf("%s: %v", run, err)
+		}
+		if _, err := pool.GroupGet(t.Context(), dn); err != nil {
+			t.Fatalf("%s: reading it back: %v", run, err)
 		}
 	}
 }

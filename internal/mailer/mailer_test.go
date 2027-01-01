@@ -39,29 +39,29 @@ func TestConfigValideSansErreur(t *testing.T) {
 }
 
 func TestConfigServeurManquant(t *testing.T) {
-	if !contientMot((&MailConfig{FromAddr: "a@b.fr"}).Validate(), "Serveur SMTP") {
+	if !contientMot((&MailConfig{FromAddr: "a@b.fr"}).Validate(), "SMTP server") {
 		t.Error("serveur manquant non détecté")
 	}
 }
 
 func TestConfigExpeditriceManquanteOuInvalide(t *testing.T) {
-	if !contientMot((&MailConfig{Host: "h"}).Validate(), "expéditrice requise") {
+	if !contientMot((&MailConfig{Host: "h"}).Validate(), "Sender address required") {
 		t.Error("expéditrice requise non détectée")
 	}
-	if !contientMot((&MailConfig{Host: "h", FromAddr: "pas-un-mail"}).Validate(), "invalide") {
+	if !contientMot((&MailConfig{Host: "h", FromAddr: "pas-un-mail"}).Validate(), "Invalid sender") {
 		t.Error("expéditrice invalide non détectée")
 	}
 }
 
 func TestConfigPortInvalide(t *testing.T) {
-	if !contientMot((&MailConfig{Host: "h", FromAddr: "a@b.fr", Port: 0}).Validate(), "Port") {
+	if !contientMot((&MailConfig{Host: "h", FromAddr: "a@b.fr", Port: 0}).Validate(), "SMTP port") {
 		t.Error("port invalide non détecté")
 	}
 }
 
 func TestConfigSSLEtTLSExclusifs(t *testing.T) {
 	cfg := &MailConfig{Host: "h", FromAddr: "a@b.fr", UseSSL: true, UseTLS: true}
-	if !contientMot(cfg.Validate(), "exclusifs") {
+	if !contientMot(cfg.Validate(), "exclusive") {
 		t.Error("exclusivité SSL/TLS non détectée")
 	}
 }
@@ -129,17 +129,17 @@ func TestFichierAbsentConfigVide(t *testing.T) {
 	}
 }
 
-// ─── Envoi ───────────────────────────────────────────────────────────────
+// ─── Sending ─────────────────────────────────────────────────────────────
 
 func TestEnvoiEtiquetteAvecPieceJointe(t *testing.T) {
 	fe := &fauxEnvoyeur{}
-	if err := EnvoyerEtiquette(configValide(), "eleve@lycee.fr", "Votre étiquette", "Bonjour", pdfValide(), "", fe); err != nil {
+	if err := EnvoyerEtiquette(configValide(), "eleve@lycee.fr", "Your label", "Bonjour", pdfValide(), "", fe); err != nil {
 		t.Fatalf("EnvoyerEtiquette: %v", err)
 	}
 	if fe.cfg.Host != "smtp.lycee.fr" || fe.cfg.Port != 587 {
 		t.Errorf("cfg = %+v", fe.cfg)
 	}
-	if fe.msg.Vers != "eleve@lycee.fr" || fe.msg.Sujet != "Votre étiquette" {
+	if fe.msg.Vers != "eleve@lycee.fr" || fe.msg.Sujet != "Your label" {
 		t.Errorf("message = %+v", fe.msg)
 	}
 	if len(fe.msg.PieceJointe) == 0 || fe.msg.PieceJointeNom != "etiquette.pdf" {
@@ -175,7 +175,7 @@ func TestPieceJointeNonPDFRefusee(t *testing.T) {
 func TestFichierManquantRapporteEnFrancais(t *testing.T) {
 	chemin := filepath.Join(t.TempDir(), "absent.pdf")
 	err := EnvoyerEtiquetteFichier(configValide(), "a@b.fr", "s", "b", chemin, "", &fauxEnvoyeur{})
-	if err == nil || !strings.Contains(err.Error(), "Lecture") {
+	if err == nil || !strings.Contains(err.Error(), "Cannot read") {
 		t.Errorf("erreur = %v", err)
 	}
 }
@@ -191,7 +191,7 @@ func TestEchecAuthentificationEnveloppe(t *testing.T) {
 func TestEchecConnexionEnveloppe(t *testing.T) {
 	fe := &fauxEnvoyeur{err: errors.New("Connection refused")}
 	err := EnvoyerEtiquette(configValide(), "a@b.fr", "s", "b", pdfValide(), "", fe)
-	if err == nil || !strings.Contains(err.Error(), "Envoi impossible") {
+	if err == nil || !strings.Contains(err.Error(), "Cannot send") {
 		t.Errorf("erreur = %v", err)
 	}
 }

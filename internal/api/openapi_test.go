@@ -116,7 +116,7 @@ func TestDocumentOpenAPI(t *testing.T) {
 	if detail["operationId"] != "get_users_sam" {
 		t.Errorf("operationId = %v", detail["operationId"])
 	}
-	if detail["summary"] != "Détail d'un utilisateur" {
+	if detail["summary"] != "User details" {
 		t.Errorf("summary = %v", detail["summary"])
 	}
 	parametres, ok := detail["parameters"].([]map[string]any)

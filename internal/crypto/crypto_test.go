@@ -35,7 +35,7 @@ func TestChiffrementDechiffrement(t *testing.T) {
 
 	token, err := Encrypt(key, "MotDePasse-Secrète-éà")
 	if err != nil {
-		t.Fatalf("chiffrement: %v", err)
+		t.Fatalf("encryption: %v", err)
 	}
 	if token == "MotDePasse-Secrète-éà" {
 		t.Fatal("le texte clair ne doit jamais être renvoyé tel quel")

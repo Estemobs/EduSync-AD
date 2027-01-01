@@ -16,7 +16,7 @@ import (
 // cmdLabel handles the advanced labels, the photo directories and the SMTP sending (M24).
 func cmdLabel(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
-		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « templates », « show », « render », « trombinoscope », « export », « import », « remove », « mail-config », « mail-set » ou « send »")}
+		return &codeSortie{code: 2, err: errors.New("missing subcommand: templates, show, render, trombinoscope, export, import, remove, mail-config, mail-set or send")}
 	}
 	switch args[0] {
 	case "templates":
@@ -40,7 +40,7 @@ func cmdLabel(args []string, stdout, _ io.Writer) error {
 	case "send":
 		return cmdLabelSend(args[1:], stdout)
 	default:
-		return &codeSortie{code: 2, err: fmt.Errorf("sous-commande inconnue %q", args[0])}
+		return &codeSortie{code: 2, err: fmt.Errorf("unknown subcommand %q", args[0])}
 	}
 }
 
@@ -59,9 +59,9 @@ func trouverModele(modeles []label.ModeleLabel, id string) (label.ModeleLabel, b
 func lireLignesCSV(chemin string) ([]map[string]any, error) {
 	fichier, err := os.Open(chemin)
 	if err != nil {
-		return nil, fmt.Errorf("label: lecture du CSV: %w", err)
+		return nil, fmt.Errorf("label: reading the CSV: %w", err)
 	}
-	defer fichier.Close() //nolint:errcheck // lecture seule
+	defer fichier.Close() //nolint:errcheck // read-only
 
 	lecteur := csv.NewReader(fichier)
 	lecteur.Comma = ';'
@@ -69,13 +69,17 @@ func lireLignesCSV(chemin string) ([]map[string]any, error) {
 
 	entetes, err := lecteur.Read()
 	if err != nil {
-		return nil, fmt.Errorf("label: en-tête CSV illisible: %w", err)
+		return nil, fmt.Errorf("label: unreadable CSV header: %w", err)
 	}
 	cles := make([]string, len(entetes))
 	for i, entete := range entetes {
 		entete = strings.TrimSpace(strings.TrimPrefix(entete, "\ufeff"))
 		if _, ok := label.ChampsExport[entete]; ok {
 			cles[i] = entete
+			continue
+		}
+		if cle, ok := label.EntetesExportHistoriques[entete]; ok {
+			cles[i] = cle
 			continue
 		}
 		for cle, libelle := range label.ChampsExport {
@@ -93,7 +97,7 @@ func lireLignesCSV(chemin string) ([]map[string]any, error) {
 			break
 		}
 		if err != nil {
-			return nil, fmt.Errorf("label: ligne CSV illisible: %w", err)
+			return nil, fmt.Errorf("label: unreadable CSV row: %w", err)
 		}
 		ligne := map[string]any{}
 		for i, valeur := range enregistrement {
@@ -116,11 +120,11 @@ func chargerPhotos(drapeaux []string) (map[string][]byte, error) {
 	for _, entree := range drapeaux {
 		parties := strings.SplitN(entree, "=", 2)
 		if len(parties) != 2 || strings.TrimSpace(parties[0]) == "" {
-			return nil, fmt.Errorf("label: photo attendue au format identifiant=chemin (reçu %q)", entree)
+			return nil, fmt.Errorf("label: photo expected in the identifiant=chemin format (got %q)", entree)
 		}
 		donnees, err := os.ReadFile(parties[1])
 		if err != nil {
-			return nil, fmt.Errorf("label: lecture de la photo: %w", err)
+			return nil, fmt.Errorf("label: reading the photo: %w", err)
 		}
 		photos[strings.ToLower(strings.TrimSpace(parties[0]))] = donnees
 	}
@@ -129,8 +133,8 @@ func chargerPhotos(drapeaux []string) (map[string][]byte, error) {
 
 func cmdLabelTemplates(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("label templates", flag.ContinueOnError)
-	fichier := fs.String("file", "", "chemin de label_templates.json (défaut : partagé)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	fichier := fs.String("file", "", "path of label_templates.json (default: shared)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -145,33 +149,33 @@ func cmdLabelTemplates(args []string, stdout io.Writer) error {
 	for _, m := range modeles {
 		origine := ""
 		if m.Integre {
-			origine = " (intégré)"
+			origine = " (built-in)"
 		}
-		fmt.Fprintf(stdout, "%-24s %-50s %s — %d élément(s)%s\n", m.ID, m.Nom, m.Planche, len(m.Elements), origine)
+		fmt.Fprintf(stdout, "%-24s %-50s %s — %d element(s)%s\n", m.ID, m.Nom, m.Planche, len(m.Elements), origine)
 	}
 	return nil
 }
 
 func cmdLabelShow(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("label show", flag.ContinueOnError)
-	fichier := fs.String("file", "", "chemin de label_templates.json")
-	id := fs.String("id", "", "identifiant du modèle (obligatoire)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	fichier := fs.String("file", "", "path of label_templates.json")
+	id := fs.String("id", "", "identifier of the template (required)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if strings.TrimSpace(*id) == "" {
-		return &codeSortie{code: 2, err: errors.New("--id est obligatoire")}
+		return &codeSortie{code: 2, err: errors.New("--id is required")}
 	}
 	modele, ok := trouverModele(label.ChargerModeles(*fichier), *id)
 	if !ok {
-		return &codeSortie{code: 1, err: fmt.Errorf("modèle introuvable : %s", *id)}
+		return &codeSortie{code: 1, err: fmt.Errorf("template not found: %s", *id)}
 	}
 	if *jsonOut {
 		return ecrireJSON(stdout, modele.ToDict())
 	}
 	fmt.Fprintf(stdout, "%s — %s\n", modele.ID, modele.Nom)
-	fmt.Fprintf(stdout, "Planche : %s\n", modele.Planche)
+	fmt.Fprintf(stdout, "Sheet: %s\n", modele.Planche)
 	for _, el := range modele.Elements {
 		fmt.Fprintf(stdout, "  %-8s %-14s x=%6.2f y=%6.2f w=%6.2f h=%6.2f %s %g pt %s %s\n",
 			el.Kind, el.Name(), el.XMM, el.YMM, el.WMM, el.HMM, el.Font, el.SizePT, el.ColorHex, el.Align)
@@ -181,22 +185,22 @@ func cmdLabelShow(args []string, stdout io.Writer) error {
 
 func cmdLabelRender(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("label render", flag.ContinueOnError)
-	fichier := fs.String("file", "", "chemin de label_templates.json")
-	id := fs.String("id", "", "identifiant du modèle (obligatoire)")
-	out := fs.String("out", "", "fichier PDF de sortie (obligatoire)")
-	csvPath := fs.String("csv", "", "CSV des comptes (séparateur « ; »)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	fichier := fs.String("file", "", "path of label_templates.json")
+	id := fs.String("id", "", "identifier of the template (required)")
+	out := fs.String("out", "", "output PDF file (required)")
+	csvPath := fs.String("csv", "", "CSV of the accounts (';' separator)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	var photosFlag listeDrapeau
-	fs.Var(&photosFlag, "photo", "photo identifiant=chemin (répétable)")
+	fs.Var(&photosFlag, "photo", "photo login=path (repeatable)")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if strings.TrimSpace(*id) == "" || strings.TrimSpace(*out) == "" {
-		return &codeSortie{code: 2, err: errors.New("--id et --out sont obligatoires")}
+		return &codeSortie{code: 2, err: errors.New("--id and --out are required")}
 	}
 	modele, ok := trouverModele(label.ChargerModeles(*fichier), *id)
 	if !ok {
-		return &codeSortie{code: 1, err: fmt.Errorf("modèle introuvable : %s", *id)}
+		return &codeSortie{code: 1, err: fmt.Errorf("template not found: %s", *id)}
 	}
 	var lignes []map[string]any
 	if *csvPath != "" {
@@ -215,32 +219,32 @@ func cmdLabelRender(args []string, stdout io.Writer) error {
 		return &codeSortie{code: 1, err: err}
 	}
 	if err := os.WriteFile(*out, donnees, 0o644); err != nil {
-		return &codeSortie{code: 1, err: fmt.Errorf("label: écriture du PDF: %w", err)}
+		return &codeSortie{code: 1, err: fmt.Errorf("label: writing the PDF: %w", err)}
 	}
 	if *jsonOut {
 		return ecrireJSON(stdout, map[string]any{"fichier": *out, "pages": pages, "comptes": len(lignes)})
 	}
-	fmt.Fprintf(stdout, "Étiquettes générées : %s (%d page(s), %d compte(s)).\n", *out, pages, len(lignes))
+	fmt.Fprintf(stdout, "Labels generated: %s (%d page(s), %d account(s)).\n", *out, pages, len(lignes))
 	return nil
 }
 
 func cmdLabelTrombinoscope(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("label trombinoscope", flag.ContinueOnError)
-	out := fs.String("out", "", "fichier PDF de sortie (obligatoire)")
-	csvPath := fs.String("csv", "", "CSV des comptes (séparateur « ; »)")
-	page := fs.String("page", "A4", "format de page (A4 ou A3)")
-	colonnes := fs.Int("colonnes", 4, "nombre de colonnes (1-8)")
-	titre := fs.String("titre", "", "titre du document")
-	sousTitre := fs.String("sous-titre", "", "sous-titre du document")
-	accent := fs.String("accent", "", "couleur d'accent #RRGGBB")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	out := fs.String("out", "", "output PDF file (required)")
+	csvPath := fs.String("csv", "", "CSV of the accounts (';' separator)")
+	page := fs.String("page", "A4", "page format (A4 or A3)")
+	colonnes := fs.Int("colonnes", 4, "number of columns (1-8)")
+	titre := fs.String("titre", "", "title of the document")
+	sousTitre := fs.String("sous-titre", "", "subtitle of the document")
+	accent := fs.String("accent", "", "accent colour #RRGGBB")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	var photosFlag listeDrapeau
-	fs.Var(&photosFlag, "photo", "photo identifiant=chemin (répétable)")
+	fs.Var(&photosFlag, "photo", "photo login=path (repeatable)")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if strings.TrimSpace(*out) == "" {
-		return &codeSortie{code: 2, err: errors.New("--out est obligatoire")}
+		return &codeSortie{code: 2, err: errors.New("--out is required")}
 	}
 	var lignes []map[string]any
 	if *csvPath != "" {
@@ -262,30 +266,30 @@ func cmdLabelTrombinoscope(args []string, stdout io.Writer) error {
 		return &codeSortie{code: 1, err: err}
 	}
 	if err := os.WriteFile(*out, donnees, 0o644); err != nil {
-		return &codeSortie{code: 1, err: fmt.Errorf("label: écriture du PDF: %w", err)}
+		return &codeSortie{code: 1, err: fmt.Errorf("label: writing the PDF: %w", err)}
 	}
 	if *jsonOut {
 		return ecrireJSON(stdout, map[string]any{"fichier": *out, "pages": pages, "comptes": len(lignes)})
 	}
-	fmt.Fprintf(stdout, "Trombinoscope généré : %s (%d page(s), %d compte(s)).\n", *out, pages, len(lignes))
+	fmt.Fprintf(stdout, "Photo directory generated: %s (%d page(s), %d account(s)).\n", *out, pages, len(lignes))
 	return nil
 }
 
 func cmdLabelExport(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("label export", flag.ContinueOnError)
-	fichier := fs.String("file", "", "chemin de label_templates.json")
-	id := fs.String("id", "", "identifiant du modèle (obligatoire)")
-	out := fs.String("out", "", "fichier JSON de sortie (obligatoire)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	fichier := fs.String("file", "", "path of label_templates.json")
+	id := fs.String("id", "", "identifier of the template (required)")
+	out := fs.String("out", "", "output JSON file (required)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if strings.TrimSpace(*id) == "" || strings.TrimSpace(*out) == "" {
-		return &codeSortie{code: 2, err: errors.New("--id et --out sont obligatoires")}
+		return &codeSortie{code: 2, err: errors.New("--id and --out are required")}
 	}
 	modele, ok := trouverModele(label.ChargerModeles(*fichier), *id)
 	if !ok {
-		return &codeSortie{code: 1, err: fmt.Errorf("modèle introuvable : %s", *id)}
+		return &codeSortie{code: 1, err: fmt.Errorf("template not found: %s", *id)}
 	}
 	dest, err := label.ExporterModele(modele, *out)
 	if err != nil {
@@ -294,20 +298,20 @@ func cmdLabelExport(args []string, stdout io.Writer) error {
 	if *jsonOut {
 		return ecrireJSON(stdout, map[string]any{"fichier": dest})
 	}
-	fmt.Fprintf(stdout, "Modèle exporté : %s\n", dest)
+	fmt.Fprintf(stdout, "Template exported: %s\n", dest)
 	return nil
 }
 
 func cmdLabelImport(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("label import", flag.ContinueOnError)
-	source := fs.String("file", "", "fichier JSON du modèle à importer (obligatoire)")
-	store := fs.String("store", "", "chemin de label_templates.json")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	source := fs.String("file", "", "JSON file of the template to import (required)")
+	store := fs.String("store", "", "path of label_templates.json")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if strings.TrimSpace(*source) == "" {
-		return &codeSortie{code: 2, err: errors.New("--file est obligatoire")}
+		return &codeSortie{code: 2, err: errors.New("--file is required")}
 	}
 	modele, err := label.ImporterModele(*source)
 	if err != nil {
@@ -331,20 +335,20 @@ func cmdLabelImport(args []string, stdout io.Writer) error {
 	if *jsonOut {
 		return ecrireJSON(stdout, modele.ToDict())
 	}
-	fmt.Fprintf(stdout, "Modèle importé : %s\n", modele.ID)
+	fmt.Fprintf(stdout, "Template imported: %s\n", modele.ID)
 	return nil
 }
 
 func cmdLabelRemove(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("label remove", flag.ContinueOnError)
-	fichier := fs.String("file", "", "chemin de label_templates.json")
-	id := fs.String("id", "", "identifiant du modèle (obligatoire)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	fichier := fs.String("file", "", "path of label_templates.json")
+	id := fs.String("id", "", "identifier of the template (required)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if strings.TrimSpace(*id) == "" {
-		return &codeSortie{code: 2, err: errors.New("--id est obligatoire")}
+		return &codeSortie{code: 2, err: errors.New("--id is required")}
 	}
 	modeles := label.ChargerModeles(*fichier)
 	restants := make([]label.ModeleLabel, 0, len(modeles))
@@ -357,7 +361,7 @@ func cmdLabelRemove(args []string, stdout io.Writer) error {
 		restants = append(restants, m)
 	}
 	if !supprime {
-		return &codeSortie{code: 1, err: fmt.Errorf("modèle introuvable : %s", *id)}
+		return &codeSortie{code: 1, err: fmt.Errorf("template not found: %s", *id)}
 	}
 	if _, err := label.SauvegarderModeles(restants, *fichier); err != nil {
 		return &codeSortie{code: 1, err: err}
@@ -365,15 +369,15 @@ func cmdLabelRemove(args []string, stdout io.Writer) error {
 	if *jsonOut {
 		return ecrireJSON(stdout, map[string]any{"restants": len(restants)})
 	}
-	fmt.Fprintf(stdout, "Modèle supprimé (%d restant(s)).\n", len(restants))
+	fmt.Fprintf(stdout, "Template deleted (%d left).\n", len(restants))
 	return nil
 }
 
 func cmdLabelMailConfig(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("label mail-config", flag.ContinueOnError)
-	chemin := fs.String("mail-config", "", "chemin de label_mail.json")
-	cle := fs.String("key", "", "chemin de la clé (défaut : secret.key partagé)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	chemin := fs.String("mail-config", "", "path of label_mail.json")
+	cle := fs.String("key", "", "path of the key (default: shared secret.key)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -386,28 +390,28 @@ func cmdLabelMailConfig(args []string, stdout io.Writer) error {
 			"mot_de_passe_defini": cfg.Password != "",
 		})
 	}
-	etat := "non configurée"
+	etat := "not configured"
 	if cfg.Host != "" {
 		etat = fmt.Sprintf("%s:%d → %s", cfg.Host, cfg.Port, cfg.FromAddr)
 	}
-	fmt.Fprintf(stdout, "Configuration SMTP : %s\n", etat)
+	fmt.Fprintf(stdout, "SMTP configuration: %s\n", etat)
 	return nil
 }
 
 func cmdLabelMailSet(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("label mail-set", flag.ContinueOnError)
-	chemin := fs.String("mail-config", "", "chemin de label_mail.json")
-	cle := fs.String("key", "", "chemin de la clé")
-	host := fs.String("host", "", "serveur SMTP (obligatoire)")
-	port := fs.Int("port", 587, "port SMTP")
-	username := fs.String("username", "", "compte SMTP")
-	password := fs.String("password", "", "mot de passe SMTP (chiffré au stockage)")
-	fromAddr := fs.String("from", "", "adresse d'expéditrice (obligatoire)")
-	fromName := fs.String("from-name", "EduSync AD", "nom d'expéditrice")
-	timeout := fs.Float64("timeout", 20.0, "délai (s)")
-	ssl := fs.Bool("ssl", false, "SSL implicite (port 465)")
-	noTLS := fs.Bool("no-tls", false, "désactiver STARTTLS")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	chemin := fs.String("mail-config", "", "path of label_mail.json")
+	cle := fs.String("key", "", "path of the key")
+	host := fs.String("host", "", "SMTP server (required)")
+	port := fs.Int("port", 587, "SMTP port")
+	username := fs.String("username", "", "SMTP account")
+	password := fs.String("password", "", "SMTP password (stored encrypted)")
+	fromAddr := fs.String("from", "", "sender address (required)")
+	fromName := fs.String("from-name", "EduSync AD", "sender name")
+	timeout := fs.Float64("timeout", 20.0, "timeout (s)")
+	ssl := fs.Bool("ssl", false, "implicit SSL (port 465)")
+	noTLS := fs.Bool("no-tls", false, "disable STARTTLS")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -431,32 +435,32 @@ func cmdLabelMailSet(args []string, stdout io.Writer) error {
 	if *jsonOut {
 		return ecrireJSON(stdout, map[string]any{"host": cfg.Host, "port": cfg.Port, "from_addr": cfg.FromAddr})
 	}
-	fmt.Fprintf(stdout, "Configuration SMTP enregistrée (%s:%d).\n", cfg.Host, cfg.Port)
+	fmt.Fprintf(stdout, "SMTP configuration saved (%s:%d).\n", cfg.Host, cfg.Port)
 	return nil
 }
 
 func cmdLabelSend(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("label send", flag.ContinueOnError)
-	fichier := fs.String("file", "", "chemin de label_templates.json")
-	mailFile := fs.String("mail-config", "", "chemin de label_mail.json")
-	cle := fs.String("key", "", "chemin de la clé")
-	id := fs.String("id", "", "identifiant du modèle (obligatoire)")
-	vers := fs.String("to", "", "destinataire (obligatoire)")
-	sujet := fs.String("subject", "", "sujet du message")
-	corps := fs.String("body", "", "corps du message")
-	csvPath := fs.String("csv", "", "CSV des comptes")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	fichier := fs.String("file", "", "path of label_templates.json")
+	mailFile := fs.String("mail-config", "", "path of label_mail.json")
+	cle := fs.String("key", "", "path of the key")
+	id := fs.String("id", "", "identifier of the template (required)")
+	vers := fs.String("to", "", "recipient (required)")
+	sujet := fs.String("subject", "", "subject of the message")
+	corps := fs.String("body", "", "body of the message")
+	csvPath := fs.String("csv", "", "CSV of the accounts")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	var photosFlag listeDrapeau
-	fs.Var(&photosFlag, "photo", "photo identifiant=chemin (répétable)")
+	fs.Var(&photosFlag, "photo", "photo login=path (repeatable)")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if strings.TrimSpace(*id) == "" || strings.TrimSpace(*vers) == "" {
-		return &codeSortie{code: 2, err: errors.New("--id et --to sont obligatoires")}
+		return &codeSortie{code: 2, err: errors.New("--id and --to are required")}
 	}
 	modele, ok := trouverModele(label.ChargerModeles(*fichier), *id)
 	if !ok {
-		return &codeSortie{code: 1, err: fmt.Errorf("modèle introuvable : %s", *id)}
+		return &codeSortie{code: 1, err: fmt.Errorf("template not found: %s", *id)}
 	}
 	var lignes []map[string]any
 	if *csvPath != "" {
@@ -481,6 +485,6 @@ func cmdLabelSend(args []string, stdout io.Writer) error {
 	if *jsonOut {
 		return ecrireJSON(stdout, map[string]any{"destinataire": *vers, "modele": modele.ID, "pages": pages})
 	}
-	fmt.Fprintf(stdout, "Étiquette envoyée à %s (%d page(s)).\n", *vers, pages)
+	fmt.Fprintf(stdout, "Label sent to %s (%d page(s)).\n", *vers, pages)
 	return nil
 }

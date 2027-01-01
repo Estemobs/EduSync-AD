@@ -166,7 +166,7 @@ func TestM365Hybrid(t *testing.T) {
 	if err != nil {
 		t.Fatalf("hybrid: %v", err)
 	}
-	if !strings.HasPrefix(out, "# Identité hybride") || !strings.Contains(out, "Entra Connect") {
+	if !strings.HasPrefix(out, "# AD ↔ Microsoft Entra ID hybrid identity") || !strings.Contains(out, "Entra Connect") {
 		t.Errorf("rapport markdown = %s", out)
 	}
 

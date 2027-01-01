@@ -96,7 +96,7 @@ func SauvegarderConfigsDossierPerso(dossier string, configs ConfigsDossierPerso)
 	return ecrireJSON(dossier, FichierConfigDossierPerso, donnees)
 }
 
-// -- Utilitaires ------------------------------------------------------------
+// -- Helpers ----------------------------------------------------------------
 
 func profilsVersDicts(source map[string]ConfigProfil) map[string]any {
 	donnees := make(map[string]any, len(source))
@@ -142,14 +142,14 @@ func lireObjetJSON(chemin string) (map[string]any, bool) {
 func ecrireJSON(dossier, nom string, donnees any) (string, error) {
 	chemin := filepath.Join(dossier, nom)
 	if err := os.MkdirAll(dossier, 0o750); err != nil {
-		return "", fmt.Errorf("grouptemplates: création du dossier: %w", err)
+		return "", fmt.Errorf("grouptemplates: creating the folder: %w", err)
 	}
 	contenu, err := json.MarshalIndent(donnees, "", "  ")
 	if err != nil {
-		return "", fmt.Errorf("grouptemplates: sérialisation %s: %w", nom, err)
+		return "", fmt.Errorf("grouptemplates: serializing %s: %w", nom, err)
 	}
 	if err := os.WriteFile(chemin, contenu, 0o600); err != nil {
-		return "", fmt.Errorf("grouptemplates: écriture %s: %w", nom, err)
+		return "", fmt.Errorf("grouptemplates: writing %s: %w", nom, err)
 	}
 	return chemin, nil
 }

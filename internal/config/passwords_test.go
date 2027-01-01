@@ -88,15 +88,15 @@ func TestValiderMotDePasse(t *testing.T) {
 	policy := models.PasswordPolicy{Longueur: 8, Majuscules: true, Chiffres: true}
 
 	if got := ValiderMotDePasse(policy, ""); len(got) != 1 ||
-		got[0] != "Le mot de passe est obligatoire." {
+		got[0] != "The password is required." {
 		t.Errorf("mot de passe vide = %v", got)
 	}
 
 	got := ValiderMotDePasse(policy, "abc")
 	attendus := []string{
-		"Le mot de passe doit contenir au moins 8 caractères.",
-		"Le mot de passe doit contenir au moins une majuscule.",
-		"Le mot de passe doit contenir au moins un chiffre.",
+		"The password must contain at least 8 characters.",
+		"The password must contain at least one uppercase letter.",
+		"The password must contain at least one digit.",
 	}
 	if strings.Join(got, "|") != strings.Join(attendus, "|") {
 		t.Errorf("erreurs = %v, attendues %v", got, attendus)
@@ -109,13 +109,13 @@ func TestValiderMotDePasse(t *testing.T) {
 	// Special character required
 	speciaux := models.PasswordPolicy{Longueur: 8, CaracteresSpeciaux: true}
 	got = ValiderMotDePasse(speciaux, "abcdefgh")
-	if len(got) != 1 || got[0] != "Le mot de passe doit contenir au moins un caractère spécial." {
+	if len(got) != 1 || got[0] != "The password must contain at least one special character." {
 		t.Errorf("erreurs = %v", got)
 	}
 
 	// Forbidden values (comparison ignoring case)
 	got = ValiderMotDePasse(models.PasswordPolicy{Longueur: 8}, "Léa.Martin", "léa.martin")
-	if len(got) != 1 || got[0] != "Le mot de passe ne doit pas être identique à votre identifiant." {
+	if len(got) != 1 || got[0] != "The password must not be identical to your identifier." {
 		t.Errorf("interdit = %v", got)
 	}
 
@@ -128,7 +128,7 @@ func TestValiderMotDePasse(t *testing.T) {
 	got = ValiderMotDePasse(models.PasswordPolicy{}, long.String())
 	trouve := false
 	for _, e := range got {
-		if strings.Contains(e, "ne doit pas dépasser") {
+		if strings.Contains(e, "must not exceed") {
 			trouve = true
 		}
 	}

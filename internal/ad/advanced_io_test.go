@@ -329,7 +329,7 @@ func TestExportVCards(t *testing.T) {
 	}
 }
 
-// ─── Publipostage HTML ────────────────────────────────────────────────────
+// ─── HTML mail merge ──────────────────────────────────────────────────────
 
 func TestTrouverPlaceholders(t *testing.T) {
 	got := TrouverPlaceholders("{{b}} {{a}} {{b}}")

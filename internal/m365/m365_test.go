@@ -227,7 +227,7 @@ func TestPlansUtilisateursExistants(t *testing.T) {
 	if !plans[0].Existing || plans[1].Existing {
 		t.Errorf("existing = %v / %v", plans[0].Existing, plans[1].Existing)
 	}
-	if !strings.Contains(plans[0].Label(), "[existant]") || !strings.Contains(plans[1].Label(), "[à créer]") {
+	if !strings.Contains(plans[0].Label(), "[existant]") || !strings.Contains(plans[1].Label(), "[to create]") {
 		t.Errorf("labels = %q / %q", plans[0].Label(), plans[1].Label())
 	}
 }
@@ -318,7 +318,7 @@ func TestLicenceInconnueAvantCreation(t *testing.T) {
 	manager := managerTest(client)
 	plans := []PlanUtilisateurCloud{{SAM: "a", UPN: "a@l", Prenom: "A", Nom: "A", DisplayName: "A A"}}
 	_, err := manager.SyncUsers(plans, "M365EDU_A5_FACULTY", nil)
-	if err == nil || !strings.Contains(err.Error(), "Licence absente") {
+	if err == nil || !strings.Contains(err.Error(), "Licence missing") {
 		t.Fatalf("erreur = %v", err)
 	}
 	if len(client.creationsUtilisateur) != 0 || len(client.licencesAttribuees) != 0 {
@@ -465,7 +465,7 @@ func TestSyncGroupsCreeEtAjouteMembres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if resultats[0].Action != "created" || !strings.Contains(resultats[0].Detail, "2 membre(s)") {
+	if resultats[0].Action != "created" || !strings.Contains(resultats[0].Detail, "2 member(s)") {
 		t.Errorf("résultat = %+v", resultats[0])
 	}
 	if len(client.creationsGroupe) != 1 || client.creationsGroupe[0].MailNickname != "6emea" || client.creationsGroupe[0].Kind != "m365" {
@@ -566,7 +566,7 @@ func TestSyncPhotosCompteInconnu(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if resultats[0].Action != "error" || !strings.Contains(resultats[0].Detail, "introuvable") {
+	if resultats[0].Action != "error" || !strings.Contains(resultats[0].Detail, "not found") {
 		t.Errorf("résultat = %+v", resultats[0])
 	}
 }
@@ -583,7 +583,7 @@ func TestSyncPhotosFichierAbsent(t *testing.T) {
 	}
 }
 
-// ─── Hybride ──────────────────────────────────────────────────────────────
+// ─── Hybrid ───────────────────────────────────────────────────────────────
 
 func TestChecklistHybride(t *testing.T) {
 	liste := HybridChecklist()
@@ -603,7 +603,7 @@ func TestChecklistHybride(t *testing.T) {
 	}
 
 	markdown := HybridChecklistMarkdown()
-	if !strings.HasPrefix(markdown, "# Identité hybride") || !strings.Contains(markdown, "Entra Connect") {
+	if !strings.HasPrefix(markdown, "# AD ↔ Microsoft Entra ID hybrid identity") || !strings.Contains(markdown, "Entra Connect") {
 		t.Errorf("markdown = %q", markdown[:min(80, len(markdown))])
 	}
 	if strings.Count(markdown, "## ") != len(liste) {

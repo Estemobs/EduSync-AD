@@ -88,7 +88,7 @@ func TestTraduireErreur(t *testing.T) {
 		t.Errorf("nil = %v", obtenu)
 	}
 	// An API error is passed on as is.
-	origine := ErrIntrouvable("Utilisateur", "x")
+	origine := ErrIntrouvable("User", "x")
 	if obtenu := traduireErreur(origine); obtenu != origine {
 		t.Errorf("erreur d'API = %v", obtenu)
 	}
@@ -99,9 +99,9 @@ func TestTraduireErreur(t *testing.T) {
 		code    string
 	}{
 		{"LDAP Result Code 32 \"No Such Object\": ", http.StatusNotFound, "not_found"},
-		{"ad: utilisateur introuvable", http.StatusNotFound, "not_found"},
+		{"ad: user not found", http.StatusNotFound, "not_found"},
 		{"dial tcp 127.0.0.1:389: connect: connection refused", http.StatusServiceUnavailable, "annuaire_indisponible"},
-		{"annuaire indisponible", http.StatusServiceUnavailable, "annuaire_indisponible"},
+		{"directory unavailable", http.StatusServiceUnavailable, "annuaire_indisponible"},
 		{"i/o timeout", http.StatusServiceUnavailable, "annuaire_indisponible"},
 		{"LDAP Result Code 49 Invalid Credentials", http.StatusInternalServerError, "annuaire_error"},
 	}
@@ -291,11 +291,11 @@ func TestReponsesJSON(t *testing.T) {
 		erreur["message"] != "message" || erreur["details"] == nil {
 		t.Errorf("ReponseErreur = %v", corps)
 	}
-	if obtenu := ErrNonAutorise(""); obtenu.Message != "Clé API invalide ou absente" ||
+	if obtenu := ErrNonAutorise(""); obtenu.Message != "Invalid or missing API key" ||
 		obtenu.Statut != http.StatusUnauthorized {
 		t.Errorf("ErrNonAutorise = %+v", obtenu)
 	}
-	if obtenu := ErrInterdit(""); obtenu.Message != "Accès refusé (permissions insuffisantes)" ||
+	if obtenu := ErrInterdit(""); obtenu.Message != "Access denied (insufficient permissions)" ||
 		obtenu.Statut != http.StatusForbidden {
 		t.Errorf("ErrInterdit = %+v", obtenu)
 	}
@@ -303,8 +303,8 @@ func TestReponsesJSON(t *testing.T) {
 		obtenu.Details["k"] == nil {
 		t.Errorf("ErrValidation = %+v", obtenu)
 	}
-	if obtenu := ErrIntrouvable("Utilisateur", "x"); obtenu.Code != "not_found" ||
-		obtenu.Details["identifier"] != "x" || obtenu.Message != "Utilisateur 'x' introuvable" {
+	if obtenu := ErrIntrouvable("User", "x"); obtenu.Code != "not_found" ||
+		obtenu.Details["identifier"] != "x" || obtenu.Message != "User 'x' not found" {
 		t.Errorf("ErrIntrouvable = %+v", obtenu)
 	}
 	if obtenu := nouvelleErreurAPI(0, "c", "m", nil); obtenu.Error() != "m" {

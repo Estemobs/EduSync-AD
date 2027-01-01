@@ -14,7 +14,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/portal"
 )
 
-// ─── Portail auto-service (M27) ───────────────────────────────────────────
+// ─── Self-service portal (M27) ────────────────────────────────────────────
 
 // portailEnCours groups the HTTP server of the portal and the database it uses:
 // the database must stay open as long as the server is listening.
@@ -237,18 +237,18 @@ func (s *Server) portailArreter(w http.ResponseWriter, r *http.Request, _ *sessi
 }
 
 // portailEtat publishes the current state of the server (HTMX fragment).
-func (s *Server) portailEtat(w http.ResponseWriter, _ *http.Request, _ *session) {
+func (s *Server) portailEtat(w http.ResponseWriter, r *http.Request, _ *session) {
 	enEcoute, adresse := s.etatPortail()
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	fmt.Fprintf(w, `<span id="portail-etat" class="text-sm">%s</span>`, portalEtatTexte(enEcoute, adresse))
+	fmt.Fprintf(w, `<span id="portail-etat" class="text-sm">%s</span>`, portalEtatTexte(s.langue(r), enEcoute, adresse))
 }
 
 // portalEtatTexte renders the state of the server as escaped HTML.
-func portalEtatTexte(enEcoute bool, adresse string) string {
+func portalEtatTexte(langue string, enEcoute bool, adresse string) string {
 	if !enEcoute {
-		return `<span class="text-rose-600 dark:text-rose-400">arrêté</span>`
+		return `<span class="text-rose-600 dark:text-rose-400">` + Tr(langue, "portal.arrete_etat") + `</span>`
 	}
-	return `<span class="text-emerald-600 dark:text-emerald-400">en écoute</span> — <a class="font-mono underline" href="` +
+	return `<span class="text-emerald-600 dark:text-emerald-400">` + Tr(langue, "portal.en_ecoute") + `</span> — <a class="font-mono underline" href="` +
 		html.EscapeString(adresse) + `">` + html.EscapeString(adresse) + `</a>`
 }
 

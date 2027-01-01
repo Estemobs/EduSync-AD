@@ -39,43 +39,43 @@ func TestValiderMessages(t *testing.T) {
 			"nom vide",
 			WebhookConfig{URL: "https://x.fr", Evenements: []string{"user.created"},
 				RetraitsMax: 5, DelaiSecondes: 10},
-			"Nom requis",
+			"Name required",
 		},
 		{
 			"url vide",
 			WebhookConfig{Nom: "n", Evenements: []string{"user.created"},
 				RetraitsMax: 5, DelaiSecondes: 10},
-			"URL requise",
+			"URL required",
 		},
 		{
 			"schéma inconnu",
 			WebhookConfig{Nom: "n", URL: "ftp://x.fr", Evenements: []string{"user.created"},
 				RetraitsMax: 5, DelaiSecondes: 10},
-			"URL doit être http:// ou https://",
+			"URL must be http:// or https://",
 		},
 		{
 			"événements vides",
 			WebhookConfig{Nom: "n", URL: "https://x.fr",
 				RetraitsMax: 5, DelaiSecondes: 10},
-			"Au moins un événement requis",
+			"At least one event required",
 		},
 		{
 			"événement inconnu",
 			WebhookConfig{Nom: "n", URL: "https://x.fr", Evenements: []string{"bidon"},
 				RetraitsMax: 5, DelaiSecondes: 10},
-			"Événement inconnu : bidon",
+			"Unknown event: bidon",
 		},
 		{
 			"retraits",
 			WebhookConfig{Nom: "n", URL: "https://x.fr", Evenements: []string{"*"},
 				RetraitsMax: 21, DelaiSecondes: 10},
-			"Max retries invalide (0-20)",
+			"Invalid max retries (0-20)",
 		},
 		{
 			"timeout",
 			WebhookConfig{Nom: "n", URL: "https://x.fr", Evenements: []string{"*"},
 				RetraitsMax: 5, DelaiSecondes: 0},
-			"Timeout invalide (1-60s)",
+			"Invalid timeout (1-60s)",
 		},
 	}
 	for _, test := range cas {
@@ -229,7 +229,7 @@ func TestDispatcherSignature(t *testing.T) {
 
 	secret, err := dispatcher.ChiffrerSecret("s3cr3t")
 	if err != nil {
-		t.Fatalf("chiffrement: %v", err)
+		t.Fatalf("encryption: %v", err)
 	}
 	if secret == "" || secret == "s3cr3t" {
 		t.Fatalf("le secret doit être chiffré (obtenu %q)", secret)

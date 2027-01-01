@@ -331,7 +331,7 @@ func (m MoteurIdentifiants) GenererUnique(prenomBrut, nomBrut string,
 		}
 	}
 	return "", false, fmt.Errorf(
-		"config: impossible de générer un identifiant unique pour %s %s", prenomBrut, nomBrut)
+		"config: cannot generate a unique identifier for %s %s", prenomBrut, nomBrut)
 }
 
 // candidatsDoublon enumerates the replacement identifiers following the rule.

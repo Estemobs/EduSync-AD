@@ -385,7 +385,7 @@ func TestFichiersDeConfigEcrites(t *testing.T) {
 	}
 }
 
-// ─── Progression (A12) ───────────────────────────────────────────────
+// ─── Progress (A12) ──────────────────────────────────────────────────
 
 func TestProgressListVide(t *testing.T) {
 	s, _ := nouveauServeur(t)
@@ -457,7 +457,7 @@ func TestProgressAnnulerSansSession(t *testing.T) {
 	}
 }
 
-// ─── Profils (M13) ───────────────────────────────────────────────
+// ─── Profiles (M13) ──────────────────────────────────────────────
 
 func TestProfilsPage(t *testing.T) {
 	s, _ := nouveauServeur(t)
@@ -520,7 +520,7 @@ func TestProfilsSansSession(t *testing.T) {
 	}
 }
 
-// ─── Heures de connexion (M16) ───────────────────────────────────────────────
+// ─── Logon hours (M16) ───────────────────────────────────────────────────────
 
 func TestLogonHoursPage(t *testing.T) {
 	s, _ := nouveauServeur(t)
@@ -576,7 +576,7 @@ func TestLogonHoursSansSession(t *testing.T) {
 	}
 }
 
-// ─── Scripts de connexion (M15) ───────────────────────────────────────────────
+// ─── Logon scripts (M15) ──────────────────────────────────────────────────────
 
 func TestLogonScriptsPage(t *testing.T) {
 	s, _ := nouveauServeur(t)
@@ -648,7 +648,7 @@ func TestLogonScriptsRejectsContent(t *testing.T) {
 	}
 }
 
-// ─── Dossiers personnels (M17) ───────────────────────────────────────────────
+// ─── Home folders (M17) ──────────────────────────────────────────────────────
 
 func TestHomeDirsPage(t *testing.T) {
 	s, _ := nouveauServeur(t)
@@ -900,12 +900,12 @@ func TestClassSpacesMarkSyncedSansAd(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("code = %d, body: %s", w.Code, w.Body.String())
 	}
-	if !strings.Contains(w.Body.String(), "connexion AD requise") {
+	if !strings.Contains(w.Body.String(), "AD connection required") {
 		t.Errorf("message attendu, body: %s", w.Body.String())
 	}
 }
 
-// ─── Cache AD SQLite (T2) ─────────────────────────────────────────────────
+// ─── SQLite AD cache (T2) ─────────────────────────────────────────────────
 
 func TestADCachePage(t *testing.T) {
 	s, _ := nouveauServeur(t)
@@ -1005,7 +1005,7 @@ func TestAdvancedIOValidateFilter(t *testing.T) {
 
 	w = demander(t, s, "POST", "/app/advanced-io/validate-filter", url.Values{"filtre": {"objectClass=user"}},
 		map[string]string{"Cookie": cookie.Name + "=" + cookie.Value})
-	if !strings.Contains(w.Body.String(), "parenthèses") {
+	if !strings.Contains(w.Body.String(), "parentheses") {
 		t.Errorf("message d'erreur attendu, body: %s", w.Body.String())
 	}
 }
@@ -1341,7 +1341,7 @@ func TestM365GroupPlans(t *testing.T) {
 		t.Fatalf("code = %d", w.Code)
 	}
 	corps := w.Body.String()
-	if !strings.Contains(corps, "à créer") || !strings.Contains(corps, "2 membre(s)") {
+	if !strings.Contains(corps, "to create") || !strings.Contains(corps, "2 membre(s)") {
 		t.Errorf("plan de groupe inattendu : %s", corps)
 	}
 }
@@ -1448,7 +1448,7 @@ func TestVaultSansSession(t *testing.T) {
 	}
 }
 
-// ─── Multisite / multi-domaine (M25) ─────────────────────────────────────
+// ─── Multi-site / multi-domain (M25) ─────────────────────────────────────
 
 func TestMultisitePage(t *testing.T) {
 	s, _ := nouveauServeur(t)
@@ -1504,7 +1504,7 @@ func TestMultisiteProfilInvalide(t *testing.T) {
 	entetes := map[string]string{"Cookie": cookie.Name + "=" + cookie.Value}
 
 	w := demander(t, s, "POST", "/app/multisite/ajouter", url.Values{"domain": {"a.local"}}, entetes)
-	if !strings.Contains(w.Body.String(), "libellé") {
+	if !strings.Contains(w.Body.String(), "label") {
 		t.Errorf("message d'erreur absent : %s", w.Body.String())
 	}
 }
@@ -1601,7 +1601,7 @@ func TestRBACRoleScopeSansPorteeRefuse(t *testing.T) {
 		"role":      {"helpdesk"},
 		"actif":     {"1"},
 	}, entetes)
-	if !strings.Contains(w.Body.String(), "au moins une portée") {
+	if !strings.Contains(w.Body.String(), "at least one scope") {
 		t.Errorf("message d'erreur absent : %s", w.Body.String())
 	}
 }
@@ -1775,7 +1775,7 @@ func TestGroupTemplatesApercuPlan(t *testing.T) {
 	if _, err := os.Stat(artefacts); !os.IsNotExist(err) {
 		t.Error("the preview wrote files")
 	}
-	if !strings.Contains(corps, "dossier personnel") {
+	if !strings.Contains(corps, "home folder") {
 		t.Errorf("the settings to be saved are not listed: %s", corps)
 	}
 	// The preview writes no scoped config.

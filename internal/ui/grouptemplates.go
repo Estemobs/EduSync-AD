@@ -55,7 +55,7 @@ func valeursDepuisTexte(texte string) (map[string]string, error) {
 		}
 		parties := strings.SplitN(ligne, "=", 2)
 		if len(parties) != 2 || strings.TrimSpace(parties[0]) == "" {
-			return nil, fmt.Errorf("grouptemplates: valeur attendue au format champ=valeur (reçu %q)", ligne)
+			return nil, fmt.Errorf("grouptemplates: value expected in the champ=valeur format (got %q)", ligne)
 		}
 		valeurs[strings.TrimSpace(parties[0])] = strings.TrimSpace(parties[1])
 	}

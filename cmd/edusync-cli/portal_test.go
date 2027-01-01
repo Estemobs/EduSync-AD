@@ -119,13 +119,13 @@ func TestPortalRequestsEtRefuse(t *testing.T) {
 	if err != nil {
 		t.Fatalf("requests --statut: %v", err)
 	}
-	if !strings.Contains(out, "Aucune demande") {
+	if !strings.Contains(out, "No request") {
 		t.Fatalf("liste = %q", out)
 	}
 
 	// Without --id, the refusal is rejected.
 	if _, err := execution(t, "portal", "refuse", "--db", base); err == nil {
-		t.Fatal("--id est obligatoire")
+		t.Fatal("--id is required")
 	}
 
 	if _, err := execution(t, "portal", "refuse", "--db", base, "--id", demande.ID,
@@ -188,7 +188,7 @@ func TestPortalStatus(t *testing.T) {
 	if err != nil {
 		t.Fatalf("status texte: %v", err)
 	}
-	for _, attendu := range []string{"Service", "portail", "Demandes attente : 1", base} {
+	for _, attendu := range []string{"Service", "portal", "Pending requests : 1", base} {
 		if !strings.Contains(out, attendu) {
 			t.Errorf("sortie sans %q :\n%s", attendu, out)
 		}
@@ -212,17 +212,17 @@ func TestPortalApproveSansSite(t *testing.T) {
 	_ = store.Fermer()
 
 	if _, err := execution(t, "portal", "approve", "--db", base); err == nil {
-		t.Fatal("--id est obligatoire")
+		t.Fatal("--id is required")
 	}
 	_, err = execution(t, "portal", "approve", "--db", base, "--id", demande.ID)
-	if err == nil || !strings.Contains(err.Error(), "aucun site enregistré") {
+	if err == nil || !strings.Contains(err.Error(), "no saved site") {
 		t.Fatalf("erreur = %v", err)
 	}
 
 	// The requested site must exist in domaines.json.
 	_, err = execution(t, "portal", "approve", "--db", base, "--id", demande.ID,
 		"--site", "inconnu")
-	if err == nil || !strings.Contains(err.Error(), "aucun site enregistré") {
+	if err == nil || !strings.Contains(err.Error(), "no saved site") {
 		t.Fatalf("site inconnu : %v", err)
 	}
 }
@@ -235,7 +235,7 @@ func TestPortalSousCommandeInconnue(t *testing.T) {
 		t.Fatal("sans sous-commande, une erreur est attendue")
 	}
 	_, err := execution(t, "portal", "bidon")
-	if err == nil || !strings.Contains(err.Error(), "sous-commande inconnue") {
+	if err == nil || !strings.Contains(err.Error(), "unknown subcommand") {
 		t.Fatalf("erreur = %v", err)
 	}
 }

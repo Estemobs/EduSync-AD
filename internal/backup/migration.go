@@ -79,18 +79,18 @@ func LireRegistre(chemin string) (*Registre, error) {
 
 	data, err := os.ReadFile(chemin)
 	if err != nil {
-		return nil, newMigrationError("lecture registre: %v", err)
+		return nil, newMigrationError("reading the registry: %v", err)
 	}
 
 	var reg Registre
 	if err := json.Unmarshal(data, &reg); err != nil {
-		return nil, newMigrationError("JSON invalide: %v", err)
+		return nil, newMigrationError("invalid JSON: %v", err)
 	}
 	if reg.Format != FormatRegistre {
-		return nil, newMigrationError("format registre inconnu: %s", reg.Format)
+		return nil, newMigrationError("unknown registry format: %s", reg.Format)
 	}
 	if reg.Version < VersionInitialeDonnees {
-		return nil, newMigrationError("version registre invalide: %d", reg.Version)
+		return nil, newMigrationError("invalid registry version: %d", reg.Version)
 	}
 	return &reg, nil
 }
@@ -143,9 +143,9 @@ type Migration struct {
 	Appliquer   func(ContexteMigration) (ResultatMigration, error)
 }
 
-// --- Migrations individuelles ---
+// --- Individual migrations ---
 
-// Migration 0001: scission identifiant_format → identifiant_format_eleve / personnel
+// Migration 0001: split of identifiant_format → identifiant_format_eleve / personnel
 func migrerFormatIdentifiant(ctx ContexteMigration) (ResultatMigration, error) {
 	var res ResultatMigration
 	configPath := filepath.Join(ctx.RepertoireConfig, NomConfig)
@@ -153,20 +153,20 @@ func migrerFormatIdentifiant(ctx ContexteMigration) (ResultatMigration, error) {
 	data, err := os.ReadFile(configPath)
 	if err != nil {
 		if os.IsNotExist(err) {
-			res.Migres = append(res.Migres, fmt.Sprintf("%s absent — rien à migrer", NomConfig))
+			res.Migres = append(res.Migres, fmt.Sprintf("%s missing — nothing to migrate", NomConfig))
 			return res, nil
 		}
-		return res, newMigrationError("lecture config: %v", err)
+		return res, newMigrationError("reading the config: %v", err)
 	}
 
 	var cfg map[string]any
 	if err := json.Unmarshal(data, &cfg); err != nil {
-		return res, newMigrationError("config JSON invalide: %v", err)
+		return res, newMigrationError("invalid JSON config: %v", err)
 	}
 
 	historique, ok := cfg["identifiant_format"].(string)
 	if !ok || historique == "" {
-		res.Migres = append(res.Migres, fmt.Sprintf("%s déjà au format courant", NomConfig))
+		res.Migres = append(res.Migres, fmt.Sprintf("%s already in the current format", NomConfig))
 		return res, nil
 	}
 
@@ -177,28 +177,28 @@ func migrerFormatIdentifiant(ctx ContexteMigration) (ResultatMigration, error) {
 		}
 	}
 	delete(cfg, "identifiant_format")
-	res.Migres = append(res.Migres, fmt.Sprintf("%s: champ historique scindé en eleve/personnel", NomConfig))
+	res.Migres = append(res.Migres, fmt.Sprintf("%s: legacy field split into eleve/personnel", NomConfig))
 
 	newData, _ := json.MarshalIndent(cfg, "", "  ")
 	if err := os.WriteFile(configPath, newData, 0o600); err != nil {
-		return res, newMigrationError("écriture config: %v", err)
+		return res, newMigrationError("writing the config: %v", err)
 	}
 	return res, nil
 }
 
-// Migration 0002: colonnes audit manquantes (utilisateur, domaine, delai_jours)
+// Migration 0002: missing audit columns (utilisateur, domaine, delai_jours)
 func migrerJournal(ctx ContexteMigration) (ResultatMigration, error) {
 	var res ResultatMigration
 	journalPath := filepath.Join(ctx.RepertoireDonnees, NomJournal)
 
 	if _, err := os.Stat(journalPath); os.IsNotExist(err) {
-		res.Migres = append(res.Migres, fmt.Sprintf("%s absent — rien à migrer", NomJournal))
+		res.Migres = append(res.Migres, fmt.Sprintf("%s missing — nothing to migrate", NomJournal))
 		return res, nil
 	}
 
 	db, err := sql.Open("sqlite", sqliteURI(journalPath, "_pragma=busy_timeout(5000)"))
 	if err != nil {
-		return res, newMigrationError("ouverture journal: %v", err)
+		return res, newMigrationError("opening the log: %v", err)
 	}
 	defer db.Close()
 
@@ -206,7 +206,7 @@ func migrerJournal(ctx ContexteMigration) (ResultatMigration, error) {
 	tables := make(map[string]bool)
 	rows, err := db.Query("SELECT name FROM sqlite_master WHERE type='table'")
 	if err != nil {
-		return res, newMigrationError("lecture du schéma: %v", err)
+		return res, newMigrationError("reading the schema: %v", err)
 	}
 	for rows.Next() {
 		var name string
@@ -217,11 +217,11 @@ func migrerJournal(ctx ContexteMigration) (ResultatMigration, error) {
 
 	for _, table := range []string{"actions", "pending_deletions"} {
 		if !tables[table] {
-			res.Migres = append(res.Migres, fmt.Sprintf("%s: table %s absente", NomJournal, table))
+			res.Migres = append(res.Migres, fmt.Sprintf("%s: table %s missing", NomJournal, table))
 			continue
 		}
 
-		// Colonnes attendues
+		// Expected columns
 		attendues := map[string]string{}
 		if table == "actions" {
 			attendues["utilisateur"] = "TEXT"
@@ -230,11 +230,11 @@ func migrerJournal(ctx ContexteMigration) (ResultatMigration, error) {
 			attendues["delai_jours"] = "INTEGER"
 		}
 
-		// Colonnes existantes
+		// Existing columns
 		existantes := make(map[string]bool)
 		rows2, err := db.Query(fmt.Sprintf("PRAGMA table_info(%s)", table))
 		if err != nil {
-			return res, newMigrationError("lecture de %s: %v", table, err)
+			return res, newMigrationError("reading %s: %v", table, err)
 		}
 		for rows2.Next() {
 			var cid int
@@ -258,7 +258,7 @@ func migrerJournal(ctx ContexteMigration) (ResultatMigration, error) {
 	}
 
 	if len(res.Nouveaux) == 0 && len(res.Migres) == 0 {
-		res.Migres = append(res.Migres, fmt.Sprintf("%s déjà au schéma courant", NomJournal))
+		res.Migres = append(res.Migres, fmt.Sprintf("%s already on the current schema", NomJournal))
 	}
 	return res, nil
 }
@@ -269,13 +269,13 @@ func migrerCoffre(ctx ContexteMigration) (ResultatMigration, error) {
 	coffrePath := filepath.Join(ctx.RepertoireDonnees, NomCoffre)
 
 	if _, err := os.Stat(coffrePath); os.IsNotExist(err) {
-		res.Migres = append(res.Migres, fmt.Sprintf("%s absent — rien à migrer", NomCoffre))
+		res.Migres = append(res.Migres, fmt.Sprintf("%s missing — nothing to migrate", NomCoffre))
 		return res, nil
 	}
 
 	db, err := sql.Open("sqlite", sqliteURI(coffrePath, "_pragma=busy_timeout(5000)"))
 	if err != nil {
-		return res, newMigrationError("ouverture coffre: %v", err)
+		return res, newMigrationError("opening the vault: %v", err)
 	}
 	defer db.Close()
 
@@ -283,13 +283,13 @@ func migrerCoffre(ctx ContexteMigration) (ResultatMigration, error) {
 	var count int
 	err = db.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='mots_de_passe'").Scan(&count)
 	if err != nil || count == 0 {
-		return res, newMigrationError("table mots_de_passe absente")
+		return res, newMigrationError("mots_de_passe table missing")
 	}
 
 	// Read all the entries
 	rows, err := db.Query("SELECT rowid, sam, secret, horodatage FROM mots_de_passe ORDER BY rowid")
 	if err != nil {
-		return res, newMigrationError("lecture coffre: %v", err)
+		return res, newMigrationError("reading the vault: %v", err)
 	}
 	defer rows.Close()
 
@@ -307,7 +307,7 @@ func migrerCoffre(ctx ContexteMigration) (ResultatMigration, error) {
 	}
 
 	if err := rows.Err(); err != nil {
-		return res, newMigrationError("lecture coffre: %v", err)
+		return res, newMigrationError("reading the vault: %v", err)
 	}
 	rows.Close()
 
@@ -324,7 +324,7 @@ func migrerCoffre(ctx ContexteMigration) (ResultatMigration, error) {
 	}
 
 	if casse == 0 && len(regroupes) == len(lignes) {
-		res.Migres = append(res.Migres, fmt.Sprintf("%s déjà normalisé", NomCoffre))
+		res.Migres = append(res.Migres, fmt.Sprintf("%s already normalized", NomCoffre))
 		return res, nil
 	}
 
@@ -346,8 +346,8 @@ func migrerCoffre(ctx ContexteMigration) (ResultatMigration, error) {
 		return res, newMigrationError("commit: %v", err)
 	}
 
-	res.Nouveaux = append(res.Nouveaux, NomCoffre+".sam normalisés en minuscules")
-	res.Migres = append(res.Migres, fmt.Sprintf("%s: %d recasé(s), %d doublon(s) fusionné(s)",
+	res.Nouveaux = append(res.Nouveaux, NomCoffre+".sam normalized to lower case")
+	res.Migres = append(res.Migres, fmt.Sprintf("%s: %d re-cased, %d duplicate(s) merged",
 		NomCoffre, casse, len(lignes)-len(regroupes)))
 	return res, nil
 }
@@ -357,21 +357,21 @@ var MIGRATIONS = []Migration{
 	{
 		Identifiant: "0001_config_format_identifiant",
 		Version:     2,
-		Description: "Scission du champ unique identifiant_format (élèves / personnels)",
+		Description: "Split of the single identifiant_format field (students / staff)",
 		Cibles:      []string{"config"},
 		Appliquer:   migrerFormatIdentifiant,
 	},
 	{
 		Identifiant: "0002_journal_colonnes_audit",
 		Version:     3,
-		Description: "Ajout des colonnes d'audit utilisateur / domaine / delai_jours",
+		Description: "Addition of the audit columns utilisateur / domaine / delai_jours",
 		Cibles:      []string{"journal"},
 		Appliquer:   migrerJournal,
 	},
 	{
 		Identifiant: "0003_coffre_sam_minuscules",
 		Version:     4,
-		Description: "Normalisation des sam du coffre MDP en minuscules",
+		Description: "Normalization of the sam values of the password vault to lower case",
 		Cibles:      []string{"coffre"},
 		Appliquer:   migrerCoffre,
 	},
@@ -422,19 +422,19 @@ func MigrerDonneesVnVn1(repertoireConfig, repertoireDonnees string, opts ...Migr
 
 	if depart > DataVersionCurrent {
 		res.Erreurs = append(res.Erreurs, fmt.Sprintf(
-			"Version de données inconnue: %d (max supporté: %d) — migration refusée.",
+			"Unknown data version: %d (max supported: %d) — migration refused.",
 			depart, DataVersionCurrent))
 		return res, nil
 	}
 	if o.versionCible > DataVersionCurrent {
 		res.Erreurs = append(res.Erreurs, fmt.Sprintf(
-			"Version cible inconnue: %d (max supporté: %d).",
+			"Unknown target version: %d (max supported: %d).",
 			o.versionCible, DataVersionCurrent))
 		return res, nil
 	}
 	if o.versionCible < depart {
 		res.Erreurs = append(res.Erreurs, fmt.Sprintf(
-			"Rétrogradation refusée: cible %d < courante %d.", o.versionCible, depart))
+			"Downgrade refused: target %d < current %d.", o.versionCible, depart))
 		return res, nil
 	}
 
@@ -443,7 +443,7 @@ func MigrerDonneesVnVn1(repertoireConfig, repertoireDonnees string, opts ...Migr
 		expected := VersionInitialeDonnees + 1 + i
 		if m.Version != expected {
 			res.Erreurs = append(res.Erreurs, fmt.Sprintf(
-				"Table migrations incohérente: %s vise v%d, attendu v%d.",
+				"Inconsistent migrations table: %s targets v%d, expected v%d.",
 				m.Identifiant, m.Version, expected))
 			return res, nil
 		}
@@ -476,11 +476,11 @@ func MigrerDonneesVnVn1(repertoireConfig, repertoireDonnees string, opts ...Migr
 				"version":     m.Version,
 				"description": m.Description,
 				"cibles":      m.Cibles,
-				"statut":      "à appliquer",
+				"statut":      "to apply",
 				"elements":    []string{},
 			})
 		}
-		res.Avertissements = append(res.Avertissements, "Mode test: aucune donnée modifiée.")
+		res.Avertissements = append(res.Avertissements, "Test mode: no data modified.")
 		return res, nil
 	}
 
@@ -497,7 +497,7 @@ func MigrerDonneesVnVn1(repertoireConfig, repertoireDonnees string, opts ...Migr
 			"version":     m.Version,
 			"description": m.Description,
 			"cibles":      m.Cibles,
-			"statut":      "appliquée",
+			"statut":      "applied",
 			"elements":    []string{},
 		}
 
@@ -506,7 +506,7 @@ func MigrerDonneesVnVn1(repertoireConfig, repertoireDonnees string, opts ...Migr
 			entree["statut"] = "échec"
 			entree["erreur"] = err.Error()
 			res.Rapport = append(res.Rapport, entree)
-			res.Erreurs = append(res.Erreurs, fmt.Sprintf("Échec %s: %v", m.Identifiant, err))
+			res.Erreurs = append(res.Erreurs, fmt.Sprintf("Failure of %s: %v", m.Identifiant, err))
 			interrompue = true
 			break
 		}
@@ -526,7 +526,7 @@ func MigrerDonneesVnVn1(repertoireConfig, repertoireDonnees string, opts ...Migr
 			Elements:    append(resultat.Migres, resultat.Nouveaux...),
 		})
 		if err := EcrireRegistre(reg, registrePath); err != nil {
-			res.Erreurs = append(res.Erreurs, fmt.Sprintf("Registre non écrit: %v", err))
+			res.Erreurs = append(res.Erreurs, fmt.Sprintf("Registry not written: %v", err))
 			interrompue = true
 			break
 		}

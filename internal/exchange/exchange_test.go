@@ -58,13 +58,13 @@ func TestConfigValidate(t *testing.T) {
 		cfg     Config
 		attendu string
 	}{
-		{"domaine vide", func() Config { c := configSurSite(); c.SMTPDomain = ""; return c }(), "domaine SMTP"},
-		{"domaine avec @", func() Config { c := configSurSite(); c.SMTPDomain = "x@lycee.fr"; return c }(), "simple domaine"},
-		{"quota invalide", func() Config { c := configSurSite(); c.MailboxQuota = "beaucoup"; return c }(), "Quota invalide"},
-		{"serveur vide", func() Config { c := configSurSite(); c.ExchangeServer = ""; return c }(), "serveur Exchange"},
+		{"domaine vide", func() Config { c := configSurSite(); c.SMTPDomain = ""; return c }(), "SMTP domain"},
+		{"domaine avec @", func() Config { c := configSurSite(); c.SMTPDomain = "x@lycee.fr"; return c }(), "plain domain"},
+		{"quota invalide", func() Config { c := configSurSite(); c.MailboxQuota = "beaucoup"; return c }(), "Invalid quota"},
+		{"serveur vide", func() Config { c := configSurSite(); c.ExchangeServer = ""; return c }(), "Exchange server"},
 		{"client id vide", func() Config { c := configEnLigne(); c.ClientID = ""; return c }(), "client ID"},
-		{"empreinte vide", func() Config { c := configEnLigne(); c.CertificateThumbprint = ""; return c }(), "empreinte"},
-		{"mode inconnu", Config{Mode: "lotus"}, "Mode"},
+		{"empreinte vide", func() Config { c := configEnLigne(); c.CertificateThumbprint = ""; return c }(), "thumbprint"},
+		{"mode inconnu", Config{Mode: "lotus"}, "Unknown Exchange mode"},
 	}
 	for _, c := range cas {
 		errs := c.cfg.Validate()
@@ -117,7 +117,7 @@ func TestMotifsAlias(t *testing.T) {
 	}
 }
 
-// ─── Adresses ─────────────────────────────────────────────────────────────
+// ─── Addresses ────────────────────────────────────────────────────────────
 
 func TestNormaliserPartieLocale(t *testing.T) {
 	cas := []struct{ entree, attendu string }{
@@ -295,7 +295,7 @@ func TestScriptEnLigne(t *testing.T) {
 		"-TenantId '11111111-2222-3333-4444-555555555555'",
 		"-CertificateThumbprint 'ABC123DEF456'",
 		"Disconnect-ExchangeOnline",
-		"Boîte absente (compte ou licence manquante)",
+		"Mailbox missing (no account or licence)",
 		"Set-Mailbox -Identity $identity -EmailAddresses @{Replace = $addresses}",
 		"-ProhibitSendReceiveQuota '5GB'",
 	} {
@@ -334,17 +334,17 @@ func TestScriptPolitiqueAdresses(t *testing.T) {
 	}
 
 	repli := ScriptPolitiqueAdresses(func() Config { c := configSurSite(); c.AliasPattern = "{identifiant}"; return c }())
-	if !strings.Contains(repli, "SMTP:'%g.%s@lycee.fr'") || !strings.Contains(repli, "à adapter manuellement") {
+	if !strings.Contains(repli, "SMTP:'%g.%s@lycee.fr'") || !strings.Contains(repli, "to be adapted by hand") {
 		t.Errorf("repli EAP absent :\n%s", repli)
 	}
 
 	enLigne := ScriptPolitiqueAdresses(func() Config { c := configEnLigne(); c.ExchangeServer = "exch01"; return c }())
-	if !strings.Contains(enLigne, "Exchange Online ne prend plus en charge les EAP") {
+	if !strings.Contains(enLigne, "Exchange Online no longer supports EAPs") {
 		t.Error("limite Exchange Online non mentionnée")
 	}
 }
 
-// ─── Sorties ──────────────────────────────────────────────────────────────
+// ─── Outputs ──────────────────────────────────────────────────────────────
 
 func TestSauvegarderScriptBOM(t *testing.T) {
 	dest := filepath.Join(t.TempDir(), "out.ps1")
@@ -372,7 +372,7 @@ func TestRapportCSV(t *testing.T) {
 	}
 	contenu := strings.TrimPrefix(string(donnees), "\xEF\xBB\xBF")
 	lignes := strings.Split(strings.TrimRight(contenu, "\n"), "\n")
-	if lignes[0] != "Identifiant;Type;SMTP principal;Aliases" {
+	if lignes[0] != "Identifier;Type;Primary SMTP;Aliases" {
 		t.Errorf("en-tête = %q", lignes[0])
 	}
 	if len(lignes) != 3 {
@@ -383,7 +383,7 @@ func TestRapportCSV(t *testing.T) {
 	}
 }
 
-// ─── Application AD (volet LDAP) ──────────────────────────────────────────
+// ─── AD application (LDAP side) ───────────────────────────────────────────
 
 func TestAppliquerAdressesSansConnexion(t *testing.T) {
 	plans := ConstruirePlansBals(utilisateursExemple(), configSurSite(), "lycee.local")
@@ -392,7 +392,7 @@ func TestAppliquerAdressesSansConnexion(t *testing.T) {
 		t.Fatalf("résultats = %d", len(resultats))
 	}
 	for _, r := range resultats {
-		if r.OK() || !strings.Contains(r.Detail, "aucune connexion AD") {
+		if r.OK() || !strings.Contains(r.Detail, "no AD connection") {
 			t.Errorf("résultat sans connexion = %+v", r)
 		}
 	}
@@ -411,7 +411,7 @@ func TestAppliquerAdressesSansDN(t *testing.T) {
 	}
 	plans := []PlanBal{{Kind: "user", SAM: "x", Primaire: "x@lycee.fr"}}
 	resultats := AppliquerAdressesAD(context.Background(), pool, plans)
-	if len(resultats) != 1 || resultats[0].OK() || !strings.Contains(resultats[0].Detail, "DN inconnu") {
+	if len(resultats) != 1 || resultats[0].OK() || !strings.Contains(resultats[0].Detail, "unknown DN") {
 		t.Errorf("DN manquant non signalé : %+v", resultats)
 	}
 }

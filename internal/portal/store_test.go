@@ -245,12 +245,12 @@ func TestStoreDemandes(t *testing.T) {
 	}
 
 	maj, err := store.DefinirStatutDemande(demande.ID, StatutApprouvee, "interface",
-		"compte créé", moment.Add(2*time.Minute))
+		"account created", moment.Add(2*time.Minute))
 	if err != nil || maj == nil {
 		t.Fatalf("DefinirStatutDemande: %v", err)
 	}
 	if maj.Statut != StatutApprouvee || maj.TraitePar != "interface" ||
-		maj.Note != "compte créé" || maj.TraiteLe != "2026-10-17T12:02:00+00:00" {
+		maj.Note != "account created" || maj.TraiteLe != "2026-10-17T12:02:00+00:00" {
 		t.Fatalf("demande mise à jour = %+v", maj)
 	}
 	if attentes, _ := store.ListerDemandes(StatutEnAttente); len(attentes) != 1 {

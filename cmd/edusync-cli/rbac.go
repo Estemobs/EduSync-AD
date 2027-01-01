@@ -14,7 +14,7 @@ import (
 // cmdRBAC handles the delegation of administration (M26).
 func cmdRBAC(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
-		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « roles », « list », « add », « remove » ou « policy »")}
+		return &codeSortie{code: 2, err: errors.New("missing subcommand: roles, list, add, remove or policy")}
 	}
 	switch args[0] {
 	case "roles":
@@ -28,7 +28,7 @@ func cmdRBAC(args []string, stdout, _ io.Writer) error {
 	case "policy":
 		return cmdRBACPolicy(args[1:], stdout)
 	default:
-		return &codeSortie{code: 2, err: fmt.Errorf("sous-commande inconnue %q", args[0])}
+		return &codeSortie{code: 2, err: fmt.Errorf("unknown subcommand %q", args[0])}
 	}
 }
 
@@ -46,7 +46,7 @@ func (l *listeDrapeau) Set(valeur string) error {
 
 func cmdRBACRoles(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("rbac roles", flag.ContinueOnError)
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -82,8 +82,8 @@ func cmdRBACRoles(args []string, stdout io.Writer) error {
 
 func cmdRBACList(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("rbac list", flag.ContinueOnError)
-	fichier := fs.String("file", "", "chemin de delegations.json (défaut : partagé)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	fichier := fs.String("file", "", "path of delegations.json (default: shared)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -99,7 +99,7 @@ func cmdRBACList(args []string, stdout io.Writer) error {
 		if !grant.Actif {
 			etat = "inactif"
 		}
-		fmt.Fprintf(stdout, "%s\t%s\t%s\t%s\t%d portée(s)\n",
+		fmt.Fprintf(stdout, "%s\t%s\t%s\t%s\t%d scope(s)\n",
 			grant.ID, grant.Operateur, grant.Role, etat, grant.ScopeCount())
 	}
 	return nil
@@ -107,20 +107,20 @@ func cmdRBACList(args []string, stdout io.Writer) error {
 
 func cmdRBACAdd(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("rbac add", flag.ContinueOnError)
-	fichier := fs.String("file", "", "chemin de delegations.json (défaut : partagé)")
-	operateur := fs.String("operateur", "", "compte de l'opérateur (obligatoire)")
-	role := fs.String("role", string(rbac.LectureSeule), "rôle (super_admin, admin_site, admin_classe, helpdesk, lecture_seule)")
-	site := fs.String("site", "", "domaine AD concerné (vide = tous les sites)")
-	inactif := fs.Bool("inactive", false, "créer le délégué inactif")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	fichier := fs.String("file", "", "path of delegations.json (default: shared)")
+	operateur := fs.String("operateur", "", "account of the operator (required)")
+	role := fs.String("role", string(rbac.LectureSeule), "role (super_admin, admin_site, admin_classe, helpdesk, lecture_seule)")
+	site := fs.String("site", "", "AD domain concerned (empty = all the sites)")
+	inactif := fs.Bool("inactive", false, "create the delegate as inactive")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	var ous, groupes listeDrapeau
-	fs.Var(&ous, "ou", "DN d'OU déléguée (répétable)")
-	fs.Var(&groupes, "groupe", "DN de groupe délégué (répétable)")
+	fs.Var(&ous, "ou", "DN of a delegated OU (repeatable)")
+	fs.Var(&groupes, "groupe", "DN of a delegated group (repeatable)")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if strings.TrimSpace(*operateur) == "" {
-		return &codeSortie{code: 2, err: errors.New("--operateur est obligatoire")}
+		return &codeSortie{code: 2, err: errors.New("--operateur is required")}
 	}
 
 	grants, err := rbac.ChargerGrants(*fichier)
@@ -137,7 +137,7 @@ func cmdRBACAdd(args []string, stdout io.Writer) error {
 		Actif:     !*inactif,
 	}
 	if errs := grant.Validate(); len(errs) > 0 {
-		return &codeSortie{code: 2, err: fmt.Errorf("délégué invalide : %s", strings.Join(errs, " "))}
+		return &codeSortie{code: 2, err: fmt.Errorf("invalid delegate: %s", strings.Join(errs, " "))}
 	}
 	grants = append(grants, grant)
 	if err := rbac.SauvegarderGrants(grants, *fichier); err != nil {
@@ -146,20 +146,20 @@ func cmdRBACAdd(args []string, stdout io.Writer) error {
 	if *jsonOut {
 		return ecrireJSON(stdout, grant)
 	}
-	fmt.Fprintf(stdout, "Délégué ajouté : %s (%s, %s)\n", grant.Operateur, grant.Role, grant.ID)
+	fmt.Fprintf(stdout, "Delegate added: %s (%s, %s)\n", grant.Operateur, grant.Role, grant.ID)
 	return nil
 }
 
 func cmdRBACRemove(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("rbac remove", flag.ContinueOnError)
-	fichier := fs.String("file", "", "chemin de delegations.json (défaut : partagé)")
-	id := fs.String("id", "", "identifiant du délégué (obligatoire)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	fichier := fs.String("file", "", "path of delegations.json (default: shared)")
+	id := fs.String("id", "", "identifier of the delegate (required)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if strings.TrimSpace(*id) == "" {
-		return &codeSortie{code: 2, err: errors.New("--id est obligatoire")}
+		return &codeSortie{code: 2, err: errors.New("--id is required")}
 	}
 	grants, err := rbac.ChargerGrants(*fichier)
 	if err != nil {
@@ -175,7 +175,7 @@ func cmdRBACRemove(args []string, stdout io.Writer) error {
 		restants = append(restants, grant)
 	}
 	if supprimes == 0 {
-		return &codeSortie{code: 1, err: fmt.Errorf("aucun délégué avec l'identifiant %s", *id)}
+		return &codeSortie{code: 1, err: fmt.Errorf("no delegate with the identifier %s", *id)}
 	}
 	if err := rbac.SauvegarderGrants(restants, *fichier); err != nil {
 		return &codeSortie{code: 1, err: err}
@@ -183,21 +183,21 @@ func cmdRBACRemove(args []string, stdout io.Writer) error {
 	if *jsonOut {
 		return ecrireJSON(stdout, map[string]any{"supprimes": supprimes, "restants": len(restants)})
 	}
-	fmt.Fprintf(stdout, "Délégué supprimé (%d restant(s)).\n", len(restants))
+	fmt.Fprintf(stdout, "Delegate deleted (%d left).\n", len(restants))
 	return nil
 }
 
 func cmdRBACPolicy(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("rbac policy", flag.ContinueOnError)
-	fichier := fs.String("file", "", "chemin de delegations.json (défaut : partagé)")
-	operateur := fs.String("operateur", "", "compte de l'opérateur (obligatoire)")
-	domain := fs.String("domain", "", "domaine AD (site)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	fichier := fs.String("file", "", "path of delegations.json (default: shared)")
+	operateur := fs.String("operateur", "", "account of the operator (required)")
+	domain := fs.String("domain", "", "AD domain (site)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if strings.TrimSpace(*operateur) == "" {
-		return &codeSortie{code: 2, err: errors.New("--operateur est obligatoire")}
+		return &codeSortie{code: 2, err: errors.New("--operateur is required")}
 	}
 	policy, err := rbac.BuildPolicy(*operateur, *domain, *fichier)
 	if err != nil {

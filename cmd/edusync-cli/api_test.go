@@ -86,7 +86,7 @@ func TestAPIConfigAfficheEtEnregistre(t *testing.T) {
 	if err != nil {
 		t.Fatalf("config texte: %v", err)
 	}
-	for _, attendu := range []string{"api.json", "9100", "120 requêtes/minute"} {
+	for _, attendu := range []string{"api.json", "9100", "120 requests/minute"} {
 		if !strings.Contains(texte, attendu) {
 			t.Errorf("sortie incomplète: %q absent\n%s", attendu, texte)
 		}
@@ -258,7 +258,7 @@ func TestAPIRoutesEtSpec(t *testing.T) {
 		t.Fatalf("routes texte: %v", err)
 	}
 	if !strings.Contains(texte, "POST   /api/v1/users") ||
-		!strings.Contains(texte, "/openapi.json [publique]") {
+		!strings.Contains(texte, "/openapi.json [public]") {
 		t.Errorf("sortie = %s", texte)
 	}
 
@@ -427,7 +427,7 @@ func TestAPIServeSansCle(t *testing.T) {
 	if err == nil {
 		t.Fatal("le serveur doit refuser de démarrer sans clé d'API")
 	}
-	if !strings.Contains(err.Error(), "aucune clé d'API") {
+	if !strings.Contains(err.Error(), "no API key") {
 		t.Errorf("erreur = %v", err)
 	}
 }

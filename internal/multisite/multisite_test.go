@@ -26,7 +26,7 @@ func echantillon() ProfilDomaine {
 	}
 }
 
-// ─── Identifiants ────────────────────────────────────────────────────────
+// ─── Logins ──────────────────────────────────────────────────────────────
 
 func TestUniqueSiteIDNeverCollides(t *testing.T) {
 	existants := []ProfilDomaine{{ID: "deadbeef", Label: "a", Domain: "a.local"}}
@@ -81,7 +81,7 @@ func TestValidateRejetteDomaineMalforme(t *testing.T) {
 
 func TestValidateExigeMotDePasseSiMemorise(t *testing.T) {
 	profil := ProfilDomaine{ID: "x", Label: "S", Domain: "a.local", RememberPassword: true}
-	if !contientSousChaine(profil.Validate(), "mot de passe") {
+	if !contientSousChaine(profil.Validate(), "password") {
 		t.Errorf("erreurs = %v", profil.Validate())
 	}
 }
@@ -214,7 +214,7 @@ func TestSauvegardeNormaliseLaCasseDuDomaine(t *testing.T) {
 	}
 }
 
-// ─── Recherche ───────────────────────────────────────────────────────────
+// ─── Search ──────────────────────────────────────────────────────────────
 
 func TestTrouverProfilEtProfilPourDomaine(t *testing.T) {
 	profils := []ProfilDomaine{echantillon(), {ID: "bbbb2222", Label: "B", Domain: "b.local"}}

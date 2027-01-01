@@ -28,4 +28,4 @@ var Sections = []string{
 // Template files (left out of the configuration section).
 var FichiersModeles = []string{"label_templates.json", "group_templates.json"}
 
-var MiseEnGardeNonChiffre = "Archive non chiffrée : configuration, clés API et journal accessibles en clair — ne la copiez ni sur support partagé ni hors poste de confiance. La clé du coffre (secret.key) est volontairement exclue."
+var MiseEnGardeNonChiffre = "Unencrypted archive: configuration, API keys and log readable in clear text — do not copy it to a shared medium or outside a trusted machine. The vault key (secret.key) is deliberately left out."

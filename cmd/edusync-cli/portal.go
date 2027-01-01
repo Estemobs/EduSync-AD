@@ -25,7 +25,7 @@ import (
 func cmdPortal(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
 		return &codeSortie{code: 2, err: errors.New(
-			"sous-commande manquante : « config », « requests », « status », « refuse » ou « approve »")}
+			"missing subcommand: config, requests, status, refuse or approve")}
 	}
 	switch args[0] {
 	case "config":
@@ -39,14 +39,14 @@ func cmdPortal(args []string, stdout, _ io.Writer) error {
 	case "approve":
 		return cmdPortalApprove(args[1:], stdout)
 	default:
-		return &codeSortie{code: 2, err: fmt.Errorf("sous-commande inconnue %q", args[0])}
+		return &codeSortie{code: 2, err: fmt.Errorf("unknown subcommand %q", args[0])}
 	}
 }
 
 // optionsPortail declares the two paths of the portal (settings and database).
 func optionsPortail(fs *flag.FlagSet) (*string, *string) {
-	fichier := fs.String("file", "", "chemin de portail.json (défaut : partagé)")
-	base := fs.String("db", "", "chemin de portail.db (défaut : partagé)")
+	fichier := fs.String("file", "", "path of portail.json (default: shared)")
+	base := fs.String("db", "", "path of portail.db (default: shared)")
 	return fichier, base
 }
 
@@ -94,19 +94,19 @@ func nouveauServicePortail(cfg portal.Config, annuaire portal.Annuaire,
 func cmdPortalConfig(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("portal config", flag.ContinueOnError)
 	fichier, _ := optionsPortail(fs)
-	save := fs.Bool("save", false, "enregistrer les modifications")
-	reset := fs.Bool("reset", false, "repartir des réglages par défaut")
-	actif := fs.Bool("actif", false, "démarrage automatique du serveur")
-	hote := fs.String("host", "", "interface d'écoute (ex. 0.0.0.0)")
-	port := fs.Int("port", 0, "port d'écoute")
-	codeMinutes := fs.Int("code-minutes", 0, "durée de validité des codes (minutes)")
-	tentatives := fs.Int("tentatives-max", 0, "tentatives maximales par code")
-	envois := fs.Int("envois-max", 0, "envois maximaux par identifiant")
-	politique := fs.String("politique", "", "politique de mot de passe (eleve | personnel)")
-	ouAccueil := fs.String("ou-accueil", "", "OU d'accueil des comptes créés (DN)")
-	notification := fs.Bool("notification-mail", false, "envoyer les identifiants au demandeur")
-	titre := fs.String("titre", "", "titre affiché aux usagers")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	save := fs.Bool("save", false, "save the changes")
+	reset := fs.Bool("reset", false, "start again from the default settings")
+	actif := fs.Bool("actif", false, "automatic start of the server")
+	hote := fs.String("host", "", "listening interface (e.g. 0.0.0.0)")
+	port := fs.Int("port", 0, "listening port")
+	codeMinutes := fs.Int("code-minutes", 0, "validity period of the codes (minutes)")
+	tentatives := fs.Int("tentatives-max", 0, "maximum attempts per code")
+	envois := fs.Int("envois-max", 0, "maximum sendings per identifier")
+	politique := fs.String("politique", "", "password policy (eleve | personnel)")
+	ouAccueil := fs.String("ou-accueil", "", "OU where the accounts are created (DN)")
+	notification := fs.Bool("notification-mail", false, "send the credentials to the requester")
+	titre := fs.String("titre", "", "title displayed to the users")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -164,17 +164,17 @@ func cmdPortalConfig(args []string, stdout io.Writer) error {
 			"errors": cfg.Valider(),
 		})
 	}
-	fmt.Fprintf(stdout, "Fichier    : %s\n", chemin)
-	fmt.Fprintf(stdout, "Démarrage  : %s\n", actifTexte(cfg.Actif))
-	fmt.Fprintf(stdout, "Écoute     : %s (%s)\n", cfg.BaseURL(), cfg.Hote)
-	fmt.Fprintf(stdout, "Codes      : %d minutes, %d tentatives max, %d envois max\n",
+	fmt.Fprintf(stdout, "File       : %s\n", chemin)
+	fmt.Fprintf(stdout, "Startup    : %s\n", actifTexte(cfg.Actif))
+	fmt.Fprintf(stdout, "Listening  : %s (%s)\n", cfg.BaseURL(), cfg.Hote)
+	fmt.Fprintf(stdout, "Codes      : %d minutes, %d attempts max, %d sendings max\n",
 		cfg.CodeMinutes, cfg.TentativesMax, cfg.EnvoisMax)
-	fmt.Fprintf(stdout, "Politique  : %s\n", cfg.Politique)
-	fmt.Fprintf(stdout, "OU accueil : %s\n", ouTexte(cfg.OUAccueil))
-	fmt.Fprintf(stdout, "Notification : %s\n", actifTexte(cfg.NotificationMail))
-	fmt.Fprintf(stdout, "Titre      : %s\n", cfg.Titre)
+	fmt.Fprintf(stdout, "Policy     : %s\n", cfg.Politique)
+	fmt.Fprintf(stdout, "Target OU  : %s\n", ouTexte(cfg.OUAccueil))
+	fmt.Fprintf(stdout, "Notification: %s\n", actifTexte(cfg.NotificationMail))
+	fmt.Fprintf(stdout, "Title      : %s\n", cfg.Titre)
 	if erreurs := cfg.Valider(); len(erreurs) > 0 {
-		fmt.Fprintf(stdout, "Erreurs    : %s\n", strings.Join(erreurs, " ; "))
+		fmt.Fprintf(stdout, "Errors     : %s\n", strings.Join(erreurs, " ; "))
 	}
 	return nil
 }
@@ -182,9 +182,9 @@ func cmdPortalConfig(args []string, stdout io.Writer) error {
 // actifTexte returns a boolean as readable text.
 func actifTexte(valeur bool) string {
 	if valeur {
-		return "oui"
+		return "yes"
 	}
-	return "non"
+	return "no"
 }
 
 // ouTexte returns the target OU, or a dash if it is not set.
@@ -200,9 +200,9 @@ func cmdPortalRequests(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("portal requests", flag.ContinueOnError)
 	_, base := optionsPortail(fs)
 	statut := fs.String("statut", portal.StatutEnAttente,
-		"statut filtré (en_attente, approuvee, refusee)")
-	tous := fs.Bool("all", false, "lister toutes les demandes")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+		"status to filter on (en_attente, approuvee, refusee)")
+	tous := fs.Bool("all", false, "list all the requests")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -229,7 +229,7 @@ func cmdPortalRequests(args []string, stdout io.Writer) error {
 		return ecrireJSON(stdout, demandes)
 	}
 	if len(demandes) == 0 {
-		fmt.Fprintln(stdout, "Aucune demande.")
+		fmt.Fprintln(stdout, "No request.")
 		return nil
 	}
 	for _, demande := range demandes {
@@ -243,7 +243,7 @@ func cmdPortalRequests(args []string, stdout io.Writer) error {
 func cmdPortalStatus(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("portal status", flag.ContinueOnError)
 	fichier, base := optionsPortail(fs)
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -276,13 +276,13 @@ func cmdPortalStatus(args []string, stdout io.Writer) error {
 	if *jsonOut {
 		return ecrireJSON(stdout, etat)
 	}
-	fmt.Fprintf(stdout, "Service          : portail\n")
-	fmt.Fprintf(stdout, "Titre            : %s\n", cfg.Titre)
-	fmt.Fprintf(stdout, "Démarrage auto   : %s\n", actifTexte(cfg.Actif))
-	fmt.Fprintf(stdout, "Adresse          : %s\n", cfg.BaseURL())
-	fmt.Fprintf(stdout, "Demandes attente : %d\n", attentes)
+	fmt.Fprintf(stdout, "Service          : portal\n")
+	fmt.Fprintf(stdout, "Title            : %s\n", cfg.Titre)
+	fmt.Fprintf(stdout, "Automatic start  : %s\n", actifTexte(cfg.Actif))
+	fmt.Fprintf(stdout, "Address          : %s\n", cfg.BaseURL())
+	fmt.Fprintf(stdout, "Pending requests : %d\n", attentes)
 	fmt.Fprintf(stdout, "Configuration    : %s\n", cheminConfigPortail(*fichier))
-	fmt.Fprintf(stdout, "Base             : %s\n", cheminBase)
+	fmt.Fprintf(stdout, "Database         : %s\n", cheminBase)
 	return nil
 }
 
@@ -290,14 +290,14 @@ func cmdPortalStatus(args []string, stdout io.Writer) error {
 func cmdPortalRefuse(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("portal refuse", flag.ContinueOnError)
 	fichier, base := optionsPortail(fs)
-	id := fs.String("id", "", "identifiant de la demande (obligatoire)")
-	note := fs.String("note", "", "motif du refus")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	id := fs.String("id", "", "identifier of the request (required)")
+	note := fs.String("note", "", "reason for the refusal")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if strings.TrimSpace(*id) == "" {
-		return &codeSortie{code: 2, err: errors.New("l'option --id est obligatoire")}
+		return &codeSortie{code: 2, err: errors.New("the --id option is required")}
 	}
 
 	store, err := ouvrirStorePortail(*base)
@@ -317,7 +317,7 @@ func cmdPortalRefuse(args []string, stdout io.Writer) error {
 	if *jsonOut {
 		return ecrireJSON(stdout, map[string]any{"id": *id, "statut": portal.StatutRefusee})
 	}
-	fmt.Fprintf(stdout, "Demande refusée : %s\n", *id)
+	fmt.Fprintf(stdout, "Request refused: %s\n", *id)
 	return nil
 }
 
@@ -326,7 +326,7 @@ func poolDepuisProfil(profil multisite.ProfilDomaine, ldaps bool) (*ad.Pool, err
 	motDePasse := profil.StoredPassword()
 	if motDePasse == "" {
 		return nil, &codeSortie{code: 2, err: errors.New(
-			"le mot de passe du site n'est pas mémorisé : enregistrez-le avec « multisite add --remember »")}
+			"the password of the site is not remembered: save it with 'multisite add --remember'")}
 	}
 	port := 389
 	if ldaps {
@@ -356,18 +356,18 @@ func poolDepuisProfil(profil multisite.ProfilDomaine, ldaps bool) (*ad.Pool, err
 func cmdPortalApprove(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("portal approve", flag.ContinueOnError)
 	fichier, base := optionsPortail(fs)
-	id := fs.String("id", "", "identifiant de la demande (obligatoire)")
-	site := fs.String("site", "", "identifiant du site enregistré (défaut : le premier)")
-	fichierSites := fs.String("sites-file", "", "chemin de domaines.json (défaut : partagé)")
-	cleSites := fs.String("sites-key", "", "chemin de la clé des sites (défaut : partagé)")
-	ldaps := fs.Bool("ldaps", true, "connexion LDAPS (port 636)")
-	voirMotDePasse := fs.Bool("show-password", false, "afficher le mot de passe généré")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	id := fs.String("id", "", "identifier of the request (required)")
+	site := fs.String("site", "", "identifier of the saved site (default: the first one)")
+	fichierSites := fs.String("sites-file", "", "path of domaines.json (default: shared)")
+	cleSites := fs.String("sites-key", "", "path of the sites key (default: shared)")
+	ldaps := fs.Bool("ldaps", true, "LDAPS connection (port 636)")
+	voirMotDePasse := fs.Bool("show-password", false, "display the generated password")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if strings.TrimSpace(*id) == "" {
-		return &codeSortie{code: 2, err: errors.New("l'option --id est obligatoire")}
+		return &codeSortie{code: 2, err: errors.New("the --id option is required")}
 	}
 
 	profils, err := multisite.ChargerSites(*fichierSites, *cleSites)
@@ -382,7 +382,7 @@ func cmdPortalApprove(args []string, stdout io.Writer) error {
 	}
 	if profil == nil {
 		return &codeSortie{code: 2, err: errors.New(
-			"aucun site enregistré : utilisez --site ou « multisite add »")}
+			"no saved site: use --site or 'multisite add'")}
 	}
 
 	store, err := ouvrirStorePortail(*base)
@@ -428,13 +428,13 @@ func cmdPortalApprove(args []string, stdout io.Writer) error {
 	if *jsonOut {
 		return ecrireJSON(stdout, resultat)
 	}
-	fmt.Fprintf(stdout, "Compte créé : %s\n", infos["dn"])
-	fmt.Fprintf(stdout, "Identifiant : %s\n", infos["identifiant"])
-	fmt.Fprintf(stdout, "Messagerie  : %s\n", infos["mail"])
+	fmt.Fprintf(stdout, "Account created: %s\n", infos["dn"])
+	fmt.Fprintf(stdout, "Identifier  : %s\n", infos["identifiant"])
+	fmt.Fprintf(stdout, "Email       : %s\n", infos["mail"])
 	if *voirMotDePasse {
-		fmt.Fprintf(stdout, "Mot de passe : %s\n", infos["mot_de_passe"])
+		fmt.Fprintf(stdout, "Password: %s\n", infos["mot_de_passe"])
 	} else {
-		fmt.Fprintln(stdout, "Mot de passe : (masqué — utilisez --show-password)")
+		fmt.Fprintln(stdout, "Password: (hidden, use --show-password)")
 	}
 	return nil
 }

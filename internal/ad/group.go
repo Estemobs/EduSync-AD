@@ -34,19 +34,19 @@ type GroupCreateParams struct {
 // Validate checks the consistency.
 func (p *GroupCreateParams) Validate() error {
 	if p.CN == "" {
-		return errors.New("ad: CN obligatoire")
+		return errors.New("ad: CN required")
 	}
 	if p.SAMAccountName == "" {
-		return errors.New("ad: sAMAccountName obligatoire")
+		return errors.New("ad: sAMAccountName required")
 	}
 	if p.OU == "" {
-		return errors.New("ad: OU parente obligatoire")
+		return errors.New("ad: parent OU required")
 	}
 	if p.GroupType != "security" && p.GroupType != "distribution" {
-		return errors.New("ad: GroupType doit être 'security' ou 'distribution'")
+		return errors.New("ad: GroupType must be 'security' or 'distribution'")
 	}
 	if p.Scope != "" && p.Scope != "global" && p.Scope != "domainlocal" && p.Scope != "universal" {
-		return errors.New("ad: Scope doit être 'global', 'domainlocal' ou 'universal'")
+		return errors.New("ad: Scope must be 'global', 'domainlocal' or 'universal'")
 	}
 	return nil
 }
@@ -96,12 +96,12 @@ func (p *Pool) GroupCreateSimulate(ctx context.Context, params GroupCreateParams
 			Action:       "create_group",
 			TargetDN:     "",
 			WouldSucceed: false,
-			Error:        fmt.Sprintf("recherche existence: %v", err),
+			Error:        fmt.Sprintf("checking existence: %v", err),
 		}, nil
 	}
 
 	changes := []string{
-		fmt.Sprintf("Créer groupe: CN=%s,%s", params.CN, params.OU),
+		fmt.Sprintf("Create group: CN=%s,%s", params.CN, params.OU),
 		fmt.Sprintf("  sAMAccountName: %s", params.SAMAccountName),
 		fmt.Sprintf("  groupType: %s (%d)", params.porteeGroupe(), GroupTypeValue(params.GroupType, params.porteeGroupe())),
 	}
@@ -109,7 +109,7 @@ func (p *Pool) GroupCreateSimulate(ctx context.Context, params GroupCreateParams
 		changes = append(changes, fmt.Sprintf("  description: %s", params.Description))
 	}
 	for _, m := range params.Members {
-		changes = append(changes, fmt.Sprintf("  Ajouter membre: %s", m))
+		changes = append(changes, fmt.Sprintf("  Add member: %s", m))
 	}
 
 	if len(res.Entries) > 0 {
@@ -118,7 +118,7 @@ func (p *Pool) GroupCreateSimulate(ctx context.Context, params GroupCreateParams
 			TargetDN:     res.Entries[0].DN,
 			Changes:      changes,
 			WouldSucceed: false,
-			Error:        "un groupe avec ce CN existe déjà dans cette OU",
+			Error:        "a group with this CN already exists in this OU",
 		}, nil
 	}
 
@@ -171,7 +171,7 @@ func (p *Pool) GroupCreate(ctx context.Context, params GroupCreateParams) (*Grou
 	}
 
 	if err := conn.Add(addReq); err != nil {
-		return nil, fmt.Errorf("ad: création groupe %s: %w", dn, err)
+		return nil, fmt.Errorf("ad: creating group %s: %w", dn, err)
 	}
 
 	// Add the initial members
@@ -179,7 +179,7 @@ func (p *Pool) GroupCreate(ctx context.Context, params GroupCreateParams) (*Grou
 		modReq := ldap.NewModifyRequest(dn, nil)
 		modReq.Add("member", []string{memberDN})
 		if err := conn.Modify(modReq); err != nil {
-			fmt.Printf("ad: avertissement: ajout membre %s au groupe %s: %v\n", memberDN, dn, err)
+			fmt.Printf("ad: warning: adding member %s to group %s: %v\n", memberDN, dn, err)
 		}
 	}
 
@@ -200,10 +200,10 @@ func (p *Pool) GroupGet(ctx context.Context, dn string) (*Group, error) {
 		nil)
 	res, err := conn.Search(req)
 	if err != nil {
-		return nil, fmt.Errorf("ad: lecture groupe %s: %w", dn, err)
+		return nil, fmt.Errorf("ad: reading group %s: %w", dn, err)
 	}
 	if len(res.Entries) == 0 {
-		return nil, fmt.Errorf("ad: groupe introuvable: %s", dn)
+		return nil, fmt.Errorf("ad: group not found: %s", dn)
 	}
 	if err := completeMembers(conn, res.Entries); err != nil {
 		return nil, err
@@ -238,7 +238,7 @@ func (p *Pool) GroupAddMember(ctx context.Context, groupDN, memberDN string) err
 	modReq := ldap.NewModifyRequest(groupDN, nil)
 	modReq.Add("member", []string{memberDN})
 	if err := conn.Modify(modReq); err != nil {
-		return fmt.Errorf("ad: ajout membre %s au groupe %s: %w", memberDN, groupDN, err)
+		return fmt.Errorf("ad: adding member %s to group %s: %w", memberDN, groupDN, err)
 	}
 	return nil
 }
@@ -257,7 +257,7 @@ func (p *Pool) GroupRemoveMember(ctx context.Context, groupDN, memberDN string) 
 	modReq := ldap.NewModifyRequest(groupDN, nil)
 	modReq.Delete("member", []string{memberDN})
 	if err := conn.Modify(modReq); err != nil {
-		return fmt.Errorf("ad: retrait membre %s du groupe %s: %w", memberDN, groupDN, err)
+		return fmt.Errorf("ad: removing member %s from group %s: %w", memberDN, groupDN, err)
 	}
 	return nil
 }
@@ -275,7 +275,7 @@ func (p *Pool) GroupDelete(ctx context.Context, dn string) error {
 
 	delReq := ldap.NewDelRequest(dn, nil)
 	if err := conn.Del(delReq); err != nil {
-		return fmt.Errorf("ad: suppression groupe %s: %w", dn, err)
+		return fmt.Errorf("ad: deleting group %s: %w", dn, err)
 	}
 	return nil
 }
@@ -298,7 +298,7 @@ func (p *Pool) GroupSearch(ctx context.Context, ou, filter string, attrs []strin
 	req := ldap.NewSearchRequest(ou, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 0, 0, false, filter, attrs, nil)
 	res, err := conn.SearchWithPaging(req, uint32(max(pageSize, 100)))
 	if err != nil {
-		return nil, fmt.Errorf("ad: recherche groupes dans %s: %w", ou, err)
+		return nil, fmt.Errorf("ad: searching for groups in %s: %w", ou, err)
 	}
 	if err := completeMembers(conn, res.Entries); err != nil {
 		return nil, err

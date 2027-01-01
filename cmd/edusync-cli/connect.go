@@ -47,17 +47,17 @@ type resultatConnect struct {
 // that an authentication took place.
 func cmdConnect(args []string, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("connect", flag.ContinueOnError)
-	serveur := fs.String("server", "", "contrôleur de domaine (FQDN ou IP) — obligatoire")
+	serveur := fs.String("server", "", "domain controller (FQDN or IP), required")
 	port := fs.Int("port", 636, "port (636 = LDAPS, 389 = LDAP)")
-	cheminCA := fs.String("ca", "", "certificat racine de confiance (PEM) — CA interne type AD CS")
-	verifier := fs.Bool("verify", true, "vérifier la chaîne du certificat serveur")
-	tlsForce := fs.Bool("tls", false, "forcer TLS/LDAPS quel que soit le port (ports personnalisés)")
-	timeout := fs.Duration("timeout", 5*time.Second, "délai maximum d'attente")
+	cheminCA := fs.String("ca", "", "trusted root certificate (PEM) — internal CA such as AD CS")
+	verifier := fs.Bool("verify", true, "verify the server certificate chain")
+	tlsForce := fs.Bool("tls", false, "force TLS/LDAPS whatever the port (custom ports)")
+	timeout := fs.Duration("timeout", 5*time.Second, "maximum waiting time")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if *serveur == "" {
-		return &codeSortie{code: 2, err: errors.New("l'option --server est obligatoire")}
+		return &codeSortie{code: 2, err: errors.New("the --server option is required")}
 	}
 
 	debut := time.Now()
@@ -67,7 +67,7 @@ func cmdConnect(args []string, stdout, stderr io.Writer) error {
 		Protocole: protocole(*port, *tlsForce),
 		TCP:       "echec",
 		TLS:       "non_demande",
-		LDAPBind:  "non_implante (Phase 0 — pool de connexions, jours 5-6)",
+		LDAPBind:  "non_implante (Phase 0 — connection pool, days 5-6)",
 	}
 	terminer := func(err error) error {
 		res.DureeMS = time.Since(debut).Milliseconds()
@@ -90,15 +90,15 @@ func cmdConnect(args []string, stdout, stderr io.Writer) error {
 	// 1. Resolution + TCP: "not found" is told apart from "filtered".
 	adresse, err := net.DefaultResolver.LookupIPAddr(context.Background(), *serveur)
 	if err != nil {
-		return terminer(fmt.Errorf("résolution DNS de %s: %w", *serveur, err))
+		return terminer(fmt.Errorf("DNS resolution of %s: %w", *serveur, err))
 	}
 	if len(adresse) == 0 {
-		return terminer(fmt.Errorf("résolution DNS de %s: aucune adresse", *serveur))
+		return terminer(fmt.Errorf("DNS resolution of %s: no address", *serveur))
 	}
 	res.Adresse = adresse[0].IP.String()
 	conn, err := dialer.Dial("tcp", addr)
 	if err != nil {
-		return terminer(fmt.Errorf("connexion TCP %s: %w", addr, err))
+		return terminer(fmt.Errorf("TCP connection %s: %w", addr, err))
 	}
 	res.TCP = "ok"
 
@@ -132,14 +132,14 @@ func cmdConnect(args []string, stdout, stderr io.Writer) error {
 	if err := tlsConn.Handshake(); err != nil {
 		_ = tlsConn.Close()
 		res.TLS = "echec"
-		return terminer(fmt.Errorf("poignée de main TLS sur %s: %w", addr, err))
+		return terminer(fmt.Errorf("TLS handshake on %s: %w", addr, err))
 	}
 	defer tlsConn.Close() //nolint:errcheck
 
 	etat := tlsConn.ConnectionState()
 	if len(etat.PeerCertificates) == 0 {
 		res.TLS = "echec"
-		return terminer(errors.New("aucun certificat présenté par le serveur"))
+		return terminer(errors.New("no certificate presented by the server"))
 	}
 	cert := etat.PeerCertificates[0]
 	restant := time.Until(cert.NotAfter)
@@ -150,16 +150,16 @@ func cmdConnect(args []string, stdout, stderr io.Writer) error {
 	res.Emetteur = cert.Issuer.String()
 	res.ExpireLe = cert.NotAfter.Format(time.RFC3339)
 	// Rounded up: a certificate still valid for 23 h shows
-	// "1 jour", not "0 jour" (and above all not "expiré").
+	// "1 day", not "0 day" (and above all not "expired").
 	res.JoursRestants = int(math.Ceil(restant.Hours() / 24))
 	res.EmpreinteSHA = empreinte(cert.Raw)
 	res.ChaineValide = *verifier || *cheminCA != ""
 
 	if restant <= 0 {
 		res.OK = false
-		res.Erreur = fmt.Sprintf("certificat expiré le %s", res.ExpireLe)
+		res.Erreur = fmt.Sprintf("certificate expired on %s", res.ExpireLe)
 	} else if res.JoursRestants <= 15 {
-		fmt.Fprintf(stderr, "avertissement: certificat arrivant à échéance dans %d jours\n", res.JoursRestants)
+		fmt.Fprintf(stderr, "warning: certificate expires in %d days\n", res.JoursRestants)
 	}
 	return terminer(nil)
 }
@@ -180,11 +180,11 @@ func chargerCA(chemin string) (*x509.CertPool, error) {
 	}
 	donnees, err := os.ReadFile(chemin)
 	if err != nil {
-		return nil, fmt.Errorf("lecture du certificat CA %s: %w", chemin, err)
+		return nil, fmt.Errorf("reading the CA certificate %s: %w", chemin, err)
 	}
 	pool := x509.NewCertPool()
 	if !pool.AppendCertsFromPEM(donnees) {
-		return nil, fmt.Errorf("le fichier %s ne contient aucun certificat PEM valide", chemin)
+		return nil, fmt.Errorf("the file %s holds no valid PEM certificate", chemin)
 	}
 	return pool, nil
 }

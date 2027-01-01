@@ -58,7 +58,7 @@ type OptionsBackup struct {
 	RapportRGPD   map[string]any // pre-generated GDPR report
 	PortalService interface{}    // portal service used to generate the GDPR report
 
-	Progress func(int, int) // callback progression (actuel, total)
+	Progress func(int, int) // progress callback (current, total)
 }
 
 // ResultatBackup holds the metadata of the generated backup.
@@ -81,21 +81,21 @@ func GenererBackupComplet(ctx context.Context, opts OptionsBackup) (*ResultatBac
 	if opts.RepertoireConfig == "" {
 		dir, err := config.ConfigDir()
 		if err != nil {
-			return nil, fmt.Errorf("répertoire config: %w", err)
+			return nil, fmt.Errorf("config directory: %w", err)
 		}
 		opts.RepertoireConfig = dir
 	}
 	if opts.RepertoireDonnees == "" {
 		dir, err := config.DataDir()
 		if err != nil {
-			return nil, fmt.Errorf("répertoire données: %w", err)
+			return nil, fmt.Errorf("data directory: %w", err)
 		}
 		opts.RepertoireDonnees = dir
 	}
 	if opts.RepertoireSortie == "" {
 		dir, err := config.DataDir()
 		if err != nil {
-			return nil, fmt.Errorf("répertoire données: %w", err)
+			return nil, fmt.Errorf("data directory: %w", err)
 		}
 		opts.RepertoireSortie = filepath.Join(dir, "sauvegardes")
 	}
@@ -110,7 +110,7 @@ func GenererBackupComplet(ctx context.Context, opts OptionsBackup) (*ResultatBac
 			keyPath = filepath.Join(dir, "secret.key")
 		}
 		if _, err := crypto.LoadOrCreateKey(keyPath); err != nil {
-			return nil, fmt.Errorf("clé locale inaccessible: %w", err)
+			return nil, fmt.Errorf("local key not accessible: %w", err)
 		}
 	}
 
@@ -126,7 +126,7 @@ func GenererBackupComplet(ctx context.Context, opts OptionsBackup) (*ResultatBac
 	// Staging in a temporary folder
 	tmpDir, err := os.MkdirTemp("", "edusync-backup-*")
 	if err != nil {
-		return nil, fmt.Errorf("répertoire temporaire: %w", err)
+		return nil, fmt.Errorf("temporary directory: %w", err)
 	}
 	defer os.RemoveAll(tmpDir)
 
@@ -149,10 +149,10 @@ func GenererBackupComplet(ctx context.Context, opts OptionsBackup) (*ResultatBac
 		} else if elem.Source != "" {
 			data, err = lireFichier(elem.Source, elem.SnapshotSQLite)
 			if err != nil {
-				return nil, fmt.Errorf("collecte %s/%s: %w", elem.Section, elem.Relatif, err)
+				return nil, fmt.Errorf("collecting %s/%s: %w", elem.Section, elem.Relatif, err)
 			}
 		} else {
-			return nil, fmt.Errorf("élément sans source ni contenu: %s/%s", elem.Section, elem.Relatif)
+			return nil, fmt.Errorf("item without source or content: %s/%s", elem.Section, elem.Relatif)
 		}
 
 		if err := os.MkdirAll(filepath.Dir(cible), 0o700); err != nil {
@@ -183,7 +183,7 @@ func GenererBackupComplet(ctx context.Context, opts OptionsBackup) (*ResultatBac
 		toutes = append(toutes, liste...)
 	}
 
-	// Manifeste
+	// Manifest
 	manifeste := map[string]any{
 		"format":              FormatArchive,
 		"format_version":      VersionFormatArchive,
@@ -207,23 +207,23 @@ func GenererBackupComplet(ctx context.Context, opts OptionsBackup) (*ResultatBac
 	manifesteData, _ := json.MarshalIndent(manifeste, "", "  ")
 	manifestePath := filepath.Join(staging, ManifesteNom)
 	if err := os.WriteFile(manifestePath, manifesteData, 0o600); err != nil {
-		return nil, fmt.Errorf("écriture manifeste: %w", err)
+		return nil, fmt.Errorf("writing the manifest: %w", err)
 	}
 
 	// Create the ZIP
 	zipPath := filepath.Join(staging, "archive.zip")
 	if err := creerZIP(zipPath, staging); err != nil {
-		return nil, fmt.Errorf("création ZIP: %w", err)
+		return nil, fmt.Errorf("creating the ZIP: %w", err)
 	}
 
 	octetsZIP, err := os.ReadFile(zipPath)
 	if err != nil {
-		return nil, fmt.Errorf("lecture ZIP: %w", err)
+		return nil, fmt.Errorf("reading the ZIP: %w", err)
 	}
 
 	// Write the final archive
 	if err := os.MkdirAll(opts.RepertoireSortie, 0o700); err != nil {
-		return nil, fmt.Errorf("répertoire sortie: %w", err)
+		return nil, fmt.Errorf("output directory: %w", err)
 	}
 
 	archiveChemin := cheminArchiveUnique(opts.RepertoireSortie, chiffrerEffectif)
@@ -243,7 +243,7 @@ func GenererBackupComplet(ctx context.Context, opts OptionsBackup) (*ResultatBac
 		verification["mise_en_garde"] = MiseEnGardeNonChiffre
 	}
 
-	// Sections incluses (non vides)
+	// Included sections (not empty)
 	var inclus []string
 	for _, s := range Sections {
 		if len(sections[s]) > 0 {
@@ -343,11 +343,11 @@ func collecter(opts OptionsBackup) ([]Element, []string) {
 			}
 		}
 		if trouves == 0 {
-			avertissements = append(avertissements, "Aucun modèle/étiquette trouvé — section « modeles » omise.")
+			avertissements = append(avertissements, "No template/label found — section \"modeles\" skipped.")
 		}
 	}
 
-	// Certificats
+	// Certificates
 	if opts.InclureCertificats {
 		trouves := 0
 		exts := []string{".pem", ".crt", ".cer"}
@@ -379,11 +379,11 @@ func collecter(opts OptionsBackup) ([]Element, []string) {
 				})
 				trouves++
 			} else {
-				avertissements = append(avertissements, fmt.Sprintf("Certificat CA introuvable: %s", ca))
+				avertissements = append(avertissements, fmt.Sprintf("CA certificate not found: %s", ca))
 			}
 		}
 		if trouves == 0 {
-			avertissements = append(avertissements, "Aucun certificat LDAPS trouvé — section « certificats » omise.")
+			avertissements = append(avertissements, "No LDAPS certificate found — section \"certificats\" skipped.")
 		}
 	}
 
@@ -399,11 +399,11 @@ func collecter(opts OptionsBackup) ([]Element, []string) {
 				SnapshotSQLite: true,
 			})
 		} else {
-			avertissements = append(avertissements, fmt.Sprintf("Journal d'actions introuvable: %s — rien à archiver.", journalPath))
+			avertissements = append(avertissements, fmt.Sprintf("Action log not found: %s — nothing to archive.", journalPath))
 		}
 	}
 
-	// Coffre
+	// Vault
 	if opts.InclureCoffre {
 		coffrePath := filepath.Join(dataDir, NomCoffre)
 		if info, err := os.Stat(coffrePath); err == nil && !info.IsDir() {
@@ -415,7 +415,7 @@ func collecter(opts OptionsBackup) ([]Element, []string) {
 				SnapshotSQLite: true,
 			})
 		} else {
-			avertissements = append(avertissements, fmt.Sprintf("Coffre MDP introuvable: %s — rien à archiver.", coffrePath))
+			avertissements = append(avertissements, fmt.Sprintf("Password vault not found: %s — nothing to archive.", coffrePath))
 		}
 
 		keyPath := filepath.Join(configDir, NomCle)
@@ -429,7 +429,7 @@ func collecter(opts OptionsBackup) ([]Element, []string) {
 				})
 			} else {
 				avertissements = append(avertissements,
-					fmt.Sprintf("%s exclu de l'archive non chiffrée — le coffre restauré ne sera pas lisible sur une autre machine.", NomCle))
+					fmt.Sprintf("%s left out of the unencrypted archive — the restored vault will not be readable on another machine.", NomCle))
 			}
 		}
 	}
@@ -448,7 +448,7 @@ func collecter(opts OptionsBackup) ([]Element, []string) {
 		}
 	}
 
-	// Registre migrations
+	// Migration registry
 	registrePath := filepath.Join(dataDir, RegistreMigrations)
 	if info, err := os.Stat(registrePath); err == nil && !info.IsDir() {
 		ajouter(Element{
@@ -511,7 +511,7 @@ func snapshotSQLiteFile(source string) ([]byte, error) {
 	defer srcDB.Close()
 
 	if _, err := srcDB.Exec("VACUUM INTO ?", cible); err != nil {
-		return nil, fmt.Errorf("copie SQLite: %w", err)
+		return nil, fmt.Errorf("SQLite copy: %w", err)
 	}
 	return os.ReadFile(cible)
 }
@@ -525,7 +525,7 @@ func versionDonnees(dataDir string, avertissements *[]string) *int {
 	}
 	var reg map[string]any
 	if err := json.Unmarshal(data, &reg); err != nil {
-		*avertissements = append(*avertissements, fmt.Sprintf("Registre migrations illisible: %v", err))
+		*avertissements = append(*avertissements, fmt.Sprintf("Unreadable migrations registry: %v", err))
 		return nil
 	}
 	if v, ok := reg["version"].(float64); ok {
@@ -552,11 +552,11 @@ func obtenirRapportRGPD(opts OptionsBackup, dataDir, configDir string, avertisse
 			if err := json.Unmarshal(data, &rapport); err == nil {
 				return rapport
 			}
-			*avertissements = append(*avertissements, fmt.Sprintf("Rapport RGPD illisible (%s): %v", c, err))
+			*avertissements = append(*avertissements, fmt.Sprintf("Unreadable GDPR report (%s): %v", c, err))
 			return nil
 		}
 	}
-	*avertissements = append(*avertissements, "Aucun rapport RGPD disponible — section « rgpd » omise.")
+	*avertissements = append(*avertissements, "No GDPR report available — section \"rgpd\" skipped.")
 	return nil
 }
 
@@ -651,7 +651,7 @@ func VerifierIntegriteBackup(cheminArchive, motDePasse, keyPath string) map[stri
 
 	info, err := os.Stat(cheminArchive)
 	if err != nil {
-		resultat["erreur"] = fmt.Sprintf("Fichier introuvable: %s", cheminArchive)
+		resultat["erreur"] = fmt.Sprintf("File not found: %s", cheminArchive)
 		resultat["details"] = []string{resultat["erreur"].(string)}
 		return resultat
 	}
@@ -660,7 +660,7 @@ func VerifierIntegriteBackup(cheminArchive, motDePasse, keyPath string) map[stri
 
 	contenu, err := os.ReadFile(cheminArchive)
 	if err != nil {
-		resultat["erreur"] = fmt.Sprintf("Lecture impossible: %v", err)
+		resultat["erreur"] = fmt.Sprintf("Cannot read: %v", err)
 		resultat["details"] = []string{resultat["erreur"].(string)}
 		return resultat
 	}
@@ -689,7 +689,7 @@ func VerifierIntegriteBackup(cheminArchive, motDePasse, keyPath string) map[stri
 			if _, err := LireCleLocale(keyPath); err != nil {
 				peutDechiffrer = false
 				resultat["avertissements"] = append(resultat["avertissements"].([]string),
-					fmt.Sprintf("Clé locale introuvable: %v — vérification limitée à l'enveloppe.", err))
+					fmt.Sprintf("Local key not found: %v — verification limited to the envelope.", err))
 			}
 		}
 
@@ -704,8 +704,8 @@ func VerifierIntegriteBackup(cheminArchive, motDePasse, keyPath string) map[stri
 		} else {
 			resultat["verification"] = "enveloppe"
 			resultat["avertissements"] = append(resultat["avertissements"].([]string),
-				"Vérification complète impossible sans mot de passe: seule l'enveloppe a été contrôlée.")
-			resultat["valide"] = true // enveloppe valide
+				"Full verification impossible without a password: only the envelope was checked.")
+			resultat["valide"] = true // valid envelope
 			return resultat
 		}
 	} else if bytes.HasPrefix(contenu, []byte(MagicZIP)) {
@@ -713,7 +713,7 @@ func VerifierIntegriteBackup(cheminArchive, motDePasse, keyPath string) map[stri
 		octetsZIP = contenu
 		resultat["verification"] = "complète"
 	} else {
-		resultat["erreur"] = "Format d'archive non reconnu"
+		resultat["erreur"] = "Unrecognized archive format"
 		resultat["details"] = []string{resultat["erreur"].(string)}
 		return resultat
 	}
@@ -768,4 +768,18 @@ func contains(slice []string, item string) bool {
 		}
 	}
 	return false
+}
+
+// VerificationEnglish returns the English wording of a verification level
+// ("aucune", "enveloppe", "complète"). Any other value is returned as is.
+func VerificationEnglish(niveau any) any {
+	switch niveau {
+	case "complète":
+		return "full"
+	case "enveloppe":
+		return "envelope only"
+	case "aucune":
+		return "none"
+	}
+	return niveau
 }

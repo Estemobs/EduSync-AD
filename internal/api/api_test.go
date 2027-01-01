@@ -119,7 +119,7 @@ func (a *annuaireFactice) ModifierUtilisateur(_ context.Context, sam string, cha
 	defer a.mu.Unlock()
 	compte, ok := a.comptes[strings.ToLower(sam)]
 	if !ok {
-		return nil, ErrIntrouvable("Utilisateur", sam)
+		return nil, ErrIntrouvable("User", sam)
 	}
 	if valeur, ok := champs["cn"]; ok {
 		compte.CN = valeur
@@ -141,7 +141,7 @@ func (a *annuaireFactice) SupprimerUtilisateur(_ context.Context, sam string) er
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if _, ok := a.comptes[strings.ToLower(sam)]; !ok {
-		return ErrIntrouvable("Utilisateur", sam)
+		return ErrIntrouvable("User", sam)
 	}
 	delete(a.comptes, strings.ToLower(sam))
 	return nil
@@ -151,7 +151,7 @@ func (a *annuaireFactice) ReinitialiserMotDePasse(_ context.Context, sam, motDeP
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if _, ok := a.comptes[strings.ToLower(sam)]; !ok {
-		return ErrIntrouvable("Utilisateur", sam)
+		return ErrIntrouvable("User", sam)
 	}
 	a.motsDePasse[strings.ToLower(sam)] = motDePasse
 	return nil
@@ -287,7 +287,7 @@ func (a *annuaireFactice) CreerCompte(compte portal.CompteCreation, motDePasse s
 	return nil
 }
 
-// ─── Montage ───────────────────────────────────────────────────────────────
+// ─── Assembly ──────────────────────────────────────────────────────────────
 
 // banc groups a ready-to-use server and its dependencies.
 type banc struct {
@@ -413,11 +413,11 @@ func TestConfigValider(t *testing.T) {
 		config   Config
 		attendre string
 	}{
-		{"hôte vide", Config{Port: 8080}, "Interface d'écoute requise (ex. 127.0.0.1)."},
-		{"port nul", Config{Hote: "127.0.0.1", Port: 0}, "Port invalide (1-65535)."},
-		{"port haut", Config{Hote: "127.0.0.1", Port: 70000}, "Port invalide (1-65535)."},
+		{"hôte vide", Config{Port: 8080}, "Listening interface required (e.g. 127.0.0.1)."},
+		{"port nul", Config{Hote: "127.0.0.1", Port: 0}, "Invalid port (1-65535)."},
+		{"port haut", Config{Hote: "127.0.0.1", Port: 70000}, "Invalid port (1-65535)."},
 		{"limite", Config{Hote: "127.0.0.1", Port: 80, LimiteRPM: 10001},
-			"Limite de taux invalide (0-10000)."},
+			"Invalid rate limit (0-10000)."},
 	}
 	for _, test := range cas {
 		if erreurs := test.config.Valider(); !contientMessage(erreurs, test.attendre) {

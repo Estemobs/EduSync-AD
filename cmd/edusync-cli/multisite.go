@@ -13,7 +13,7 @@ import (
 // cmdMultisite handles the multi-site / multi-domain commands (M25).
 func cmdMultisite(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
-		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « list », « add », « remove », « import-legacy » ou « ensure »")}
+		return &codeSortie{code: 2, err: errors.New("missing subcommand: list, add, remove, import-legacy or ensure")}
 	}
 	switch args[0] {
 	case "list":
@@ -27,21 +27,21 @@ func cmdMultisite(args []string, stdout, _ io.Writer) error {
 	case "ensure":
 		return cmdMultisiteEnsure(args[1:], stdout)
 	default:
-		return &codeSortie{code: 2, err: fmt.Errorf("sous-commande inconnue %q", args[0])}
+		return &codeSortie{code: 2, err: fmt.Errorf("unknown subcommand %q", args[0])}
 	}
 }
 
 // optionsMultisite declares the paths of the sites file and of the key.
 func optionsMultisite(fs *flag.FlagSet) (*string, *string) {
-	fichier := fs.String("file", "", "chemin de domaines.json (défaut : partagé)")
-	cle := fs.String("key", "", "chemin de la clé secret.key (défaut : partagé)")
+	fichier := fs.String("file", "", "path of domaines.json (default: shared)")
+	cle := fs.String("key", "", "path of the secret.key key (default: shared)")
 	return fichier, cle
 }
 
 func cmdMultisiteList(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("multisite list", flag.ContinueOnError)
 	fichier, cle := optionsMultisite(fs)
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -61,20 +61,20 @@ func cmdMultisiteList(args []string, stdout io.Writer) error {
 func cmdMultisiteAdd(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("multisite add", flag.ContinueOnError)
 	fichier, cle := optionsMultisite(fs)
-	label := fs.String("label", "", "libellé du site (obligatoire)")
-	domain := fs.String("domain", "", "nom de domaine (obligatoire)")
-	controleur := fs.String("controller", "", "contrôleur de domaine")
-	utilisateur := fs.String("username", "", "identifiant de connexion")
-	motDePasse := fs.String("password", "", "mot de passe (si mémorisé)")
-	memoriser := fs.Bool("remember", false, "mémoriser le mot de passe")
-	verifierCert := fs.Bool("verify-cert", true, "vérifier le certificat du contrôleur")
-	caCert := fs.String("ca-cert", "", "chemin du certificat d'autorité")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	label := fs.String("label", "", "label of the site (required)")
+	domain := fs.String("domain", "", "domain name (required)")
+	controleur := fs.String("controller", "", "domain controller")
+	utilisateur := fs.String("username", "", "connection identifier")
+	motDePasse := fs.String("password", "", "password (if remembered)")
+	memoriser := fs.Bool("remember", false, "remember the password")
+	verifierCert := fs.Bool("verify-cert", true, "verify the certificate of the controller")
+	caCert := fs.String("ca-cert", "", "path of the authority certificate")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if strings.TrimSpace(*label) == "" || strings.TrimSpace(*domain) == "" {
-		return &codeSortie{code: 2, err: errors.New("--label et --domain sont obligatoires")}
+		return &codeSortie{code: 2, err: errors.New("--label and --domain are required")}
 	}
 
 	profils, err := multisite.ChargerSites(*fichier, *cle)
@@ -90,7 +90,7 @@ func cmdMultisiteAdd(args []string, stdout io.Writer) error {
 		multisite.AvecExistants(profils),
 	)
 	if errs := profil.Validate(); len(errs) > 0 {
-		return &codeSortie{code: 2, err: fmt.Errorf("profil invalide : %s", strings.Join(errs, " "))}
+		return &codeSortie{code: 2, err: fmt.Errorf("invalid profile: %s", strings.Join(errs, " "))}
 	}
 	profils = append(profils, profil)
 	if err := multisite.SauvegarderSites(profils, *fichier, *cle); err != nil {
@@ -99,20 +99,20 @@ func cmdMultisiteAdd(args []string, stdout io.Writer) error {
 	if *jsonOut {
 		return ecrireJSON(stdout, profil)
 	}
-	fmt.Fprintf(stdout, "Site ajouté : %s (%s)\n", profil.DisplayName(), profil.ID)
+	fmt.Fprintf(stdout, "Site added: %s (%s)\n", profil.DisplayName(), profil.ID)
 	return nil
 }
 
 func cmdMultisiteRemove(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("multisite remove", flag.ContinueOnError)
 	fichier, cle := optionsMultisite(fs)
-	id := fs.String("id", "", "identifiant du site (obligatoire)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	id := fs.String("id", "", "identifier of the site (required)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if strings.TrimSpace(*id) == "" {
-		return &codeSortie{code: 2, err: errors.New("--id est obligatoire")}
+		return &codeSortie{code: 2, err: errors.New("--id is required")}
 	}
 	profils, err := multisite.ChargerSites(*fichier, *cle)
 	if err != nil {
@@ -128,7 +128,7 @@ func cmdMultisiteRemove(args []string, stdout io.Writer) error {
 		restants = append(restants, profil)
 	}
 	if supprimes == 0 {
-		return &codeSortie{code: 1, err: fmt.Errorf("aucun site avec l'identifiant %s", *id)}
+		return &codeSortie{code: 1, err: fmt.Errorf("no site with the identifier %s", *id)}
 	}
 	if err := multisite.SauvegarderSites(restants, *fichier, *cle); err != nil {
 		return &codeSortie{code: 1, err: err}
@@ -136,15 +136,15 @@ func cmdMultisiteRemove(args []string, stdout io.Writer) error {
 	if *jsonOut {
 		return ecrireJSON(stdout, map[string]any{"supprimes": supprimes, "restants": len(restants)})
 	}
-	fmt.Fprintf(stdout, "Site supprimé (%d restant).\n", len(restants))
+	fmt.Fprintf(stdout, "Site deleted (%d left).\n", len(restants))
 	return nil
 }
 
 func cmdMultisiteImportLegacy(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("multisite import-legacy", flag.ContinueOnError)
 	fichier, cle := optionsMultisite(fs)
-	herite := fs.String("legacy", "", "chemin de connection.local.json (défaut : partagé)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	herite := fs.String("legacy", "", "path of connection.local.json (default: shared)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -156,7 +156,7 @@ func cmdMultisiteImportLegacy(args []string, stdout io.Writer) error {
 		if *jsonOut {
 			return ecrireJSON(stdout, nil)
 		}
-		fmt.Fprintln(stdout, "Aucune connexion mémorisée à importer.")
+		fmt.Fprintln(stdout, "No remembered connection to import.")
 		return nil
 	}
 	profils, err := multisite.ChargerSites(*fichier, *cle)
@@ -170,15 +170,15 @@ func cmdMultisiteImportLegacy(args []string, stdout io.Writer) error {
 	if *jsonOut {
 		return ecrireJSON(stdout, *profil)
 	}
-	fmt.Fprintf(stdout, "Site importé : %s (%s)\n", profil.DisplayName(), profil.ID)
+	fmt.Fprintf(stdout, "Site imported: %s (%s)\n", profil.DisplayName(), profil.ID)
 	return nil
 }
 
 func cmdMultisiteEnsure(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("multisite ensure", flag.ContinueOnError)
 	fichier, cle := optionsMultisite(fs)
-	herite := fs.String("legacy", "", "chemin de connection.local.json (défaut : partagé)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	herite := fs.String("legacy", "", "path of connection.local.json (default: shared)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}

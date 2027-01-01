@@ -364,7 +364,7 @@ var messages = map[string]map[string]string{
 		"progress.id_manquant":      "Identifiant d'opération manquant",
 		"progress.introuvable":      "Opération introuvable",
 
-		// Profils utilisateurs (M13)
+		// User profiles (M13)
 		"profils.titre":            "Profils utilisateurs",
 		"profils.sous_titre":       "Configurer les profils itinérant, local ou obligatoire des comptes.",
 		"profils.action":           "Définir un profil",
@@ -382,7 +382,7 @@ var messages = map[string]map[string]string{
 		"profils.statut":           "Statut",
 		"profils.detail":           "Détail",
 
-		// Heures de connexion (M16)
+		// Logon hours (M16)
 		"logonhours.titre":               "Heures de connexion",
 		"logonhours.sous_titre":          "Définir les plages horaires autorisées pour la connexion aux comptes.",
 		"logonhours.action":              "Définir les heures de connexion",
@@ -404,7 +404,7 @@ var messages = map[string]map[string]string{
 		"logonhours.executer":            "Exécuter",
 		"logonhours.preset_invalide":     "Préréglage invalide",
 
-		// Dossiers personnels (M17)
+		// Home folders (M17)
 		"homedirs.titre":             "Dossiers personnels",
 		"homedirs.sous_titre":        "Définir le dossier personnel (home directory) et la lettre de lecteur des comptes.",
 		"homedirs.action":            "Définir un dossier personnel",
@@ -783,7 +783,7 @@ var messages = map[string]map[string]string{
 		"gt.modele_introuvable": "Modèle de groupe introuvable.",
 		"gt.ad_requis":          "Connexion AD requise pour instancier le modèle.",
 
-		// Portail auto-service (M27)
+		// Self-service portal (M27)
 		"portal.titre":                    "Portail auto-service",
 		"portal.sous_titre":               "Réinitialisation de mot de passe, consultation d'identifiant et pré-inscription, en libre-service.",
 		"portal.service":                  "Service du portail",
@@ -958,7 +958,7 @@ var messages = map[string]map[string]string{
 		"assistant.aide_journal":          "L'analyse du journal résume les actions par type et par opérateur, et signale les échecs, les suppressions et l'activité hors horaires ouvrés.",
 		"assistant.lecture_seule":         "Aucune de ces analyses n'écrit dans l'annuaire.",
 
-		// Scripts de connexion (M15)
+		// Logon scripts (M15)
 		"logonscripts.titre":        "Scripts de connexion",
 		"logonscripts.sous_titre":   "Associer à un compte un script déjà présent dans le partage NETLOGON du domaine.",
 		"logonscripts.action":       "Définir un script",
@@ -1082,7 +1082,7 @@ var messages = map[string]map[string]string{
 		"profils.simuler":                 "Simuler",
 		"profils.executer":                "Exécuter",
 
-		// Sauvegarde / restauration (M32)
+		// Backup / restore (M32)
 		"backup.en_attente_erreur":      "Échec au dernier démarrage, état précédent conservé :",
 		"backup.cle_locale":             "Archive chiffrée avec la clé de ce poste : elle ne pourra être restaurée qu'ici. Saisissez un mot de passe pour une archive portable.",
 		"backup.en_attente":             "Une restauration est prête : elle sera appliquée au prochain démarrage de l'application.",
@@ -1472,7 +1472,7 @@ var messages = map[string]map[string]string{
 		"progress.id_manquant":      "Operation ID missing",
 		"progress.introuvable":      "Operation not found",
 
-		// Profils utilisateurs (M13)
+		// User profiles (M13)
 		"profils.titre":            "User Profiles",
 		"profils.sous_titre":       "Configure roaming, local or mandatory profiles for accounts.",
 		"profils.action":           "Define profile",
@@ -1490,7 +1490,7 @@ var messages = map[string]map[string]string{
 		"profils.statut":           "Status",
 		"profils.detail":           "Detail",
 
-		// Heures de connexion (M16)
+		// Logon hours (M16)
 		"logonhours.titre":               "Connection hours",
 		"logonhours.sous_titre":          "Define authorized connection time slots for accounts.",
 		"logonhours.action":              "Define connection hours",
@@ -1512,7 +1512,7 @@ var messages = map[string]map[string]string{
 		"logonhours.executer":            "Execute",
 		"logonhours.preset_invalide":     "Invalid preset",
 
-		// Dossiers personnels (M17)
+		// Home folders (M17)
 		"homedirs.titre":             "Home Directories",
 		"homedirs.sous_titre":        "Define home directories and drive letters for accounts.",
 		"homedirs.action":            "Define home directory",
@@ -1891,7 +1891,7 @@ var messages = map[string]map[string]string{
 		"gt.modele_introuvable": "Group template not found.",
 		"gt.ad_requis":          "AD connection required to instantiate the template.",
 
-		// Portail auto-service (M27)
+		// Self-service portal (M27)
 		"portal.titre":                    "Self-service portal",
 		"portal.sous_titre":               "Self-service password reset, identifier lookup and pre-registration.",
 		"portal.service":                  "Portal service",
@@ -2066,7 +2066,7 @@ var messages = map[string]map[string]string{
 		"assistant.aide_journal":          "The log analysis summarises actions by type and operator, and flags failures, deletions and activity outside working hours.",
 		"assistant.lecture_seule":         "None of these analyses writes to the directory.",
 
-		// Scripts de connexion (M15)
+		// Logon scripts (M15)
 		"logonscripts.titre":        "Logon scripts",
 		"logonscripts.sous_titre":   "Assign to an account a script that is already in the domain NETLOGON share.",
 		"logonscripts.action":       "Define script",
@@ -2224,7 +2224,7 @@ var messages = map[string]map[string]string{
 		"backup.archive_inconnue":       "Archive not found in the backup folder.",
 		"backup.archive_invalide":       "Invalid archive or wrong password.",
 		"backup.archive_valide":         "Archive is valid.",
-		"backup.verification":           "%v verification, %v file(s).",
+		"backup.verification":           "Verification: %v, %v file(s).",
 		"backup.confirmation_requise":   "Tick the confirmation box before restoring.",
 		"backup.restauration_ok":        "Restore ready (%d item(s)): it will be applied the next time the application starts.",
 		"backup.restauration_echec":     "Restore failed.",

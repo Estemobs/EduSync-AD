@@ -92,16 +92,16 @@ func ConfigDefaut() Config {
 func (c Config) Valider() []string {
 	erreurs := []string{}
 	if c.MFAMethode != MethodeTOTP && c.MFAMethode != MethodeCleLog {
-		erreurs = append(erreurs, fmt.Sprintf("méthode MFA inconnue : %q", c.MFAMethode))
+		erreurs = append(erreurs, fmt.Sprintf("unknown MFA method: %q", c.MFAMethode))
 	}
 	if c.DureeSessionMinutes < 5 || c.DureeSessionMinutes > 24*60 {
-		erreurs = append(erreurs, "la durée de session doit être comprise entre 5 et 1440 minutes")
+		erreurs = append(erreurs, "the session duration must be between 5 and 1440 minutes")
 	}
 	if c.ConservationJours < 30 {
-		erreurs = append(erreurs, "la durée de conservation doit être d'au moins 30 jours")
+		erreurs = append(erreurs, "the retention period must be at least 30 days")
 	}
 	if c.MFAActif && c.MFAMethode == MethodeTOTP && c.MFASecret == "" {
-		erreurs = append(erreurs, "MFA TOTP activé sans secret : générez un secret avant d'activer")
+		erreurs = append(erreurs, "TOTP MFA enabled without a secret: generate a secret before enabling it")
 	}
 	return erreurs
 }
@@ -156,7 +156,7 @@ func ChargerConfig(chemin string) Config {
 // (0600) and returns the path used.
 func SauvegarderConfig(cfg Config, chemin string) (string, error) {
 	if erreurs := cfg.Valider(); len(erreurs) > 0 {
-		return "", fmt.Errorf("compliance: configuration invalide : %s", strings.Join(erreurs, "; "))
+		return "", fmt.Errorf("compliance: invalid configuration: %s", strings.Join(erreurs, "; "))
 	}
 	if chemin == "" {
 		defaut, err := CheminConfigDefaut()
@@ -166,17 +166,17 @@ func SauvegarderConfig(cfg Config, chemin string) (string, error) {
 		chemin = defaut
 	}
 	if err := os.MkdirAll(filepath.Dir(chemin), 0o700); err != nil {
-		return "", fmt.Errorf("compliance: création du dossier de configuration: %w", err)
+		return "", fmt.Errorf("compliance: creating the configuration folder: %w", err)
 	}
 	if cfg.MFACodesSecours == nil {
 		cfg.MFACodesSecours = []string{}
 	}
 	donnees, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {
-		return "", fmt.Errorf("compliance: sérialisation: %w", err)
+		return "", fmt.Errorf("compliance: serialization: %w", err)
 	}
 	if err := os.WriteFile(chemin, donnees, 0o600); err != nil {
-		return "", fmt.Errorf("compliance: écriture de %s: %w", chemin, err)
+		return "", fmt.Errorf("compliance: writing %s: %w", chemin, err)
 	}
 	return chemin, nil
 }

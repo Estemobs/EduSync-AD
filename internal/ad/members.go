@@ -23,17 +23,17 @@ func completeMembers(conn ldap.Client, entries []*ldap.Entry) error {
 			res, err := conn.Search(ldap.NewSearchRequest(e.DN, ldap.ScopeBaseObject, ldap.NeverDerefAliases, 0, 0, false,
 				"(objectClass=*)", []string{fmt.Sprintf("member;range=%d-*", next)}, nil))
 			if err != nil {
-				return fmt.Errorf("ad: lecture des membres de %s: %w", e.DN, err)
+				return fmt.Errorf("ad: reading the members of %s: %w", e.DN, err)
 			}
 			if len(res.Entries) == 0 {
-				return fmt.Errorf("ad: groupe introuvable: %s", e.DN)
+				return fmt.Errorf("ad: group not found: %s", e.DN)
 			}
 			slice, last = memberSlice(res.Entries[0])
 			if slice == nil {
 				break // nothing left: members were removed in the meantime
 			}
 			if last >= 0 && last < next {
-				return fmt.Errorf("ad: tranche de membres inattendue pour %s: %s", e.DN, slice.Name)
+				return fmt.Errorf("ad: unexpected member range for %s: %s", e.DN, slice.Name)
 			}
 			members = append(members, slice.Values...)
 		}

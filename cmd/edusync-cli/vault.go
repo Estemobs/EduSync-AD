@@ -14,7 +14,7 @@ import (
 // cmdVault handles the local password vault.
 func cmdVault(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
-		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « set », « get », « has », « delete », « list », « count » ou « clear »")}
+		return &codeSortie{code: 2, err: errors.New("missing subcommand: set, get, has, delete, list, count or clear")}
 	}
 	switch args[0] {
 	case "set":
@@ -32,7 +32,7 @@ func cmdVault(args []string, stdout, _ io.Writer) error {
 	case "clear":
 		return cmdVaultClear(args[1:], stdout)
 	default:
-		return &codeSortie{code: 2, err: fmt.Errorf("sous-commande inconnue %q", args[0])}
+		return &codeSortie{code: 2, err: fmt.Errorf("unknown subcommand %q", args[0])}
 	}
 }
 
@@ -55,27 +55,27 @@ func cheminVault(explicite string) (string, error) {
 
 func cmdVaultSet(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("vault set", flag.ContinueOnError)
-	sam := fs.String("sam", "", "identifiant du compte (obligatoire)")
-	motDePasse := fs.String("password", "", "mot de passe (préférer --password-stdin)")
-	stdin := fs.Bool("password-stdin", false, "lire le mot de passe sur l'entrée standard")
-	chemin := fs.String("vault", "", "chemin du coffre (défaut : partagé)")
-	cle := fs.String("key", "", "chemin de la clé (défaut : secret.key partagé)")
+	sam := fs.String("sam", "", "identifier of the account (required)")
+	motDePasse := fs.String("password", "", "password (prefer --password-stdin)")
+	stdin := fs.Bool("password-stdin", false, "read the password from the standard input")
+	chemin := fs.String("vault", "", "path of the vault (default: shared)")
+	cle := fs.String("key", "", "path of the key (default: shared secret.key)")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if strings.TrimSpace(*sam) == "" {
-		return &codeSortie{code: 2, err: errors.New("l'option --sam est obligatoire")}
+		return &codeSortie{code: 2, err: errors.New("the --sam option is required")}
 	}
 	valeur := *motDePasse
 	if *stdin {
 		donnees, err := io.ReadAll(os.Stdin)
 		if err != nil {
-			return &codeSortie{code: 1, err: fmt.Errorf("lecture de l'entrée standard: %w", err)}
+			return &codeSortie{code: 1, err: fmt.Errorf("reading the standard input: %w", err)}
 		}
 		valeur = strings.TrimRight(string(donnees), "\r\n")
 	}
 	if valeur == "" {
-		return &codeSortie{code: 2, err: errors.New("mot de passe vide")}
+		return &codeSortie{code: 2, err: errors.New("empty password")}
 	}
 	cheminCoffre, err := cheminVault(*chemin)
 	if err != nil {
@@ -89,21 +89,21 @@ func cmdVaultSet(args []string, stdout io.Writer) error {
 	if err := v.Store(*sam, valeur); err != nil {
 		return &codeSortie{code: 1, err: err}
 	}
-	fmt.Fprintf(stdout, "Mot de passe enregistré pour %s.\n", strings.ToLower(*sam))
+	fmt.Fprintf(stdout, "Password saved for %s.\n", strings.ToLower(*sam))
 	return nil
 }
 
 func cmdVaultGet(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("vault get", flag.ContinueOnError)
-	sam := fs.String("sam", "", "identifiant du compte (obligatoire)")
-	chemin := fs.String("vault", "", "chemin du coffre")
-	cle := fs.String("key", "", "chemin de la clé")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	sam := fs.String("sam", "", "identifier of the account (required)")
+	chemin := fs.String("vault", "", "path of the vault")
+	cle := fs.String("key", "", "path of the key")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if strings.TrimSpace(*sam) == "" {
-		return &codeSortie{code: 2, err: errors.New("l'option --sam est obligatoire")}
+		return &codeSortie{code: 2, err: errors.New("the --sam option is required")}
 	}
 	cheminCoffre, err := cheminVault(*chemin)
 	if err != nil {
@@ -119,7 +119,7 @@ func cmdVaultGet(args []string, stdout io.Writer) error {
 		return ecrireJSON(stdout, map[string]any{"sam": strings.ToLower(*sam), "trouve": ok, "mot_de_passe": motDePasse})
 	}
 	if !ok {
-		return &codeSortie{code: 1, err: fmt.Errorf("aucun mot de passe enregistré pour %s", *sam)}
+		return &codeSortie{code: 1, err: fmt.Errorf("no password saved for %s", *sam)}
 	}
 	fmt.Fprintln(stdout, motDePasse)
 	return nil
@@ -127,15 +127,15 @@ func cmdVaultGet(args []string, stdout io.Writer) error {
 
 func cmdVaultHas(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("vault has", flag.ContinueOnError)
-	sam := fs.String("sam", "", "identifiant du compte (obligatoire)")
-	chemin := fs.String("vault", "", "chemin du coffre")
-	cle := fs.String("key", "", "chemin de la clé")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	sam := fs.String("sam", "", "identifier of the account (required)")
+	chemin := fs.String("vault", "", "path of the vault")
+	cle := fs.String("key", "", "path of the key")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if strings.TrimSpace(*sam) == "" {
-		return &codeSortie{code: 2, err: errors.New("l'option --sam est obligatoire")}
+		return &codeSortie{code: 2, err: errors.New("the --sam option is required")}
 	}
 	cheminCoffre, err := cheminVault(*chemin)
 	if err != nil {
@@ -152,21 +152,21 @@ func cmdVaultHas(args []string, stdout io.Writer) error {
 	}
 	fmt.Fprintf(stdout, "%v\n", present)
 	if !present {
-		return &codeSortie{code: 1, err: errors.New("absent du coffre")}
+		return &codeSortie{code: 1, err: errors.New("not in the vault")}
 	}
 	return nil
 }
 
 func cmdVaultDelete(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("vault delete", flag.ContinueOnError)
-	sam := fs.String("sam", "", "identifiant du compte (obligatoire)")
-	chemin := fs.String("vault", "", "chemin du coffre")
-	cle := fs.String("key", "", "chemin de la clé")
+	sam := fs.String("sam", "", "identifier of the account (required)")
+	chemin := fs.String("vault", "", "path of the vault")
+	cle := fs.String("key", "", "path of the key")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if strings.TrimSpace(*sam) == "" {
-		return &codeSortie{code: 2, err: errors.New("l'option --sam est obligatoire")}
+		return &codeSortie{code: 2, err: errors.New("the --sam option is required")}
 	}
 	cheminCoffre, err := cheminVault(*chemin)
 	if err != nil {
@@ -180,15 +180,15 @@ func cmdVaultDelete(args []string, stdout io.Writer) error {
 	if err := v.Delete(*sam); err != nil {
 		return &codeSortie{code: 1, err: err}
 	}
-	fmt.Fprintf(stdout, "Entrée supprimée pour %s.\n", strings.ToLower(*sam))
+	fmt.Fprintf(stdout, "Entry deleted for %s.\n", strings.ToLower(*sam))
 	return nil
 }
 
 func cmdVaultList(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("vault list", flag.ContinueOnError)
-	chemin := fs.String("vault", "", "chemin du coffre")
-	cle := fs.String("key", "", "chemin de la clé")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	chemin := fs.String("vault", "", "path of the vault")
+	cle := fs.String("key", "", "path of the key")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -216,9 +216,9 @@ func cmdVaultList(args []string, stdout io.Writer) error {
 
 func cmdVaultCount(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("vault count", flag.ContinueOnError)
-	chemin := fs.String("vault", "", "chemin du coffre")
-	cle := fs.String("key", "", "chemin de la clé")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	chemin := fs.String("vault", "", "path of the vault")
+	cle := fs.String("key", "", "path of the key")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -244,15 +244,15 @@ func cmdVaultCount(args []string, stdout io.Writer) error {
 
 func cmdVaultClear(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("vault clear", flag.ContinueOnError)
-	chemin := fs.String("vault", "", "chemin du coffre")
-	cle := fs.String("key", "", "chemin de la clé")
-	confirme := fs.Bool("yes", false, "confirmer la purge complète")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	chemin := fs.String("vault", "", "path of the vault")
+	cle := fs.String("key", "", "path of the key")
+	confirme := fs.Bool("yes", false, "confirm the complete purge")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if !*confirme {
-		return &codeSortie{code: 2, err: errors.New("purge refusée : ajoutez --yes pour confirmer")}
+		return &codeSortie{code: 2, err: errors.New("purge refused: add --yes to confirm")}
 	}
 	cheminCoffre, err := cheminVault(*chemin)
 	if err != nil {
@@ -270,6 +270,6 @@ func cmdVaultClear(args []string, stdout io.Writer) error {
 	if *jsonOut {
 		return ecrireJSON(stdout, map[string]any{"supprimes": supprimes})
 	}
-	fmt.Fprintf(stdout, "Coffre purgé : %d entrée(s) supprimée(s).\n", supprimes)
+	fmt.Fprintf(stdout, "Vault purged: %d entries deleted.\n", supprimes)
 	return nil
 }

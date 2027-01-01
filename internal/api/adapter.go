@@ -35,7 +35,7 @@ func (a *AnnuaireAD) BaseDN() string {
 	return a.Pool.BaseDN()
 }
 
-// ─── Utilisateurs ──────────────────────────────────────────────────────────
+// ─── Users ─────────────────────────────────────────────────────────────────
 
 // ChercherUtilisateurs lists the accounts whose SAM, CN, display name or
 // address contain the search text (empty `q` = every account).
@@ -81,7 +81,7 @@ func (a *AnnuaireAD) CreerUtilisateur(ctx context.Context,
 	}
 	if existant != nil {
 		return nil, nouvelleErreurAPI(409, "conflict",
-			fmt.Sprintf("Le compte '%s' existe déjà", params.SAM), nil)
+			fmt.Sprintf("The account '%s' already exists", params.SAM), nil)
 	}
 
 	domaine := a.Pool.BaseDN()
@@ -120,7 +120,7 @@ func (a *AnnuaireAD) ModifierUtilisateur(ctx context.Context, sam string,
 		return nil, err
 	}
 	if compte == nil {
-		return nil, ErrIntrouvable("Utilisateur", sam)
+		return nil, ErrIntrouvable("User", sam)
 	}
 
 	if nouvelleOU := champs["ou"]; nouvelleOU != "" && nouvelleOU != compte.OU {
@@ -132,7 +132,7 @@ func (a *AnnuaireAD) ModifierUtilisateur(ctx context.Context, sam string,
 			return nil, err
 		}
 		if compte == nil {
-			return nil, ErrIntrouvable("Utilisateur", sam)
+			return nil, ErrIntrouvable("User", sam)
 		}
 	}
 
@@ -169,7 +169,7 @@ func (a *AnnuaireAD) ModifierUtilisateur(ctx context.Context, sam string,
 		return nil, traduireErreur(err)
 	}
 	if compte == nil {
-		return nil, ErrIntrouvable("Utilisateur", sam)
+		return nil, ErrIntrouvable("User", sam)
 	}
 	utilisateur := versUtilisateur(compte)
 	return &utilisateur, nil
@@ -182,7 +182,7 @@ func (a *AnnuaireAD) SupprimerUtilisateur(ctx context.Context, sam string) error
 		return err
 	}
 	if compte == nil {
-		return ErrIntrouvable("Utilisateur", sam)
+		return ErrIntrouvable("User", sam)
 	}
 	return traduireErreur(a.Pool.UserDelete(ctx, compte.DN))
 }
@@ -195,7 +195,7 @@ func (a *AnnuaireAD) ReinitialiserMotDePasse(ctx context.Context, sam, motDePass
 		return err
 	}
 	if compte == nil {
-		return ErrIntrouvable("Utilisateur", sam)
+		return ErrIntrouvable("User", sam)
 	}
 	return traduireErreur(a.Pool.UserResetPassword(ctx, compte.DN, motDePasse))
 }
@@ -206,7 +206,7 @@ func (a *AnnuaireAD) chercherUtilisateur(ctx context.Context, sam string) (*ad.U
 		return nil, errAnnuaireIndisponible()
 	}
 	if strings.TrimSpace(sam) == "" {
-		return nil, ErrValidation("sam requis", nil)
+		return nil, ErrValidation("sam required", nil)
 	}
 	comptes, err := a.Pool.UserSearch(ctx, a.BaseDN(),
 		fmt.Sprintf("(&(objectClass=user)(sAMAccountName=%s))", ldap.EscapeFilter(sam)), nil, 0)
@@ -219,7 +219,7 @@ func (a *AnnuaireAD) chercherUtilisateur(ctx context.Context, sam string) (*ad.U
 	return comptes[0], nil
 }
 
-// ─── Groupes ───────────────────────────────────────────────────────────────
+// ─── Groups ────────────────────────────────────────────────────────────────
 
 // ChercherGroupes lists the groups whose CN or SAM contains the search text.
 func (a *AnnuaireAD) ChercherGroupes(ctx context.Context, requete string,
@@ -262,7 +262,7 @@ func (a *AnnuaireAD) CreerGroupe(ctx context.Context, params CreationGroupe) (*G
 	}
 	if existant != nil {
 		return nil, nouvelleErreurAPI(409, "conflict",
-			fmt.Sprintf("Le groupe '%s' existe déjà", params.CN), nil)
+			fmt.Sprintf("The group '%s' already exists", params.CN), nil)
 	}
 	sam := params.SAM
 	if sam == "" {
@@ -289,7 +289,7 @@ func (a *AnnuaireAD) chercherGroupe(ctx context.Context, cn string) (*ad.Group, 
 		return nil, errAnnuaireIndisponible()
 	}
 	if strings.TrimSpace(cn) == "" {
-		return nil, ErrValidation("cn requis", nil)
+		return nil, ErrValidation("cn required", nil)
 	}
 	groupes, err := a.Pool.GroupSearch(ctx, a.BaseDN(),
 		fmt.Sprintf("(&(objectClass=group)(cn=%s))", ldap.EscapeFilter(cn)), nil, 0)
@@ -329,7 +329,7 @@ func (a *AnnuaireAD) ObtenirOU(ctx context.Context, dn string) (*Unite, error) {
 		return nil, errAnnuaireIndisponible()
 	}
 	if strings.TrimSpace(dn) == "" {
-		return nil, ErrValidation("dn requis", nil)
+		return nil, ErrValidation("dn required", nil)
 	}
 	unite, err := a.Pool.OUGet(ctx, dn)
 	if err != nil {
@@ -406,7 +406,7 @@ func versUnite(unite *ad.OU) Unite {
 	return Unite{DN: unite.DN, Nom: unite.Name, Description: unite.Description}
 }
 
-// ─── Filtres ───────────────────────────────────────────────────────────────
+// ─── Filters ───────────────────────────────────────────────────────────────
 
 // filtreUtilisateurs builds the LDAP filter of a text search.
 func filtreUtilisateurs(requete string) string {
@@ -451,12 +451,12 @@ func domaineDNS(baseDN string) string {
 	return strings.Join(morceaux, ".")
 }
 
-// ─── Erreurs ───────────────────────────────────────────────────────────────
+// ─── Errors ────────────────────────────────────────────────────────────────
 
 // errAnnuaireIndisponible reports that the directory is not connected.
 func errAnnuaireIndisponible() error {
 	return nouvelleErreurAPI(503, "annuaire_indisponible",
-		"Aucune connexion à l'annuaire n'est configurée.", nil)
+		"No directory connection is configured.", nil)
 }
 
 // traduireErreur converts an error of the `ad` package to an API error.
@@ -474,12 +474,10 @@ func traduireErreur(err error) error {
 	message := strings.ToLower(err.Error())
 	switch {
 	case strings.Contains(message, "no such object"),
-		strings.Contains(message, "introuvable"),
 		strings.Contains(message, "not found"):
-		return ErrIntrouvable("Ressource", err.Error())
-	case strings.Contains(message, "indisponible"),
-		strings.Contains(message, "connexion"),
-		strings.Contains(message, "connection refused"),
+		return ErrIntrouvable("Resource", err.Error())
+	case strings.Contains(message, "unavailable"),
+		strings.Contains(message, "connection"),
 		strings.Contains(message, "timeout"):
 		return nouvelleErreurAPI(503, "annuaire_indisponible", err.Error(), nil)
 	default:

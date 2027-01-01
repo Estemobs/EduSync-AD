@@ -10,11 +10,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/estemobs/EduSync-AD/internal/ad"
 	"github.com/estemobs/EduSync-AD/internal/backup"
 	"github.com/estemobs/EduSync-AD/internal/config"
 )
 
-// ─── Sauvegarde / restauration (M32) ──────────────────────────────────────
+// ─── Backup / restore (M32) ───────────────────────────────────────────────
 
 // ArchiveUI describes one archive of the backup folder for the template.
 type ArchiveUI struct {
@@ -29,7 +30,7 @@ func (s *Server) dossierSauvegardes() string {
 }
 
 // listerArchives returns the archives of the backup folder, newest first.
-func (s *Server) listerArchives() []ArchiveUI {
+func (s *Server) listerArchives(langue string) []ArchiveUI {
 	entrees, err := os.ReadDir(s.dossierSauvegardes())
 	if err != nil {
 		return nil
@@ -49,7 +50,7 @@ func (s *Server) listerArchives() []ArchiveUI {
 		}
 		archives = append(archives, archive{ArchiveUI{
 			Nom:    e.Name(),
-			Taille: tailleLisible(info.Size()),
+			Taille: tailleLisible(langue, info.Size()),
 			Date:   info.ModTime().Format("02/01/2006 15:04"),
 		}, info.ModTime()})
 	}
@@ -61,15 +62,13 @@ func (s *Server) listerArchives() []ArchiveUI {
 	return res
 }
 
-func tailleLisible(octets int64) string {
-	switch {
-	case octets >= 1<<20:
-		return fmt.Sprintf("%.1f Mo", float64(octets)/(1<<20))
-	case octets >= 1<<10:
-		return fmt.Sprintf("%.1f Ko", float64(octets)/(1<<10))
-	default:
-		return fmt.Sprintf("%d o", octets)
+// tailleLisible formats a size in the language of the interface.
+func tailleLisible(langue string, octets int64) string {
+	taille := ad.FormateTaille(octets)
+	if langue == "fr" {
+		return strings.NewReplacer(".", ",", "KB", "Ko", "MB", "Mo", "GB", "Go", "TB", "To", "B", "o").Replace(taille)
 	}
+	return taille
 }
 
 // cheminArchive resolves a file name posted by the form to an archive of the
@@ -78,7 +77,7 @@ func (s *Server) cheminArchive(nom string) (string, bool) {
 	if nom == "" || nom != filepath.Base(nom) || strings.HasPrefix(nom, ".") {
 		return "", false
 	}
-	for _, a := range s.listerArchives() {
+	for _, a := range s.listerArchives("") {
 		if a.Nom == nom {
 			return filepath.Join(s.dossierSauvegardes(), nom), true
 		}
@@ -94,7 +93,7 @@ func (s *Server) pageBackup(w http.ResponseWriter, r *http.Request, sess *sessio
 	d.Domaine = sess.Domaine
 	d.Controleur = sess.Controleur
 	d.SauvegardesDossier = s.dossierSauvegardes()
-	d.SauvegardesArchives = s.listerArchives()
+	d.SauvegardesArchives = s.listerArchives(d.Langue)
 	staging := backup.CheminRestaurationEnAttente(s.dossierCoffre())
 	if _, err := os.Stat(staging); err == nil {
 		d.RestaurationEnAttente = true
@@ -202,7 +201,7 @@ func (s *Server) backupVerify(w http.ResponseWriter, r *http.Request, _ *session
 	}
 	avertissements, _ := res["avertissements"].([]string)
 	s.backupMessage(w, Tr(langue, "backup.archive_valide"), append([]string{
-		Tr(langue, "backup.verification", res["verification"], res["nb_fichiers"]),
+		Tr(langue, "backup.verification", verificationLabel(langue, res["verification"]), res["nb_fichiers"]),
 	}, avertissements...), false)
 }
 
@@ -277,7 +276,7 @@ func (s *Server) backupRestore(w http.ResponseWriter, r *http.Request, sess *ses
 		s.backupMessage(w, Tr(langue, "backup.restauration_echec"), []string{err.Error()}, true)
 		return
 	}
-	s.journaliserSauvegarde(sess, "restauration", nom, "succes", "en attente du redémarrage")
+	s.journaliserSauvegarde(sess, "restauration", nom, "succes", "waiting for the restart")
 	w.Header().Set("HX-Trigger", "sauvegardes-modifiees")
 	s.backupMessage(w, Tr(langue, "backup.restauration_ok", len(res.ElementsRestores)),
 		append([]string{Tr(langue, "backup.securite", filepath.Base(securite.ArchiveChemin), filepath.Base(cleSecurite))}, res.Avertissements...), false)
@@ -290,4 +289,13 @@ func copierCle(src, dest string) error {
 		return err
 	}
 	return os.WriteFile(dest, data, 0o600)
+}
+
+// verificationLabel translates the verification level of an archive, whose
+// stored value is French.
+func verificationLabel(langue string, niveau any) any {
+	if langue == "fr" {
+		return niveau
+	}
+	return backup.VerificationEnglish(niveau)
 }

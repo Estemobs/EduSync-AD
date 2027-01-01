@@ -146,7 +146,7 @@ func TestServeurVerificationReinitialisation(t *testing.T) {
 		"ticket": {ticket}, "portee": {ScopeReinitialisation}, "code": {code},
 		"mot_de_passe": {"court"}, "confirmation": {"court"},
 	})
-	if corps := lireCorps(t, reponse); !strings.Contains(corps, "au moins 8 caractères") {
+	if corps := lireCorps(t, reponse); !strings.Contains(corps, "at least 8 characters") {
 		t.Fatalf("corps = %s", corps)
 	}
 

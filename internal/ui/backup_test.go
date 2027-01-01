@@ -176,3 +176,15 @@ func TestBackupSansSession(t *testing.T) {
 		t.Errorf("code = %d, attendu 303", w.Code)
 	}
 }
+
+// TestVerificationLabel checks that no French level shows in English mode.
+func TestVerificationLabel(t *testing.T) {
+	for niveau, attendu := range map[string]string{"complète": "full", "enveloppe": "envelope only", "aucune": "none"} {
+		if got := verificationLabel("en", niveau); got != attendu {
+			t.Errorf("en, %q = %v, expected %q", niveau, got, attendu)
+		}
+		if got := verificationLabel("fr", niveau); got != niveau {
+			t.Errorf("fr, %q = %v", niveau, got)
+		}
+	}
+}

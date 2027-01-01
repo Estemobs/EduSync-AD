@@ -78,28 +78,28 @@ func containsStr(slice []string, item string) bool {
 // cmdUsers handles the commands related to the users (M1).
 func cmdUsers(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
-		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « import-simulate »")}
+		return &codeSortie{code: 2, err: errors.New("missing subcommand: import-simulate")}
 	}
 	switch args[0] {
 	case "import-simulate":
 		return cmdUsersImportSimulate(args[1:], stdout)
 	default:
-		return &codeSortie{code: 2, err: fmt.Errorf("sous-commande inconnue %q (attendu : import-simulate)", args[0])}
+		return &codeSortie{code: 2, err: fmt.Errorf("unknown subcommand %q (expected: import-simulate)", args[0])}
 	}
 }
 
 // cmdUsersImportSimulate reads a CSV and generates the import simulation (without an AD write).
 func cmdUsersImportSimulate(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("users import-simulate", flag.ContinueOnError)
-	fichier := fs.String("f", "", "chemin du fichier CSV d'import (obligatoire)")
-	typeCompte := fs.String("type", "eleve", "type de compte : eleve | personnel")
-	ouParente := fs.String("ou", "", "OU parente cible (vide = résolue depuis la classe)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	fichier := fs.String("f", "", "path of the import CSV file (required)")
+	typeCompte := fs.String("type", "eleve", "account type: eleve | personnel")
+	ouParente := fs.String("ou", "", "target parent OU (empty = resolved from the class)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if *fichier == "" {
-		return &codeSortie{code: 2, err: errors.New("l'option -f est obligatoire")}
+		return &codeSortie{code: 2, err: errors.New("the -f option is required")}
 	}
 
 	cfg := config.DefaultAppConfig()
@@ -109,16 +109,16 @@ func cmdUsersImportSimulate(args []string, stdout io.Writer) error {
 
 	f, err := os.Open(*fichier)
 	if err != nil {
-		return &codeSortie{code: 1, err: fmt.Errorf("ouverture du CSV: %w", err)}
+		return &codeSortie{code: 1, err: fmt.Errorf("opening the CSV: %w", err)}
 	}
 	defer f.Close()
 
 	records, err := csvfile.Read(f)
 	if err != nil {
-		return &codeSortie{code: 1, err: fmt.Errorf("lecture du CSV: %w", err)}
+		return &codeSortie{code: 1, err: fmt.Errorf("reading the CSV: %w", err)}
 	}
 	if len(records) < 2 {
-		return &codeSortie{code: 1, err: errors.New("le CSV ne contient aucune donnée")}
+		return &codeSortie{code: 1, err: errors.New("the CSV holds no data")}
 	}
 
 	header := records[0]
@@ -148,7 +148,7 @@ func cmdUsersImportSimulate(args []string, stdout io.Writer) error {
 		l := ligneImport{Prenom: prenom, Nom: nom}
 
 		if prenom == "" || nom == "" {
-			l.Erreur = "prénom/nom manquant"
+			l.Erreur = "missing first/last name"
 			lignes = append(lignes, l)
 			erreurs++
 			continue
@@ -197,14 +197,14 @@ func cmdUsersImportSimulate(args []string, stdout io.Writer) error {
 			l.OUCible = *ouParente
 		}
 
-		// Groupe classe auto
+		// Automatic class group
 		if cfg.GroupesClasseAuto && classe != "" {
 			l.Groupe = "CN=" + config.SanitizeDNPart(classe) + ",OU=Groupes," + config.DomaineToBaseDN("EDUSYNC.LOCAL")
 		}
 
 		// Check that the password can be generated (not stored in clear text in the CLI)
 		if _, err := cfg.GeneratePassword(cfg.PolitiqueMDPEleve); err != nil {
-			l.Erreur = fmt.Sprintf("génération MDP: %v", err)
+			l.Erreur = fmt.Sprintf("password generation: %v", err)
 			erreurs++
 		} else {
 			valides++
@@ -222,10 +222,10 @@ func cmdUsersImportSimulate(args []string, stdout io.Writer) error {
 	if *jsonOut {
 		return ecrireJSON(stdout, r)
 	}
-	fmt.Fprintf(stdout, "Import simulé : %d valides · %d erreurs · %d total\n", valides, erreurs, len(lignes))
+	fmt.Fprintf(stdout, "Import simulated: %d valid · %d errors · %d total\n", valides, erreurs, len(lignes))
 	for _, l := range lignes {
 		if l.Erreur != "" {
-			fmt.Fprintf(stdout, "  ERREUR %s %s : %s\n", l.Identifiant, l.NomComplet(), l.Erreur)
+			fmt.Fprintf(stdout, "  ERROR %s %s: %s\n", l.Identifiant, l.NomComplet(), l.Erreur)
 		} else {
 			fmt.Fprintf(stdout, "  OK %s %s → %s (%s)\n", l.Identifiant, l.NomComplet(), l.Mail, l.OUCible)
 		}
@@ -236,22 +236,22 @@ func cmdUsersImportSimulate(args []string, stdout io.Writer) error {
 // cmdPassword handles the commands related to the passwords (M4).
 func cmdPassword(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
-		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « simulate »")}
+		return &codeSortie{code: 2, err: errors.New("missing subcommand: simulate")}
 	}
 	switch args[0] {
 	case "simulate":
 		return cmdPasswordSimulate(args[1:], stdout)
 	default:
-		return &codeSortie{code: 2, err: fmt.Errorf("sous-commande inconnue %q (attendu : simulate)", args[0])}
+		return &codeSortie{code: 2, err: fmt.Errorf("unknown subcommand %q (expected: simulate)", args[0])}
 	}
 }
 
 // cmdPasswordSimulate generates passwords following a policy (without an AD write).
 func cmdPasswordSimulate(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("password simulate", flag.ContinueOnError)
-	nb := fs.Int("n", 1, "nombre de mots de passe à générer")
-	typeCompte := fs.String("type", "eleve", "type de compte : eleve | personnel")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	nb := fs.Int("n", 1, "number of passwords to generate")
+	typeCompte := fs.String("type", "eleve", "account type: eleve | personnel")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -293,7 +293,7 @@ func cmdPasswordSimulate(args []string, stdout io.Writer) error {
 	if *jsonOut {
 		return ecrireJSON(stdout, r)
 	}
-	fmt.Fprintf(stdout, "Mot(s) de passe généré(s) : %d valides · %d erreurs\n", valides, erreurs)
+	fmt.Fprintf(stdout, "Password(s) generated: %d valid · %d errors\n", valides, erreurs)
 	for _, l := range lignes {
 		fmt.Fprintf(stdout, "  %s : %s\n", l.Identifiant, l.MDP)
 	}
@@ -303,40 +303,40 @@ func cmdPasswordSimulate(args []string, stdout io.Writer) error {
 // cmdMigration handles the commands related to the migration (M2).
 func cmdMigration(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
-		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « plan »")}
+		return &codeSortie{code: 2, err: errors.New("missing subcommand: plan")}
 	}
 	switch args[0] {
 	case "plan":
 		return cmdMigrationPlan(args[1:], stdout)
 	default:
-		return &codeSortie{code: 2, err: fmt.Errorf("sous-commande inconnue %q (attendu : plan)", args[0])}
+		return &codeSortie{code: 2, err: fmt.Errorf("unknown subcommand %q (expected: plan)", args[0])}
 	}
 }
 
 // cmdMigrationPlan reads a migration CSV and returns the plan (without an AD write).
 func cmdMigrationPlan(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("migration plan", flag.ContinueOnError)
-	fichier := fs.String("f", "", "chemin du fichier CSV de migration (obligatoire)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	fichier := fs.String("f", "", "path of the migration CSV file (required)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if *fichier == "" {
-		return &codeSortie{code: 2, err: errors.New("l'option -f est obligatoire")}
+		return &codeSortie{code: 2, err: errors.New("the -f option is required")}
 	}
 
 	f, err := os.Open(*fichier)
 	if err != nil {
-		return &codeSortie{code: 1, err: fmt.Errorf("ouverture du CSV: %w", err)}
+		return &codeSortie{code: 1, err: fmt.Errorf("opening the CSV: %w", err)}
 	}
 	defer f.Close()
 
 	records, err := csvfile.Read(f)
 	if err != nil {
-		return &codeSortie{code: 1, err: fmt.Errorf("lecture du CSV: %w", err)}
+		return &codeSortie{code: 1, err: fmt.Errorf("reading the CSV: %w", err)}
 	}
 	if len(records) < 2 {
-		return &codeSortie{code: 1, err: errors.New("le CSV ne contient aucune donnée")}
+		return &codeSortie{code: 1, err: errors.New("the CSV holds no data")}
 	}
 
 	header := records[0]
@@ -361,7 +361,7 @@ func cmdMigrationPlan(args []string, stdout io.Writer) error {
 	willSkip := 0
 	for i := range rows {
 		if rows[i].SourceOU == "" || rows[i].TargetOU == "" {
-			rows[i].Error = "OU source ou cible manquante"
+			rows[i].Error = "missing source or target OU"
 			willSkip++
 			continue
 		}
@@ -409,7 +409,7 @@ func cmdMigrationPlan(args []string, stdout io.Writer) error {
 	if *jsonOut {
 		return ecrireJSON(stdout, r)
 	}
-	fmt.Fprintf(stdout, "Plan de migration : %d à déplacer · %d inchangés · %d total\n", willMove, willSkip, len(lignes))
+	fmt.Fprintf(stdout, "Migration plan: %d to move · %d unchanged · %d total\n", willMove, willSkip, len(lignes))
 	for _, l := range lignes {
 		fmt.Fprintf(stdout, "  %s : %s → %s (%s)\n", l.Identifiant, l.OUSource, l.OUCible, l.Action)
 	}
@@ -425,26 +425,26 @@ func cmdExport(args []string, stdout, _ io.Writer) error {
 	case "fields":
 		return cmdExportFields(stdout)
 	default:
-		return &codeSortie{code: 2, err: fmt.Errorf("sous-commande inconnue %q (attendu : fields)", args[0])}
+		return &codeSortie{code: 2, err: fmt.Errorf("unknown subcommand %q (expected: fields)", args[0])}
 	}
 }
 
 // cmdExportFields lists the available export fields (M6).
 func cmdExportFields(stdout io.Writer) error {
 	champs := []champExport{
-		{Nom: string(ad.FieldSAMAccountName), Description: "Identifiant de compte (sAMAccountName)"},
-		{Nom: string(ad.FieldDisplayName), Description: "Nom complet (displayName)"},
-		{Nom: string(ad.FieldGivenName), Description: "Prénom (givenName)"},
-		{Nom: string(ad.FieldSN), Description: "Nom (sn)"},
-		{Nom: string(ad.FieldEmail), Description: "Adresse mail (mail)"},
-		{Nom: string(ad.FieldOU), Description: "Unité d'organisation (ou)"},
-		{Nom: string(ad.FieldUserPrincipalName), Description: "Principal nom utilisateur (userPrincipalName)"},
+		{Nom: string(ad.FieldSAMAccountName), Description: "Account identifier (sAMAccountName)"},
+		{Nom: string(ad.FieldDisplayName), Description: "Full name (displayName)"},
+		{Nom: string(ad.FieldGivenName), Description: "First name (givenName)"},
+		{Nom: string(ad.FieldSN), Description: "Last name (sn)"},
+		{Nom: string(ad.FieldEmail), Description: "Email address (mail)"},
+		{Nom: string(ad.FieldOU), Description: "Organizational unit (ou)"},
+		{Nom: string(ad.FieldUserPrincipalName), Description: "User principal name (userPrincipalName)"},
 		{Nom: string(ad.FieldDescription), Description: "Description"},
-		{Nom: string(ad.FieldEmployeeID), Description: "Identifiant employé (employeeID)"},
-		{Nom: string(ad.FieldDepartment), Description: "Département (department)"},
-		{Nom: string(ad.FieldTitle), Description: "Intitulé de poste (title)"},
-		{Nom: string(ad.FieldTelephone), Description: "Téléphone (telephoneNumber)"},
-		{Nom: string(ad.FieldMobile), Description: "Mobile (mobile)"},
+		{Nom: string(ad.FieldEmployeeID), Description: "Employee ID (employeeID)"},
+		{Nom: string(ad.FieldDepartment), Description: "Department (department)"},
+		{Nom: string(ad.FieldTitle), Description: "Job title (title)"},
+		{Nom: string(ad.FieldTelephone), Description: "Telephone (telephoneNumber)"},
+		{Nom: string(ad.FieldMobile), Description: "Mobile phone (mobile)"},
 	}
 	r := resultatExportFields{
 		Champs:    champs,

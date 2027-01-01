@@ -37,14 +37,14 @@ const FichierConfig = "exchange.json"
 
 // Modes is the displayable label of each Exchange mode.
 var Modes = map[string]string{
-	"onprem": "Exchange sur site (Remote PowerShell)",
+	"onprem": "Exchange on-premises (Remote PowerShell)",
 	"online": "Exchange Online (EXO)",
 }
 
 // MotifsAlias describes the patterns used to build aliases.
 var MotifsAlias = map[string]string{
-	"{identifiant}":  "identifiant seul (jdurand)",
-	"{prenom}.{nom}": "prenom.nom (recommandé)",
+	"{identifiant}":  "identifier only (jdurand)",
+	"{prenom}.{nom}": "prenom.nom (recommended)",
 	"{nom}.{prenom}": "nom.prenom",
 	"{prenom}{nom}":  "prenomnom",
 	"{prenom}_{nom}": "prenom_nom",
@@ -91,32 +91,32 @@ var quotaRe = regexp.MustCompile(`^(\d+)\s?(B|KB|MB|GB|TB)$`)
 func (c Config) Validate() []string {
 	var erreurs []string
 	if _, ok := Modes[c.Mode]; !ok {
-		erreurs = append(erreurs, "Mode Exchange inconnu (onprem / online).")
+		erreurs = append(erreurs, "Unknown Exchange mode (onprem / online).")
 	}
 	if strings.TrimSpace(c.SMTPDomain) == "" {
-		erreurs = append(erreurs, "Le domaine SMTP est vide.")
+		erreurs = append(erreurs, "The SMTP domain is empty.")
 	} else if strings.Contains(c.SMTPDomain, " ") || strings.Contains(c.SMTPDomain, "@") {
-		erreurs = append(erreurs, "Le domaine SMTP doit être un simple domaine (ex : lycee.fr).")
+		erreurs = append(erreurs, "The SMTP domain must be a plain domain (e.g. lycee.fr).")
 	}
 	if _, ok := MotifsAlias[c.AliasPattern]; !ok {
-		erreurs = append(erreurs, "Motif d'alias inconnu.")
+		erreurs = append(erreurs, "Unknown alias pattern.")
 	}
 	if !quotaRe.MatchString(strings.TrimSpace(c.MailboxQuota)) {
-		erreurs = append(erreurs, "Quota invalide (ex : 10GB, 500MB).")
+		erreurs = append(erreurs, "Invalid quota (e.g. 10GB, 500MB).")
 	}
 	if c.Mode == "onprem" {
 		if strings.TrimSpace(c.ExchangeServer) == "" {
-			erreurs = append(erreurs, "Le serveur Exchange est vide (mode sur site).")
+			erreurs = append(erreurs, "The Exchange server is empty (on-premises mode).")
 		}
 	} else {
 		for _, champ := range []struct{ label, valeur string }{
 			{"tenant ID", c.TenantID},
 			{"client ID", c.ClientID},
-			{"empreinte de certificat", c.CertificateThumbprint},
+			{"certificate thumbprint", c.CertificateThumbprint},
 			{"organisation", c.Organization},
 		} {
 			if strings.TrimSpace(champ.valeur) == "" {
-				erreurs = append(erreurs, champ.label+" vide (mode Exchange Online).")
+				erreurs = append(erreurs, champ.label+" empty (Exchange Online mode).")
 			}
 		}
 	}
@@ -159,7 +159,7 @@ func SauvegarderConfig(chemin string, cfg Config) error {
 		chemin = filepath.Join(dir, FichierConfig)
 	}
 	if err := os.MkdirAll(filepath.Dir(chemin), 0o755); err != nil {
-		return fmt.Errorf("exchange: création du dossier de configuration: %w", err)
+		return fmt.Errorf("exchange: creating the configuration folder: %w", err)
 	}
 	return ecrireJSON(chemin, cfg)
 }
@@ -168,19 +168,19 @@ func SauvegarderConfig(chemin string, cfg Config) error {
 func ecrireJSON(chemin string, valeur any) error {
 	f, err := os.Create(chemin)
 	if err != nil {
-		return fmt.Errorf("exchange: écriture %s: %w", chemin, err)
+		return fmt.Errorf("exchange: writing %s: %w", chemin, err)
 	}
 	defer func() { _ = f.Close() }()
 	enc := json.NewEncoder(f)
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
 	if err := enc.Encode(valeur); err != nil {
-		return fmt.Errorf("exchange: encodage JSON: %w", err)
+		return fmt.Errorf("exchange: JSON encoding: %w", err)
 	}
 	return nil
 }
 
-// ─── Adresses ─────────────────────────────────────────────────────────────
+// ─── Addresses ────────────────────────────────────────────────────────────
 
 var (
 	localInvalideRe = regexp.MustCompile(`[^a-z0-9._-]`)
@@ -399,7 +399,7 @@ type ResultatAlias struct {
 // OK tells whether the write succeeded.
 func (r ResultatAlias) OK() bool { return r.Action != "error" }
 
-// ─── Application LDAP ─────────────────────────────────────────────────────
+// ─── LDAP application ─────────────────────────────────────────────────────
 
 // AppliquerAdressesAD writes "mail" + "proxyAddresses" (SMTP:/smtp:) on
 // each object over LDAP. Exchange reads these attributes for routing (hybrid
@@ -416,11 +416,11 @@ func AppliquerAdressesAD(ctx context.Context, pool *ad.Pool, plans []PlanBal) []
 		}
 
 		if pool == nil {
-			resultats = append(resultats, ResultatAlias{key, "error", "aucune connexion AD"})
+			resultats = append(resultats, ResultatAlias{key, "error", "no AD connection"})
 			continue
 		}
 		if plan.DN == "" {
-			resultats = append(resultats, ResultatAlias{key, "error", "DN inconnu"})
+			resultats = append(resultats, ResultatAlias{key, "error", "unknown DN"})
 			continue
 		}
 		majs := []ad.AttributeUpdate{
@@ -439,7 +439,7 @@ func AppliquerAdressesAD(ctx context.Context, pool *ad.Pool, plans []PlanBal) []
 	return resultats
 }
 
-// ─── Scripts PowerShell ───────────────────────────────────────────────────
+// ─── PowerShell scripts ───────────────────────────────────────────────────
 
 // psQuote escapes a value for a single-quoted PowerShell string.
 func psQuote(valeur string) string {
@@ -488,15 +488,15 @@ func ScriptEnLigne(plans []PlanBal, cfg Config) string {
 	lignes := []string{
 		"#Requires -Modules ExchangeOnlineManagement",
 		"<#",
-		" Script généré par EduSync-AD — Exchange Online (M20)",
-		fmt.Sprintf(" Boîtes : %d — groupes de messagerie : %d", len(utilisateurs), len(groupes)),
-		" Quota : " + cfg.MailboxQuota + " — archive : " + ouiNon(cfg.ArchiveEnabled) + " — rétention : " + valeurOu(cfg.RetentionPolicy, "aucune"),
-		" Prérequis : module ExchangeOnlineManagement, certificat d'application",
-		" enregistré côté Entra ID avec le rôle « Exchange Administrator ».",
+		" Script generated by EduSync-AD — Exchange Online (M20)",
+		fmt.Sprintf(" Mailboxes: %d — mail groups: %d", len(utilisateurs), len(groupes)),
+		" Quota: " + cfg.MailboxQuota + " — archive: " + ouiNon(cfg.ArchiveEnabled) + " — retention: " + valeurOu(cfg.RetentionPolicy, "none"),
+		" Prerequisites: ExchangeOnlineManagement module, application certificate",
+		" registered on the Entra ID side with the \"Exchange Administrator\" role.",
 		"#>",
 		"$ErrorActionPreference = 'Stop'",
 		"",
-		"# 1. Connexion app-only",
+		"# 1. App-only connection",
 		fmt.Sprintf("Connect-ExchangeOnline -Organization '%s' -TenantId '%s' -ClientId '%s' -CertificateThumbprint '%s' -ShowBanner:$false",
 			psQuote(cfg.Organization), psQuote(cfg.TenantID), psQuote(cfg.ClientID), psQuote(cfg.CertificateThumbprint)),
 		"",
@@ -515,7 +515,7 @@ func ScriptEnLigne(plans []PlanBal, cfg Config) string {
 			"# --- "+nom+" ---",
 			"$identity = '"+psQuote(identite)+"'",
 			"if (-not (Get-Mailbox -Identity $identity -ErrorAction SilentlyContinue)) {",
-			"    Write-Warning \"Boîte absente (compte ou licence manquante) : $identity\"",
+			"    Write-Warning \"Mailbox missing (no account or licence): $identity\"",
 			"} else {",
 			"    $addresses = @("+addressesLitteral(plan)+")",
 			"    Set-Mailbox -Identity $identity -EmailAddresses @{Replace = $addresses}",
@@ -532,10 +532,10 @@ func ScriptEnLigne(plans []PlanBal, cfg Config) string {
 			identite = plan.Primaire
 		}
 		lignes = append(lignes,
-			"# --- groupe : "+plan.CN+" ---",
+			"# --- group: "+plan.CN+" ---",
 			"$group = '"+psQuote(identite)+"'",
 			"if (-not (Get-DistributionGroup -Identity $group -ErrorAction SilentlyContinue)) {",
-			"    Write-Warning \"Groupe de messagerie absent : $group\"",
+			"    Write-Warning \"Mail group missing: $group\"",
 			"} else {",
 			"    $addresses = @("+addressesLitteral(plan)+")",
 			"    Set-DistributionGroup -Identity $group -EmailAddresses @{Replace = $addresses}",
@@ -546,7 +546,7 @@ func ScriptEnLigne(plans []PlanBal, cfg Config) string {
 
 	lignes = append(lignes,
 		"Disconnect-ExchangeOnline -Confirm:$false",
-		"Write-Host 'Adresses Exchange Online appliquées.'")
+		"Write-Host 'Exchange Online addresses applied.'")
 	return strings.Join(lignes, "\n") + "\n"
 }
 
@@ -565,13 +565,13 @@ func ScriptSurSite(plans []PlanBal, cfg Config) string {
 	lignes := []string{
 		"#Requires -RunAsAdministrator",
 		"<#",
-		" Script généré par EduSync-AD — Exchange sur site (M20)",
-		fmt.Sprintf(" Boîtes : %d — groupes de messagerie : %d", len(utilisateurs), len(groupes)),
-		fmt.Sprintf(" Serveur : %s — base : %s", cfg.ExchangeServer, valeurOu(cfg.Database, "(défaut)")),
+		" Script generated by EduSync-AD — Exchange on-premises (M20)",
+		fmt.Sprintf(" Mailboxes: %d — mail groups: %d", len(utilisateurs), len(groupes)),
+		fmt.Sprintf(" Server: %s — database: %s", cfg.ExchangeServer, valeurOu(cfg.Database, "(default)")),
 		"#>",
 		"$ErrorActionPreference = 'Stop'",
 		"",
-		"# 1. Session Exchange",
+		"# 1. Exchange session",
 		"$session = New-PSSession -ConfigurationName Microsoft.Exchange -ComputerName '" + psQuote(cfg.ExchangeServer) + "'",
 		"Import-PSSession $session -DisableNameChecking",
 		"",
@@ -619,7 +619,7 @@ func ScriptSurSite(plans []PlanBal, cfg Config) string {
 			aliasGroupe = " -Alias '" + psQuote(NormaliserPartieLocale(plan.CN)) + "'"
 		}
 		lignes = append(lignes,
-			"# --- groupe : "+plan.CN+" ---",
+			"# --- group: "+plan.CN+" ---",
 			"$group = '"+psQuote(identite)+"'",
 			"if (-not (Get-DistributionGroup -Identity $group -ErrorAction SilentlyContinue)) {",
 			"    Enable-DistributionGroup -Identity $group"+aliasGroupe,
@@ -632,7 +632,7 @@ func ScriptSurSite(plans []PlanBal, cfg Config) string {
 
 	lignes = append(lignes,
 		"Remove-PSSession $session",
-		"Write-Host 'Adresses Exchange appliquées.'")
+		"Write-Host 'Exchange addresses applied.'")
 	return strings.Join(lignes, "\n") + "\n"
 }
 
@@ -644,15 +644,15 @@ func ScriptPolitiqueAdresses(cfg Config) string {
 	}
 	note := ""
 	if !ok {
-		note = fmt.Sprintf("# Motif %s non exprimable en jeton EAP : gabarit proposé %%g.%%s (prénom.nom) à adapter manuellement.", cfg.AliasPattern)
+		note = fmt.Sprintf("# Pattern %s cannot be expressed as an EAP token: suggested template %%g.%%s (firstname.lastname), to be adapted by hand.", cfg.AliasPattern)
 	}
 	lignes := []string{
 		"#Requires -RunAsAdministrator",
 		"<#",
-		" Script généré par EduSync-AD — Politique d'adresses (M20)",
-		" Domaine SMTP : " + cfg.SMTPDomain,
-		" Exchange Online ne prend plus en charge les EAP : dans ce mode,",
-		" les adresses sont posées par les scripts de boîtes ci-dessus.",
+		" Script generated by EduSync-AD — Address policy (M20)",
+		" SMTP domain: " + cfg.SMTPDomain,
+		" Exchange Online no longer supports EAPs: in this mode,",
+		" the addresses are set by the mailbox scripts above.",
 		"#>",
 		"$ErrorActionPreference = 'Stop'",
 		"$session = New-PSSession -ConfigurationName Microsoft.Exchange -ComputerName '" + psQuote(cfg.ExchangeServer) + "'",
@@ -669,7 +669,7 @@ func ScriptPolitiqueAdresses(cfg Config) string {
 		"Update-EmailAddressPolicy -Identity $policyName",
 		"",
 		"Remove-PSSession $session",
-		"Write-Host \"Politique d'adresses appliquée : $policyName\"",
+		"Write-Host \"Address policy applied: $policyName\"",
 	}
 	if note != "" {
 		// Inserted after "Domaine SMTP" (index 4), as in Python.
@@ -678,12 +678,12 @@ func ScriptPolitiqueAdresses(cfg Config) string {
 	return strings.Join(lignes, "\n") + "\n"
 }
 
-// ouiNon returns "oui" or "non".
+// ouiNon returns "yes" or "no".
 func ouiNon(valeur bool) string {
 	if valeur {
-		return "oui"
+		return "yes"
 	}
-	return "non"
+	return "no"
 }
 
 // valeurOu returns the value, or the default if empty.
@@ -698,18 +698,18 @@ func valeurOu(valeur, defaut string) string {
 // Windows PowerShell 5.1).
 func SauvegarderScript(dest, contenu string) error {
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
-		return fmt.Errorf("exchange: création du dossier du script: %w", err)
+		return fmt.Errorf("exchange: creating the script folder: %w", err)
 	}
 	donnees := append([]byte{0xEF, 0xBB, 0xBF}, []byte(contenu)...)
 	if err := os.WriteFile(dest, donnees, 0o644); err != nil {
-		return fmt.Errorf("exchange: écriture du script %s: %w", dest, err)
+		return fmt.Errorf("exchange: writing the script %s: %w", dest, err)
 	}
 	return nil
 }
 
 // RapportCSV writes the address report (CSV ';' UTF-8 BOM).
 func RapportCSV(plans []PlanBal, dest string) error {
-	lignes := []string{"Identifiant;Type;SMTP principal;Aliases"}
+	lignes := []string{"Identifier;Type;Primary SMTP;Aliases"}
 	for _, plan := range plans {
 		identifiant := plan.SAM
 		if identifiant == "" {
@@ -719,11 +719,11 @@ func RapportCSV(plans []PlanBal, dest string) error {
 			identifiant, plan.Kind, plan.Primaire, strings.Join(plan.Alias, " | ")))
 	}
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
-		return fmt.Errorf("exchange: création du dossier du rapport: %w", err)
+		return fmt.Errorf("exchange: creating the report folder: %w", err)
 	}
 	contenu := "\xEF\xBB\xBF" + strings.Join(lignes, "\n") + "\n"
 	if err := os.WriteFile(dest, []byte(contenu), 0o644); err != nil {
-		return fmt.Errorf("exchange: écriture du rapport %s: %w", dest, err)
+		return fmt.Errorf("exchange: writing the report %s: %w", dest, err)
 	}
 	return nil
 }

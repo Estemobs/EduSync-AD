@@ -1,9 +1,6 @@
 package ad
 
-import (
-	"fmt"
-	"strings"
-)
+import "fmt"
 
 // FormateTaille formats a size in bytes in a readable way.
 func FormateTaille(octets int64) string {
@@ -13,18 +10,16 @@ func FormateTaille(octets int64) string {
 		go_ = mo * 1024
 		to  = go_ * 1024
 	)
-	var valeur string
 	switch {
 	case octets >= to:
-		valeur = fmt.Sprintf("%.2f To", float64(octets)/float64(to))
+		return fmt.Sprintf("%.2f TB", float64(octets)/float64(to))
 	case octets >= go_:
-		valeur = fmt.Sprintf("%.2f Go", float64(octets)/float64(go_))
+		return fmt.Sprintf("%.2f GB", float64(octets)/float64(go_))
 	case octets >= mo:
-		valeur = fmt.Sprintf("%.2f Mo", float64(octets)/float64(mo))
+		return fmt.Sprintf("%.2f MB", float64(octets)/float64(mo))
 	case octets >= ko:
-		valeur = fmt.Sprintf("%.2f Ko", float64(octets)/float64(ko))
+		return fmt.Sprintf("%.2f KB", float64(octets)/float64(ko))
 	default:
-		valeur = fmt.Sprintf("%d o", octets)
+		return fmt.Sprintf("%d B", octets)
 	}
-	return strings.ReplaceAll(valeur, ".", ",")
 }

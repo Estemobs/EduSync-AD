@@ -13,7 +13,7 @@ import (
 )
 
 // errAnnuaireAbsent is returned when no LDAP pool is provided.
-var errAnnuaireAbsent = errors.New("portal: aucun annuaire configuré")
+var errAnnuaireAbsent = errors.New("portal: no directory configured")
 
 // attributsUtilisateur lists the attributes read to identify an account
 // (same attributes as `core/portal.py::AdDirectory`).

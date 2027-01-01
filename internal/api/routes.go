@@ -117,7 +117,7 @@ type Portail interface {
 	RefuserDemande(demandeID, note string) error
 }
 
-// ─── Enregistrement ────────────────────────────────────────────────────────
+// ─── Registration ──────────────────────────────────────────────────────────
 
 // EnregistrerRoutes declares all the API routes on the router, with and
 // without the `/api/v1` prefix (like `api_routes.py`).
@@ -133,7 +133,7 @@ func EnregistrerRoutes(routeur *Routeur, deps Dependances) {
 		}
 	}
 
-	// ── Utilisateurs ──────────────────────────────────────────────────────
+	// ── Users ─────────────────────────────────────────────────────────────
 	enregistrer(http.MethodGet, "/users", proteger(deps.listerUtilisateurs, "users:read"))
 	enregistrer(http.MethodPost, "/users", proteger(deps.creerUtilisateur, "users:write"))
 	enregistrer(http.MethodGet, "/users/{sam}", proteger(deps.obtenirUtilisateur, "users:read"))
@@ -142,7 +142,7 @@ func EnregistrerRoutes(routeur *Routeur, deps Dependances) {
 	enregistrer(http.MethodPost, "/users/{sam}/password",
 		proteger(deps.reinitialiserMotDePasse, "users:password"))
 
-	// ── Groupes ───────────────────────────────────────────────────────────
+	// ── Groups ────────────────────────────────────────────────────────────
 	enregistrer(http.MethodGet, "/groups", proteger(deps.listerGroupes, "groups:read"))
 	enregistrer(http.MethodPost, "/groups", proteger(deps.creerGroupe, "groups:write"))
 	enregistrer(http.MethodGet, "/groups/{cn}", proteger(deps.obtenirGroupe, "groups:read"))
@@ -152,7 +152,7 @@ func EnregistrerRoutes(routeur *Routeur, deps Dependances) {
 	enregistrer(http.MethodPost, "/ous", proteger(deps.creerOU, "ous:write"))
 	enregistrer(http.MethodGet, "/ous/{dn}", proteger(deps.obtenirOU, "ous:read"))
 
-	// ── Portail auto-service ──────────────────────────────────────────────
+	// ── Self-service portal ───────────────────────────────────────────────
 	enregistrer(http.MethodGet, "/portal/requests", proteger(deps.listerDemandes, "portal:read"))
 	enregistrer(http.MethodPost, "/portal/requests/{demande_id}/approve",
 		proteger(deps.approuverDemande, "portal:write"))
@@ -195,7 +195,7 @@ func proteger(handler HandlerAPI, permissions ...string) HandlerAPI {
 		}
 		if !requete.InfoCle.Autorise(permissions...) {
 			return repondreErreur(ErrInterdit(
-				"Permission(s) requise(s) : " + strings.Join(permissions, ", ")))
+				"Permission(s) required: " + strings.Join(permissions, ", ")))
 		}
 		return handler(requete)
 	}
@@ -220,19 +220,19 @@ func repondreErreur(err error) (int, any) {
 			ReponseErreur("regle_metier", errWebhooks.Message, nil)
 	}
 	return http.StatusInternalServerError,
-		ReponseErreur("internal_error", "Erreur interne du serveur", nil)
+		ReponseErreur("internal_error", "Internal server error", nil)
 }
 
 // annuaireOuErreur refuses the route if the directory is not configured.
 func (d Dependances) annuaireOuErreur() (Annuaire, error) {
 	if d.Annuaire == nil {
 		return nil, nouvelleErreurAPI(http.StatusServiceUnavailable, "annuaire_indisponible",
-			"Aucune connexion à l'annuaire n'est configurée.", nil)
+			"No directory connection is configured.", nil)
 	}
 	return d.Annuaire, nil
 }
 
-// ─── Utilisateurs ──────────────────────────────────────────────────────────
+// ─── Users ─────────────────────────────────────────────────────────────────
 
 func (d Dependances) listerUtilisateurs(requete *Requete) (int, any) {
 	annuaire, err := d.annuaireOuErreur()
@@ -268,7 +268,7 @@ func (d Dependances) obtenirUtilisateur(requete *Requete) (int, any) {
 		return repondreErreur(err)
 	}
 	if utilisateur == nil {
-		return repondreErreur(ErrIntrouvable("Utilisateur", sam))
+		return repondreErreur(ErrIntrouvable("User", sam))
 	}
 	return ReponseOK(utilisateur)
 }
@@ -294,7 +294,7 @@ func (d Dependances) creerUtilisateur(requete *Requete) (int, any) {
 		Description: Texte(objet, "description"),
 	}
 	if params.SAM == "" || params.Mail == "" {
-		return repondreErreur(ErrValidation("sam et mail obligatoires",
+		return repondreErreur(ErrValidation("sam and mail required",
 			map[string]any{"received": objet}))
 	}
 	if params.CN == "" {
@@ -352,7 +352,7 @@ func (d Dependances) modifierUtilisateur(requete *Requete) (int, any) {
 		if valeur, ok := objet[cle]; ok {
 			texte, estTexte := valeur.(string)
 			if !estTexte {
-				return repondreErreur(ErrValidation(fmt.Sprintf("Le champ %s doit être une chaîne", cle),
+				return repondreErreur(ErrValidation(fmt.Sprintf("The field %s must be a string", cle),
 					map[string]any{"received": valeur}))
 			}
 			champs[cle] = strings.TrimSpace(texte)
@@ -361,7 +361,7 @@ func (d Dependances) modifierUtilisateur(requete *Requete) (int, any) {
 	if drapeau, ok := objet["active"]; ok {
 		actif, estBooleen := drapeau.(bool)
 		if !estBooleen {
-			return repondreErreur(ErrValidation("Le champ active doit être un booléen",
+			return repondreErreur(ErrValidation("The active field must be a boolean",
 				map[string]any{"received": drapeau}))
 		}
 		if actif {
@@ -371,7 +371,7 @@ func (d Dependances) modifierUtilisateur(requete *Requete) (int, any) {
 		}
 	}
 	if len(champs) == 0 {
-		return repondreErreur(ErrValidation("Aucun champ modifiable fourni",
+		return repondreErreur(ErrValidation("No editable field provided",
 			map[string]any{"champs_acceptes": []string{"cn", "mail", "description",
 				"given_name", "sn", "ou", "active"}}))
 	}
@@ -414,7 +414,7 @@ func (d Dependances) reinitialiserMotDePasse(requete *Requete) (int, any) {
 			return repondreErreur(err)
 		}
 		if utilisateur == nil {
-			return repondreErreur(ErrIntrouvable("Utilisateur", sam))
+			return repondreErreur(ErrIntrouvable("User", sam))
 		}
 		motDePasse, err = d.Config.GenererMotDePasse(d.Config.PolitiqueMDPPersonnel,
 			utilisateur.CN, utilisateur.SAM)
@@ -434,7 +434,7 @@ func (d Dependances) reinitialiserMotDePasse(requete *Requete) (int, any) {
 	return ReponseOK(donnees)
 }
 
-// ─── Groupes ───────────────────────────────────────────────────────────────
+// ─── Groups ────────────────────────────────────────────────────────────────
 
 func (d Dependances) listerGroupes(requete *Requete) (int, any) {
 	annuaire, err := d.annuaireOuErreur()
@@ -470,7 +470,7 @@ func (d Dependances) obtenirGroupe(requete *Requete) (int, any) {
 		return repondreErreur(err)
 	}
 	if groupe == nil {
-		return repondreErreur(ErrIntrouvable("Groupe", cn))
+		return repondreErreur(ErrIntrouvable("Group", cn))
 	}
 	return ReponseOK(groupe)
 }
@@ -493,7 +493,7 @@ func (d Dependances) creerGroupe(requete *Requete) (int, any) {
 		Portee:      Texte(objet, "scope"),
 	}
 	if params.CN == "" {
-		return repondreErreur(ErrValidation("cn requis", map[string]any{"received": objet}))
+		return repondreErreur(ErrValidation("cn required", map[string]any{"received": objet}))
 	}
 	if params.OU == "" {
 		params.OU = annuaire.BaseDN()
@@ -558,7 +558,7 @@ func (d Dependances) creerOU(requete *Requete) (int, any) {
 	}
 	nom := Texte(objet, "name")
 	if nom == "" {
-		return repondreErreur(ErrValidation("name requis", map[string]any{"received": objet}))
+		return repondreErreur(ErrValidation("name required", map[string]any{"received": objet}))
 	}
 	parent := TexteOu(objet, "parent", annuaire.BaseDN())
 	unite, err := annuaire.CreerOU(context.Background(), nom, Texte(objet, "description"), parent)
@@ -568,12 +568,12 @@ func (d Dependances) creerOU(requete *Requete) (int, any) {
 	return ReponseCree(unite, PrefixeAPI+"/ous/"+unite.DN)
 }
 
-// ─── Portail ───────────────────────────────────────────────────────────────
+// ─── Portal ────────────────────────────────────────────────────────────────
 
 func (d Dependances) portailOuErreur() (Portail, error) {
 	if d.Portail == nil {
 		return nil, nouvelleErreurAPI(http.StatusServiceUnavailable, "portail_indisponible",
-			"Le portail auto-service n'est pas configuré.", nil)
+			"The self-service portal is not configured.", nil)
 	}
 	return d.Portail, nil
 }
@@ -649,7 +649,7 @@ func (d Dependances) refuserDemande(requete *Requete) (int, any) {
 func (d Dependances) webhooksOuErreur() (*webhooks.Store, error) {
 	if d.Webhooks == nil {
 		return nil, nouvelleErreurAPI(http.StatusServiceUnavailable, "webhooks_indisponibles",
-			"Aucun magasin de webhooks n'est configuré.", nil)
+			"No webhook store is configured.", nil)
 	}
 	return d.Webhooks, nil
 }
@@ -696,11 +696,11 @@ func (d Dependances) creerWebhook(requete *Requete) (int, any) {
 	nom := Texte(objet, "name")
 	adresse := Texte(objet, "url")
 	if nom == "" || adresse == "" {
-		return repondreErreur(ErrValidation("name et url requis", map[string]any{"received": objet}))
+		return repondreErreur(ErrValidation("name and url required", map[string]any{"received": objet}))
 	}
 	evenements := chainesJSON(objet, "events")
 	if len(evenements) == 0 {
-		return repondreErreur(ErrValidation("Au moins un événement requis", nil))
+		return repondreErreur(ErrValidation("At least one event required", nil))
 	}
 
 	identifiant, err := identifiantWebhook()
@@ -718,7 +718,7 @@ func (d Dependances) creerWebhook(requete *Requete) (int, any) {
 	if secret := Texte(objet, "secret"); secret != "" {
 		if d.Dispatcher == nil {
 			return repondreErreur(nouvelleErreurAPI(http.StatusServiceUnavailable,
-				"chiffrement_indisponible", "Le chiffrement des secrets est indisponible.", nil))
+				"chiffrement_indisponible", "Encryption of the secrets is unavailable.", nil))
 		}
 		chiffre, err := d.Dispatcher.ChiffrerSecret(secret)
 		if err != nil {
@@ -821,7 +821,7 @@ func (d Dependances) testerWebhook(requete *Requete) (int, any) {
 	}
 	if d.Dispatcher == nil {
 		return repondreErreur(nouvelleErreurAPI(http.StatusServiceUnavailable,
-			"livraison_indisponible", "La livraison des webhooks est indisponible.", nil))
+			"livraison_indisponible", "Webhook delivery is unavailable.", nil))
 	}
 	identifiant := requete.Params["webhook_id"]
 	webhook, err := store.Obtenir(identifiant)
@@ -838,7 +838,7 @@ func (d Dependances) testerWebhook(requete *Requete) (int, any) {
 	evenement := TexteOu(objet, "event", "system.startup")
 	if !contientEvenement(webhook.Evenements, evenement) {
 		return repondreErreur(ErrValidation(
-			fmt.Sprintf("Le webhook n'est pas abonné à l'événement %s", evenement), nil))
+			fmt.Sprintf("The webhook is not subscribed to the event %s", evenement), nil))
 	}
 
 	livraison, err := d.Dispatcher.Livrer(*webhook, evenement,
@@ -859,7 +859,7 @@ func (d Dependances) evenements(_ *Requete) (int, any) {
 func (d Dependances) listerAudit(requete *Requete) (int, any) {
 	if d.Journal == nil {
 		return repondreErreur(nouvelleErreurAPI(http.StatusServiceUnavailable,
-			"journal_indisponible", "Le journal d'actions n'est pas accessible.", nil))
+			"journal_indisponible", "The action log is not accessible.", nil))
 	}
 	page := requete.EntierRequete("page", 1)
 	taille := requete.EntierRequete("page_size", 50)

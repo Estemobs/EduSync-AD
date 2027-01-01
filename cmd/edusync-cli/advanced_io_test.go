@@ -192,7 +192,7 @@ func TestAdvIOConfigEtRunTool(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := execution(t, "advanced-io", "config", "--tool", outil, "--json"); err != nil {
-		t.Fatalf("écriture config: %v", err)
+		t.Fatalf("writing the config: %v", err)
 	}
 	out, err = execution(t, "advanced-io", "config", "--json")
 	if err != nil {

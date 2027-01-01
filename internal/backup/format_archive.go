@@ -130,7 +130,7 @@ func LireCleLocale(keyPath string) ([]byte, error) {
 		return nil, err
 	}
 	if len(data) != CleTailleOctets {
-		return nil, fmt.Errorf("clé locale invalide: %d octets (attendu %d)", len(data), CleTailleOctets)
+		return nil, fmt.Errorf("invalid local key: %d bytes (expected %d)", len(data), CleTailleOctets)
 	}
 	return data, nil
 }
@@ -138,7 +138,7 @@ func LireCleLocale(keyPath string) ([]byte, error) {
 // DeriverCleMotDePasse derives an AES-256 key through PBKDF2-HMAC-SHA256.
 func DeriverCleMotDePasse(motDePasse string, sel []byte, iterations int) ([]byte, error) {
 	if iterations <= 0 || iterations > KDFIterationsMaximum {
-		return nil, newArchiveError("itérations de dérivation invalides: %d", iterations)
+		return nil, newArchiveError("invalid derivation iterations: %d", iterations)
 	}
 	return crypto.PBKDF2([]byte(motDePasse), sel, iterations, CleTailleOctets), nil
 }
@@ -146,10 +146,10 @@ func DeriverCleMotDePasse(motDePasse string, sel []byte, iterations int) ([]byte
 // validerEmpreinte checks that a string is a valid hex SHA-256 (64 chars).
 func validerEmpreinte(valeur, contexte string) (string, error) {
 	if len(valeur) != 64 {
-		return "", newArchiveError("empreinte SHA-256 invalide dans %s: longueur %d", contexte, len(valeur))
+		return "", newArchiveError("invalid SHA-256 digest in %s: length %d", contexte, len(valeur))
 	}
 	if _, err := hex.DecodeString(valeur); err != nil {
-		return "", newArchiveError("empreinte SHA-256 invalide dans %s: %v", contexte, err)
+		return "", newArchiveError("invalid SHA-256 digest in %s: %v", contexte, err)
 	}
 	return strings.ToLower(valeur), nil
 }
@@ -171,7 +171,7 @@ func EcrireArchive(chemin string, octetsZIP []byte, chiffrer bool, motDePasse, k
 
 	if !chiffrer {
 		if err := ecrireRestreint(chemin, octetsZIP); err != nil {
-			return nil, newArchiveError("écriture ZIP impossible: %v", err)
+			return nil, newArchiveError("cannot write the ZIP: %v", err)
 		}
 		return map[string]any{
 			"chiffre":       false,
@@ -189,7 +189,7 @@ func EcrireArchive(chemin string, octetsZIP []byte, chiffrer bool, motDePasse, k
 	if motDePasse != "" {
 		sel := make([]byte, SelTailleOctets)
 		if _, err := rand.Read(sel); err != nil {
-			return nil, newArchiveError("génération sel: %v", err)
+			return nil, newArchiveError("generating the salt: %v", err)
 		}
 		cleDerivee, err := DeriverCleMotDePasse(motDePasse, sel, KDFIterations)
 		if err != nil {
@@ -205,7 +205,7 @@ func EcrireArchive(chemin string, octetsZIP []byte, chiffrer bool, motDePasse, k
 	} else {
 		cleLocale, err := crypto.LoadOrCreateKey(keyPath)
 		if err != nil {
-			return nil, newArchiveError("clé locale inaccessible: %v", err)
+			return nil, newArchiveError("local key not accessible: %v", err)
 		}
 		cle = cleLocale
 		kdf = map[string]any{"algorithme": KDFCleLocale}
@@ -216,7 +216,7 @@ func EcrireArchive(chemin string, octetsZIP []byte, chiffrer bool, motDePasse, k
 	zipB64 := base64.StdEncoding.EncodeToString(octetsZIP)
 	jeton, err := crypto.Encrypt(cle, zipB64)
 	if err != nil {
-		return nil, newArchiveError("chiffrement: %v", err)
+		return nil, newArchiveError("encryption: %v", err)
 	}
 	corps := []byte(jeton)
 
@@ -233,7 +233,7 @@ func EcrireArchive(chemin string, octetsZIP []byte, chiffrer bool, motDePasse, k
 
 	contenu := []byte(MagicEnveloppe + "\n" + string(enTeteJSON) + "\n" + jeton)
 	if err := ecrireRestreint(chemin, contenu); err != nil {
-		return nil, newArchiveError("écriture enveloppe: %v", err)
+		return nil, newArchiveError("writing the envelope: %v", err)
 	}
 
 	return map[string]any{
@@ -264,37 +264,37 @@ func EstEnveloppe(contenu []byte) bool {
 func LireEnveloppe(source []byte) (*Enveloppe, error) {
 	if !EstEnveloppe(source) {
 		if bytes.HasPrefix(source, []byte(MagicZIP)) {
-			return nil, newArchiveError("archive ZIP clair, pas une enveloppe")
+			return nil, newArchiveError("plain ZIP archive, not an envelope")
 		}
-		return nil, newArchiveError("format non reconnu")
+		return nil, newArchiveError("unrecognized format")
 	}
 
 	parties := bytes.SplitN(source, []byte("\n"), 3)
 	if len(parties) != 3 || len(parties[1]) == 0 || len(parties[2]) == 0 {
-		return nil, newArchiveError("enveloppe tronquée")
+		return nil, newArchiveError("truncated envelope")
 	}
 
 	var brut map[string]any
 	if err := json.Unmarshal(parties[1], &brut); err != nil {
-		return nil, newArchiveError("en-tête illisible: %v", err)
+		return nil, newArchiveError("unreadable header: %v", err)
 	}
 	if brut["format"] != FormatArchive {
-		return nil, newArchiveError("format inconnu: %v", brut["format"])
+		return nil, newArchiveError("unknown format: %v", brut["format"])
 	}
 	version := brut["format_version"]
 	if v, ok := version.(float64); !ok || int(v) != VersionFormatArchive {
-		return nil, newArchiveError("version format non gérée: %v", version)
+		return nil, newArchiveError("unsupported format version: %v", version)
 	}
 	if brut["chiffre"] != true {
-		return nil, newArchiveError("champ 'chiffre' doit être true")
+		return nil, newArchiveError("field 'chiffre' must be true")
 	}
 	kdf, ok := brut["kdf"].(map[string]any)
 	if !ok {
-		return nil, newArchiveError("kdf absent")
+		return nil, newArchiveError("kdf missing")
 	}
 
-	empZIP, _ := validerEmpreinte(fmt.Sprintf("%v", brut["empreinte_zip"]), "en-tête")
-	empContenu, _ := validerEmpreinte(fmt.Sprintf("%v", brut["empreinte_contenu"]), "en-tête")
+	empZIP, _ := validerEmpreinte(fmt.Sprintf("%v", brut["empreinte_zip"]), "header")
+	empContenu, _ := validerEmpreinte(fmt.Sprintf("%v", brut["empreinte_contenu"]), "header")
 
 	return &Enveloppe{
 		FormatVersion:    VersionFormatArchive,
@@ -309,7 +309,7 @@ func LireEnveloppe(source []byte) (*Enveloppe, error) {
 // VerifierCorps checks the integrity of the encrypted content (without a key).
 func (e *Enveloppe) VerifierCorps() error {
 	if Empreinte(e.Corps) != e.EmpreinteContenu {
-		return newArchiveError("empreinte contenu modifiée — archive altérée")
+		return newArchiveError("content digest changed — archive tampered with")
 	}
 	return nil
 }
@@ -319,12 +319,12 @@ func cleDechiffrement(env *Enveloppe, motDePasse, keyPath string) ([]byte, error
 	algo := fmt.Sprintf("%v", env.KDF["algorithme"])
 	if algo == KDFMotDePasse {
 		if motDePasse == "" {
-			return nil, newArchiveError("mot de passe requis pour cette archive")
+			return nil, newArchiveError("password required for this archive")
 		}
 		selB64, _ := env.KDF["sel"].(string)
 		sel, err := base64.StdEncoding.DecodeString(selB64)
 		if err != nil || len(sel) != SelTailleOctets {
-			return nil, newArchiveError("sel invalide")
+			return nil, newArchiveError("invalid salt")
 		}
 		iter := KDFIterations
 		if v, ok := env.KDF["iterations"].(float64); ok {
@@ -335,18 +335,18 @@ func cleDechiffrement(env *Enveloppe, motDePasse, keyPath string) ([]byte, error
 	if algo == KDFCleLocale {
 		cle, err := LireCleLocale(keyPath)
 		if err != nil {
-			return nil, newArchiveError("clé locale introuvable: %v", err)
+			return nil, newArchiveError("local key not found: %v", err)
 		}
 		return cle, nil
 	}
-	return nil, newArchiveError("algorithme KDF inconnu: %s", algo)
+	return nil, newArchiveError("unknown KDF algorithm: %s", algo)
 }
 
 // OuvrirArchive decrypts and returns the bytes of the ZIP.
 func OuvrirArchive(chemin, motDePasse, keyPath string) ([]byte, error) {
 	contenu, err := os.ReadFile(chemin)
 	if err != nil {
-		return nil, newArchiveError("lecture archive: %v", err)
+		return nil, newArchiveError("reading the archive: %v", err)
 	}
 
 	if EstEnveloppe(contenu) {
@@ -364,16 +364,16 @@ func OuvrirArchive(chemin, motDePasse, keyPath string) ([]byte, error) {
 		decore, err := crypto.Decrypt(cle, string(env.Corps))
 		if err != nil {
 			if fmt.Sprintf("%v", env.KDF["algorithme"]) == KDFCleLocale {
-				return nil, newArchiveError("déchiffrement impossible: clé locale incorrecte ou archive altérée")
+				return nil, newArchiveError("cannot decrypt: wrong local key or archive tampered with")
 			}
-			return nil, newArchiveError("déchiffrement impossible: mot de passe incorrect ou archive altérée")
+			return nil, newArchiveError("cannot decrypt: wrong password or archive tampered with")
 		}
 		octetsZIP, err := base64.StdEncoding.DecodeString(decore)
 		if err != nil {
-			return nil, newArchiveError("base64 invalide après déchiffrement")
+			return nil, newArchiveError("invalid base64 after decryption")
 		}
 		if Empreinte(octetsZIP) != env.EmpreinteZIP {
-			return nil, newArchiveError("empreinte ZIP modifiée — archive altérée")
+			return nil, newArchiveError("ZIP digest changed — archive tampered with")
 		}
 		return octetsZIP, nil
 	}
@@ -382,12 +382,12 @@ func OuvrirArchive(chemin, motDePasse, keyPath string) ([]byte, error) {
 		return contenu, nil
 	}
 
-	return nil, newArchiveError("format non reconnu")
+	return nil, newArchiveError("unrecognized format")
 }
 
-// --- Manifeste ---------------------------------------------------------------
+// --- Manifest ----------------------------------------------------------------
 
-// Manifeste is the content of manifest.json.
+// Manifest is the content of manifest.json.
 type Manifeste struct {
 	Format           string                       `json:"format"`
 	FormatVersion    int                          `json:"format_version"`
@@ -414,7 +414,7 @@ type EntreeManifeste struct {
 func LireManifeste(octetsZIP []byte) (*Manifeste, error) {
 	zr, err := zip.NewReader(bytes.NewReader(octetsZIP), int64(len(octetsZIP)))
 	if err != nil {
-		return nil, newArchiveError("ZIP illisible: %v", err)
+		return nil, newArchiveError("unreadable ZIP: %v", err)
 	}
 
 	var mf *Manifeste
@@ -422,21 +422,21 @@ func LireManifeste(octetsZIP []byte) (*Manifeste, error) {
 		if f.Name == ManifesteNom {
 			rc, err := f.Open()
 			if err != nil {
-				return nil, newArchiveError("manifeste illisible: %v", err)
+				return nil, newArchiveError("unreadable manifest: %v", err)
 			}
 			data, _ := io.ReadAll(rc)
 			rc.Close()
 			if err := json.Unmarshal(data, &mf); err != nil {
-				return nil, newArchiveError("manifeste JSON invalide: %v", err)
+				return nil, newArchiveError("invalid JSON manifest: %v", err)
 			}
 			break
 		}
 	}
 	if mf == nil {
-		return nil, newArchiveError("manifeste absent")
+		return nil, newArchiveError("manifest missing")
 	}
 	if mf.Format != FormatArchive || mf.FormatVersion != VersionFormatArchive {
-		return nil, newArchiveError("format/version manifeste invalide")
+		return nil, newArchiveError("invalid manifest format/version")
 	}
 	return mf, nil
 }
@@ -447,7 +447,7 @@ func VerifierManifeste(octetsZIP []byte) []string {
 
 	zr, err := zip.NewReader(bytes.NewReader(octetsZIP), int64(len(octetsZIP)))
 	if err != nil {
-		return []string{fmt.Sprintf("ZIP illisible: %v", err)}
+		return []string{fmt.Sprintf("unreadable ZIP: %v", err)}
 	}
 
 	mf, err := LireManifeste(octetsZIP)
@@ -464,12 +464,12 @@ func VerifierManifeste(octetsZIP []byte) []string {
 	var entreesValides []EntreeManifeste
 	for section, liste := range mf.Sections {
 		for _, entree := range liste {
-			// Valider chemin
+			// Check the path
 			if !strings.HasPrefix(entree.Chemin, PrefixeMembre+"/"+section+"/") {
-				erreurs = append(erreurs, fmt.Sprintf("entrée hors section: %s", entree.Chemin))
+				erreurs = append(erreurs, fmt.Sprintf("entry outside any section: %s", entree.Chemin))
 				continue
 			}
-			// Valider racine
+			// Check the root
 			racineOK := false
 			for _, r := range Racines {
 				if entree.Racine == r {
@@ -478,48 +478,48 @@ func VerifierManifeste(octetsZIP []byte) []string {
 				}
 			}
 			if !racineOK {
-				erreurs = append(erreurs, fmt.Sprintf("racine inconnue: %s", entree.Racine))
+				erreurs = append(erreurs, fmt.Sprintf("unknown root: %s", entree.Racine))
 				continue
 			}
-			// Valider empreinte
+			// Check the fingerprint
 			if _, err := validerEmpreinte(entree.SHA256, "manifeste"); err != nil {
 				erreurs = append(erreurs, err.Error())
 				continue
 			}
 			if entree.Taille < 0 {
-				erreurs = append(erreurs, fmt.Sprintf("taille invalide: %s", entree.Chemin))
+				erreurs = append(erreurs, fmt.Sprintf("invalid size: %s", entree.Chemin))
 				continue
 			}
 
 			// Read and check the file
 			zf, ok := files[entree.Chemin]
 			if !ok {
-				erreurs = append(erreurs, fmt.Sprintf("fichier absent: %s", entree.Chemin))
+				erreurs = append(erreurs, fmt.Sprintf("missing file: %s", entree.Chemin))
 				continue
 			}
 			rc, err := zf.Open()
 			if err != nil {
-				erreurs = append(erreurs, fmt.Sprintf("lecture %s: %v", entree.Chemin, err))
+				erreurs = append(erreurs, fmt.Sprintf("reading %s: %v", entree.Chemin, err))
 				continue
 			}
 			data, _ := io.ReadAll(rc)
 			rc.Close()
 
 			if int64(len(data)) != entree.Taille {
-				erreurs = append(erreurs, fmt.Sprintf("taille incohérente: %s", entree.Chemin))
+				erreurs = append(erreurs, fmt.Sprintf("inconsistent size: %s", entree.Chemin))
 			}
 			if Empreinte(data) != entree.SHA256 {
-				erreurs = append(erreurs, fmt.Sprintf("empreinte invalide: %s", entree.Chemin))
+				erreurs = append(erreurs, fmt.Sprintf("invalid digest: %s", entree.Chemin))
 			}
 			entreesValides = append(entreesValides, entree)
 		}
 	}
 
-	// Empreinte globale
+	// Global fingerprint
 	if mf.EmpreinteGlobale == "" {
-		erreurs = append(erreurs, "empreinte globale absente")
+		erreurs = append(erreurs, "global digest missing")
 	} else if CalculerEmpreinteGlobale(toMapSlice(entreesValides)) != strings.ToLower(mf.EmpreinteGlobale) {
-		erreurs = append(erreurs, "empreinte globale invalide — contenu modifié")
+		erreurs = append(erreurs, "invalid global digest — content changed")
 	}
 
 	return erreurs
@@ -539,12 +539,12 @@ func toMapSlice(entrees []EntreeManifeste) []map[string]any {
 // cheminSur validates a relative path (not absolute, no ..).
 func cheminSur(chemin string) (string, error) {
 	if chemin == "" || strings.Contains(chemin, "\\") {
-		return "", newArchiveError("chemin invalide: %s", chemin)
+		return "", newArchiveError("invalid path: %s", chemin)
 	}
 	parts := strings.Split(chemin, "/")
 	for _, p := range parts {
 		if p == ".." || p == "" {
-			return "", newArchiveError("chemin hors archive: %s", chemin)
+			return "", newArchiveError("path outside the archive: %s", chemin)
 		}
 	}
 	return chemin, nil

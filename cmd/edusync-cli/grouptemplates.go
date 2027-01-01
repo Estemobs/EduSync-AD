@@ -15,7 +15,7 @@ import (
 // cmdGroupTemplates handles the group templates (M23).
 func cmdGroupTemplates(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
-		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « list », « show », « validate », « duplicate », « remove », « export », « import », « builtins » ou « plan »")}
+		return &codeSortie{code: 2, err: errors.New("missing subcommand: list, show, validate, duplicate, remove, export, import, builtins or plan")}
 	}
 	switch args[0] {
 	case "list":
@@ -37,7 +37,7 @@ func cmdGroupTemplates(args []string, stdout, _ io.Writer) error {
 	case "plan":
 		return cmdGroupTemplatesPlan(args[1:], stdout)
 	default:
-		return &codeSortie{code: 2, err: fmt.Errorf("sous-commande inconnue %q", args[0])}
+		return &codeSortie{code: 2, err: fmt.Errorf("unknown subcommand %q", args[0])}
 	}
 }
 
@@ -66,7 +66,7 @@ func analyserValeurs(entrees []string) (map[string]string, error) {
 	for _, entree := range entrees {
 		parties := strings.SplitN(entree, "=", 2)
 		if len(parties) != 2 || strings.TrimSpace(parties[0]) == "" {
-			return nil, fmt.Errorf("grouptemplates: valeur attendue au format champ=valeur (reçu %q)", entree)
+			return nil, fmt.Errorf("grouptemplates: value expected in the champ=valeur format (got %q)", entree)
 		}
 		valeurs[strings.TrimSpace(parties[0])] = parties[1]
 	}
@@ -75,7 +75,7 @@ func analyserValeurs(entrees []string) (map[string]string, error) {
 
 func cmdGroupTemplatesList(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("group-templates list", flag.ContinueOnError)
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -113,7 +113,7 @@ func cmdGroupTemplatesList(args []string, stdout io.Writer) error {
 		return ecrireJSON(stdout, resumes)
 	}
 	for _, resume := range resumes {
-		fmt.Fprintf(stdout, "%s\t%s\t%d groupe(s)\tmotif OU : %s\n",
+		fmt.Fprintf(stdout, "%s\t%s\t%d group(s)\tOU pattern: %s\n",
 			resume.ID, resume.Nom, resume.Groupes, resume.OUMotif)
 	}
 	return nil
@@ -121,13 +121,13 @@ func cmdGroupTemplatesList(args []string, stdout io.Writer) error {
 
 func cmdGroupTemplatesShow(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("group-templates show", flag.ContinueOnError)
-	id := fs.String("id", "", "identifiant du modèle (obligatoire)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	id := fs.String("id", "", "identifier of the template (required)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if *id == "" {
-		return &codeSortie{code: 2, err: errors.New("l'option --id est obligatoire")}
+		return &codeSortie{code: 2, err: errors.New("the --id option is required")}
 	}
 
 	_, modeles, err := chargerModelesGT()
@@ -136,26 +136,26 @@ func cmdGroupTemplatesShow(args []string, stdout io.Writer) error {
 	}
 	modele, ok := trouverModeleGT(modeles, *id)
 	if !ok {
-		return &codeSortie{code: 2, err: fmt.Errorf("modèle inconnu %q", *id)}
+		return &codeSortie{code: 2, err: fmt.Errorf("unknown template %q", *id)}
 	}
 	if *jsonOut {
 		return ecrireJSON(stdout, modele.ToDict())
 	}
 	fmt.Fprintf(stdout, "%s — %s (%s)\n", modele.ID, modele.Nom, modele.Type)
-	fmt.Fprintf(stdout, "OU : %s\n", modele.MotifOU)
+	fmt.Fprintf(stdout, "OU: %s\n", modele.MotifOU)
 	for _, groupe := range modele.Groupes {
-		fmt.Fprintf(stdout, "  groupe : %s (%s)\n", groupe.MotifNom, groupe.Portee)
+		fmt.Fprintf(stdout, "  group: %s (%s)\n", groupe.MotifNom, groupe.Portee)
 	}
-	fmt.Fprintf(stdout, "Champs : %s\n", strings.Join(modele.Placeholders(), ", "))
+	fmt.Fprintf(stdout, "Fields: %s\n", strings.Join(modele.Placeholders(), ", "))
 	return nil
 }
 
 func cmdGroupTemplatesValidate(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("group-templates validate", flag.ContinueOnError)
-	id := fs.String("id", "", "identifiant du modèle (sinon tous)")
+	id := fs.String("id", "", "identifier of the template (otherwise all)")
 	var valeursFlag listeDrapeau
-	fs.Var(&valeursFlag, "value", "valeur de motif champ=valeur (répétable)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	fs.Var(&valeursFlag, "value", "pattern value field=value (repeatable)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -172,7 +172,7 @@ func cmdGroupTemplatesValidate(args []string, stdout io.Writer) error {
 	if *id != "" {
 		modele, ok := trouverModeleGT(modeles, *id)
 		if !ok {
-			return &codeSortie{code: 2, err: fmt.Errorf("modèle inconnu %q", *id)}
+			return &codeSortie{code: 2, err: fmt.Errorf("unknown template %q", *id)}
 		}
 		modeles = []grouptemplates.ModeleGroupe{modele}
 	}
@@ -197,7 +197,7 @@ func cmdGroupTemplatesValidate(args []string, stdout io.Writer) error {
 
 	var erreurSortie error
 	if !valideGlobal {
-		erreurSortie = errors.New("grouptemplates: au moins un modèle est invalide")
+		erreurSortie = errors.New("grouptemplates: at least one template is invalid")
 	}
 
 	if *jsonOut {
@@ -211,7 +211,7 @@ func cmdGroupTemplatesValidate(args []string, stdout io.Writer) error {
 			fmt.Fprintf(stdout, "OK   %s\n", resultat.ID)
 			continue
 		}
-		fmt.Fprintf(stdout, "ÉCHEC %s\n", resultat.ID)
+		fmt.Fprintf(stdout, "FAILURE %s\n", resultat.ID)
 		for _, erreur := range resultat.Erreurs {
 			fmt.Fprintf(stdout, "  - %s\n", erreur)
 		}
@@ -221,14 +221,14 @@ func cmdGroupTemplatesValidate(args []string, stdout io.Writer) error {
 
 func cmdGroupTemplatesDuplicate(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("group-templates duplicate", flag.ContinueOnError)
-	id := fs.String("id", "", "identifiant du modèle source (obligatoire)")
-	nom := fs.String("name", "", "nom de la copie")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	id := fs.String("id", "", "identifier of the source template (required)")
+	nom := fs.String("name", "", "name of the copy")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if *id == "" {
-		return &codeSortie{code: 2, err: errors.New("l'option --id est obligatoire")}
+		return &codeSortie{code: 2, err: errors.New("the --id option is required")}
 	}
 
 	dossier, modeles, err := chargerModelesGT()
@@ -237,7 +237,7 @@ func cmdGroupTemplatesDuplicate(args []string, stdout io.Writer) error {
 	}
 	source, ok := trouverModeleGT(modeles, *id)
 	if !ok {
-		return &codeSortie{code: 2, err: fmt.Errorf("modèle inconnu %q", *id)}
+		return &codeSortie{code: 2, err: fmt.Errorf("unknown template %q", *id)}
 	}
 	clone := grouptemplates.DupliquerModele(modeles, source, *nom)
 	modeles = append(modeles, clone)
@@ -248,19 +248,19 @@ func cmdGroupTemplatesDuplicate(args []string, stdout io.Writer) error {
 	if *jsonOut {
 		return ecrireJSON(stdout, map[string]any{"id": clone.ID, "name": clone.Nom})
 	}
-	fmt.Fprintf(stdout, "Copie créée : %s (%s)\n", clone.ID, clone.Nom)
+	fmt.Fprintf(stdout, "Copy created: %s (%s)\n", clone.ID, clone.Nom)
 	return nil
 }
 
 func cmdGroupTemplatesRemove(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("group-templates remove", flag.ContinueOnError)
-	id := fs.String("id", "", "identifiant du modèle (obligatoire)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	id := fs.String("id", "", "identifier of the template (required)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if *id == "" {
-		return &codeSortie{code: 2, err: errors.New("l'option --id est obligatoire")}
+		return &codeSortie{code: 2, err: errors.New("the --id option is required")}
 	}
 
 	dossier, modeles, err := chargerModelesGT()
@@ -274,7 +274,7 @@ func cmdGroupTemplatesRemove(args []string, stdout io.Writer) error {
 		}
 	}
 	if len(restants) == len(modeles) {
-		return &codeSortie{code: 2, err: fmt.Errorf("modèle inconnu %q", *id)}
+		return &codeSortie{code: 2, err: fmt.Errorf("unknown template %q", *id)}
 	}
 	if _, err := grouptemplates.SauvegarderModeles(dossier, restants); err != nil {
 		return err
@@ -283,21 +283,21 @@ func cmdGroupTemplatesRemove(args []string, stdout io.Writer) error {
 	if *jsonOut {
 		return ecrireJSON(stdout, map[string]any{"removed": *id, "remaining": len(restants)})
 	}
-	fmt.Fprintf(stdout, "Modèle supprimé : %s (%d restant(s))\n", *id, len(restants))
+	fmt.Fprintf(stdout, "Template deleted: %s (%d left)\n", *id, len(restants))
 	return nil
 }
 
 func cmdGroupTemplatesExport(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("group-templates export", flag.ContinueOnError)
-	id := fs.String("id", "", "identifiant du modèle (obligatoire)")
-	fichier := fs.String("file", "", "fichier de destination (obligatoire)")
-	format := fs.String("format", "json", "json ou xml")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	id := fs.String("id", "", "identifier of the template (required)")
+	fichier := fs.String("file", "", "destination file (required)")
+	format := fs.String("format", "json", "json or xml")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if *id == "" || *fichier == "" {
-		return &codeSortie{code: 2, err: errors.New("les options --id et --file sont obligatoires")}
+		return &codeSortie{code: 2, err: errors.New("the --id and --file options are required")}
 	}
 
 	_, modeles, err := chargerModelesGT()
@@ -306,7 +306,7 @@ func cmdGroupTemplatesExport(args []string, stdout io.Writer) error {
 	}
 	modele, ok := trouverModeleGT(modeles, *id)
 	if !ok {
-		return &codeSortie{code: 2, err: fmt.Errorf("modèle inconnu %q", *id)}
+		return &codeSortie{code: 2, err: fmt.Errorf("unknown template %q", *id)}
 	}
 
 	var chemin string
@@ -316,7 +316,7 @@ func cmdGroupTemplatesExport(args []string, stdout io.Writer) error {
 	case "xml":
 		chemin, err = grouptemplates.ExporterModeleXML(modele, *fichier)
 	default:
-		return &codeSortie{code: 2, err: fmt.Errorf("format inconnu %q (attendu : json | xml)", *format)}
+		return &codeSortie{code: 2, err: fmt.Errorf("unknown format %q (expected: json | xml)", *format)}
 	}
 	if err != nil {
 		return err
@@ -325,20 +325,20 @@ func cmdGroupTemplatesExport(args []string, stdout io.Writer) error {
 	if *jsonOut {
 		return ecrireJSON(stdout, map[string]any{"id": modele.ID, "file": chemin, "format": *format})
 	}
-	fmt.Fprintf(stdout, "Modèle exporté : %s (%s)\n", chemin, *format)
+	fmt.Fprintf(stdout, "Template exported: %s (%s)\n", chemin, *format)
 	return nil
 }
 
 func cmdGroupTemplatesImport(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("group-templates import", flag.ContinueOnError)
-	fichier := fs.String("file", "", "fichier source (obligatoire)")
-	format := fs.String("format", "auto", "auto, json ou xml")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	fichier := fs.String("file", "", "source file (required)")
+	format := fs.String("format", "auto", "auto, json or xml")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if *fichier == "" {
-		return &codeSortie{code: 2, err: errors.New("l'option --file est obligatoire")}
+		return &codeSortie{code: 2, err: errors.New("the --file option is required")}
 	}
 
 	charger := func() (grouptemplates.ModeleGroupe, error) {
@@ -387,17 +387,17 @@ func cmdGroupTemplatesImport(args []string, stdout io.Writer) error {
 		})
 	}
 	if remplace {
-		fmt.Fprintf(stdout, "Modèle remplacé : %s (%s)\n", modele.ID, modele.Nom)
+		fmt.Fprintf(stdout, "Template replaced: %s (%s)\n", modele.ID, modele.Nom)
 	} else {
-		fmt.Fprintf(stdout, "Modèle importé : %s (%s)\n", modele.ID, modele.Nom)
+		fmt.Fprintf(stdout, "Template imported: %s (%s)\n", modele.ID, modele.Nom)
 	}
 	return nil
 }
 
 func cmdGroupTemplatesBuiltins(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("group-templates builtins", flag.ContinueOnError)
-	force := fs.Bool("force", false, "remplace le fichier par les modèles intégrés")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	force := fs.Bool("force", false, "replaces the file with the built-in templates")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -426,7 +426,7 @@ func cmdGroupTemplatesBuiltins(args []string, stdout io.Writer) error {
 		fmt.Fprintf(stdout, "%s\t%s\n", modele.ID, modele.Nom)
 	}
 	if chemin != "" {
-		fmt.Fprintf(stdout, "Modèles intégrés écrits : %s\n", chemin)
+		fmt.Fprintf(stdout, "Built-in templates written: %s\n", chemin)
 	}
 	return nil
 }
@@ -457,20 +457,20 @@ func (a *annuairePlan) CreerGroupe(_ context.Context, dn, _, _ string) error {
 
 func cmdGroupTemplatesPlan(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("group-templates plan", flag.ContinueOnError)
-	id := fs.String("id", "", "identifiant du modèle (obligatoire)")
-	parent := fs.String("parent-dn", "", "OU parente (obligatoire)")
-	artefacts := fs.String("artifacts", "", "répertoire de génération des artefacts")
-	domaine := fs.String("domain", "", "domaine utilisé pour préfixer les ACE")
-	scope := fs.Bool("scope", false, "appliquer le profil et le dossier personnel aux comptes créés dans cette OU")
-	homeGlobal := fs.Bool("home-global", false, "remplacer la config globale des dossiers personnels")
+	id := fs.String("id", "", "identifier of the template (required)")
+	parent := fs.String("parent-dn", "", "parent OU (required)")
+	artefacts := fs.String("artifacts", "", "directory where the artifacts are generated")
+	domaine := fs.String("domain", "", "domain used as a prefix in the ACEs")
+	scope := fs.Bool("scope", false, "apply the profile and the home folder to the accounts created in this OU")
+	homeGlobal := fs.Bool("home-global", false, "replace the global configuration of the home folders")
 	var valeursFlag listeDrapeau
-	fs.Var(&valeursFlag, "value", "valeur de motif champ=valeur (répétable)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	fs.Var(&valeursFlag, "value", "pattern value field=value (repeatable)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if *id == "" || *parent == "" {
-		return &codeSortie{code: 2, err: errors.New("les options --id et --parent-dn sont obligatoires")}
+		return &codeSortie{code: 2, err: errors.New("the --id and --parent-dn options are required")}
 	}
 
 	valeurs, err := analyserValeurs(valeursFlag)
@@ -483,7 +483,7 @@ func cmdGroupTemplatesPlan(args []string, stdout io.Writer) error {
 	}
 	modele, ok := trouverModeleGT(modeles, *id)
 	if !ok {
-		return &codeSortie{code: 2, err: fmt.Errorf("modèle inconnu %q", *id)}
+		return &codeSortie{code: 2, err: fmt.Errorf("unknown template %q", *id)}
 	}
 
 	opts := grouptemplates.OptionsInstantiation{
@@ -505,7 +505,7 @@ func cmdGroupTemplatesPlan(args []string, stdout io.Writer) error {
 	}
 	fmt.Fprintln(stdout, resultat.Resume())
 	for _, artefact := range resultat.Artefacts {
-		fmt.Fprintf(stdout, "Artefact : %s\n", artefact)
+		fmt.Fprintf(stdout, "Artifact: %s\n", artefact)
 	}
 	return nil
 }

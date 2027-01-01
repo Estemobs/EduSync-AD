@@ -13,7 +13,7 @@ import (
 // cmdRDS handles the RDS / Remote Desktop commands (M21).
 func cmdRDS(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
-		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « config », « collection-script », « remoteapp-script », « fslogix-script » ou « plans »")}
+		return &codeSortie{code: 2, err: errors.New("missing subcommand: config, collection-script, remoteapp-script, fslogix-script or plans")}
 	}
 	switch args[0] {
 	case "config":
@@ -27,7 +27,7 @@ func cmdRDS(args []string, stdout, _ io.Writer) error {
 	case "plans":
 		return cmdRDSPlans(args[1:], stdout)
 	default:
-		return &codeSortie{code: 2, err: fmt.Errorf("sous-commande inconnue %q", args[0])}
+		return &codeSortie{code: 2, err: fmt.Errorf("unknown subcommand %q", args[0])}
 	}
 }
 
@@ -51,15 +51,15 @@ type optionsRDS struct {
 func enregistrerOptionsRDS(fs *flag.FlagSet) *optionsRDS {
 	return &optionsRDS{
 		broker:     fs.String("broker", "", "Connection Broker (FQDN)"),
-		domain:     fs.String("domain", "", "domaine (préfixe des groupes)"),
+		domain:     fs.String("domain", "", "domain (prefix of the groups)"),
 		profil:     fs.String("profile-mode", "", "none | upd | fslogix"),
-		updPath:    fs.String("upd-path", "", "partage UNC du disque de profil"),
-		updTaille:  fs.Int("upd-size-gb", 0, "taille UPD en Go"),
-		updInclure: fs.String("upd-include", "", "dossiers inclus UPD (séparés par , ou ;)"),
-		updExclure: fs.String("upd-exclude", "", "dossiers exclus UPD (séparés par , ou ;)"),
-		fsLieux:    fs.String("fslogix-locations", "", "partages UNC FSLogix (séparés par , ou ;)"),
-		fsTaille:   fs.Int("fslogix-size-mb", 0, "taille de profil FSLogix en Mo"),
-		fsFlipFlop: fs.Bool("fslogix-flipflop", true, "dossier de profil = nom utilisateur FSLogix"),
+		updPath:    fs.String("upd-path", "", "UNC share of the profile disk"),
+		updTaille:  fs.Int("upd-size-gb", 0, "UPD size in GB"),
+		updInclure: fs.String("upd-include", "", "folders included in the UPD (separated by , or ;)"),
+		updExclure: fs.String("upd-exclude", "", "folders excluded from the UPD (separated by , or ;)"),
+		fsLieux:    fs.String("fslogix-locations", "", "FSLogix UNC shares (separated by , or ;)"),
+		fsTaille:   fs.Int("fslogix-size-mb", 0, "FSLogix profile size in MB"),
+		fsFlipFlop: fs.Bool("fslogix-flipflop", true, "profile folder = FSLogix user name"),
 	}
 }
 
@@ -122,15 +122,15 @@ func ecrireScriptRDS(dest, script string, stdout io.Writer) error {
 	if err := rds.SauvegarderScript(dest, script); err != nil {
 		return &codeSortie{code: 1, err: err}
 	}
-	fmt.Fprintf(stdout, "Script écrit : %s\n", dest)
+	fmt.Fprintf(stdout, "Script written: %s\n", dest)
 	return nil
 }
 
 func cmdRDSConfig(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("rds config", flag.ContinueOnError)
 	opts := enregistrerOptionsRDS(fs)
-	save := fs.Bool("save", false, "enregistrer la configuration")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	save := fs.Bool("save", false, "save the configuration")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -149,25 +149,25 @@ func cmdRDSConfig(args []string, stdout io.Writer) error {
 		return ecrireJSON(stdout, cfg)
 	}
 	fmt.Fprintf(stdout, "Broker        : %s\n", cfg.Broker)
-	fmt.Fprintf(stdout, "Domaine       : %s\n", cfg.Domain)
-	fmt.Fprintf(stdout, "Mode de profil: %s\n", cfg.ProfileMode)
-	fmt.Fprintf(stdout, "Erreurs       : %s\n", strings.Join(cfg.Validate(), " ; "))
+	fmt.Fprintf(stdout, "Domain        : %s\n", cfg.Domain)
+	fmt.Fprintf(stdout, "Profile mode: %s\n", cfg.ProfileMode)
+	fmt.Fprintf(stdout, "Errors        : %s\n", strings.Join(cfg.Validate(), " ; "))
 	return nil
 }
 
 func cmdRDSCollectionScript(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("rds collection-script", flag.ContinueOnError)
 	opts := enregistrerOptionsRDS(fs)
-	name := fs.String("name", "", "nom de la collection (obligatoire)")
-	description := fs.String("description", "", "description de la collection")
-	hosts := fs.String("hosts", "", "hébergeurs (séparés par , ou ;)")
-	groups := fs.String("groups", "", "groupes autorisés (séparés par , ou ;)")
-	dest := fs.String("dest", "", "écrire le script dans ce fichier (défaut : stdout)")
+	name := fs.String("name", "", "name of the collection (required)")
+	description := fs.String("description", "", "description of the collection")
+	hosts := fs.String("hosts", "", "hosts (separated by , or ;)")
+	groups := fs.String("groups", "", "allowed groups (separated by , or ;)")
+	dest := fs.String("dest", "", "write the script to this file (default: stdout)")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if *name == "" {
-		return &codeSortie{code: 2, err: errors.New("l'option --name est obligatoire")}
+		return &codeSortie{code: 2, err: errors.New("the --name option is required")}
 	}
 
 	cfg := chargerConfigRDS(fs, opts)
@@ -182,21 +182,21 @@ func cmdRDSCollectionScript(args []string, stdout io.Writer) error {
 func cmdRDSRemoteAppScript(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("rds remoteapp-script", flag.ContinueOnError)
 	opts := enregistrerOptionsRDS(fs)
-	alias := fs.String("alias", "", "alias RemoteApp (déduit du nom si absent)")
-	displayName := fs.String("display-name", "", "nom affiché (obligatoire)")
-	filePath := fs.String("file-path", "", "chemin de l'exécutable (obligatoire)")
-	collection := fs.String("collection", "", "collection cible (obligatoire)")
-	groups := fs.String("groups", "", "groupes autorisés (séparés par , ou ;)")
-	folder := fs.String("folder", "", "dossier de classement dans RD Web Access")
-	icone := fs.Int("icon", -1, "index d'icône")
-	required := fs.String("required-command", "", "ligne de commande imposée")
-	noWeb := fs.Bool("no-show-in-web", false, "masquer dans RD Web Access")
-	dest := fs.String("dest", "", "écrire le script dans ce fichier (défaut : stdout)")
+	alias := fs.String("alias", "", "RemoteApp alias (derived from the name if missing)")
+	displayName := fs.String("display-name", "", "displayed name (required)")
+	filePath := fs.String("file-path", "", "path of the executable (required)")
+	collection := fs.String("collection", "", "target collection (required)")
+	groups := fs.String("groups", "", "allowed groups (separated by , or ;)")
+	folder := fs.String("folder", "", "folder used in RD Web Access")
+	icone := fs.Int("icon", -1, "icon index")
+	required := fs.String("required-command", "", "required command line")
+	noWeb := fs.Bool("no-show-in-web", false, "hide in RD Web Access")
+	dest := fs.String("dest", "", "write the script to this file (default: stdout)")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if *displayName == "" || *filePath == "" || *collection == "" {
-		return &codeSortie{code: 2, err: errors.New("les options --display-name, --file-path et --collection sont obligatoires")}
+		return &codeSortie{code: 2, err: errors.New("the --display-name, --file-path and --collection options are required")}
 	}
 
 	cfg := chargerConfigRDS(fs, opts)
@@ -223,7 +223,7 @@ func cmdRDSRemoteAppScript(args []string, stdout io.Writer) error {
 func cmdRDSFSLogixScript(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("rds fslogix-script", flag.ContinueOnError)
 	opts := enregistrerOptionsRDS(fs)
-	dest := fs.String("dest", "", "écrire le script dans ce fichier (défaut : stdout)")
+	dest := fs.String("dest", "", "write the script to this file (default: stdout)")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -238,7 +238,7 @@ func cmdRDSFSLogixScript(args []string, stdout io.Writer) error {
 
 func cmdRDSPlans(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("rds plans", flag.ContinueOnError)
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}

@@ -77,8 +77,8 @@ const (
 // LabelsPolitique ties each profile to its label (password policy
 // applied to the resets).
 var LabelsPolitique = map[string]string{
-	ProfilEleve:     "Élèves",
-	ProfilPersonnel: "Personnels",
+	ProfilEleve:     "Students",
+	ProfilPersonnel: "Staff",
 }
 
 // formatISO is the timestamp format written to the database. It reproduces exactly
@@ -87,7 +87,7 @@ var LabelsPolitique = map[string]string{
 // implementation are therefore interchangeable and can be compared as they are.
 const formatISO = "2006-01-02T15:04:05-07:00"
 
-// ErreurPortail is a business error fit for display (message already in French).
+// ErreurPortail is a business error fit for display.
 type ErreurPortail struct{ Message string }
 
 // Error implements error.
@@ -148,26 +148,26 @@ func ConfigDefaut() Config {
 func (c Config) Valider() []string {
 	var erreurs []string
 	if strings.TrimSpace(c.Hote) == "" {
-		erreurs = append(erreurs, "Interface d'écoute requise (ex. 127.0.0.1).")
+		erreurs = append(erreurs, "Listening interface required (e.g. 127.0.0.1).")
 	}
 	if c.Port < 1 || c.Port > 65535 {
-		erreurs = append(erreurs, "Port invalide (1-65535).")
+		erreurs = append(erreurs, "Invalid port (1-65535).")
 	}
 	if c.CodeMinutes < 1 || c.CodeMinutes > 60 {
-		erreurs = append(erreurs, "Durée de validité du code invalide (1-60 minutes).")
+		erreurs = append(erreurs, "Invalid code lifetime (1-60 minutes).")
 	}
 	if c.TentativesMax < 1 || c.TentativesMax > 10 {
-		erreurs = append(erreurs, "Nombre de tentatives invalide (1-10).")
+		erreurs = append(erreurs, "Invalid number of attempts (1-10).")
 	}
 	if c.EnvoisMax < 1 || c.EnvoisMax > 20 {
-		erreurs = append(erreurs, "Nombre d'envois maximal invalide (1-20).")
+		erreurs = append(erreurs, "Invalid maximum number of messages (1-20).")
 	}
 	if _, ok := LabelsPolitique[c.Politique]; !ok {
-		erreurs = append(erreurs, fmt.Sprintf("Politique inconnue : %s", c.Politique))
+		erreurs = append(erreurs, fmt.Sprintf("Unknown policy: %s", c.Politique))
 	}
 	if c.OUAccueil != "" && !strings.Contains(c.OUAccueil, "=") {
 		erreurs = append(erreurs, fmt.Sprintf(
-			"OU d'accueil invalide (DN attendu) : %s", c.OUAccueil))
+			"Invalid target OU (DN expected): %s", c.OUAccueil))
 	}
 	return erreurs
 }
@@ -217,7 +217,7 @@ func ChargerConfig(chemin string) Config {
 // (two spaces, unescaped UTF-8) is read back as is by the Python version.
 func SauvegarderConfig(cfg Config, chemin string) (string, error) {
 	if erreurs := cfg.Valider(); len(erreurs) > 0 {
-		return "", nouvelleErreurPortail("Configuration du portail invalide : %s",
+		return "", nouvelleErreurPortail("Invalid portal configuration: %s",
 			strings.Join(erreurs, "; "))
 	}
 	if chemin == "" {
@@ -228,14 +228,14 @@ func SauvegarderConfig(cfg Config, chemin string) (string, error) {
 		chemin = defaut
 	}
 	if err := os.MkdirAll(filepath.Dir(chemin), 0o700); err != nil {
-		return "", fmt.Errorf("portal: création du dossier de configuration: %w", err)
+		return "", fmt.Errorf("portal: creating the configuration folder: %w", err)
 	}
 	brut, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {
-		return "", fmt.Errorf("portal: encodage de %s: %w", FichierConfig, err)
+		return "", fmt.Errorf("portal: encoding %s: %w", FichierConfig, err)
 	}
 	if err := os.WriteFile(chemin, brut, 0o600); err != nil {
-		return "", fmt.Errorf("portal: écriture de %s: %w", chemin, err)
+		return "", fmt.Errorf("portal: writing %s: %w", chemin, err)
 	}
 	return chemin, nil
 }

@@ -120,7 +120,7 @@ func TestGenererRapportRGPDVide(t *testing.T) {
 	maintenant := time.Date(2026, 10, 17, 12, 0, 0, 0, time.UTC)
 	rapport := GenererRapportRGPD(SourcesRGPD{}, OptionsRGPD{}, maintenant)
 	if len(rapport.Recommandations) != 1 ||
-		!strings.Contains(rapport.Recommandations[0].Message, "Aucun écart") {
+		!strings.Contains(rapport.Recommandations[0].Message, "No retention gap") {
 		t.Fatalf("recommandations = %+v", rapport.Recommandations)
 	}
 	if rapport.DroitOubli == nil {
@@ -195,7 +195,7 @@ func TestExporterRapportRGPDCSV(t *testing.T) {
 		"categorie,cle,valeur",
 		"inventaire,total_comptes,3",
 		"inventaire,secrets_coffre,2",
-		"section,comptes annuaire,Active Directory",
+		"section,directory accounts,Active Directory",
 		"droit_oubli,annuaire/lea.martin",
 		"recommandation,",
 	} {

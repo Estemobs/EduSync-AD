@@ -38,16 +38,16 @@ type rapportMigration struct {
 // settings in the Go format when nothing would be lost.
 func cmdMigrate(args []string, stdout, _ io.Writer) error {
 	fs := flag.NewFlagSet("migrate", flag.ContinueOnError)
-	depuisPython := fs.Bool("from-python", false, "reprendre les données de la version Python (obligatoire)")
-	dossierConfig := fs.String("config-dir", "", "dossier de configuration (défaut : natif, partagé avec Python)")
-	dossierDonnees := fs.String("data-dir", "", "dossier de données (défaut : natif, partagé avec Python)")
-	simulation := fs.Bool("dry-run", false, "valider et lister les migrations sans rien écrire")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	depuisPython := fs.Bool("from-python", false, "take over the data of the Python version (required)")
+	dossierConfig := fs.String("config-dir", "", "configuration folder (default: native, shared with Python)")
+	dossierDonnees := fs.String("data-dir", "", "data folder (default: native, shared with Python)")
+	simulation := fs.Bool("dry-run", false, "validate and list the migrations without writing anything")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if !*depuisPython {
-		return &codeSortie{code: 2, err: errors.New("seule la source --from-python est prise en charge")}
+		return &codeSortie{code: 2, err: errors.New("only the --from-python source is supported")}
 	}
 
 	r := rapportMigration{Simulation: *simulation, Inventaire: map[string]bool{}, Validation: map[string]string{}}
@@ -62,7 +62,7 @@ func cmdMigrate(args []string, stdout, _ io.Writer) error {
 	// 1. Validate everything, read-only, before writing anything.
 	if erreurs := validerDonneesPython(&r); len(erreurs) > 0 {
 		_ = sortieMigration(stdout, r, *jsonOut)
-		return &codeSortie{code: 1, err: fmt.Errorf("données invalides, rien n'a été modifié : %v", erreurs)}
+		return &codeSortie{code: 1, err: fmt.Errorf("invalid data, nothing was modified: %v", erreurs)}
 	}
 
 	// 2. What would change (registry check only, no write).
@@ -73,7 +73,7 @@ func cmdMigrate(args []string, stdout, _ io.Writer) error {
 	if err != nil {
 		r.Migrations = prevu
 		_ = sortieMigration(stdout, r, *jsonOut)
-		return &codeSortie{code: 1, err: fmt.Errorf("migration refusée, rien n'a été modifié : %w", err)}
+		return &codeSortie{code: 1, err: fmt.Errorf("migration refused, nothing was modified: %w", err)}
 	}
 	cheminConfig := filepath.Join(r.DossierConfig, backup.NomConfig)
 	if *simulation || prevu.DejaMigre {
@@ -98,7 +98,7 @@ func cmdMigrate(args []string, stdout, _ io.Writer) error {
 		Chiffrer: r.Inventaire["cle"], KeyPath: filepath.Join(r.DossierConfig, backup.NomCle),
 	})
 	if err != nil {
-		return &codeSortie{code: 1, err: fmt.Errorf("sauvegarde de sécurité impossible, rien n'a été modifié : %w", err)}
+		return &codeSortie{code: 1, err: fmt.Errorf("safety backup impossible, nothing was modified: %w", err)}
 	}
 	r.Sauvegarde = sauvegarde.ArchiveChemin
 
@@ -110,7 +110,7 @@ func cmdMigrate(args []string, stdout, _ io.Writer) error {
 	}
 	if err != nil {
 		_ = sortieMigration(stdout, r, *jsonOut)
-		return &codeSortie{code: 1, err: fmt.Errorf("migration interrompue, restaurer avec « backup restore %s » : %w", r.Sauvegarde, err)}
+		return &codeSortie{code: 1, err: fmt.Errorf("migration interrupted, restore with 'backup restore %s': %w", r.Sauvegarde, err)}
 	}
 
 	// 5. Rewrite the settings in the Go format, only if nothing is lost.
@@ -122,12 +122,12 @@ func cmdMigrate(args []string, stdout, _ io.Writer) error {
 				err = config.Save(cfg, cheminConfig)
 			}
 			if err != nil {
-				return &codeSortie{code: 1, err: fmt.Errorf("réécriture de la configuration (sauvegarde : %s) : %w", r.Sauvegarde, err)}
+				return &codeSortie{code: 1, err: fmt.Errorf("rewriting the configuration (backup: %s): %w", r.Sauvegarde, err)}
 			}
 			r.ConfigReecrite = true
 		} else {
 			r.Avertissements = append(r.Avertissements,
-				"configuration laissée telle quelle : des champs ne sont pas encore gérés par la version Go")
+				"configuration left as is: some fields are not handled by the Go version yet")
 		}
 	}
 	return sortieMigration(stdout, r, *jsonOut)
@@ -137,13 +137,13 @@ func cmdMigrate(args []string, stdout, _ io.Writer) error {
 // MigrerDonneesVnVn1 reports those in the result with a nil error.
 func erreursMigration(res *backup.MigrationResult) error {
 	if res == nil {
-		return errors.New("aucun résultat de migration")
+		return errors.New("no migration result")
 	}
 	if len(res.Erreurs) > 0 {
 		return errors.New(strings.Join(res.Erreurs, " ; "))
 	}
 	if !res.Reussite && !res.DejaMigre && len(res.MigrationsEnAttente) == 0 && len(res.MigrationsAppliquees) == 0 {
-		return errors.New("migration non aboutie")
+		return errors.New("migration not completed")
 	}
 	return nil
 }
@@ -182,7 +182,7 @@ func validerDonneesPython(r *rapportMigration) []string {
 		if cle, err := os.ReadFile(cheminCle); err != nil {
 			echec("cle", err)
 		} else if len(cle) != 32 {
-			echec("cle", fmt.Errorf("%d octets au lieu de 32", len(cle)))
+			echec("cle", fmt.Errorf("%d bytes instead of 32", len(cle)))
 		} else {
 			r.Validation["cle"] = "ok"
 		}
@@ -191,11 +191,11 @@ func validerDonneesPython(r *rapportMigration) []string {
 	cheminCoffre := filepath.Join(r.DossierDonnees, backup.NomCoffre)
 	if existe("coffre", cheminCoffre) {
 		if !r.Inventaire["cle"] {
-			echec("coffre", errors.New("secret.key absent : le coffre ne pourrait pas être relu"))
+			echec("coffre", errors.New("secret.key missing: the vault could not be read back"))
 		} else if n, err := verifierCoffre(cheminCoffre, cheminCle); err != nil {
 			echec("coffre", err)
 		} else {
-			r.Validation["coffre"] = fmt.Sprintf("ok (%d entrée(s))", n)
+			r.Validation["coffre"] = fmt.Sprintf("ok (%d entries)", n)
 		}
 	}
 
@@ -232,7 +232,7 @@ func compterActions(chemin string) (int, error) {
 	defer db.Close()
 	var n int
 	if err := db.QueryRow("SELECT COUNT(*) FROM actions").Scan(&n); err != nil {
-		return 0, fmt.Errorf("table actions illisible: %w", err)
+		return 0, fmt.Errorf("unreadable actions table: %w", err)
 	}
 	return n, nil
 }
@@ -251,7 +251,7 @@ func verifierCoffre(chemin, cheminCle string) (int, error) {
 	defer db.Close()
 	var n int
 	if err := db.QueryRow("SELECT COUNT(*) FROM mots_de_passe").Scan(&n); err != nil {
-		return 0, fmt.Errorf("table mots_de_passe illisible: %w", err)
+		return 0, fmt.Errorf("unreadable mots_de_passe table: %w", err)
 	}
 	if n > 0 {
 		var jeton string
@@ -259,7 +259,7 @@ func verifierCoffre(chemin, cheminCle string) (int, error) {
 			return 0, err
 		}
 		if _, err := crypto.Decrypt(cle, jeton); err != nil {
-			return 0, fmt.Errorf("secret.key ne déchiffre pas le coffre: %w", err)
+			return 0, fmt.Errorf("secret.key does not decrypt the vault: %w", err)
 		}
 	}
 	return n, nil
@@ -336,9 +336,9 @@ func sortieMigration(stdout io.Writer, r rapportMigration, jsonOut bool) error {
 		return ecrireJSON(stdout, r)
 	}
 	if r.Simulation {
-		fmt.Fprintln(stdout, "Simulation : aucune donnée modifiée.")
+		fmt.Fprintln(stdout, "Simulation: no data modified.")
 	}
-	fmt.Fprintf(stdout, "Configuration : %s\nDonnées       : %s\n", r.DossierConfig, r.DossierDonnees)
+	fmt.Fprintf(stdout, "Configuration: %s\nData         : %s\n", r.DossierConfig, r.DossierDonnees)
 	elements := make([]string, 0, len(r.Inventaire))
 	for e := range r.Inventaire {
 		elements = append(elements, e)
@@ -352,23 +352,23 @@ func sortieMigration(stdout io.Writer, r rapportMigration, jsonOut bool) error {
 		fmt.Fprintf(stdout, "  %-9s %s\n", e, etat)
 	}
 	if r.Sauvegarde != "" {
-		fmt.Fprintf(stdout, "Sauvegarde de sécurité : %s\n", r.Sauvegarde)
+		fmt.Fprintf(stdout, "Safety backup: %s\n", r.Sauvegarde)
 	}
 	if m := r.Migrations; m != nil {
 		switch {
 		case m.DejaMigre:
-			fmt.Fprintf(stdout, "Données déjà en version %d.\n", m.VersionDepart)
+			fmt.Fprintf(stdout, "Data already at version %d.\n", m.VersionDepart)
 		case r.Simulation:
-			fmt.Fprintf(stdout, "Migrations à appliquer : %v\n", m.MigrationsEnAttente)
+			fmt.Fprintf(stdout, "Migrations to apply: %v\n", m.MigrationsEnAttente)
 		default:
-			fmt.Fprintf(stdout, "Migrations appliquées : %v (version %d → %d)\n", m.MigrationsAppliquees, m.VersionDepart, m.VersionArrivee)
+			fmt.Fprintf(stdout, "Migrations applied: %v (version %d → %d)\n", m.MigrationsAppliquees, m.VersionDepart, m.VersionArrivee)
 		}
 	}
 	if r.ConfigReecrite {
-		fmt.Fprintln(stdout, "Configuration réécrite au format Go.")
+		fmt.Fprintln(stdout, "Configuration rewritten in the Go format.")
 	}
 	if len(r.ChampsNonReconnus) > 0 {
-		fmt.Fprintf(stdout, "Champs non gérés par la version Go : %v\n", r.ChampsNonReconnus)
+		fmt.Fprintf(stdout, "Fields not handled by the Go version: %v\n", r.ChampsNonReconnus)
 	}
 	for _, a := range r.Avertissements {
 		fmt.Fprintf(stdout, "  ⚠ %s\n", a)

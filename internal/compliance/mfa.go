@@ -62,31 +62,31 @@ func VerifierMFAAdmin(cfg Config) RapportMFA {
 	recommandations := []string{}
 
 	if !cfg.MFAActif {
-		details = append(details, "MFA non activé dans la configuration administrateur")
-		recommandations = append(recommandations, "Activer le MFA dans Paramètres → Sécurité")
+		details = append(details, "MFA not enabled in the administrator configuration")
+		recommandations = append(recommandations, "Enable MFA in Settings → Security")
 	}
 
 	switch cfg.MFAMethode {
 	case MethodeTOTP:
 		if cfg.MFASecret == "" {
-			details = append(details, "Aucun secret TOTP enregistré")
+			details = append(details, "No TOTP secret saved")
 			recommandations = append(recommandations,
-				"Générer un secret TOTP puis l'enregistrer dans une application d'authentification")
+				"Generate a TOTP secret, then save it in an authenticator application")
 		}
 	case MethodeCleLog:
 		// The WebAuthn ceremony is handled by the computer: the configuration can
 		// only declare the method.
 	default:
-		details = append(details, fmt.Sprintf("Méthode MFA inconnue : %q", cfg.MFAMethode))
-		recommandations = append(recommandations, "Choisir la méthode « totp » ou « cle_log »")
+		details = append(details, fmt.Sprintf("Unknown MFA method: %q", cfg.MFAMethode))
+		recommandations = append(recommandations, "Choose the \"totp\" or \"cle_log\" method")
 	}
 
 	if len(cfg.MFACodesSecours) < MinimumCodesSecours {
 		details = append(details, fmt.Sprintf(
-			"Codes de secours insuffisants : %d (minimum %d)",
+			"Not enough backup codes: %d (minimum %d)",
 			len(cfg.MFACodesSecours), MinimumCodesSecours))
 		recommandations = append(recommandations,
-			"Régénérer des codes de secours et les conserver hors ligne")
+			"Generate new backup codes and keep them offline")
 	}
 
 	statut := MFAComplet
@@ -122,18 +122,18 @@ const ValiditeCleSecheJours = 365
 // safe.
 func GenererCleSeche(adminID string, cle []byte, maintenant time.Time) (CleSeche, error) {
 	if strings.TrimSpace(adminID) == "" {
-		return CleSeche{}, fmt.Errorf("compliance: identifiant administrateur requis")
+		return CleSeche{}, fmt.Errorf("compliance: administrator identifier required")
 	}
 	if len(cle) != crypto.KeySize {
 		return CleSeche{}, crypto.ErrInvalidKey
 	}
 	brut := make([]byte, 32)
 	if _, err := io.ReadFull(rand.Reader, brut); err != nil {
-		return CleSeche{}, fmt.Errorf("compliance: génération de la clé de secours: %w", err)
+		return CleSeche{}, fmt.Errorf("compliance: generating the backup key: %w", err)
 	}
 	chiffree, err := crypto.Encrypt(cle, hex.EncodeToString(brut))
 	if err != nil {
-		return CleSeche{}, fmt.Errorf("compliance: chiffrement de la clé de secours: %w", err)
+		return CleSeche{}, fmt.Errorf("compliance: encrypting the backup key: %w", err)
 	}
 	expiration := maintenant.AddDate(0, 0, ValiditeCleSecheJours)
 	return CleSeche{
@@ -141,7 +141,7 @@ func GenererCleSeche(adminID string, cle []byte, maintenant time.Time) (CleSeche
 		CleChiffree:    chiffree,
 		DateCreation:   maintenant.Format(formatISO),
 		DateExpiration: expiration.Format(formatISO),
-		Description:    "Clé de secours MFA admin — à conserver dans un coffre-fort physique",
+		Description:    "Admin MFA backup key — keep it in a physical safe",
 	}, nil
 }
 
@@ -185,7 +185,7 @@ func VerifierSessionUnique(cfg Config, sessions []Session) RapportSessionUnique 
 	if !cfg.SessionUnique {
 		rapport.Statut = "desactive"
 		rapport.Recommandations = append(rapport.Recommandations,
-			"Activer la session unique pour empêcher le partage d'un compte administrateur")
+			"Enable single session to prevent the sharing of an administrator account")
 		return rapport
 	}
 
@@ -210,12 +210,12 @@ func VerifierSessionUnique(cfg Config, sessions []Session) RapportSessionUnique 
 	if len(rapport.Doublons) > 0 {
 		rapport.Statut = "violation"
 		rapport.Details = append(rapport.Details,
-			"Plusieurs sessions actives pour un même opérateur : une session a peut-être été laissée ouverte.")
+			"Several active sessions for the same operator: a session may have been left open.")
 		rapport.Recommandations = append(rapport.Recommandations,
-			"Déconnecter les sessions en doublon avant toute opération d'administration.")
+			"Sign out the duplicate sessions before any administration operation.")
 	} else {
 		rapport.Recommandations = append(rapport.Recommandations,
-			"Politique de session unique respectée — déconnexions forcées si nécessaire.")
+			"Single session policy respected — forced sign-outs if needed.")
 	}
 	return rapport
 }
@@ -272,20 +272,20 @@ func AnalyserGranulariteMDP(cfg config.AppConfig) AnalyseGranulariteMDP {
 	differences := []string{}
 	if eleve.Longueur != personnel.Longueur {
 		differences = append(differences, fmt.Sprintf(
-			"Longueurs différentes (élèves %d, personnels %d) : à harmoniser ou à justifier par une PSO.",
+			"Different lengths (students %d, staff %d): align them or justify them with a PSO.",
 			eleve.Longueur, personnel.Longueur))
 	}
 	if eleve.Majuscules != personnel.Majuscules {
 		differences = append(differences,
-			"L'exigence de majuscules diffère entre élèves et personnels.")
+			"The uppercase requirement differs between students and staff.")
 	}
 	if eleve.CaracteresSpeciaux != personnel.CaracteresSpeciaux {
 		differences = append(differences,
-			"L'exigence de caractères spéciaux diffère entre élèves et personnels.")
+			"The special character requirement differs between students and staff.")
 	}
 	if !eleve.Majuscules && !personnel.Majuscules {
 		differences = append(differences,
-			"Aucune politique n'exige de majuscules : la complexité repose sur les seuls chiffres.")
+			"No policy requires uppercase letters: complexity relies on digits only.")
 	}
 
 	politiques := []PolitiqueFine{
@@ -314,28 +314,28 @@ func AnalyserGranulariteMDP(cfg config.AppConfig) AnalyseGranulariteMDP {
 	if len(differences) > 0 {
 		score -= 10 * len(differences)
 		recommandations = append(recommandations,
-			"Publier une PSO par population plutôt que de conserver la politique unique du domaine.")
+			"Publish one PSO per population rather than keeping the single policy of the domain.")
 	}
 	if eleve.Longueur < 12 {
 		score -= 15
 		recommandations = append(recommandations,
-			"Porter la longueur minimale des élèves à 12 caractères (recommandation ANSSI).")
+			"Raise the minimum length for students to 12 characters (ANSSI recommendation).")
 	}
 	if personnel.Longueur < 14 {
 		score -= 10
 		recommandations = append(recommandations,
-			"Porter la longueur minimale des personnels à 14 caractères pour les comptes à privilèges.")
+			"Raise the minimum length for staff to 14 characters for privileged accounts.")
 	}
 	if !eleve.CaracteresSpeciaux {
 		recommandations = append(recommandations,
-			"Exiger au moins un caractère spécial pour les élèves (ou allonger encore le mot de passe).")
+			"Require at least one special character for students (or make the password even longer).")
 	}
 	if score < 0 {
 		score = 0
 	}
 	if len(recommandations) == 0 {
 		recommandations = append(recommandations,
-			"Les politiques actuelles couvrent les recommandations : publier les PSO pour les rendre opposables.")
+			"The current policies cover the recommendations: publish the PSOs to make them enforceable.")
 	}
 
 	return AnalyseGranulariteMDP{
@@ -358,7 +358,7 @@ func AnalyserPSO(cfg config.AppConfig) RapportPSO {
 // modification), like the other scripts produced by the application.
 func ScriptPSO(analyse AnalyseGranulariteMDP, baseDN string) string {
 	var b strings.Builder
-	b.WriteString("# PSO (politiques de mot de passe à granularité fine) — généré par EduSync AD\n")
+	b.WriteString("# PSO (fine-grained password policies) — generated by EduSync AD\n")
 	b.WriteString("Import-Module ActiveDirectory\n\n")
 	for _, politique := range analyse.Politiques {
 		fmt.Fprintf(&b, "# %s\n", politique.Nom)
@@ -376,7 +376,7 @@ func ScriptPSO(analyse AnalyseGranulariteMDP, baseDN string) string {
 		b.WriteString("\n")
 	}
 	if baseDN != "" {
-		fmt.Fprintf(&b, "# Domaine cible : %s\n", baseDN)
+		fmt.Fprintf(&b, "# Target domain: %s\n", baseDN)
 	}
 	return b.String()
 }
@@ -418,7 +418,7 @@ func SignerExport(donnees any, cle []byte, maintenant time.Time) (SignatureExpor
 	}
 	mac := hmac.New(sha256.New, cle)
 	if _, err := mac.Write(canonique); err != nil {
-		return SignatureExport{}, fmt.Errorf("compliance: calcul de la signature: %w", err)
+		return SignatureExport{}, fmt.Errorf("compliance: computing the signature: %w", err)
 	}
 	somme := sha256.Sum256(canonique)
 	return SignatureExport{
@@ -441,14 +441,14 @@ func VerifierExport(donnees any, signature SignatureExport, cle []byte) error {
 	}
 	somme := sha256.Sum256(canonique)
 	if subtle.ConstantTimeCompare([]byte(hex.EncodeToString(somme[:])), []byte(signature.DataHash)) != 1 {
-		return fmt.Errorf("compliance: empreinte des données différente de celle signée")
+		return fmt.Errorf("compliance: data digest different from the signed one")
 	}
 	mac := hmac.New(sha256.New, cle)
 	if _, err := mac.Write(canonique); err != nil {
-		return fmt.Errorf("compliance: calcul de la signature: %w", err)
+		return fmt.Errorf("compliance: computing the signature: %w", err)
 	}
 	if subtle.ConstantTimeCompare([]byte(hex.EncodeToString(mac.Sum(nil))), []byte(signature.Signature)) != 1 {
-		return fmt.Errorf("compliance: signature invalide (clé ou données modifiées)")
+		return fmt.Errorf("compliance: invalid signature (key or data modified)")
 	}
 	return nil
 }
@@ -459,7 +459,7 @@ func VerifierExport(donnees any, signature SignatureExport, cle []byte) error {
 func jsonCanonique(donnees any) ([]byte, error) {
 	canonique, err := json.Marshal(donnees)
 	if err != nil {
-		return nil, fmt.Errorf("compliance: sérialisation canonique: %w", err)
+		return nil, fmt.Errorf("compliance: canonical serialization: %w", err)
 	}
 	return canonique, nil
 }

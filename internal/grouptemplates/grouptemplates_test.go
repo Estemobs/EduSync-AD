@@ -34,20 +34,20 @@ func TestSpecGroupeValidate(t *testing.T) {
 	if erreurs := (SpecGroupe{MotifNom: "{classe}", Portee: "global"}).Validate(); len(erreurs) != 0 {
 		t.Fatalf("spécification valide rejetée : %v", erreurs)
 	}
-	if erreurs := (SpecGroupe{}).Validate(); !contientFragment(erreurs, "vide") {
+	if erreurs := (SpecGroupe{}).Validate(); !contientFragment(erreurs, "Empty group name") {
 		t.Fatalf("nom vide non détecté : %v", erreurs)
 	}
-	if erreurs := (SpecGroupe{MotifNom: "g", Portee: "galactique"}).Validate(); !contientFragment(erreurs, "Portée") {
+	if erreurs := (SpecGroupe{MotifNom: "g", Portee: "galactique"}).Validate(); !contientFragment(erreurs, "Unknown scope") {
 		t.Fatalf("portée inconnue non détectée : %v", erreurs)
 	}
-	if erreurs := (SpecGroupe{MotifNom: "g-{classe"}).Validate(); !contientFragment(erreurs, "accolades") {
+	if erreurs := (SpecGroupe{MotifNom: "g-{classe"}).Validate(); !contientFragment(erreurs, "unbalanced braces") {
 		t.Fatalf("accolades non détectées : %v", erreurs)
 	}
-	if erreurs := (SpecGroupe{MotifNom: "{classe.1}"}).Validate(); !contientFragment(erreurs, "champ") {
+	if erreurs := (SpecGroupe{MotifNom: "{classe.1}"}).Validate(); !contientFragment(erreurs, "invalid field") {
 		t.Fatalf("champ invalide non détecté : %v", erreurs)
 	}
 	// An empty field `{}` is refused as by `string.Formatter`.
-	if erreurs := (SpecGroupe{MotifNom: "{}"}).Validate(); !contientFragment(erreurs, "champ") {
+	if erreurs := (SpecGroupe{MotifNom: "{}"}).Validate(); !contientFragment(erreurs, "invalid field") {
 		t.Fatalf("champ vide non détecté : %v", erreurs)
 	}
 }
@@ -135,37 +135,37 @@ func TestValidationModele(t *testing.T) {
 
 	mauvaisID := base.Clone()
 	mauvaisID.ID = "Mauvais ID"
-	if !contientFragment(mauvaisID.Validate(), "Identifiant") {
+	if !contientFragment(mauvaisID.Validate(), "Invalid identifier") {
 		t.Fatal("identifiant invalide non détecté")
 	}
 
 	nomVide := base.Clone()
 	nomVide.Nom = " "
-	if !contientFragment(nomVide.Validate(), "vide") {
+	if !contientFragment(nomVide.Validate(), "name is empty") {
 		t.Fatal("nom vide non détecté")
 	}
 
 	typeInconnu := base.Clone()
 	typeInconnu.Type = "alien"
-	if !contientFragment(typeInconnu.Validate(), "inconnu") {
+	if !contientFragment(typeInconnu.Validate(), "Unknown template type") {
 		t.Fatal("type inconnu non détecté")
 	}
 
 	sansGroupe := base.Clone()
 	sansGroupe.Groupes = []SpecGroupe{}
-	if !contientFragment(sansGroupe.Validate(), "Aucun groupe") {
+	if !contientFragment(sansGroupe.Validate(), "No group defined") {
 		t.Fatal("absence de groupe non détectée")
 	}
 
 	duplique := base.Clone()
 	duplique.Groupes = append(duplique.Groupes, SpecGroupe{MotifNom: "{classe}", Portee: "global"})
-	if !contientFragment(duplique.Validate(), "dupliqué") {
+	if !contientFragment(duplique.Validate(), "duplicate pattern") {
 		t.Fatal("motif dupliqué non détecté")
 	}
 
 	heuresInconnues := base.Clone()
 	heuresInconnues.PrereglageHeure = "Heures folles"
-	if !contientFragment(heuresInconnues.Validate(), "Préréglage") {
+	if !contientFragment(heuresInconnues.Validate(), "Unknown hours preset") {
 		t.Fatal("préréglage inconnu non détecté")
 	}
 
@@ -173,13 +173,13 @@ func TestValidationModele(t *testing.T) {
 	politique := *template.Politique
 	politique.Longueur = 3
 	template.Politique = &politique
-	if !contientFragment(template.Validate(), "6 à 128") {
+	if !contientFragment(template.Validate(), "6 to 128") {
 		t.Fatal("bornes de longueur du mot de passe non détectées")
 	}
 
 	licenceVide := base.Clone()
 	licenceVide.Licences = []string{"sku-ok", "  "}
-	if !contientFragment(licenceVide.Validate(), "Licence") {
+	if !contientFragment(licenceVide.Validate(), "Empty O365 licence") {
 		t.Fatal("licence vide non détectée")
 	}
 
@@ -187,7 +187,7 @@ func TestValidationModele(t *testing.T) {
 	script := *scriptInvalide.ScriptLogon
 	script.Contenu = ""
 	scriptInvalide.ScriptLogon = &script
-	if !contientFragment(scriptInvalide.Validate(), "contenu du script") {
+	if !contientFragment(scriptInvalide.Validate(), "script content") {
 		t.Fatal("script vide non détecté")
 	}
 
@@ -290,7 +290,7 @@ func TestDuplication(t *testing.T) {
 	if clone.ID != "classe_eleve-2" {
 		t.Fatalf("identifiant de copie inattendu : %s", clone.ID)
 	}
-	if clone.Nom != "Classe élève (copie)" {
+	if clone.Nom != "Student class (copy)" {
 		t.Fatalf("nom de copie inattendu : %s", clone.Nom)
 	}
 	if jsonTexte(t, clone.ToDict()) == jsonTexte(t, modeles[0].ToDict()) {
@@ -371,7 +371,7 @@ func TestImportRejets(t *testing.T) {
 	if err := os.WriteFile(corrompu, []byte("{oops"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ImporterModele(corrompu); err == nil || !strings.Contains(err.Error(), "impossible") {
+	if _, err := ImporterModele(corrompu); err == nil || !strings.Contains(err.Error(), "Cannot read") {
 		t.Fatalf("JSON corrompu attendu en erreur : %v", err)
 	}
 
@@ -388,7 +388,7 @@ func TestImportRejets(t *testing.T) {
 	if err := os.WriteFile(invalide, []byte(contenu), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ImporterModele(invalide); err == nil || !strings.Contains(err.Error(), "Modèle invalide") {
+	if _, err := ImporterModele(invalide); err == nil || !strings.Contains(err.Error(), "Invalid template") {
 		t.Fatalf("modèle invalide attendu en erreur : %v", err)
 	}
 
@@ -396,7 +396,7 @@ func TestImportRejets(t *testing.T) {
 	if err := os.WriteFile(mauvaiseRacine, []byte("<autre/>"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ImporterModeleXML(mauvaiseRacine); err == nil || !strings.Contains(err.Error(), "Racine") {
+	if _, err := ImporterModeleXML(mauvaiseRacine); err == nil || !strings.Contains(err.Error(), "XML root") {
 		t.Fatalf("racine XML inattendue attendue en erreur : %v", err)
 	}
 
@@ -431,11 +431,11 @@ func TestResumeGrille(t *testing.T) {
 			cours = prereglage
 		}
 	}
-	attendu := "Lundi–Vendredi 08:00-18:00 ; Samedi 08:00-12:00 ; Dimanche fermé"
+	attendu := "Monday–Friday 08:00-18:00 ; Saturday 08:00-12:00 ; Sunday closed"
 	if got := resumeGrille(construireGrille(cours)); got != attendu {
 		t.Fatalf("résumé des heures cours inattendu :\n%s\nattendu :\n%s", got, attendu)
 	}
-	if got := resumeGrille([7][24]bool{}); got != "Aucune heure autorisée" {
+	if got := resumeGrille([7][24]bool{}); got != "No hours allowed" {
 		t.Fatalf("résumé d'une grille vide inattendu : %s", got)
 	}
 	var pleine [7][24]bool
@@ -444,7 +444,7 @@ func TestResumeGrille(t *testing.T) {
 			pleine[jour][heure] = true
 		}
 	}
-	if got := resumeGrille(pleine); got != "Toutes heures (sans restriction)" {
+	if got := resumeGrille(pleine); got != "All hours (no restriction)" {
 		t.Fatalf("résumé d'une grille pleine inattendu : %s", got)
 	}
 }

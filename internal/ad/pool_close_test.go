@@ -60,12 +60,12 @@ func TestBuildTLSConfigLitLeCA(t *testing.T) {
 	if err == nil {
 		t.Fatal("un CA invalide devrait être refusé")
 	}
-	if strings.Contains(err.Error(), "non implémentée") {
+	if strings.Contains(err.Error(), "not implemented") {
 		t.Fatalf("readFile n'est toujours pas implémenté: %v", err)
 	}
 
 	cfg.TLSCAPath = filepath.Join(dir, "absent.pem")
-	if _, err := buildTLSConfig(cfg); err == nil || !strings.Contains(err.Error(), "lecture CA") {
+	if _, err := buildTLSConfig(cfg); err == nil || !strings.Contains(err.Error(), "reading CA") {
 		t.Fatalf("erreur attendue sur fichier absent, obtenu %v", err)
 	}
 }

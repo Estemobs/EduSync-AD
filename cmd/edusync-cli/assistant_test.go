@@ -155,12 +155,12 @@ func TestAssistantAnomaliesSansSite(t *testing.T) {
 	// No saved site: the command must explain what to do rather than
 	// try a connection.
 	_, err := execution(t, "assistant", "anomalies")
-	if err == nil || !strings.Contains(err.Error(), "aucun site enregistré") {
+	if err == nil || !strings.Contains(err.Error(), "no saved site") {
 		t.Fatalf("erreur = %v", err)
 	}
 
 	_, err = execution(t, "assistant", "cleanup")
-	if err == nil || !strings.Contains(err.Error(), "aucun site enregistré") {
+	if err == nil || !strings.Contains(err.Error(), "no saved site") {
 		t.Fatalf("erreur = %v", err)
 	}
 }

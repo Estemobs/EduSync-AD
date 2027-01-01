@@ -86,7 +86,7 @@ func TestAPIPageEtConfig(t *testing.T) {
 	if w.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("code = %d, attendu 422", w.Code)
 	}
-	if body := w.Body.String(); !strings.Contains(body, "Port invalide") {
+	if body := w.Body.String(); !strings.Contains(body, "Invalid port") {
 		t.Fatalf("message d'erreur absent : %.300s", body)
 	}
 	if relu := api.ChargerConfig(filepath.Join(dir, api.NomFichier)); relu.Port != 18788 {
@@ -255,7 +255,7 @@ func TestAPIWebhooksInterface(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("test = %d (corps: %.300s)", w.Code, w.Body.String())
 	}
-	if body := w.Body.String(); !strings.Contains(body, "succès") {
+	if body := w.Body.String(); !strings.Contains(body, "success") {
 		t.Fatalf("corps = %.300s", body)
 	}
 	livraisons, err := store.Livraisons(identifiant, 10)

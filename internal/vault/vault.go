@@ -80,12 +80,12 @@ func New(chemin, clePath string) (*Vault, error) {
 		}
 	}
 	if err := os.MkdirAll(filepath.Dir(chemin), 0o700); err != nil {
-		return nil, fmt.Errorf("vault: création du dossier %s: %w", filepath.Dir(chemin), err)
+		return nil, fmt.Errorf("vault: creating the folder %s: %w", filepath.Dir(chemin), err)
 	}
 
 	db, err := sql.Open("sqlite", dsn(chemin))
 	if err != nil {
-		return nil, fmt.Errorf("vault: ouverture %s: %w", chemin, err)
+		return nil, fmt.Errorf("vault: opening %s: %w", chemin, err)
 	}
 	db.SetMaxOpenConns(1)
 
@@ -116,7 +116,7 @@ func (v *Vault) initialiser() error {
 		)
 	`)
 	if err != nil {
-		return fmt.Errorf("vault: création du schéma: %w", err)
+		return fmt.Errorf("vault: creating the schema: %w", err)
 	}
 	return nil
 }
@@ -134,18 +134,18 @@ func (v *Vault) Store(sam, motDePasse string) error {
 	}
 	cle, err := v.cle()
 	if err != nil {
-		return fmt.Errorf("vault: clé de chiffrement: %w", err)
+		return fmt.Errorf("vault: encryption key: %w", err)
 	}
 	jeton, err := crypto.Encrypt(cle, motDePasse)
 	if err != nil {
-		return fmt.Errorf("vault: chiffrement: %w", err)
+		return fmt.Errorf("vault: encryption: %w", err)
 	}
 	_, err = v.db.Exec(`
 		INSERT INTO mots_de_passe (sam, secret, horodatage) VALUES (?, ?, datetime('now'))
 		ON CONFLICT(sam) DO UPDATE SET secret = excluded.secret, horodatage = excluded.horodatage
 	`, strings.ToLower(sam), jeton)
 	if err != nil {
-		return fmt.Errorf("vault: enregistrement de %s: %w", sam, err)
+		return fmt.Errorf("vault: saving %s: %w", sam, err)
 	}
 	return nil
 }
@@ -192,7 +192,7 @@ func (v *Vault) Delete(sam string) error {
 		return nil
 	}
 	if _, err := v.db.Exec("DELETE FROM mots_de_passe WHERE sam = ?", strings.ToLower(sam)); err != nil {
-		return fmt.Errorf("vault: suppression de %s: %w", sam, err)
+		return fmt.Errorf("vault: deleting %s: %w", sam, err)
 	}
 	return nil
 }
@@ -204,7 +204,7 @@ func (v *Vault) ClearAll() (int, error) {
 		return 0, err
 	}
 	if _, err := v.db.Exec("DELETE FROM mots_de_passe"); err != nil {
-		return 0, fmt.Errorf("vault: purge: %w", err)
+		return 0, fmt.Errorf("vault: purging: %w", err)
 	}
 	return nombre, nil
 }
@@ -213,7 +213,7 @@ func (v *Vault) ClearAll() (int, error) {
 func (v *Vault) Count() (int, error) {
 	var nombre int
 	if err := v.db.QueryRow("SELECT COUNT(*) FROM mots_de_passe").Scan(&nombre); err != nil {
-		return 0, fmt.Errorf("vault: comptage: %w", err)
+		return 0, fmt.Errorf("vault: counting: %w", err)
 	}
 	return nombre, nil
 }
@@ -222,14 +222,14 @@ func (v *Vault) Count() (int, error) {
 func (v *Vault) Liste() ([]string, error) {
 	lignes, err := v.db.Query("SELECT sam FROM mots_de_passe ORDER BY sam")
 	if err != nil {
-		return nil, fmt.Errorf("vault: listage: %w", err)
+		return nil, fmt.Errorf("vault: listing: %w", err)
 	}
 	defer func() { _ = lignes.Close() }()
 	var sams []string
 	for lignes.Next() {
 		var sam string
 		if err := lignes.Scan(&sam); err != nil {
-			return nil, fmt.Errorf("vault: lecture: %w", err)
+			return nil, fmt.Errorf("vault: reading: %w", err)
 		}
 		sams = append(sams, sam)
 	}

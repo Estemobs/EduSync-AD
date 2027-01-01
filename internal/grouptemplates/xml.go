@@ -40,14 +40,14 @@ func OctetsXML(modele ModeleGroupe) ([]byte, error) {
 // strictly equivalent to JSON).
 func ExporterModeleXML(modele ModeleGroupe, chemin string) (string, error) {
 	if err := os.MkdirAll(dirDe(chemin), 0o750); err != nil {
-		return "", fmt.Errorf("grouptemplates: création du dossier: %w", err)
+		return "", fmt.Errorf("grouptemplates: creating the folder: %w", err)
 	}
 	contenu, err := OctetsXML(modele)
 	if err != nil {
 		return "", err
 	}
 	if err := os.WriteFile(chemin, contenu, 0o600); err != nil {
-		return "", fmt.Errorf("grouptemplates: écriture XML: %w", err)
+		return "", fmt.Errorf("grouptemplates: writing XML: %w", err)
 	}
 	return chemin, nil
 }
@@ -56,21 +56,21 @@ func ExporterModeleXML(modele ModeleGroupe, chemin string) (string, error) {
 func ImporterModeleXML(chemin string) (ModeleGroupe, error) {
 	racine, err := lireXML(chemin)
 	if err != nil {
-		return ModeleGroupe{}, fmt.Errorf("Lecture du modèle XML impossible : %w", err)
+		return ModeleGroupe{}, fmt.Errorf("Cannot read the XML template: %w", err)
 	}
 	if racine == nil {
-		return ModeleGroupe{}, fmt.Errorf("Lecture du modèle XML impossible : fichier vide")
+		return ModeleGroupe{}, fmt.Errorf("Cannot read the XML template: empty file")
 	}
 	if racine.Tag != "modele" {
-		return ModeleGroupe{}, fmt.Errorf("Racine XML inattendue « %s » (attendu : modèle).", racine.Tag)
+		return ModeleGroupe{}, fmt.Errorf("Unexpected XML root \"%s\" (expected: modele).", racine.Tag)
 	}
 	carte, ok := valeurDepuisXML(racine).(map[string]any)
 	if !ok {
-		return ModeleGroupe{}, fmt.Errorf("Format de modèle XML invalide.")
+		return ModeleGroupe{}, fmt.Errorf("Invalid XML template format.")
 	}
 	modele := ModeleDepuisDict(carte)
 	if erreurs := modele.Validate(); len(erreurs) > 0 {
-		return ModeleGroupe{}, fmt.Errorf("Modèle invalide : %s", strings.Join(erreurs, "; "))
+		return ModeleGroupe{}, fmt.Errorf("Invalid template: %s", strings.Join(erreurs, "; "))
 	}
 	return modele, nil
 }

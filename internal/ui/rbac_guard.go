@@ -23,7 +23,7 @@ func (s *Server) politiquePour(utilisateur, domaine string) *rbac.Policy {
 	p, err := rbac.BuildPolicy(utilisateur, domaine, s.cheminDelegations())
 	if err != nil {
 		return &rbac.Policy{Operator: utilisateur, Domain: domaine, Role: rbac.LectureSeule,
-			Source: "délégations illisibles : " + err.Error()}
+			Source: "unreadable delegations: " + err.Error()}
 	}
 	return p
 }

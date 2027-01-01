@@ -13,7 +13,7 @@ import (
 	"testing"
 )
 
-// ─── Utilitaires ─────────────────────────────────────────────────────────
+// ─── Helpers ─────────────────────────────────────────────────────────────
 
 func lignesTest(n int) []map[string]any {
 	lignes := make([]map[string]any, 0, n)
@@ -50,7 +50,7 @@ func ids(modeles []ModeleLabel) []string {
 	return out
 }
 
-// ─── Planches ────────────────────────────────────────────────────────────
+// ─── Sheets ──────────────────────────────────────────────────────────────
 
 func TestPlanchesIntegreesValides(t *testing.T) {
 	for cle, planche := range Planches {
@@ -105,7 +105,7 @@ func TestOriginLabelPlaceLaGrille(t *testing.T) {
 func TestPasQuiSeChevaucheRejete(t *testing.T) {
 	p := Planche{Key: "bad", Nom: "Bad", Page: "A4", LargeurMM: 63.5, HauteurMM: 38.1, Colonnes: 3, Lignes: 7,
 		MargeGaucheMM: 7.5, MargeHautMM: 15.5, PasHorizontalMM: 50.0, PasVerticalMM: 38.1}
-	if !contientMot(p.Validate(), "chevauchement") {
+	if !contientMot(p.Validate(), "overlap") {
 		t.Errorf("attendu chevauchement: %v", p.Validate())
 	}
 }
@@ -113,7 +113,7 @@ func TestPasQuiSeChevaucheRejete(t *testing.T) {
 func TestDebordementRejete(t *testing.T) {
 	p := Planche{Key: "bad", Nom: "Bad", Page: "A4", LargeurMM: 63.5, HauteurMM: 38.1, Colonnes: 5, Lignes: 7,
 		MargeGaucheMM: 7.5, MargeHautMM: 15.5, PasHorizontalMM: 66.0, PasVerticalMM: 38.1}
-	if !contientMot(p.Validate(), "largeur") {
+	if !contientMot(p.Validate(), "in width") {
 		t.Errorf("attendu débordement en largeur: %v", p.Validate())
 	}
 }
@@ -121,7 +121,7 @@ func TestDebordementRejete(t *testing.T) {
 func TestPageInconnueRejetee(t *testing.T) {
 	p := Planche{Key: "bad", Nom: "Bad", Page: "A5", LargeurMM: 63.5, HauteurMM: 38.1, Colonnes: 3, Lignes: 7,
 		MargeGaucheMM: 7.5, MargeHautMM: 15.5, PasHorizontalMM: 66.0, PasVerticalMM: 38.1}
-	if !contientMot(p.Validate(), "A4 ou A3") {
+	if !contientMot(p.Validate(), "A4 or A3") {
 		t.Errorf("attendu page inconnue: %v", p.Validate())
 	}
 }
@@ -165,7 +165,7 @@ func TestPolicesStandardUniquement(t *testing.T) {
 func TestElementTypeInconnu(t *testing.T) {
 	el := ElementLabelDefaut()
 	el.Kind = "logo"
-	if !contientMot(el.Validate(nil), "inconnu") {
+	if !contientMot(el.Validate(nil), "unknown type") {
 		t.Errorf("attendu inconnu: %v", el.Validate(nil))
 	}
 }
@@ -173,7 +173,7 @@ func TestElementTypeInconnu(t *testing.T) {
 func TestElementChampInconnu(t *testing.T) {
 	el := ElementLabelDefaut()
 	el.Field = "numero_tele"
-	if !contientMot(el.Validate(nil), "champ inconnu") {
+	if !contientMot(el.Validate(nil), "unknown field") {
 		t.Errorf("attendu champ inconnu: %v", el.Validate(nil))
 	}
 }
@@ -182,7 +182,7 @@ func TestElementTexteFixeVide(t *testing.T) {
 	el := ElementLabelDefaut()
 	el.Kind = "statique"
 	el.Text = "   "
-	if !contientMot(el.Validate(nil), "Texte fixe vide") {
+	if !contientMot(el.Validate(nil), "Empty fixed text") {
 		t.Errorf("attendu texte vide: %v", el.Validate(nil))
 	}
 }
@@ -198,7 +198,7 @@ func TestElementCouleurInvalide(t *testing.T) {
 func TestElementAlignementInvalide(t *testing.T) {
 	el := ElementLabelDefaut()
 	el.Align = "milieu"
-	if !contientMot(el.Validate(nil), "Alignement") {
+	if !contientMot(el.Validate(nil), "alignment") {
 		t.Errorf("attendu alignement: %v", el.Validate(nil))
 	}
 }
@@ -206,7 +206,7 @@ func TestElementAlignementInvalide(t *testing.T) {
 func TestElementPoliceInconnue(t *testing.T) {
 	el := ElementLabelDefaut()
 	el.Font = "Comic"
-	if !contientMot(el.Validate(nil), "Police") {
+	if !contientMot(el.Validate(nil), "Unknown font") {
 		t.Errorf("attendu police: %v", el.Validate(nil))
 	}
 }
@@ -215,12 +215,12 @@ func TestElementDebordement(t *testing.T) {
 	el := ElementLabelDefaut()
 	el.XMM, el.WMM = 60, 40
 	taille := [2]float64{63.5, 38.1}
-	if !contientMot(el.Validate(&taille), "droite") {
+	if !contientMot(el.Validate(&taille), "to the right") {
 		t.Errorf("attendu débordement droite: %v", el.Validate(&taille))
 	}
 	el = ElementLabelDefaut()
 	el.YMM, el.HMM = 35, 10
-	if !contientMot(el.Validate(&taille), "bas") {
+	if !contientMot(el.Validate(&taille), "at the bottom") {
 		t.Errorf("attendu débordement bas: %v", el.Validate(&taille))
 	}
 }
@@ -228,7 +228,7 @@ func TestElementDebordement(t *testing.T) {
 func TestElementPositionNegative(t *testing.T) {
 	el := ElementLabelDefaut()
 	el.XMM = -1
-	if !contientMot(el.Validate(nil), "négative") {
+	if !contientMot(el.Validate(nil), "Negative") {
 		t.Errorf("attendu négative: %v", el.Validate(nil))
 	}
 }
@@ -310,35 +310,35 @@ func TestModelesCouvrentLesFonctions(t *testing.T) {
 
 func TestModelePlancheInconnue(t *testing.T) {
 	m := ModeleLabel{ID: "x", Nom: "X", Planche: "inconnue", Elements: []ElementLabel{ElementLabelDefaut()}}
-	if !contientMot(m.Validate(), "Planche") {
+	if !contientMot(m.Validate(), "Unknown sheet") {
 		t.Errorf("attendu planche: %v", m.Validate())
 	}
 }
 
 func TestModeleIDInvalide(t *testing.T) {
 	m := ModeleLabel{ID: "Mauvais Id!", Nom: "X", Planche: "avery_l7160", Elements: []ElementLabel{ElementLabelDefaut()}}
-	if !contientMot(m.Validate(), "Identifiant") {
+	if !contientMot(m.Validate(), "Invalid identifier") {
 		t.Errorf("attendu identifiant: %v", m.Validate())
 	}
 }
 
 func TestModeleNomVide(t *testing.T) {
 	m := ModeleLabel{ID: "x", Nom: "  ", Planche: "avery_l7160", Elements: []ElementLabel{ElementLabelDefaut()}}
-	if !contientMot(m.Validate(), "Nom du modèle vide") {
+	if !contientMot(m.Validate(), "Empty template name") {
 		t.Errorf("attendu nom vide: %v", m.Validate())
 	}
 }
 
 func TestModeleSansElement(t *testing.T) {
 	m := ModeleLabel{ID: "x", Nom: "X", Planche: "avery_l7160"}
-	if !contientMot(m.Validate(), "Aucun élément") {
+	if !contientMot(m.Validate(), "No element") {
 		t.Errorf("attendu aucun élément: %v", m.Validate())
 	}
 }
 
 func TestModeleFondInvalide(t *testing.T) {
 	m := ModeleLabel{ID: "x", Nom: "X", Planche: "avery_l7160", FondHex: "bleu", Elements: []ElementLabel{ElementLabelDefaut()}}
-	if !contientMot(m.Validate(), "fond") {
+	if !contientMot(m.Validate(), "background") {
 		t.Errorf("attendu fond: %v", m.Validate())
 	}
 }
@@ -363,7 +363,7 @@ func TestModeleCloneProfond(t *testing.T) {
 	}
 }
 
-// ─── Persistance ─────────────────────────────────────────────────────────
+// ─── Persistence ─────────────────────────────────────────────────────────
 
 func TestSauvegardeEtChargement(t *testing.T) {
 	chemin := filepath.Join(t.TempDir(), NomFichier)
@@ -462,7 +462,7 @@ func TestImportRejetteNonObjet(t *testing.T) {
 	}
 }
 
-// ─── Rendu PDF ───────────────────────────────────────────────────────────
+// ─── PDF rendering ───────────────────────────────────────────────────────
 
 func TestRenduMultiPages(t *testing.T) {
 	modele := ModelesIntegres()[0] // 21 labels/sheet
@@ -559,7 +559,7 @@ func TestListeVideProduitUnePage(t *testing.T) {
 	}
 }
 
-// ─── Trombinoscope ───────────────────────────────────────────────────────
+// ─── Photo directory ─────────────────────────────────────────────────────
 
 func TestTrombinoscopeA4EtA3(t *testing.T) {
 	for _, page := range []string{"A4", "A3"} {
@@ -639,7 +639,7 @@ func TestBuildLigneExportDeriveLaClasse(t *testing.T) {
 		"dn": "CN=Eleve 3,OU=3emeA,DC=lycee,DC=local", "sam": "eleve3",
 		"cn": "Eleve 3", "mail": "e3@lycee.fr", "disabled": true,
 	})
-	if row["classe"] != "3emeA" || row["identifiant"] != "eleve3" || row["etat"] != "Désactivé" {
+	if row["classe"] != "3emeA" || row["identifiant"] != "eleve3" || row["etat"] != "Disabled" {
 		t.Errorf("ligne = %v", row)
 	}
 }

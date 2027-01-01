@@ -110,7 +110,7 @@ func TestConfigValidate(t *testing.T) {
 		cfg     Config
 		attendu string
 	}{
-		{"locataire vide", Config{ClientID: appClient, ClientSecret: "x"}, "locataire"},
+		{"locataire vide", Config{ClientID: appClient, ClientSecret: "x"}, "tenant ID"},
 		{"locataire non guid", Config{TenantID: "mon-école", ClientID: appClient, ClientSecret: "x"}, "GUID"},
 		{"client id vide", Config{TenantID: locataire, ClientSecret: "x"}, "application"},
 		{"secret vide", func() Config { c := configTest(); c.ClientSecret = ""; return c }(), "secret"},
@@ -120,15 +120,15 @@ func TestConfigValidate(t *testing.T) {
 			c.CertificatePath = ""
 			c.ClientSecret = ""
 			return c
-		}(), "certificat"},
+		}(), "certificate"},
 		{"certificat introuvable", func() Config {
 			c := configTest()
 			c.AuthMode = "certificate"
 			c.CertificatePath = "/inexistant.pem"
 			c.ClientSecret = ""
 			return c
-		}(), "introuvable"},
-		{"lieu invalide", func() Config { c := configTest(); c.UsageLocation = "Français"; return c }(), "pays"},
+		}(), "File not found"},
+		{"lieu invalide", func() Config { c := configTest(); c.UsageLocation = "Français"; return c }(), "country code"},
 	}
 	for _, c := range cas {
 		if !contientChaine(c.cfg.Validate(), c.attendu) {
@@ -137,7 +137,7 @@ func TestConfigValidate(t *testing.T) {
 	}
 }
 
-// ─── Persistance ──────────────────────────────────────────────────────────
+// ─── Persistence ──────────────────────────────────────────────────────────
 
 func TestConfigPersistenceChiffreSecret(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
@@ -178,7 +178,7 @@ func TestConfigAbsentEtCorrompu(t *testing.T) {
 	}
 }
 
-// ─── Jeton ────────────────────────────────────────────────────────────────
+// ─── Token ────────────────────────────────────────────────────────────────
 
 func TestJetonPayloadEtCache(t *testing.T) {
 	client, doer := clientAvec([]any{reponseFixe{200, jsonBytes(t, reponseJeton)}}, configTest())
@@ -251,7 +251,7 @@ func TestJetonErreur(t *testing.T) {
 
 func TestConfigIncompleteBloqueeAvantRequete(t *testing.T) {
 	client, doer := clientAvec(nil, ConfigParDefaut())
-	if _, err := client.GetToken(false); err == nil || !strings.Contains(err.Error(), "Configuration incomplète") {
+	if _, err := client.GetToken(false); err == nil || !strings.Contains(err.Error(), "Incomplete configuration") {
 		t.Fatalf("erreur = %v", err)
 	}
 	if len(doer.appels) != 0 {
@@ -296,7 +296,7 @@ func TestErreurGraphDecodee(t *testing.T) {
 func TestMessagesLimiteDebitEtPermissions(t *testing.T) {
 	corps429 := jsonBytesPad(map[string]any{"error": map[string]any{"code": "TooManyRequests", "message": "ralentir"}})
 	client, _ := clientAutorise([]any{reponseFixe{429, corps429}})
-	if _, err := client.ListUsers(); err == nil || !strings.Contains(err.Error(), "Limite de débit") {
+	if _, err := client.ListUsers(); err == nil || !strings.Contains(err.Error(), "rate limit") {
 		t.Errorf("message 429 = %v", err)
 	}
 
@@ -309,7 +309,7 @@ func TestMessagesLimiteDebitEtPermissions(t *testing.T) {
 
 func TestErreurReseau(t *testing.T) {
 	client, _ := clientAvec([]any{&url.Error{Op: "Post", URL: "x", Err: io.ErrUnexpectedEOF}}, configTest())
-	if _, err := client.GetToken(false); err == nil || !strings.Contains(err.Error(), "Connexion impossible") {
+	if _, err := client.GetToken(false); err == nil || !strings.Contains(err.Error(), "Cannot connect") {
 		t.Errorf("erreur réseau = %v", err)
 	}
 }
@@ -344,7 +344,7 @@ func TestCorpsVideRetourneDict(t *testing.T) {
 	}
 }
 
-// ─── Points de terminaison ────────────────────────────────────────────────
+// ─── Endpoints ────────────────────────────────────────────────────────────
 
 func TestCreateUserPayload(t *testing.T) {
 	client, doer := clientAutorise([]any{reponseFixe{201, []byte(`{"id":"u-1"}`)}})

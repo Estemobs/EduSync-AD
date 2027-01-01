@@ -60,7 +60,7 @@ func RestorerDansNouvelleMachine(ctx context.Context, opts OptionsRestore) (*Res
 	// 1. Check the archive
 	archive := opts.CheminArchive
 	if _, err := os.Stat(archive); err != nil {
-		resultat.Erreurs = append(resultat.Erreurs, fmt.Sprintf("Archive introuvable: %s", archive))
+		resultat.Erreurs = append(resultat.Erreurs, fmt.Sprintf("Archive not found: %s", archive))
 		return resultat, nil
 	}
 
@@ -79,7 +79,7 @@ func RestorerDansNouvelleMachine(ctx context.Context, opts OptionsRestore) (*Res
 	// 3. Full integrity
 	details := VerifierManifeste(octetsZIP)
 	if len(details) > 0 {
-		resultat.Erreurs = append(resultat.Erreurs, "Archive refusée — intégrité non vérifiée: "+strings.Join(details, " ; "))
+		resultat.Erreurs = append(resultat.Erreurs, "Archive refused — integrity not verified: "+strings.Join(details, " ; "))
 		resultat.Integrite = map[string]any{
 			"valide":       false,
 			"verification": "complète",
@@ -95,11 +95,11 @@ func RestorerDansNouvelleMachine(ctx context.Context, opts OptionsRestore) (*Res
 
 	manifeste, err := LireManifeste(octetsZIP)
 	if err != nil {
-		resultat.Erreurs = append(resultat.Erreurs, fmt.Sprintf("Manifeste illisible: %v", err))
+		resultat.Erreurs = append(resultat.Erreurs, fmt.Sprintf("Unreadable manifest: %v", err))
 		return resultat, nil
 	}
 
-	// 4. Racines de destination
+	// 4. Destination roots
 	var racineConfig, racineDonnees string
 	var avertissementsRacines []string
 	if opts.CheminDestination != "" {
@@ -110,16 +110,16 @@ func RestorerDansNouvelleMachine(ctx context.Context, opts OptionsRestore) (*Res
 		var err error
 		racineConfig, err = config.ConfigDir()
 		if err != nil {
-			resultat.Erreurs = append(resultat.Erreurs, fmt.Sprintf("Répertoire config natif: %v", err))
+			resultat.Erreurs = append(resultat.Erreurs, fmt.Sprintf("Native config directory: %v", err))
 			return resultat, nil
 		}
 		racineDonnees, err = config.DataDir()
 		if err != nil {
-			resultat.Erreurs = append(resultat.Erreurs, fmt.Sprintf("Répertoire données natif: %v", err))
+			resultat.Erreurs = append(resultat.Erreurs, fmt.Sprintf("Native data directory: %v", err))
 			return resultat, nil
 		}
 		avertissementsRacines = []string{
-			"Destination non précisée: restauration dans les répertoires natifs de l'application (configuration et données actuelles écrasées).",
+			"Destination not given: restoring to the native directories of the application (current configuration and data overwritten).",
 		}
 	}
 	resultat.Avertissements = append(resultat.Avertissements, avertissementsRacines...)
@@ -135,7 +135,7 @@ func RestorerDansNouvelleMachine(ctx context.Context, opts OptionsRestore) (*Res
 
 	zr, err := zip.NewReader(bytes.NewReader(octetsZIP), int64(len(octetsZIP)))
 	if err != nil {
-		resultat.Erreurs = append(resultat.Erreurs, fmt.Sprintf("ZIP illisible: %v", err))
+		resultat.Erreurs = append(resultat.Erreurs, fmt.Sprintf("unreadable ZIP: %v", err))
 		return resultat, nil
 	}
 
@@ -157,44 +157,44 @@ func RestorerDansNouvelleMachine(ctx context.Context, opts OptionsRestore) (*Res
 
 		base := racines[entree.Racine]
 		if base == "" {
-			resultat.Erreurs = append(resultat.Erreurs, fmt.Sprintf("Racine inconnue: %s", entree.Racine))
+			resultat.Erreurs = append(resultat.Erreurs, fmt.Sprintf("Unknown root: %s", entree.Racine))
 			continue
 		}
 
 		cible := filepath.Join(base, entree.Relatif)
-		// Double garde anti zip-slip
+		// Second guard against zip-slip
 		if !strings.HasPrefix(filepath.Clean(cible), filepath.Clean(base)+string(os.PathSeparator)) && cible != base {
-			resultat.Erreurs = append(resultat.Erreurs, fmt.Sprintf("Chemin hors destination refusé: %s", entree.Relatif))
+			resultat.Erreurs = append(resultat.Erreurs, fmt.Sprintf("Path outside the destination refused: %s", entree.Relatif))
 			continue
 		}
 
 		zf, ok := files[entree.Chemin]
 		if !ok {
-			resultat.Erreurs = append(resultat.Erreurs, fmt.Sprintf("Fichier absent du ZIP: %s", entree.Chemin))
+			resultat.Erreurs = append(resultat.Erreurs, fmt.Sprintf("File missing from the ZIP: %s", entree.Chemin))
 			continue
 		}
 
 		rc, err := zf.Open()
 		if err != nil {
-			resultat.Erreurs = append(resultat.Erreurs, fmt.Sprintf("Ouverture %s: %v", entree.Chemin, err))
+			resultat.Erreurs = append(resultat.Erreurs, fmt.Sprintf("Opening %s: %v", entree.Chemin, err))
 			continue
 		}
 		data, err := io.ReadAll(rc)
 		rc.Close()
 		if err != nil {
-			resultat.Erreurs = append(resultat.Erreurs, fmt.Sprintf("Lecture %s: %v", entree.Chemin, err))
+			resultat.Erreurs = append(resultat.Erreurs, fmt.Sprintf("Reading %s: %v", entree.Chemin, err))
 			continue
 		}
 
 		if err := os.MkdirAll(filepath.Dir(cible), 0o700); err != nil {
-			resultat.Erreurs = append(resultat.Erreurs, fmt.Sprintf("Création dossier %s: %v", filepath.Dir(cible), err))
+			resultat.Erreurs = append(resultat.Erreurs, fmt.Sprintf("Creating the folder %s: %v", filepath.Dir(cible), err))
 			continue
 		}
 
 		// 0600 permissions for secret.key
 		perm := os.FileMode(0o600)
 		if err := os.WriteFile(cible, data, perm); err != nil {
-			resultat.Erreurs = append(resultat.Erreurs, fmt.Sprintf("Écriture %s: %v", entree.Relatif, err))
+			resultat.Erreurs = append(resultat.Erreurs, fmt.Sprintf("Writing %s: %v", entree.Relatif, err))
 			continue
 		}
 
@@ -206,18 +206,18 @@ func RestorerDansNouvelleMachine(ctx context.Context, opts OptionsRestore) (*Res
 		}
 	}
 
-	// 7. Avertissements post-restauration
+	// 7. Post-restore warnings
 	alerter(racineConfig, entries, &resultat.Avertissements)
 
 	// 8. Migration of the legacy data
 	if opts.AppliquerMigrations && len(resultat.Erreurs) == 0 {
 		migrations, err := MigrerDonneesVnVn1(racineConfig, racineDonnees)
 		if err != nil {
-			resultat.Erreurs = append(resultat.Erreurs, fmt.Sprintf("Migration impossible: %v", err))
+			resultat.Erreurs = append(resultat.Erreurs, fmt.Sprintf("Cannot migrate: %v", err))
 		} else {
 			resultat.Migrations = migrations
 			if !migrations.Reussite {
-				resultat.Erreurs = append(resultat.Erreurs, "Migration échouée: "+strings.Join(migrations.Erreurs, " ; "))
+				resultat.Erreurs = append(resultat.Erreurs, "Migration failed: "+strings.Join(migrations.Erreurs, " ; "))
 			}
 		}
 	}
@@ -243,7 +243,7 @@ func verifierVersions(mf *Manifeste, racineDonnees string, erreurs *[]string) bo
 	// Version of the archive
 	if mf.VersionDonnees != nil && *mf.VersionDonnees > models.DataVersionCurrent {
 		*erreurs = append(*erreurs, fmt.Sprintf(
-			"Archive créée avec version de données %d (max supporté: %d) — application à mettre à jour.",
+			"Archive created with data version %d (max supported: %d) — the application must be updated.",
 			*mf.VersionDonnees, models.DataVersionCurrent))
 		return false
 	}
@@ -257,7 +257,7 @@ func verifierVersions(mf *Manifeste, racineDonnees string, erreurs *[]string) bo
 			if v, ok := reg["version"].(float64); ok {
 				if int(v) > models.DataVersionCurrent {
 					*erreurs = append(*erreurs, fmt.Sprintf(
-						"Destination version %d (max supporté: %d) — restauration refusée pour ne pas écraser des données plus récentes.",
+						"Destination version %d (max supported: %d) — restore refused to avoid overwriting newer data.",
 						int(v), models.DataVersionCurrent))
 					return false
 				}
@@ -284,7 +284,7 @@ func alerter(racineConfig string, entries []EntreeManifeste, avertissements *[]s
 	}
 	if coffreRestaure && !relatifs[NomCle] {
 		*avertissements = append(*avertissements,
-			"Coffre MDP restauré sans sa clé de chiffrement: les mots de passe ne seront pas lisibles depuis cette machine.")
+			"Password vault restored without its encryption key: the passwords will not be readable from this machine.")
 	}
 
 	// Referenced CA certificate
@@ -296,7 +296,7 @@ func alerter(racineConfig string, entries []EntreeManifeste, avertissements *[]s
 				if ca, ok := ldaps["chemin_certificat_ca"].(string); ok && ca != "" {
 					if _, err := os.Stat(ca); err != nil {
 						*avertissements = append(*avertissements,
-							fmt.Sprintf("Certificat CA référencé introuvable (%s): repositionner le fichier restauré et mettre à jour ldaps_chemin_certificat_ca.", ca))
+							fmt.Sprintf("Referenced CA certificate not found (%s): put the restored file back in place and update ldaps_chemin_certificat_ca.", ca))
 					}
 				}
 			}

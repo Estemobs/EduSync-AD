@@ -12,7 +12,7 @@ import (
 // cmdClassSpaces handles the commands of the shared class spaces (M18).
 func cmdClassSpaces(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
-		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « plan », « creation-script », « sync-script », « notify » ou « config »")}
+		return &codeSortie{code: 2, err: errors.New("missing subcommand: plan, creation-script, sync-script, notify or config")}
 	}
 	switch args[0] {
 	case "plan":
@@ -26,7 +26,7 @@ func cmdClassSpaces(args []string, stdout, _ io.Writer) error {
 	case "config":
 		return cmdClassSpacesConfig(args[1:], stdout)
 	default:
-		return &codeSortie{code: 2, err: fmt.Errorf("sous-commande inconnue %q", args[0])}
+		return &codeSortie{code: 2, err: fmt.Errorf("unknown subcommand %q", args[0])}
 	}
 }
 
@@ -49,16 +49,16 @@ func chargerConfigClassSpaces(racine, modele string) classspaces.Config {
 // cmdClassSpacesPlan simulates building a class space plan.
 func cmdClassSpacesPlan(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("class-spaces plan", flag.ContinueOnError)
-	groupDN := fs.String("group-dn", "", "DN du groupe de classe (obligatoire)")
-	groupName := fs.String("group-name", "", "nom du groupe (obligatoire)")
-	racine := fs.String("share-root", "", "partage racine UNC (défaut : configuration)")
-	modele := fs.String("modele", "", "modèle de dossier (défaut : configuration)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	groupDN := fs.String("group-dn", "", "DN of the class group (required)")
+	groupName := fs.String("group-name", "", "name of the group (required)")
+	racine := fs.String("share-root", "", "UNC root share (default: configuration)")
+	modele := fs.String("modele", "", "folder template (default: configuration)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if *groupDN == "" || *groupName == "" {
-		return &codeSortie{code: 2, err: errors.New("les options --group-dn et --group-name sont obligatoires")}
+		return &codeSortie{code: 2, err: errors.New("the --group-dn and --group-name options are required")}
 	}
 
 	cfg := chargerConfigClassSpaces(*racine, *modele)
@@ -82,18 +82,18 @@ func cmdClassSpacesPlan(args []string, stdout io.Writer) error {
 		Path:      plan.Path,
 		ShareName: plan.ShareName(),
 		Statut:    "attente_ad",
-		Detaille:  "connexion AD requise pour lister et classer les membres",
+		Detaille:  "AD connection required to list and sort the members",
 	}
 
 	if *jsonOut {
 		return ecrireJSON(stdout, result)
 	}
-	fmt.Fprintf(stdout, "Groupe    : %s\n", result.GroupName)
+	fmt.Fprintf(stdout, "Group     : %s\n", result.GroupName)
 	fmt.Fprintf(stdout, "DN        : %s\n", result.GroupDN)
-	fmt.Fprintf(stdout, "Chemin    : %s\n", result.Path)
-	fmt.Fprintf(stdout, "Partage   : %s\n", result.ShareName)
-	fmt.Fprintf(stdout, "Statut    : %s\n", result.Statut)
-	fmt.Fprintf(stdout, "Détail    : %s\n", result.Detaille)
+	fmt.Fprintf(stdout, "Path      : %s\n", result.Path)
+	fmt.Fprintf(stdout, "Share     : %s\n", result.ShareName)
+	fmt.Fprintf(stdout, "Status    : %s\n", result.Statut)
+	fmt.Fprintf(stdout, "Detail    : %s\n", result.Detaille)
 	return nil
 }
 
@@ -101,21 +101,21 @@ func cmdClassSpacesPlan(args []string, stdout io.Writer) error {
 // (folder + SMB share + NTFS permissions).
 func cmdClassSpacesCreationScript(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("class-spaces creation-script", flag.ContinueOnError)
-	groupDN := fs.String("group-dn", "", "DN du groupe de classe (optionnel)")
-	groupName := fs.String("group-name", "", "nom du groupe (obligatoire)")
-	racine := fs.String("share-root", "", "partage racine UNC (défaut : configuration)")
-	modele := fs.String("modele", "", "modèle de dossier (défaut : configuration)")
-	domaine := fs.String("domaine", "", "domaine pour préfixer les ACE (ex : lycee.local)")
+	groupDN := fs.String("group-dn", "", "DN of the class group (optional)")
+	groupName := fs.String("group-name", "", "name of the group (required)")
+	racine := fs.String("share-root", "", "UNC root share (default: configuration)")
+	modele := fs.String("modele", "", "folder template (default: configuration)")
+	domaine := fs.String("domaine", "", "domain used as a prefix in the ACEs (e.g. lycee.local)")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if *groupName == "" {
-		return &codeSortie{code: 2, err: errors.New("l'option --group-name est obligatoire")}
+		return &codeSortie{code: 2, err: errors.New("the --group-name option is required")}
 	}
 
 	cfg := chargerConfigClassSpaces(*racine, *modele)
 	if errs := cfg.Validate(); len(errs) > 0 {
-		return &codeSortie{code: 2, err: fmt.Errorf("configuration invalide : %v", errs)}
+		return &codeSortie{code: 2, err: fmt.Errorf("invalid configuration: %v", errs)}
 	}
 	plan := classspaces.Plan{
 		GroupDN:   *groupDN,
@@ -130,17 +130,17 @@ func cmdClassSpacesCreationScript(args []string, stdout io.Writer) error {
 // AD members ↔ NTFS permissions.
 func cmdClassSpacesSyncScript(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("class-spaces sync-script", flag.ContinueOnError)
-	groupDN := fs.String("group-dn", "", "DN du groupe de classe (obligatoire)")
-	groupName := fs.String("group-name", "", "nom du groupe (obligatoire)")
-	chemin := fs.String("chemin", "", "chemin UNC de l'espace (défaut : configuration)")
-	racine := fs.String("share-root", "", "partage racine UNC (défaut : configuration)")
-	modele := fs.String("modele", "", "modèle de dossier (défaut : configuration)")
-	domaine := fs.String("domaine", "", "domaine pour préfixer les ACE")
+	groupDN := fs.String("group-dn", "", "DN of the class group (required)")
+	groupName := fs.String("group-name", "", "name of the group (required)")
+	chemin := fs.String("chemin", "", "UNC path of the space (default: configuration)")
+	racine := fs.String("share-root", "", "UNC root share (default: configuration)")
+	modele := fs.String("modele", "", "folder template (default: configuration)")
+	domaine := fs.String("domaine", "", "domain used as a prefix in the ACEs")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if *groupDN == "" || *groupName == "" {
-		return &codeSortie{code: 2, err: errors.New("les options --group-dn et --group-name sont obligatoires")}
+		return &codeSortie{code: 2, err: errors.New("the --group-dn and --group-name options are required")}
 	}
 
 	cfg := chargerConfigClassSpaces(*racine, *modele)
@@ -157,14 +157,14 @@ func cmdClassSpacesSyncScript(args []string, stdout io.Writer) error {
 // is created ("automatic creation" hook).
 func cmdClassSpacesNotify(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("class-spaces notify", flag.ContinueOnError)
-	groupDN := fs.String("group-dn", "", "DN du groupe de classe (obligatoire)")
-	groupName := fs.String("group-name", "", "nom du groupe (déduit du DN si absent)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	groupDN := fs.String("group-dn", "", "DN of the class group (required)")
+	groupName := fs.String("group-name", "", "name of the group (derived from the DN if missing)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if *groupDN == "" {
-		return &codeSortie{code: 2, err: errors.New("l'option --group-dn est obligatoire")}
+		return &codeSortie{code: 2, err: errors.New("the --group-dn option is required")}
 	}
 
 	dir, err := classspaces.DossierConfig()
@@ -183,17 +183,17 @@ func cmdClassSpacesNotify(args []string, stdout io.Writer) error {
 		return ecrireJSON(stdout, result)
 	}
 	if !actif {
-		fmt.Fprintln(stdout, "Création automatique désactivée : aucune action.")
+		fmt.Fprintln(stdout, "Automatic creation disabled: nothing to do.")
 		return nil
 	}
-	fmt.Fprintf(stdout, "Espace enregistré en attente : %s\n", path)
+	fmt.Fprintf(stdout, "Space recorded as pending: %s\n", path)
 	return nil
 }
 
 // cmdClassSpacesConfig displays the configuration of the class spaces.
 func cmdClassSpacesConfig(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("class-spaces config", flag.ContinueOnError)
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -206,10 +206,10 @@ func cmdClassSpacesConfig(args []string, stdout io.Writer) error {
 	if *jsonOut {
 		return ecrireJSON(stdout, cfg)
 	}
-	fmt.Fprintf(stdout, "Partage racine     : %s\n", cfg.PartageRacine)
-	fmt.Fprintf(stdout, "Modèle de dossier  : %s\n", cfg.ModeleDossier)
-	fmt.Fprintf(stdout, "Groupe des profs   : %s\n", cfg.GroupeProfs)
-	fmt.Fprintf(stdout, "OU des profs       : %s\n", cfg.OUProfs)
-	fmt.Fprintf(stdout, "Auto sur création  : %v\n", cfg.AutoSurCreation)
+	fmt.Fprintf(stdout, "Root share         : %s\n", cfg.PartageRacine)
+	fmt.Fprintf(stdout, "Folder template    : %s\n", cfg.ModeleDossier)
+	fmt.Fprintf(stdout, "Teachers group     : %s\n", cfg.GroupeProfs)
+	fmt.Fprintf(stdout, "Teachers OU        : %s\n", cfg.OUProfs)
+	fmt.Fprintf(stdout, "Auto on creation   : %v\n", cfg.AutoSurCreation)
 	return nil
 }

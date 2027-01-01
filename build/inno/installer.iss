@@ -1,6 +1,6 @@
-; Inno Setup script — Windows installer of EduSync AD (Go/Wails build)
-; Local build: iscc build/inno/installer.iss
-; CI build:    iscc /DMyAppVersion=0.1.0-alpha.1 build/inno/installer.iss
+; Inno Setup script: Windows installer for EduSync AD (Go/Wails build)
+; Build local : iscc build/inno/installer.iss
+; Build CI    : iscc /DMyAppVersion=0.1.0-alpha.1 build/inno/installer.iss
 
 #ifndef MyAppVersion
   #define MyAppVersion "0.0.0-dev"
@@ -12,7 +12,7 @@
 #define MyAppExeName "edusync-ad.exe"
 
 [Setup]
-; Fixed GUID: lets Inno Setup detect an existing installation and update it properly.
+; Fixed GUID: lets Inno Setup detect an existing installation and update it cleanly.
 AppId={{2F6B8C36-9C0E-4C77-9B6B-6C4B7C0E5A11}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
@@ -36,19 +36,23 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=admin
 
 [Languages]
-Name: "french"; MessagesFile: "compiler:Languages\French.isl"
+Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
-Name: "desktopicon"; Description: "Créer un raccourci sur le Bureau"; GroupDescription: "Raccourcis additionnels :"; Flags: unchecked
+Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
 
 [Files]
 Source: "..\..\bin\edusync-ad.exe"; DestDir: "{app}"; Flags: ignoreversion
 
+[InstallDelete]
+; Shortcut created by the versions whose installer was in French.
+Type: files; Name: "{group}\D*sinstaller EduSync AD.lnk"
+
 [Icons]
 Name: "{group}\EduSync AD"; Filename: "{app}\{#MyAppExeName}"
-Name: "{group}\Désinstaller EduSync AD"; Filename: "{uninstallexe}"
+Name: "{group}\Uninstall EduSync AD"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\EduSync AD"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
-; Without "skipifsilent": also restarts after a silent update started by the application itself.
-Filename: "{app}\{#MyAppExeName}"; Description: "Lancer EduSync AD"; Flags: nowait postinstall
+; Without "skipifsilent": also restarts after a silent update started by the app itself.
+Filename: "{app}\{#MyAppExeName}"; Description: "Launch EduSync AD"; Flags: nowait postinstall

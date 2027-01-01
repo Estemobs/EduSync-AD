@@ -70,29 +70,29 @@ func NewSambaADContainer(ctx context.Context, t TB) (testcontainers.Container, *
 		Started:          true,
 	})
 	if err != nil {
-		t.Fatalf("testutil: démarrage container Samba AD: %v", err)
+		t.Fatalf("testutil: starting the Samba AD container: %v", err)
 	}
 
 	// Get the published ports
 	ldapPort, err := container.MappedPort(ctx, "389/tcp")
 	if err != nil {
-		t.Fatalf("testutil: port LDAP non publié: %v", err)
+		t.Fatalf("testutil: LDAP port not published: %v", err)
 	}
 	ldapsPort, err := container.MappedPort(ctx, "636/tcp")
 	if err != nil {
-		t.Fatalf("testutil: port LDAPS non publié: %v", err)
+		t.Fatalf("testutil: LDAPS port not published: %v", err)
 	}
 
 	// Get the self-signed CA of the container
 	caData, err := copyCAFromContainer(ctx, container)
 	if err != nil {
-		t.Fatalf("testutil: copie CA: %v", err)
+		t.Fatalf("testutil: copying the CA: %v", err)
 	}
 
 	// Write the CA to a temporary file
 	caFile := filepath.Join(t.TempDir(), "edusync-ad-ca.pem")
 	if err := os.WriteFile(caFile, caData, 0o600); err != nil {
-		t.Fatalf("testutil: écriture CA: %v", err)
+		t.Fatalf("testutil: writing the CA: %v", err)
 	}
 
 	cfg := &ADConfig{
@@ -113,7 +113,7 @@ func NewSambaADContainer(ctx context.Context, t TB) (testcontainers.Container, *
 	// Automatic cleanup at the end of the test
 	t.Cleanup(func() {
 		if err := container.Terminate(ctx); err != nil {
-			t.Logf("testutil: arrêt container: %v", err)
+			t.Logf("testutil: stopping the container: %v", err)
 		}
 	})
 
@@ -175,7 +175,7 @@ func copyCAFromContainer(ctx context.Context, container testcontainers.Container
 	// The CA is in /var/lib/samba/private/tls/ca.pem
 	reader, err := container.CopyFileFromContainer(ctx, "/var/lib/samba/private/tls/ca.pem")
 	if err != nil {
-		return nil, fmt.Errorf("copie CA: %w", err)
+		return nil, fmt.Errorf("copying the CA: %w", err)
 	}
 	defer reader.Close()
 
@@ -195,10 +195,10 @@ func copyCAFromContainer(ctx context.Context, container testcontainers.Container
 	// Check that it really is a PEM
 	block, _ := pem.Decode(caData)
 	if block == nil || block.Type != "CERTIFICATE" {
-		return nil, fmt.Errorf("CA récupéré invalide (pas de certificat PEM)")
+		return nil, fmt.Errorf("invalid CA retrieved (no PEM certificate)")
 	}
 	if _, err := x509.ParseCertificate(block.Bytes); err != nil {
-		return nil, fmt.Errorf("certificat CA invalide: %w", err)
+		return nil, fmt.Errorf("invalid CA certificate: %w", err)
 	}
 
 	return caData, nil
@@ -222,7 +222,7 @@ func WithSambaAD(t TB, f func(ctx context.Context, pool *ad.Pool)) {
 	t.Log("Container started, creating pool...")
 	pool, err := NewPoolFromConfig(cfg)
 	if err != nil {
-		t.Fatalf("testutil: création pool: %v", err)
+		t.Fatalf("testutil: creating the pool: %v", err)
 	}
 	t.Log("Pool created, running test...")
 	t.Cleanup(func() { pool.Close() })
@@ -260,7 +260,7 @@ func WithSambaADSimple(t TB, f func(ctx context.Context, pool *ad.Pool)) {
 	}
 	pool, err := ad.NewPoolNoValidate(adCfg)
 	if err != nil {
-		t.Fatalf("testutil: création pool: %v", err)
+		t.Fatalf("testutil: creating the pool: %v", err)
 	}
 	t.Log("Pool created (no pre-validate), running test...")
 	t.Cleanup(func() { pool.Close() })
@@ -277,7 +277,7 @@ func WithSambaADLDAP(t TB, f func(ctx context.Context, pool *ad.Pool)) {
 	_, cfg := NewSambaADContainerWithLDAP(ctx, t)
 	pool, err := NewPoolFromConfigLDAP(cfg)
 	if err != nil {
-		t.Fatalf("testutil: création pool LDAP: %v", err)
+		t.Fatalf("testutil: creating the LDAP pool: %v", err)
 	}
 	t.Cleanup(func() { pool.Close() })
 	f(ctx, pool)

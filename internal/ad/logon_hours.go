@@ -41,7 +41,7 @@ func (h *LogonHours) Definir(jour, heure int, autorise bool) {
 	h.Jours[jour][heure] = autorise
 }
 
-// logonHoursFromBytes convertit 21 octets LDAP en LogonHours.
+// logonHoursFromBytes converts 21 LDAP bytes to LogonHours.
 func logonHoursFromBytes(b []byte) LogonHours {
 	h := LogonHours{}
 	if len(b) != 21 {
@@ -58,7 +58,7 @@ func logonHoursFromBytes(b []byte) LogonHours {
 	return h
 }
 
-// ToBytes convertit LogonHours en 21 octets LDAP.
+// ToBytes converts LogonHours to 21 LDAP bytes.
 func (h LogonHours) ToBytes() []byte {
 	out := make([]byte, 21)
 	for jour := 0; jour < 7; jour++ {
@@ -119,7 +119,7 @@ func HeuresPersonnalise() LogonHours {
 // Sentinel errors for the logon hours.
 var (
 	// ErrHeuresInvalides is returned when the hours are invalid.
-	ErrHeuresInvalides = errors.New("ad: heures de connexion invalides")
+	ErrHeuresInvalides = errors.New("ad: invalid logon hours")
 )
 
 // LogonHoursParams describes the parameters that set the logon hours.
@@ -156,7 +156,7 @@ func (p *Pool) LogonHoursSimulate(ctx context.Context, params LogonHoursParams) 
 		return &LogonHoursResult{
 			UserDN:   params.UserDN,
 			Statut:   "echec",
-			Detaille: fmt.Sprintf("utilisateur introuvable: %v", err),
+			Detaille: fmt.Sprintf("user not found: %v", err),
 		}, nil
 	}
 
@@ -164,7 +164,7 @@ func (p *Pool) LogonHoursSimulate(ctx context.Context, params LogonHoursParams) 
 		UserDN:   u.DN,
 		Heures:   params.Heures,
 		Statut:   "succes",
-		Detaille: fmt.Sprintf("heures de connexion à appliquer pour %s", u.SAMAccountName),
+		Detaille: fmt.Sprintf("logon hours to apply for %s", u.SAMAccountName),
 	}, nil
 }
 
@@ -180,7 +180,7 @@ func (p *Pool) LogonHoursExecute(ctx context.Context, params LogonHoursParams) (
 		return nil, err
 	}
 	if sim.Statut == "echec" {
-		return sim, fmt.Errorf("simulation échouée: %s", sim.Detaille)
+		return sim, fmt.Errorf("simulation failed: %s", sim.Detaille)
 	}
 
 	// If Heures is nil, there is no change to apply.
@@ -188,7 +188,7 @@ func (p *Pool) LogonHoursExecute(ctx context.Context, params LogonHoursParams) (
 		return &LogonHoursResult{
 			UserDN:   sim.UserDN,
 			Statut:   "skip",
-			Detaille: "aucune heure à appliquer (inchangé)",
+			Detaille: "no hours to apply (unchanged)",
 		}, nil
 	}
 
@@ -209,12 +209,12 @@ func (p *Pool) LogonHoursExecute(ctx context.Context, params LogonHoursParams) (
 			UserDN:   sim.UserDN,
 			Heures:   params.Heures,
 			Statut:   "echec",
-			Detaille: fmt.Sprintf("écriture logonHours: %v", err),
+			Detaille: fmt.Sprintf("writing logonHours: %v", err),
 		}, nil
 	}
 
 	sim.Statut = "succes"
-	sim.Detaille = fmt.Sprintf("heures de connexion appliquées pour %s", sim.UserDN)
+	sim.Detaille = fmt.Sprintf("logon hours applied for %s", sim.UserDN)
 	return sim, nil
 }
 
@@ -228,7 +228,7 @@ type LogonHoursBulkParams struct {
 // Validate checks the bulk parameters.
 func (p *LogonHoursBulkParams) Validate() error {
 	if len(p.UserDNs) == 0 && p.OU == "" {
-		return errors.New("ad: au moins un user DN ou une OU est obligatoire")
+		return errors.New("ad: at least one user DN or one OU is required")
 	}
 	return nil
 }
@@ -254,7 +254,7 @@ func (p *Pool) LogonHoursBulkExecute(ctx context.Context, params LogonHoursBulkP
 			"(&(objectClass=user)(objectCategory=person))",
 			[]string{"dn", "sAMAccountName", "displayName"}, 0)
 		if err != nil {
-			return nil, fmt.Errorf("recherche utilisateurs dans %s: %w", params.OU, err)
+			return nil, fmt.Errorf("searching for users in %s: %w", params.OU, err)
 		}
 	}
 

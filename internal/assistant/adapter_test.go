@@ -48,7 +48,7 @@ func TestCollecterAnnuaireInjoignable(t *testing.T) {
 	if err == nil {
 		t.Fatal("une erreur est attendue quand l'annuaire est injoignable")
 	}
-	if !strings.Contains(err.Error(), "collecte des comptes") {
+	if !strings.Contains(err.Error(), "collecting the accounts") {
 		t.Fatalf("erreur = %v", err)
 	}
 }

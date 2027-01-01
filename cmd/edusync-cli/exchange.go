@@ -15,7 +15,7 @@ import (
 // cmdExchange handles the Microsoft Exchange commands (M20).
 func cmdExchange(args []string, stdout, _ io.Writer) error {
 	if len(args) == 0 {
-		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « config », « plans », « onprem-script », « online-script », « policy-script » ou « report »")}
+		return &codeSortie{code: 2, err: errors.New("missing subcommand: config, plans, onprem-script, online-script, policy-script or report")}
 	}
 	switch args[0] {
 	case "config":
@@ -31,24 +31,24 @@ func cmdExchange(args []string, stdout, _ io.Writer) error {
 	case "report":
 		return cmdExchangeReport(args[1:], stdout)
 	default:
-		return &codeSortie{code: 2, err: fmt.Errorf("sous-commande inconnue %q", args[0])}
+		return &codeSortie{code: 2, err: fmt.Errorf("unknown subcommand %q", args[0])}
 	}
 }
 
 // optionsExchange declares the Exchange configuration options.
 func optionsExchange(fs *flag.FlagSet) func(exchange.Config) exchange.Config {
 	mode := fs.String("mode", "", "onprem | online")
-	smtp := fs.String("smtp-domain", "", "domaine SMTP (ex : lycee.fr)")
-	motif := fs.String("alias-pattern", "", "motif d'alias (ex : {prenom}.{nom})")
-	quota := fs.String("mailbox-quota", "", "quota de boîte (ex : 10GB)")
-	archive := fs.Bool("archive", false, "activer l'archive en ligne")
-	retention := fs.String("retention", "", "politique de rétention")
-	serveur := fs.String("exchange-server", "", "serveur Exchange (on-prem)")
-	bdd := fs.String("database", "", "base de données (Enable-Mailbox)")
-	tenant := fs.String("tenant-id", "", "tenant ID (en ligne)")
-	client := fs.String("client-id", "", "client ID (en ligne)")
-	empreinte := fs.String("certificate-thumbprint", "", "empreinte de certificat (en ligne)")
-	organisation := fs.String("organization", "", "organisation (en ligne)")
+	smtp := fs.String("smtp-domain", "", "SMTP domain (e.g. lycee.fr)")
+	motif := fs.String("alias-pattern", "", "alias pattern (e.g. {prenom}.{nom})")
+	quota := fs.String("mailbox-quota", "", "mailbox quota (e.g. 10GB)")
+	archive := fs.Bool("archive", false, "enable the online archive")
+	retention := fs.String("retention", "", "retention policy")
+	serveur := fs.String("exchange-server", "", "Exchange server (on-prem)")
+	bdd := fs.String("database", "", "database (Enable-Mailbox)")
+	tenant := fs.String("tenant-id", "", "tenant ID (online)")
+	client := fs.String("client-id", "", "client ID (online)")
+	empreinte := fs.String("certificate-thumbprint", "", "certificate thumbprint (online)")
+	organisation := fs.String("organization", "", "organization (online)")
 
 	return func(cfg exchange.Config) exchange.Config {
 		visites := map[string]bool{}
@@ -96,8 +96,8 @@ func optionsExchange(fs *flag.FlagSet) func(exchange.Config) exchange.Config {
 func cmdExchangeConfig(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("exchange config", flag.ContinueOnError)
 	appliquer := optionsExchange(fs)
-	save := fs.Bool("save", false, "enregistrer la configuration")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	save := fs.Bool("save", false, "save the configuration")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -116,10 +116,10 @@ func cmdExchangeConfig(args []string, stdout io.Writer) error {
 		return ecrireJSON(stdout, cfg)
 	}
 	fmt.Fprintf(stdout, "Mode          : %s\n", cfg.Mode)
-	fmt.Fprintf(stdout, "Domaine SMTP  : %s\n", cfg.SMTPDomain)
-	fmt.Fprintf(stdout, "Motif d'alias : %s\n", cfg.AliasPattern)
-	fmt.Fprintf(stdout, "Quota         : %s (alerte %s)\n", cfg.MailboxQuota, exchange.QuotaAlerte(cfg.MailboxQuota))
-	fmt.Fprintf(stdout, "Erreurs       : %s\n", strings.Join(cfg.Validate(), " ; "))
+	fmt.Fprintf(stdout, "SMTP domain   : %s\n", cfg.SMTPDomain)
+	fmt.Fprintf(stdout, "Alias pattern : %s\n", cfg.AliasPattern)
+	fmt.Fprintf(stdout, "Quota         : %s (warning %s)\n", cfg.MailboxQuota, exchange.QuotaAlerte(cfg.MailboxQuota))
+	fmt.Fprintf(stdout, "Errors        : %s\n", strings.Join(cfg.Validate(), " ; "))
 	return nil
 }
 
@@ -127,26 +127,26 @@ func cmdExchangeConfig(args []string, stdout io.Writer) error {
 // builds the plans.
 func lirePlansExchange(src, groupsSrc, domain string, cfg exchange.Config) ([]exchange.PlanBal, error) {
 	if src == "" {
-		return nil, &codeSortie{code: 2, err: errors.New("l'option --src est obligatoire")}
+		return nil, &codeSortie{code: 2, err: errors.New("the --src option is required")}
 	}
 	donnees, err := os.ReadFile(src)
 	if err != nil {
-		return nil, &codeSortie{code: 1, err: fmt.Errorf("lecture des comptes %s: %w", src, err)}
+		return nil, &codeSortie{code: 1, err: fmt.Errorf("reading the accounts %s: %w", src, err)}
 	}
 	var utilisateurs []exchange.UtilisateurBal
 	if err := json.Unmarshal(donnees, &utilisateurs); err != nil {
-		return nil, &codeSortie{code: 1, err: fmt.Errorf("décodage des comptes %s: %w", src, err)}
+		return nil, &codeSortie{code: 1, err: fmt.Errorf("decoding the accounts %s: %w", src, err)}
 	}
 	plans := exchange.ConstruirePlansBals(utilisateurs, cfg, domain)
 
 	if groupsSrc != "" {
 		gDonnees, err := os.ReadFile(groupsSrc)
 		if err != nil {
-			return nil, &codeSortie{code: 1, err: fmt.Errorf("lecture des groupes %s: %w", groupsSrc, err)}
+			return nil, &codeSortie{code: 1, err: fmt.Errorf("reading the groups %s: %w", groupsSrc, err)}
 		}
 		var groupes []exchange.GroupeBal
 		if err := json.Unmarshal(gDonnees, &groupes); err != nil {
-			return nil, &codeSortie{code: 1, err: fmt.Errorf("décodage des groupes %s: %w", groupsSrc, err)}
+			return nil, &codeSortie{code: 1, err: fmt.Errorf("decoding the groups %s: %w", groupsSrc, err)}
 		}
 		plans = append(plans, exchange.ConstruirePlansGroupes(groupes, cfg)...)
 	}
@@ -156,10 +156,10 @@ func lirePlansExchange(src, groupsSrc, domain string, cfg exchange.Config) ([]ex
 func cmdExchangePlans(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("exchange plans", flag.ContinueOnError)
 	appliquer := optionsExchange(fs)
-	src := fs.String("src", "", "fichier JSON des comptes (obligatoire)")
-	groupsSrc := fs.String("groups-src", "", "fichier JSON des groupes (optionnel)")
-	domain := fs.String("domain", "", "domaine pour l'UPN (ex : lycee.local)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	src := fs.String("src", "", "JSON file of the accounts (required)")
+	groupsSrc := fs.String("groups-src", "", "JSON file of the groups (optional)")
+	domain := fs.String("domain", "", "domain for the UPN (e.g. lycee.local)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -180,10 +180,10 @@ func cmdExchangePlans(args []string, stdout io.Writer) error {
 func cmdExchangeScript(args []string, stdout io.Writer, mode string) error {
 	fs := flag.NewFlagSet("exchange "+mode+"-script", flag.ContinueOnError)
 	appliquer := optionsExchange(fs)
-	src := fs.String("src", "", "fichier JSON des comptes (obligatoire)")
-	groupsSrc := fs.String("groups-src", "", "fichier JSON des groupes (optionnel)")
-	domain := fs.String("domain", "", "domaine pour l'UPN")
-	dest := fs.String("dest", "", "écrire le script dans ce fichier (défaut : stdout)")
+	src := fs.String("src", "", "JSON file of the accounts (required)")
+	groupsSrc := fs.String("groups-src", "", "JSON file of the groups (optional)")
+	domain := fs.String("domain", "", "domain for the UPN")
+	dest := fs.String("dest", "", "write the script to this file (default: stdout)")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -203,7 +203,7 @@ func cmdExchangeScript(args []string, stdout io.Writer, mode string) error {
 func cmdExchangePolicyScript(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("exchange policy-script", flag.ContinueOnError)
 	appliquer := optionsExchange(fs)
-	dest := fs.String("dest", "", "écrire le script dans ce fichier (défaut : stdout)")
+	dest := fs.String("dest", "", "write the script to this file (default: stdout)")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -214,16 +214,16 @@ func cmdExchangePolicyScript(args []string, stdout io.Writer) error {
 func cmdExchangeReport(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("exchange report", flag.ContinueOnError)
 	appliquer := optionsExchange(fs)
-	src := fs.String("src", "", "fichier JSON des comptes (obligatoire)")
-	groupsSrc := fs.String("groups-src", "", "fichier JSON des groupes (optionnel)")
-	domain := fs.String("domain", "", "domaine pour l'UPN")
-	dest := fs.String("dest", "", "fichier CSV de sortie (obligatoire)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	src := fs.String("src", "", "JSON file of the accounts (required)")
+	groupsSrc := fs.String("groups-src", "", "JSON file of the groups (optional)")
+	domain := fs.String("domain", "", "domain for the UPN")
+	dest := fs.String("dest", "", "output CSV file (required)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if *dest == "" {
-		return &codeSortie{code: 2, err: errors.New("l'option --dest est obligatoire")}
+		return &codeSortie{code: 2, err: errors.New("the --dest option is required")}
 	}
 	cfg := appliquer(exchange.ChargerConfig(""))
 	plans, err := lirePlansExchange(*src, *groupsSrc, *domain, cfg)
@@ -236,7 +236,7 @@ func cmdExchangeReport(args []string, stdout io.Writer) error {
 	if *jsonOut {
 		return ecrireJSON(stdout, map[string]any{"dest": *dest, "plans": len(plans)})
 	}
-	fmt.Fprintf(stdout, "Rapport de %d adresse(s) écrit vers %s\n", len(plans), *dest)
+	fmt.Fprintf(stdout, "Report of %d address(es) written to %s\n", len(plans), *dest)
 	return nil
 }
 
@@ -249,6 +249,6 @@ func ecrireScriptExchange(dest, script string, stdout io.Writer) error {
 	if err := exchange.SauvegarderScript(dest, script); err != nil {
 		return &codeSortie{code: 1, err: err}
 	}
-	fmt.Fprintf(stdout, "Script écrit : %s\n", dest)
+	fmt.Fprintf(stdout, "Script written: %s\n", dest)
 	return nil
 }

@@ -29,9 +29,9 @@ const FichierPlans = "rds_plans.json"
 
 // ModesProfil is the displayable label of each profile mode.
 var ModesProfil = map[string]string{
-	"none":    "Aucun",
-	"upd":     "UPD — disque de profil par collection",
-	"fslogix": "FSLogix — conteneur de profil",
+	"none":    "None",
+	"upd":     "UPD — profile disk per collection",
+	"fslogix": "FSLogix — profile container",
 }
 
 // Config describes the settings of the RDS deployment.
@@ -66,34 +66,34 @@ func ConfigParDefaut() Config {
 func (c Config) Validate() []string {
 	var erreurs []string
 	if strings.TrimSpace(c.Broker) == "" {
-		erreurs = append(erreurs, "Le Connection Broker est vide.")
+		erreurs = append(erreurs, "The Connection Broker is empty.")
 	} else if strings.Contains(c.Broker, " ") {
-		erreurs = append(erreurs, "Le Connection Broker doit être un FQDN (sans espace).")
+		erreurs = append(erreurs, "The Connection Broker must be an FQDN (without spaces).")
 	}
 	if _, ok := ModesProfil[c.ProfileMode]; !ok {
-		erreurs = append(erreurs, "Mode de profil inconnu (none / upd / fslogix).")
+		erreurs = append(erreurs, "Unknown profile mode (none / upd / fslogix).")
 	}
 	if c.ProfileMode == "upd" {
 		if strings.TrimSpace(c.UPDPath) == "" {
-			erreurs = append(erreurs, "Chemin UPD vide.")
+			erreurs = append(erreurs, "Empty UPD path.")
 		} else if !strings.HasPrefix(c.UPDPath, `\\`) {
-			erreurs = append(erreurs, `Le chemin UPD doit être un partage UNC (\\serveur\partage).`)
+			erreurs = append(erreurs, `The UPD path must be a UNC share (\\server\share).`)
 		}
 		if c.UPDSizeGB <= 0 {
-			erreurs = append(erreurs, "La taille UPD doit être supérieure à 0 Go.")
+			erreurs = append(erreurs, "The UPD size must be greater than 0 GB.")
 		}
 	}
 	if c.ProfileMode == "fslogix" {
 		if len(c.FSLogixLocations) == 0 {
-			erreurs = append(erreurs, "Aucune localisation VHD FSLogix (VHDLocations).")
+			erreurs = append(erreurs, "No FSLogix VHD location (VHDLocations).")
 		}
 		for _, loc := range c.FSLogixLocations {
 			if !strings.HasPrefix(loc, `\\`) {
-				erreurs = append(erreurs, "Localisation FSLogix non-UNC : "+loc)
+				erreurs = append(erreurs, "Non-UNC FSLogix location: "+loc)
 			}
 		}
 		if c.FSLogixSizeMB <= 0 {
-			erreurs = append(erreurs, "La taille de profil FSLogix doit être supérieure à 0 Mo.")
+			erreurs = append(erreurs, "The FSLogix profile size must be greater than 0 MB.")
 		}
 	}
 	return erreurs
@@ -135,7 +135,7 @@ func SauvegarderConfig(chemin string, cfg Config) error {
 		chemin = filepath.Join(dir, FichierConfig)
 	}
 	if err := os.MkdirAll(filepath.Dir(chemin), 0o755); err != nil {
-		return fmt.Errorf("rds: création du dossier de configuration: %w", err)
+		return fmt.Errorf("rds: creating the configuration folder: %w", err)
 	}
 	return ecrireJSON(chemin, cfg)
 }
@@ -144,19 +144,19 @@ func SauvegarderConfig(chemin string, cfg Config) error {
 func ecrireJSON(chemin string, valeur any) error {
 	f, err := os.Create(chemin)
 	if err != nil {
-		return fmt.Errorf("rds: écriture %s: %w", chemin, err)
+		return fmt.Errorf("rds: writing %s: %w", chemin, err)
 	}
 	defer func() { _ = f.Close() }()
 	enc := json.NewEncoder(f)
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
 	if err := enc.Encode(valeur); err != nil {
-		return fmt.Errorf("rds: encodage JSON: %w", err)
+		return fmt.Errorf("rds: JSON encoding: %w", err)
 	}
 	return nil
 }
 
-// ─── Utilitaires ──────────────────────────────────────────────────────────
+// ─── Helpers ──────────────────────────────────────────────────────────────
 
 var separateurMulti = regexp.MustCompile(`[;,]`)
 
@@ -240,9 +240,9 @@ func (p *PlanCollection) UnmarshalJSON(donnees []byte) error {
 func (p PlanCollection) Label() string {
 	groupes := ""
 	if len(p.UserGroups) > 0 {
-		groupes = fmt.Sprintf(", %d groupe(s)", len(p.UserGroups))
+		groupes = fmt.Sprintf(", %d group(s)", len(p.UserGroups))
 	}
-	return fmt.Sprintf("%s — %d hôte(s)%s", p.Name, len(p.SessionHosts), groupes)
+	return fmt.Sprintf("%s — %d host(s)%s", p.Name, len(p.SessionHosts), groupes)
 }
 
 // PlanRemoteApp describes a RemoteApp application to publish.
@@ -277,7 +277,7 @@ func (p *PlanRemoteApp) UnmarshalJSON(donnees []byte) error {
 func (p PlanRemoteApp) Label() string {
 	groupes := ""
 	if len(p.UserGroups) > 0 {
-		groupes = fmt.Sprintf(" → %d groupe(s)", len(p.UserGroups))
+		groupes = fmt.Sprintf(" → %d group(s)", len(p.UserGroups))
 	}
 	return fmt.Sprintf("%s (%s) → %s%s", p.Alias, p.DisplayName, p.Collection, groupes)
 }
@@ -320,17 +320,17 @@ func ConstruirePlanCollection(name, description string, sessionHosts, userGroups
 func ValiderCollection(plan PlanCollection, cfg Config) []string {
 	var erreurs []string
 	if strings.TrimSpace(plan.Name) == "" {
-		erreurs = append(erreurs, "Nom de collection vide.")
+		erreurs = append(erreurs, "Empty collection name.")
 	}
 	if len(plan.SessionHosts) == 0 {
 		nom := plan.Name
 		if nom == "" {
 			nom = "?"
 		}
-		erreurs = append(erreurs, fmt.Sprintf("Collection « %s » : au moins un hébergeur requis.", nom))
+		erreurs = append(erreurs, fmt.Sprintf("Collection \"%s\": at least one host required.", nom))
 	}
 	if strings.TrimSpace(cfg.Broker) == "" {
-		erreurs = append(erreurs, "Connection Broker vide.")
+		erreurs = append(erreurs, "Empty Connection Broker.")
 	}
 	return erreurs
 }
@@ -341,22 +341,22 @@ var aliasValide = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 func ValiderRemoteApp(plan PlanRemoteApp) []string {
 	var erreurs []string
 	if strings.TrimSpace(plan.Alias) == "" {
-		erreurs = append(erreurs, "Alias RemoteApp vide.")
+		erreurs = append(erreurs, "Empty RemoteApp alias.")
 	} else if !aliasValide.MatchString(plan.Alias) {
-		erreurs = append(erreurs, fmt.Sprintf("Alias « %s » invalide (lettres, chiffres, . _ - seulement).", plan.Alias))
+		erreurs = append(erreurs, fmt.Sprintf("Invalid alias \"%s\" (letters, digits, . _ - only).", plan.Alias))
 	}
 	if strings.TrimSpace(plan.DisplayName) == "" {
-		erreurs = append(erreurs, "Nom d'affichage vide.")
+		erreurs = append(erreurs, "Empty display name.")
 	}
 	if strings.TrimSpace(plan.FilePath) == "" {
-		erreurs = append(erreurs, "Chemin de l'exécutable vide.")
+		erreurs = append(erreurs, "Empty executable path.")
 	}
 	if strings.TrimSpace(plan.Collection) == "" {
 		alias := plan.Alias
 		if alias == "" {
 			alias = "?"
 		}
-		erreurs = append(erreurs, fmt.Sprintf("RemoteApp « %s » : collection non précisée.", alias))
+		erreurs = append(erreurs, fmt.Sprintf("RemoteApp \"%s\": collection not given.", alias))
 	}
 	return erreurs
 }
@@ -397,7 +397,7 @@ func EnregistrerPlans(chemin string, collections []PlanCollection, remoteapps []
 		chemin = filepath.Join(dir, FichierPlans)
 	}
 	if err := os.MkdirAll(filepath.Dir(chemin), 0o755); err != nil {
-		return fmt.Errorf("rds: création du dossier des plans: %w", err)
+		return fmt.Errorf("rds: creating the plans folder: %w", err)
 	}
 	if collections == nil {
 		collections = []PlanCollection{}
@@ -408,7 +408,7 @@ func EnregistrerPlans(chemin string, collections []PlanCollection, remoteapps []
 	return ecrireJSON(chemin, plansFichier{Collections: collections, RemoteApps: remoteapps})
 }
 
-// ─── Scripts PowerShell ───────────────────────────────────────────────────
+// ─── PowerShell scripts ───────────────────────────────────────────────────
 
 // echapperPS escapes a value for a single-quoted PowerShell string.
 func echapperPS(valeur string) string {
@@ -431,7 +431,7 @@ func ScriptCollections(plans []PlanCollection, cfg Config) (string, error) {
 		return "", errors.New(strings.Join(erreurs, "; "))
 	}
 	if len(plans) == 0 {
-		return "", errors.New("Aucune collection à générer.")
+		return "", errors.New("No collection to generate.")
 	}
 	for _, plan := range plans {
 		if bad := ValiderCollection(plan, cfg); len(bad) > 0 {
@@ -442,11 +442,11 @@ func ScriptCollections(plans []PlanCollection, cfg Config) (string, error) {
 	lignes := []string{
 		"#Requires -RunAsAdministrator",
 		"<#",
-		" Script généré par EduSync-AD — Collections RDS (M21)",
-		" Broker : " + cfg.Broker,
-		fmt.Sprintf(" Collections : %d — profils : %s", len(plans), ModesProfil[cfg.ProfileMode]),
-		" Module requis : RemoteDesktop (tools de gestion RDS / RSAT-RDS).",
-		" S'exécute sur un serveur Windows disposant du module (broker ou admin).",
+		" Script generated by EduSync-AD — RDS collections (M21)",
+		" Broker: " + cfg.Broker,
+		fmt.Sprintf(" Collections: %d — profiles: %s", len(plans), ModesProfil[cfg.ProfileMode]),
+		" Required module: RemoteDesktop (RDS management tools / RSAT-RDS).",
+		" Runs on a Windows server that has the module (broker or admin).",
 		"#>",
 		"$ErrorActionPreference = 'Stop'",
 		"$broker = '" + echapperPS(cfg.Broker) + "'",
@@ -455,7 +455,7 @@ func ScriptCollections(plans []PlanCollection, cfg Config) (string, error) {
 
 	for _, plan := range plans {
 		lignes = append(lignes,
-			"# --- collection : "+plan.Name+" ---",
+			"# --- collection: "+plan.Name+" ---",
 			"$collectionName = '"+echapperPS(plan.Name)+"'",
 			"$existing = Get-RDSessionCollection -ConnectionBroker $broker -ErrorAction SilentlyContinue | Where-Object { $_.CollectionName -eq $collectionName }",
 			"if (-not $existing) {",
@@ -463,7 +463,7 @@ func ScriptCollections(plans []PlanCollection, cfg Config) (string, error) {
 				siNonVide(" -CollectionDescription '"+echapperPS(plan.Description)+"'", plan.Description != "")+
 				" -SessionHost "+tableauPS(plan.SessionHosts)+" -ConnectionBroker $broker",
 			"} else {",
-			"    # collection existante : ajout des hébergeurs manquants",
+			"    # existing collection: addition of the missing hosts",
 			"    $hosts = @(Get-RDSessionHost -CollectionName $collectionName -ConnectionBroker $broker -ErrorAction SilentlyContinue | ForEach-Object { $_.SessionHost })",
 			"    foreach ($h in "+tableauPS(plan.SessionHosts)+") {",
 			"        if ($hosts -notcontains $h) {",
@@ -474,13 +474,13 @@ func ScriptCollections(plans []PlanCollection, cfg Config) (string, error) {
 		)
 		if len(plan.UserGroups) > 0 {
 			lignes = append(lignes,
-				"# groupes autorisés (la liste REMPLACE 'Domain Users' par défaut :",
-				"# inclure 'DOMAINE\\Domain Users' pour le conserver)",
+				"# allowed groups (the list REPLACES 'Domain Users' by default:",
+				"# include 'DOMAIN\\Domain Users' to keep it)",
 				"Set-RDSessionCollectionConfiguration -CollectionName $collectionName -UserGroup "+tableauPS(plan.UserGroups)+" -ConnectionBroker $broker",
 			)
 		}
 		if cfg.ProfileMode == "upd" {
-			lignes = append(lignes, "# disque de profil (UPD) de la collection")
+			lignes = append(lignes, "# profile disk (UPD) of the collection")
 			upd := []string{
 				"Set-RDSessionCollectionConfiguration -CollectionName $collectionName `",
 				"    -EnableUserProfileDisk `",
@@ -499,7 +499,7 @@ func ScriptCollections(plans []PlanCollection, cfg Config) (string, error) {
 		lignes = append(lignes, "")
 	}
 
-	lignes = append(lignes, "Write-Host 'Collections RDS configurées.'")
+	lignes = append(lignes, "Write-Host 'RDS collections configured.'")
 	return strings.Join(lignes, "\n") + "\n", nil
 }
 
@@ -514,10 +514,10 @@ func siNonVide(suffixe string, condition bool) string {
 // ScriptRemoteApp generates the script that publishes the RemoteApps.
 func ScriptRemoteApp(plans []PlanRemoteApp, cfg Config) (string, error) {
 	if strings.TrimSpace(cfg.Broker) == "" {
-		return "", errors.New("Connection Broker vide.")
+		return "", errors.New("Empty Connection Broker.")
 	}
 	if len(plans) == 0 {
-		return "", errors.New("Aucun RemoteApp à générer.")
+		return "", errors.New("No RemoteApp to generate.")
 	}
 	for _, plan := range plans {
 		if bad := ValiderRemoteApp(plan); len(bad) > 0 {
@@ -528,10 +528,10 @@ func ScriptRemoteApp(plans []PlanRemoteApp, cfg Config) (string, error) {
 	lignes := []string{
 		"#Requires -RunAsAdministrator",
 		"<#",
-		" Script généré par EduSync-AD — Applications RemoteApp (M21)",
-		fmt.Sprintf(" Broker : %s — applications : %d", cfg.Broker, len(plans)),
-		" -UserGroups limite l'affichage de l'app dans RD Web Access aux groupes listés.",
-		" App existante → mise à jour (Set-RDRemoteApp), sinon création.",
+		" Script generated by EduSync-AD — RemoteApp applications (M21)",
+		fmt.Sprintf(" Broker: %s — applications: %d", cfg.Broker, len(plans)),
+		" -UserGroups limits the display of the app in RD Web Access to the listed groups.",
+		" Existing app → update (Set-RDRemoteApp), otherwise creation.",
 		"#>",
 		"$ErrorActionPreference = 'Stop'",
 		"$broker = '" + echapperPS(cfg.Broker) + "'",
@@ -580,34 +580,34 @@ func ScriptRemoteApp(plans []PlanRemoteApp, cfg Config) (string, error) {
 		)
 	}
 
-	lignes = append(lignes, "Write-Host 'RemoteApp publiés.'")
+	lignes = append(lignes, "Write-Host 'RemoteApps published.'")
 	return strings.Join(lignes, "\n") + "\n", nil
 }
 
 // ScriptFSLogix generates the FSLogix configuration script (registry).
 func ScriptFSLogix(cfg Config) (string, error) {
 	if cfg.ProfileMode != "fslogix" {
-		return "", errors.New("Le mode de profil sélectionné n'est pas FSLogix.")
+		return "", errors.New("The selected profile mode is not FSLogix.")
 	}
 	if len(cfg.FSLogixLocations) == 0 {
-		return "", errors.New("Aucune localisation VHD FSLogix.")
+		return "", errors.New("No FSLogix VHD location.")
 	}
 	for _, loc := range cfg.FSLogixLocations {
 		if !strings.HasPrefix(loc, `\\`) {
-			return "", errors.New("Localisation FSLogix non-UNC : " + loc)
+			return "", errors.New("Non-UNC FSLogix location: " + loc)
 		}
 	}
 	if cfg.FSLogixSizeMB <= 0 {
-		return "", errors.New("La taille de profil FSLogix doit être supérieure à 0 Mo.")
+		return "", errors.New("The FSLogix profile size must be greater than 0 MB.")
 	}
 
 	lignes := []string{
 		"#Requires -RunAsAdministrator",
 		"<#",
-		" Script généré par EduSync-AD — Profils FSLogix (M21)",
-		fmt.Sprintf(" Conteneurs : %d partage(s), taille %d Mo", len(cfg.FSLogixLocations), cfg.FSLogixSizeMB),
-		" À exécuter sur CHAQUE RD Session Host (agent FSLogix installé,",
-		" redémarrage requis après application).",
+		" Script generated by EduSync-AD — FSLogix profiles (M21)",
+		fmt.Sprintf(" Containers: %d share(s), size %d MB", len(cfg.FSLogixLocations), cfg.FSLogixSizeMB),
+		" To be run on EVERY RD Session Host (FSLogix agent installed,",
+		" restart required after application).",
 		"#>",
 		"$ErrorActionPreference = 'Stop'",
 		`$path = 'HKLM:\SOFTWARE\FSLogix\Profiles'`,
@@ -622,7 +622,7 @@ func ScriptFSLogix(cfg Config) (string, error) {
 			"Set-ItemProperty -Path $path -Name 'FlipFlopProfileDir' -Value 1 -Type DWord")
 	}
 	lignes = append(lignes,
-		"Write-Host 'FSLogix configuré (redémarrage des RD Session Host requis).'")
+		"Write-Host 'FSLogix configured (the RD Session Hosts must be restarted).'")
 	return strings.Join(lignes, "\n") + "\n", nil
 }
 
@@ -630,11 +630,11 @@ func ScriptFSLogix(cfg Config) (string, error) {
 // Windows PowerShell 5.1).
 func SauvegarderScript(dest, contenu string) error {
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
-		return fmt.Errorf("rds: création du dossier du script: %w", err)
+		return fmt.Errorf("rds: creating the script folder: %w", err)
 	}
 	donnees := append([]byte{0xEF, 0xBB, 0xBF}, []byte(contenu)...)
 	if err := os.WriteFile(dest, donnees, 0o644); err != nil {
-		return fmt.Errorf("rds: écriture du script %s: %w", dest, err)
+		return fmt.Errorf("rds: writing the script %s: %w", dest, err)
 	}
 	return nil
 }

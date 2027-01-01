@@ -33,7 +33,7 @@ func TestUsersImportSimulate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("users import-simulate: %v", err)
 	}
-	if !strings.Contains(out, "3 valides") {
+	if !strings.Contains(out, "3 valid") {
 		t.Errorf("attendu 3 valides, sortie: %s", out)
 	}
 	if !strings.Contains(out, "lea.martin2") {
@@ -89,7 +89,7 @@ func TestPasswordSimulate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("password simulate: %v", err)
 	}
-	if !strings.Contains(out, "5 valides") {
+	if !strings.Contains(out, "5 valid") {
 		t.Errorf("attendu 5 valides, sortie: %s", out)
 	}
 }
@@ -135,10 +135,10 @@ func TestMigrationPlan(t *testing.T) {
 	if err != nil {
 		t.Fatalf("migration plan: %v", err)
 	}
-	if !strings.Contains(out, "1 à déplacer") {
+	if !strings.Contains(out, "1 to move") {
 		t.Errorf("attendu 1 à déplacer, sortie: %s", out)
 	}
-	if !strings.Contains(out, "2 inchangés") {
+	if !strings.Contains(out, "2 unchanged") {
 		t.Errorf("attendu 2 inchangés, sortie: %s", out)
 	}
 }

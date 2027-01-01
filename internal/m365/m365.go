@@ -21,11 +21,11 @@ import (
 
 // LicencesEducation ties an education skuPartNumber to its label.
 var LicencesEducation = map[string]string{
-	"M365EDU_A1":         "Microsoft 365 A1 (Éducation)",
-	"M365EDU_A3_FACULTY": "Microsoft 365 A3 — enseignants",
-	"M365EDU_A3_STUDENT": "Microsoft 365 A3 — élèves",
-	"M365EDU_A5_FACULTY": "Microsoft 365 A5 — enseignants",
-	"M365EDU_A5_STUDENT": "Microsoft 365 A5 — élèves",
+	"M365EDU_A1":         "Microsoft 365 A1 (Education)",
+	"M365EDU_A3_FACULTY": "Microsoft 365 A3 — teachers",
+	"M365EDU_A3_STUDENT": "Microsoft 365 A3 — students",
+	"M365EDU_A5_FACULTY": "Microsoft 365 A5 — teachers",
+	"M365EDU_A5_STUDENT": "Microsoft 365 A5 — students",
 	"ENTERPRISEPACK":     "Microsoft 365 E3",
 }
 
@@ -34,9 +34,9 @@ const LicenceParDefaut = "M365EDU_A1"
 
 // TypesGroupe describes the supported Entra group types.
 var TypesGroupe = map[string]string{
-	"m365":         "Groupe Microsoft 365 (base d'un Teams)",
-	"distribution": "Groupe de distribution",
-	"security":     "Groupe de sécurité",
+	"m365":         "Microsoft 365 group (base of a Teams team)",
+	"distribution": "Distribution group",
+	"security":     "Security group",
 }
 
 // PolitiqueMotDePasseCloud returns the policy imposed by Entra ID.
@@ -131,7 +131,7 @@ type PlanUtilisateurCloud struct {
 
 // Label returns a readable label of the plan.
 func (p PlanUtilisateurCloud) Label() string {
-	statut := "à créer"
+	statut := "to create"
 	if p.Existing {
 		statut = "existant"
 	}
@@ -191,7 +191,7 @@ type PlanGroupe struct {
 
 // Label returns a readable label of the group plan.
 func (p PlanGroupe) Label() string {
-	statut := "à créer"
+	statut := "to create"
 	if p.ExistingID != "" {
 		statut = "existant"
 	}
@@ -260,7 +260,7 @@ func ConstruireMappingPhotos(dossier string, comptes []CompteAD, domaine string)
 			return nil
 		})
 		if err != nil {
-			return nil, fmt.Errorf("m365: exploration des photos: %w", err)
+			return nil, fmt.Errorf("m365: browsing the photos: %w", err)
 		}
 	}
 
@@ -294,7 +294,7 @@ func ConstruireMappingPhotos(dossier string, comptes []CompteAD, domaine string)
 	return mapping, nil
 }
 
-// ─── Client Graph (interface injectable) ──────────────────────────────────
+// ─── Graph client (injectable interface) ──────────────────────────────────
 
 // ClientGraph describes the Graph operations used by module M19.
 type ClientGraph interface {
@@ -367,7 +367,7 @@ func (m *Manager) SyncUsers(plans []PlanUtilisateurCloud, licensePart string, on
 		skuID = skus[licensePart]
 		if skuID == "" {
 			return nil, &graph.GraphError{Message: fmt.Sprintf(
-				"Licence absente du locataire : %s. Vérifiez les licences souscrites dans le portail Microsoft 365.", licensePart)}
+				"Licence missing from the tenant: %s. Check the subscribed licences in the Microsoft 365 portal.", licensePart)}
 		}
 	}
 
@@ -375,7 +375,7 @@ func (m *Manager) SyncUsers(plans []PlanUtilisateurCloud, licensePart string, on
 	for i := range plans {
 		plan := plans[i]
 		if plan.Existing {
-			resultats = append(resultats, ResultatSync{plan.UPN, "exists", "compte déjà présent"})
+			resultats = append(resultats, ResultatSync{plan.UPN, "exists", "account already present"})
 		} else {
 			if plan.Password == "" {
 				politique := PolitiqueMotDePasseCloud()
@@ -407,7 +407,7 @@ func (m *Manager) SyncUsers(plans []PlanUtilisateurCloud, licensePart string, on
 			if err != nil {
 				resultats = append(resultats, ResultatSync{plan.UPN, "error", err.Error()})
 			} else {
-				detail := "compte créé"
+				detail := "account created"
 				if skuID != "" {
 					if _, err := m.Client.AssignLicense(graph.Chaine(utilisateur["id"]), skuID); err != nil {
 						resultats = append(resultats, ResultatSync{plan.UPN, "error", err.Error()})
@@ -416,7 +416,7 @@ func (m *Manager) SyncUsers(plans []PlanUtilisateurCloud, licensePart string, on
 						}
 						continue
 					}
-					detail += " + licence attribuée"
+					detail += " + licence assigned"
 				}
 				resultats = append(resultats, ResultatSync{plan.UPN, "created", detail})
 			}
@@ -507,19 +507,19 @@ func (m *Manager) SyncGroups(plans []PlanGroupe, createTeam bool, usersByUPN, gr
 		equipe := ""
 		if create && plan.Kind == "m365" && createTeam {
 			if err := m.Client.CreateTeam(groupID); err == nil {
-				equipe = " + Teams créé"
+				equipe = " + Teams team created"
 			}
 		}
 
-		statut := "déjà présent"
+		statut := "already present"
 		action := "exists"
 		if create {
-			statut = "créé"
+			statut = "created"
 			action = "created"
 		}
 		resultats = append(resultats, ResultatSync{
 			plan.Nom, action,
-			fmt.Sprintf("groupe %s, %d membre(s) ajouté(s)%s", statut, ajoutes, equipe),
+			fmt.Sprintf("group %s, %d member(s) added%s", statut, ajoutes, equipe),
 		})
 		if onProgress != nil {
 			onProgress(plan)
@@ -551,7 +551,7 @@ func (m *Manager) SyncPhotos(mapping map[string]string, usersByUPN map[string]st
 		chemin := mapping[upn]
 		userID := utilisateurs[strings.ToLower(upn)]
 		if userID == "" {
-			resultats = append(resultats, ResultatSync{upn, "error", "compte introuvable dans Entra ID"})
+			resultats = append(resultats, ResultatSync{upn, "error", "account not found in Entra ID"})
 			if onProgress != nil {
 				onProgress(upn)
 			}
@@ -574,7 +574,7 @@ func (m *Manager) SyncPhotos(mapping map[string]string, usersByUPN map[string]st
 		}
 		resultats = append(resultats, ResultatSync{
 			upn, "updated",
-			fmt.Sprintf("photo %d×%d (%.0f Ko)", largeur, hauteur, float64(len(jpeg))/1024),
+			fmt.Sprintf("photo %d×%d (%.0f KB)", largeur, hauteur, float64(len(jpeg))/1024),
 		})
 		if onProgress != nil {
 			onProgress(upn)
@@ -583,47 +583,47 @@ func (m *Manager) SyncPhotos(mapping map[string]string, usersByUPN map[string]st
 	return resultats, nil
 }
 
-// ─── Hybride (PHS / ADFS / PTA) ───────────────────────────────────────────
+// ─── Hybrid (PHS / ADFS / PTA) ────────────────────────────────────────────
 
 // HybridChecklist returns the operating steps of the AD ↔ Entra ID
 // hybrid identity (title, detail).
 func HybridChecklist() [][2]string {
 	return [][2]string{
 		{
-			"Synchronisation des mots de passe (PHS) — recommandé",
-			"Installer Microsoft Entra Connect sur un serveur Windows joints au domaine, " +
-				"cocher « Synchronisation du mot de passe » dans l'assistant d'installation, " +
-				"puis vérifier dans Entra ID > Connecteurs de synchronisation > " +
-				"Détails du connecteur > Synchronisation des mots de passe : « Activé ».",
+			"Password hash synchronization (PHS) — recommended",
+			"Install Microsoft Entra Connect on a Windows server joined to the domain, " +
+				"tick \"Password hash synchronization\" in the installation wizard, " +
+				"then check in Entra ID > Synchronization connectors > " +
+				"Connector details > Password hash synchronization: \"Enabled\".",
 		},
 		{
-			"Fédération (AD FS)",
-			"Prévoir deux serveurs ADFS en haute disponibilité (load-balancer), " +
-				"certificat de fédération valide, et exécuter `Set-MsolDomainAuthentication` " +
-				"(ou l'assistant de fédération Entra Connect) pour basculer le domaine en fédéré. " +
-				"Inutile si PHS suffit à l'établissement.",
+			"Federation (AD FS)",
+			"Plan two ADFS servers in high availability (load balancer), " +
+				"a valid federation certificate, and run `Set-MsolDomainAuthentication` " +
+				"(or the Entra Connect federation wizard) to switch the domain to federated. " +
+				"Not needed if PHS is enough for the school.",
 		},
 		{
-			"Authentification transmise (PTA)",
-			"Déployer 1 à 3 agents Pass-through Authentication sur des serveurs joins de domaine " +
-				"avec HTTPS sortant vers login.microsoftonline.com ; les mots de passe sont validés " +
-				"en direct auprès de l'AD sans les stocker dans le cloud.",
+			"Pass-through authentication (PTA)",
+			"Deploy 1 to 3 Pass-through Authentication agents on domain-joined servers " +
+				"with outgoing HTTPS to login.microsoftonline.com; the passwords are validated " +
+				"directly against AD without being stored in the cloud.",
 		},
 		{
-			"Écriture retour des mots de passe (password writeback)",
-			"Dans Entra Connect, activer l'écriture retour pour permettre la réinitialisation " +
-				"autoservice et l'expiration de mot de passe côté cloud — indispensable avec PHS/PTA.",
+			"Password writeback",
+			"In Entra Connect, enable writeback to allow self-service password " +
+				"reset and password expiry on the cloud side — essential with PHS/PTA.",
 		},
 		{
-			"Localisation d'usage & licences",
-			"Chaque compte cloud doit porter un usageLocation (ISO 2, ex : FR) avant toute " +
-				"attribution de licence — c'est cette valeur que le module applique à la création.",
+			"Usage location & licences",
+			"Each cloud account must have a usageLocation (ISO 2, e.g. FR) before any " +
+				"licence assignment — this is the value the module applies at creation.",
 		},
 		{
-			"Cohérence des identifiants",
-			"L'UPN cloud reprend l'identifiant AD (samAccountName@domaine) : identique à celui " +
-				"créé par les modules de création de comptes, afin que PHS apparie les comptes " +
-				"sans créer de doublon.",
+			"Consistency of the identifiers",
+			"The cloud UPN uses the AD identifier (samAccountName@domain): identical to the one " +
+				"created by the account creation modules, so that PHS matches the accounts " +
+				"without creating a duplicate.",
 		},
 	}
 }
@@ -631,9 +631,9 @@ func HybridChecklist() [][2]string {
 // HybridChecklistMarkdown generates the Markdown report of the hybrid checklist.
 func HybridChecklistMarkdown() string {
 	lignes := []string{
-		"# Identité hybride AD ↔ Microsoft Entra ID (M19)",
+		"# AD ↔ Microsoft Entra ID hybrid identity (M19)",
 		"",
-		"Étapes manuelles — Microsoft Entra Connect ne peut pas être configuré depuis Microsoft Graph.",
+		"Manual steps — Microsoft Entra Connect cannot be configured from Microsoft Graph.",
 		"",
 	}
 	for i, etape := range HybridChecklist() {

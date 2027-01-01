@@ -103,24 +103,24 @@ func (c Config) Validate() []string {
 	var erreurs []string
 	locataire := strings.TrimSpace(c.TenantID)
 	if locataire == "" {
-		erreurs = append(erreurs, "L'identifiant de locataire (tenant ID) est vide.")
+		erreurs = append(erreurs, "The tenant ID is empty.")
 	} else if len(locataire) != 36 {
-		erreurs = append(erreurs, "Le tenant ID doit être un GUID (ex : 00000000-0000-0000-0000-000000000000).")
+		erreurs = append(erreurs, "The tenant ID must be a GUID (e.g. 00000000-0000-0000-0000-000000000000).")
 	}
 	if strings.TrimSpace(c.ClientID) == "" {
-		erreurs = append(erreurs, "L'identifiant d'application (client ID) est vide.")
+		erreurs = append(erreurs, "The application ID (client ID) is empty.")
 	}
 	if c.AuthMode == "certificate" {
 		if strings.TrimSpace(c.CertificatePath) == "" {
-			erreurs = append(erreurs, "Le chemin du fichier de certificat (PEM) est vide.")
+			erreurs = append(erreurs, "The path of the certificate file (PEM) is empty.")
 		} else if _, err := os.Stat(expandHome(c.CertificatePath)); err != nil {
-			erreurs = append(erreurs, fmt.Sprintf("Fichier introuvable : %s", c.CertificatePath))
+			erreurs = append(erreurs, fmt.Sprintf("File not found: %s", c.CertificatePath))
 		}
 	} else if strings.TrimSpace(c.ClientSecret) == "" {
-		erreurs = append(erreurs, "Le secret client est vide.")
+		erreurs = append(erreurs, "The client secret is empty.")
 	}
 	if len(strings.TrimSpace(c.UsageLocation)) != 2 {
-		erreurs = append(erreurs, "La localisation d'usage doit être un code pays ISO 2 (ex : FR).")
+		erreurs = append(erreurs, "The usage location must be an ISO 2 country code (e.g. FR).")
 	}
 	return erreurs
 }
@@ -256,18 +256,18 @@ func SauvegarderConfig(chemin string, cfg Config) error {
 		chemin = filepath.Join(dir, FichierConfig)
 	}
 	if err := os.MkdirAll(filepath.Dir(chemin), 0o755); err != nil {
-		return fmt.Errorf("graph: création du dossier de configuration: %w", err)
+		return fmt.Errorf("graph: creating the configuration folder: %w", err)
 	}
 	f, err := os.Create(chemin)
 	if err != nil {
-		return fmt.Errorf("graph: écriture %s: %w", chemin, err)
+		return fmt.Errorf("graph: writing %s: %w", chemin, err)
 	}
 	defer func() { _ = f.Close() }()
 	enc := json.NewEncoder(f)
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
 	if err := enc.Encode(cfg.ToDict(true)); err != nil {
-		return fmt.Errorf("graph: encodage JSON: %w", err)
+		return fmt.Errorf("graph: JSON encoding: %w", err)
 	}
 	return nil
 }
@@ -336,13 +336,13 @@ func errorFromPayload(payload []byte, status int) *GraphError {
 	}
 	switch status {
 	case 429:
-		message = "Limite de débit Graph atteinte (429) — réessayez plus tard. " + message
+		message = "Graph rate limit reached (429) — try again later. " + message
 	case 401, 403:
-		message = "Accès refusé — vérifiez les permissions (Application) de l'app " +
-			"registration et les rôles attribués. " + message
+		message = "Access denied — check the (Application) permissions of the app " +
+			"registration and the assigned roles. " + message
 	}
 	if strings.TrimSpace(message) == "" {
-		message = fmt.Sprintf("Erreur Graph (HTTP %d).", status)
+		message = fmt.Sprintf("Graph error (HTTP %d).", status)
 	}
 	return &GraphError{Message: strings.TrimSpace(message), Status: status, Code: code}
 }
@@ -359,11 +359,11 @@ func tronquer(donnees []byte, n int) []byte {
 func (c *Client) assertClient() (string, error) {
 	raw, err := os.ReadFile(expandHome(c.Config.CertificatePath))
 	if err != nil {
-		return "", &GraphError{Message: fmt.Sprintf("Certificat/clé PEM illisible : %v", err)}
+		return "", &GraphError{Message: fmt.Sprintf("Unreadable PEM certificate/key: %v", err)}
 	}
 	signer, err := chargerClePrivee(raw)
 	if err != nil {
-		return "", &GraphError{Message: fmt.Sprintf("Certificat/clé PEM illisible : %v", err)}
+		return "", &GraphError{Message: fmt.Sprintf("Unreadable PEM certificate/key: %v", err)}
 	}
 
 	entete := map[string]any{"alg": "RS256", "typ": "JWT"}
@@ -384,17 +384,17 @@ func (c *Client) assertClient() (string, error) {
 	}
 	enteteJSON, err := json.Marshal(entete)
 	if err != nil {
-		return "", &GraphError{Message: fmt.Sprintf("Échec de signature du jeton : %v", err)}
+		return "", &GraphError{Message: fmt.Sprintf("Failed to sign the token: %v", err)}
 	}
 	chargeJSON, err := json.Marshal(charge)
 	if err != nil {
-		return "", &GraphError{Message: fmt.Sprintf("Échec de signature du jeton : %v", err)}
+		return "", &GraphError{Message: fmt.Sprintf("Failed to sign the token: %v", err)}
 	}
 	signInput := b64url(enteteJSON) + "." + b64url(chargeJSON)
 	somme := sha256.Sum256([]byte(signInput))
 	signature, err := signer.Sign(rand.Reader, somme[:], crypto.SHA256)
 	if err != nil {
-		return "", &GraphError{Message: fmt.Sprintf("Échec de signature du jeton : %v", err)}
+		return "", &GraphError{Message: fmt.Sprintf("Failed to sign the token: %v", err)}
 	}
 	return signInput + "." + b64url(signature), nil
 }
@@ -403,7 +403,7 @@ func (c *Client) assertClient() (string, error) {
 func chargerClePrivee(raw []byte) (crypto.Signer, error) {
 	block, _ := pem.Decode(raw)
 	if block == nil {
-		return nil, errors.New("bloc PEM introuvable")
+		return nil, errors.New("PEM block not found")
 	}
 	if cle, err := x509.ParsePKCS8PrivateKey(block.Bytes); err == nil {
 		if signer, ok := cle.(crypto.Signer); ok {
@@ -416,7 +416,7 @@ func chargerClePrivee(raw []byte) (crypto.Signer, error) {
 	if cle, err := x509.ParseECPrivateKey(block.Bytes); err == nil {
 		return cle, nil
 	}
-	return nil, errors.New("clé privée PEM illisible")
+	return nil, errors.New("unreadable PEM private key")
 }
 
 // chargerCertificat decodes the first PEM certificate of the file.
@@ -427,7 +427,7 @@ func chargerCertificat(raw []byte) (*x509.Certificate, error) {
 		}
 		return x509.ParseCertificate(bloque.Bytes)
 	}
-	return nil, errors.New("certificat PEM introuvable")
+	return nil, errors.New("PEM certificate not found")
 }
 
 // jetonAleatoire returns a unique token identifier (hexadecimal).
@@ -468,7 +468,7 @@ func (c *Client) GetToken(force bool) (string, error) {
 	}
 
 	if erreurs := c.Config.Validate(); len(erreurs) > 0 {
-		return "", &GraphError{Message: "Configuration incomplète :\n- " + strings.Join(erreurs, "\n- ")}
+		return "", &GraphError{Message: "Incomplete configuration:\n- " + strings.Join(erreurs, "\n- ")}
 	}
 
 	donnees, err := c.tokenData()
@@ -477,7 +477,7 @@ func (c *Client) GetToken(force bool) (string, error) {
 	}
 	req, err := http.NewRequest(http.MethodPost, c.Config.TokenURL(), strings.NewReader(donnees.Encode()))
 	if err != nil {
-		return "", &GraphError{Message: fmt.Sprintf("Requête d'authentification invalide : %v", err)}
+		return "", &GraphError{Message: fmt.Sprintf("Invalid authentication request: %v", err)}
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
@@ -490,11 +490,11 @@ func (c *Client) GetToken(force bool) (string, error) {
 	}
 	var reponse map[string]any
 	if err := json.Unmarshal(payload, &reponse); err != nil {
-		return "", &GraphError{Message: "Réponse d'authentification illisible."}
+		return "", &GraphError{Message: "Unreadable authentication response."}
 	}
 	token := Chaine(reponse["access_token"])
 	if token == "" {
-		return "", &GraphError{Message: "Aucun jeton d'accès retourné par Microsoft."}
+		return "", &GraphError{Message: "No access token returned by Microsoft."}
 	}
 	expiresIn := float64(3600)
 	if v, ok := reponse["expires_in"].(float64); ok {
@@ -510,14 +510,14 @@ func (c *Client) call(req *http.Request) (int, []byte, error) {
 	resp, err := c.doer(req)
 	if err != nil {
 		if ue, ok := err.(*url.Error); ok {
-			return 0, nil, &GraphError{Message: fmt.Sprintf("Connexion impossible : %v", ue.Err)}
+			return 0, nil, &GraphError{Message: fmt.Sprintf("Cannot connect: %v", ue.Err)}
 		}
-		return 0, nil, &GraphError{Message: fmt.Sprintf("Connexion impossible : %v", err)}
+		return 0, nil, &GraphError{Message: fmt.Sprintf("Cannot connect: %v", err)}
 	}
 	defer func() { _ = resp.Body.Close() }()
 	payload, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return 0, nil, &GraphError{Message: fmt.Sprintf("Erreur réseau : %v", err)}
+		return 0, nil, &GraphError{Message: fmt.Sprintf("Network error: %v", err)}
 	}
 	status := resp.StatusCode
 	if status == 0 {
@@ -547,7 +547,7 @@ func (c *Client) Request(method, path string, opts OptionsRequest) (any, error) 
 	} else if opts.Data != nil {
 		encode, err := json.Marshal(opts.Data)
 		if err != nil {
-			return nil, &GraphError{Message: fmt.Sprintf("Encodage JSON impossible : %v", err)}
+			return nil, &GraphError{Message: fmt.Sprintf("Cannot encode JSON: %v", err)}
 		}
 		corps = encode
 	}
@@ -563,7 +563,7 @@ func (c *Client) Request(method, path string, opts OptionsRequest) (any, error) 
 	}
 	req, err := http.NewRequest(strings.ToUpper(method), urlCible, lecteur)
 	if err != nil {
-		return nil, &GraphError{Message: fmt.Sprintf("Requête invalide : %v", err)}
+		return nil, &GraphError{Message: fmt.Sprintf("Invalid request: %v", err)}
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Accept", "application/json")
@@ -587,7 +587,7 @@ func (c *Client) Request(method, path string, opts OptionsRequest) (any, error) 
 	}
 	var reponse any
 	if err := json.Unmarshal(payload, &reponse); err != nil {
-		return nil, &GraphError{Message: fmt.Sprintf("Réponse JSON illisible (HTTP %d).", status)}
+		return nil, &GraphError{Message: fmt.Sprintf("Unreadable JSON response (HTTP %d).", status)}
 	}
 	return reponse, nil
 }
@@ -625,7 +625,7 @@ func mapObjet(reponse any) map[string]any {
 	return map[string]any{}
 }
 
-// ─── Organisation / utilisateurs ──────────────────────────────────────────
+// ─── Organisation / users ─────────────────────────────────────────────────
 
 // Organization returns the tenant information.
 func (c *Client) Organization() (map[string]any, error) {
@@ -705,7 +705,7 @@ func (c *Client) DeleteUser(id string) error {
 	return err
 }
 
-// ─── Groupes ──────────────────────────────────────────────────────────────
+// ─── Groups ───────────────────────────────────────────────────────────────
 
 // ListGroups returns the groups of the tenant (all pages).
 func (c *Client) ListGroups() ([]map[string]any, error) {

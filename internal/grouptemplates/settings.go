@@ -43,9 +43,9 @@ func ApplyToAccount(ctx context.Context, directory AccountSettings, configDir, d
 			err = errors.New(res.Detaille)
 		}
 		if err != nil {
-			errs = append(errs, fmt.Errorf("profil non appliqué : %w", err))
+			errs = append(errs, fmt.Errorf("profile not applied: %w", err))
 		} else {
-			applied = append(applied, "profil "+res.CheminResolve)
+			applied = append(applied, "profile "+res.CheminResolve)
 		}
 	}
 
@@ -64,9 +64,9 @@ func ApplyToAccount(ctx context.Context, directory AccountSettings, configDir, d
 			err = errors.New(res.Detaille)
 		}
 		if err != nil {
-			errs = append(errs, fmt.Errorf("dossier personnel non appliqué : %w", err))
+			errs = append(errs, fmt.Errorf("home folder not applied: %w", err))
 		} else {
-			applied = append(applied, "dossier personnel "+res.Chemin)
+			applied = append(applied, "home folder "+res.Chemin)
 		}
 	}
 	return applied, errors.Join(errs...)
@@ -84,7 +84,7 @@ func saveSettings(dir string, template ModeleGroupe, opts OptionsInstantiation, 
 				return err
 			}
 		}
-		result.Enregistres = append(result.Enregistres, strings.TrimSpace(fmt.Sprintf("profil %s %s",
+		result.Enregistres = append(result.Enregistres, strings.TrimSpace(fmt.Sprintf("profile %s %s",
 			template.Profil.TypeProfil, template.Profil.CheminItinerant+template.Profil.CheminObligatoire))+" → "+result.OUDN)
 	}
 	if template.Dossier == nil || !scoped && !opts.DossierPersoGlobal {
@@ -94,12 +94,12 @@ func saveSettings(dir string, template ModeleGroupe, opts OptionsInstantiation, 
 	path := strings.TrimRight(template.Dossier.RacinePartage, `\`) + `\` + template.Dossier.ModeleDossier
 	if scoped {
 		setForOU(configs.OU, result.OUDN, *template.Dossier)
-		result.Enregistres = append(result.Enregistres, "dossier personnel "+path+" → "+result.OUDN)
+		result.Enregistres = append(result.Enregistres, "home folder "+path+" → "+result.OUDN)
 	}
 	if opts.DossierPersoGlobal {
 		configs.General = template.Dossier
 		result.Enregistres = append(result.Enregistres,
-			"configuration globale des dossiers personnels (remplacée) : "+path)
+			"global configuration of the home folders (replaced): "+path)
 	}
 	if opts.Apercu {
 		return nil

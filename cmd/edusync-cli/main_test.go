@@ -31,7 +31,7 @@ func TestHelp(t *testing.T) {
 	if err != nil {
 		t.Fatalf("help: %v", err)
 	}
-	for _, attendu := range []string{"Commandes :", "connect", "audit list"} {
+	for _, attendu := range []string{"Commands:", "connect", "audit list"} {
 		if !strings.Contains(out, attendu) {
 			t.Errorf("aide incomplète: %q absent", attendu)
 		}
@@ -111,7 +111,7 @@ func TestConfigShow(t *testing.T) {
 	}
 	var cfg map[string]any
 	if err := json.Unmarshal([]byte(out), &cfg); err != nil {
-		t.Fatalf("JSON invalide: %v", err)
+		t.Fatalf("invalid JSON: %v", err)
 	}
 	if cfg["theme"] != "clair" || cfg["langue"] != "fr" {
 		t.Errorf("défauts inattendus: %v", cfg)
@@ -316,7 +316,7 @@ func TestConnectVerificationDesactivee(t *testing.T) {
 
 	var res resultatConnect
 	if err := json.Unmarshal([]byte(out), &res); err != nil {
-		t.Fatalf("JSON invalide: %v", err)
+		t.Fatalf("invalid JSON: %v", err)
 	}
 	if !res.OK || res.TLS != "ok" {
 		t.Fatalf("résultat inattendu: %+v", res)
@@ -344,7 +344,7 @@ func TestConnectPortFerme(t *testing.T) {
 	if res.TCP != "echec" || res.OK {
 		t.Errorf("tcp = %q ok = %v, attendu echec/false", res.TCP, res.OK)
 	}
-	if !strings.Contains(res.Erreur, "connexion TCP") {
+	if !strings.Contains(res.Erreur, "TCP connection") {
 		t.Errorf("erreur = %q", res.Erreur)
 	}
 }

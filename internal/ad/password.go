@@ -61,32 +61,32 @@ func DefaultStaffPolicy() PasswordPolicy {
 // Validate checks that a password follows the policy.
 func (p *PasswordPolicy) Validate(password, samAccountName, givenName, sn string) error {
 	if len(password) < p.Length {
-		return fmt.Errorf("mot de passe trop court (minimum %d caractères)", p.Length)
+		return fmt.Errorf("password too short (minimum %d characters)", p.Length)
 	}
 	if p.RequireUppercase && !regexp.MustCompile(`[A-Z]`).MatchString(password) {
-		return errors.New("mot de passe doit contenir au moins une majuscule")
+		return errors.New("password must contain at least one uppercase letter")
 	}
 	if p.RequireDigits && !regexp.MustCompile(`\d`).MatchString(password) {
-		return errors.New("mot de passe doit contenir au moins un chiffre")
+		return errors.New("password must contain at least one digit")
 	}
 	if p.RequireSpecial && !regexp.MustCompile(`[^A-Za-z0-9]`).MatchString(password) {
-		return errors.New("mot de passe doit contenir au moins un caractère spécial")
+		return errors.New("password must contain at least one special character")
 	}
 	if p.ForbidUserInfo {
 		lower := strings.ToLower(password)
 		if samAccountName != "" && strings.Contains(lower, strings.ToLower(samAccountName)) {
-			return errors.New("mot de passe ne doit pas contenir l'identifiant")
+			return errors.New("password must not contain the identifier")
 		}
 		if givenName != "" && strings.Contains(lower, strings.ToLower(givenName)) {
-			return errors.New("mot de passe ne doit pas contenir le prénom")
+			return errors.New("password must not contain the first name")
 		}
 		if sn != "" && strings.Contains(lower, strings.ToLower(sn)) {
-			return errors.New("mot de passe ne doit pas contenir le nom")
+			return errors.New("password must not contain the last name")
 		}
 	}
 	if p.ComplexityRegex != "" {
 		if matched, _ := regexp.MatchString(p.ComplexityRegex, password); !matched {
-			return errors.New("mot de passe ne respecte pas le pattern de complexité")
+			return errors.New("password does not match the complexity pattern")
 		}
 	}
 	return nil
@@ -166,7 +166,7 @@ func (p *PasswordPolicy) Generate() (string, error) {
 
 func randInt(n int) (int, error) {
 	if n <= 0 {
-		return 0, errors.New("borne invalide")
+		return 0, errors.New("invalid bound")
 	}
 	val, err := rand.Int(rand.Reader, big.NewInt(int64(n)))
 	if err != nil {
@@ -184,7 +184,7 @@ type PasswordResetParams struct {
 	Policy      PasswordPolicy
 	ForceChange bool // userMustChangePassword at next logon
 	NotifyUser  bool // send by email (to be wired later)
-	DryRun      bool // simulation seulement
+	DryRun      bool // simulation only
 }
 
 // PasswordResetResult describes the result of a reset.
@@ -215,7 +215,7 @@ func (p *Pool) PasswordResetBulk(ctx context.Context, params PasswordResetParams
 			if err != nil {
 				results = append(results, PasswordResetResult{
 					UserDN: u.DN, SAMAccountName: u.SAMAccountName,
-					DisplayName: u.DisplayName, Error: fmt.Sprintf("génération: %v", err),
+					DisplayName: u.DisplayName, Error: fmt.Sprintf("generation: %v", err),
 				})
 				continue
 			}
@@ -234,7 +234,7 @@ func (p *Pool) PasswordResetBulk(ctx context.Context, params PasswordResetParams
 		if err := params.Policy.Validate(pwd, u.SAMAccountName, u.GivenName, u.SN); err != nil {
 			results = append(results, PasswordResetResult{
 				UserDN: u.DN, SAMAccountName: u.SAMAccountName,
-				DisplayName: u.DisplayName, Error: fmt.Sprintf("politique: %v", err),
+				DisplayName: u.DisplayName, Error: fmt.Sprintf("policy: %v", err),
 			})
 			continue
 		}
@@ -251,13 +251,13 @@ func (p *Pool) PasswordResetBulk(ctx context.Context, params PasswordResetParams
 		// Force a change at next logon
 		if params.ForceChange {
 			if err := p.setMustChangePassword(ctx, u.DN, true); err != nil {
-				// Non bloquant
-				fmt.Printf("ad: avertissement: force change %s: %v\n", u.DN, err)
+				// Not blocking
+				fmt.Printf("ad: warning: force change %s: %v\n", u.DN, err)
 			}
 		}
 
 		// History (pwdLastSet + nTFRSPrevPasswords if available) - only logged for now
-		fmt.Printf("ad: MDP réinitialisé pour %s (%s) [généré=%v]\n", u.SAMAccountName, u.DN, generated)
+		fmt.Printf("ad: password reset for %s (%s) [generated=%v]\n", u.SAMAccountName, u.DN, generated)
 
 		results = append(results, PasswordResetResult{
 			UserDN: u.DN, SAMAccountName: u.SAMAccountName,
@@ -322,12 +322,12 @@ func (p *Pool) userByAccountName(ctx context.Context, name string) (*User, error
 		return nil, err
 	}
 	if len(users) == 0 {
-		return nil, fmt.Errorf("ad: utilisateur introuvable: %s", name)
+		return nil, fmt.Errorf("ad: user not found: %s", name)
 	}
 	return users[0], nil
 }
 
-// setMustChangePassword positionne userMustChangePassword (pwdLastSet = 0).
+// setMustChangePassword sets userMustChangePassword (pwdLastSet = 0).
 func (p *Pool) setMustChangePassword(ctx context.Context, dn string, mustChange bool) error {
 	conn, err := p.Get(ctx)
 	if err != nil {
@@ -383,7 +383,7 @@ func (p *Pool) PasswordGetInfo(ctx context.Context, dn string) (*PasswordInfo, e
 		return nil, err
 	}
 	if len(res.Entries) == 0 {
-		return nil, errors.New("utilisateur introuvable")
+		return nil, errors.New("user not found")
 	}
 	e := res.Entries[0]
 

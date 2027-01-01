@@ -16,7 +16,7 @@ import (
 // cmdBackup handles the backup / restore of the local data (M32).
 func cmdBackup(args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
-		return &codeSortie{code: 2, err: errors.New("sous-commande manquante : « create », « verify » ou « restore »")}
+		return &codeSortie{code: 2, err: errors.New("missing subcommand: create, verify or restore")}
 	}
 	switch args[0] {
 	case "create":
@@ -26,7 +26,7 @@ func cmdBackup(args []string, stdout, stderr io.Writer) error {
 	case "restore":
 		return cmdBackupRestore(args[1:], stdout)
 	default:
-		return &codeSortie{code: 2, err: fmt.Errorf("sous-commande inconnue %q", args[0])}
+		return &codeSortie{code: 2, err: fmt.Errorf("unknown subcommand %q", args[0])}
 	}
 }
 
@@ -37,7 +37,7 @@ func motDePasseBackup(valeur string, depuisStdin bool) (string, error) {
 	}
 	donnees, err := io.ReadAll(os.Stdin)
 	if err != nil {
-		return "", &codeSortie{code: 1, err: fmt.Errorf("lecture de l'entrée standard: %w", err)}
+		return "", &codeSortie{code: 1, err: fmt.Errorf("reading the standard input: %w", err)}
 	}
 	return strings.TrimRight(string(donnees), "\r\n"), nil
 }
@@ -71,7 +71,7 @@ func sectionsExclues(valeur string) (map[string]bool, error) {
 			continue
 		}
 		if !connues[s] || s == backup.SectionMeta {
-			return nil, fmt.Errorf("section inconnue %q (attendu : configuration, journal, coffre, modeles, certificats, rgpd)", s)
+			return nil, fmt.Errorf("unknown section %q (expected: configuration, journal, coffre, modeles, certificats, rgpd)", s)
 		}
 		exclues[s] = true
 	}
@@ -80,15 +80,15 @@ func sectionsExclues(valeur string) (map[string]bool, error) {
 
 func cmdBackupCreate(args []string, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("backup create", flag.ContinueOnError)
-	sortie := fs.String("out", "", "dossier de destination (défaut : <données>/sauvegardes)")
-	exclure := fs.String("exclude", "", "sections à exclure, séparées par des virgules")
-	chiffrer := fs.Bool("encrypt", false, "chiffrer avec la clé locale (archive non portable)")
-	motDePasse := fs.String("password", "", "mot de passe d'archive portable (préférer --password-stdin)")
-	stdin := fs.Bool("password-stdin", false, "lire le mot de passe d'archive sur l'entrée standard")
-	cle := fs.String("key", "", "clé locale (défaut : secret.key du dossier de configuration)")
-	dossierConfig := fs.String("config-dir", "", "dossier de configuration (défaut : natif)")
-	dossierDonnees := fs.String("data-dir", "", "dossier de données (défaut : natif)")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	sortie := fs.String("out", "", "destination folder (default: <data>/sauvegardes)")
+	exclure := fs.String("exclude", "", "sections to exclude, comma-separated")
+	chiffrer := fs.Bool("encrypt", false, "encrypt with the local key (archive not portable)")
+	motDePasse := fs.String("password", "", "password of the portable archive (prefer --password-stdin)")
+	stdin := fs.Bool("password-stdin", false, "read the archive password from the standard input")
+	cle := fs.String("key", "", "local key (default: secret.key in the configuration folder)")
+	dossierConfig := fs.String("config-dir", "", "configuration folder (default: native)")
+	dossierDonnees := fs.String("data-dir", "", "data folder (default: native)")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
@@ -122,7 +122,7 @@ func cmdBackupCreate(args []string, stdout, stderr io.Writer) error {
 		}
 		cfg, errCfg := config.Load(cheminConfig)
 		if errCfg != nil {
-			fmt.Fprintf(stderr, "avertissement: %v (configuration par défaut sauvegardée)\n", errCfg)
+			fmt.Fprintf(stderr, "warning: %v (default configuration backed up)\n", errCfg)
 		}
 		opts.Config = &cfg
 	}
@@ -134,8 +134,8 @@ func cmdBackupCreate(args []string, stdout, stderr io.Writer) error {
 	if *jsonOut {
 		return ecrireJSON(stdout, res)
 	}
-	fmt.Fprintf(stdout, "Sauvegarde créée : %s\n", res.ArchiveChemin)
-	fmt.Fprintf(stdout, "%d fichier(s), %d octets, sections : %s\n", res.NbFichiers, res.TailleOctets, strings.Join(res.Inclus, ", "))
+	fmt.Fprintf(stdout, "Backup created: %s\n", res.ArchiveChemin)
+	fmt.Fprintf(stdout, "%d file(s), %d bytes, sections: %s\n", res.NbFichiers, res.TailleOctets, strings.Join(res.Inclus, ", "))
 	for _, a := range res.Avertissements {
 		fmt.Fprintf(stdout, "  ⚠ %s\n", a)
 	}
@@ -144,16 +144,16 @@ func cmdBackupCreate(args []string, stdout, stderr io.Writer) error {
 
 func cmdBackupVerify(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("backup verify", flag.ContinueOnError)
-	motDePasse := fs.String("password", "", "mot de passe d'archive (préférer --password-stdin)")
-	stdin := fs.Bool("password-stdin", false, "lire le mot de passe sur l'entrée standard")
-	cle := fs.String("key", "", "clé locale")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	motDePasse := fs.String("password", "", "archive password (prefer --password-stdin)")
+	stdin := fs.Bool("password-stdin", false, "read the password from the standard input")
+	cle := fs.String("key", "", "local key")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	positionnels, err := parseAvecArgument(fs, args)
 	if err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if len(positionnels) != 1 {
-		return &codeSortie{code: 2, err: errors.New("usage : backup verify <archive>")}
+		return &codeSortie{code: 2, err: errors.New("usage: backup verify <archive>")}
 	}
 	mdp, err := motDePasseBackup(*motDePasse, *stdin)
 	if err != nil {
@@ -166,32 +166,32 @@ func cmdBackupVerify(args []string, stdout io.Writer) error {
 			return err
 		}
 	} else if valide {
-		fmt.Fprintf(stdout, "Archive valide (vérification %v), %v fichier(s).\n", res["verification"], res["nb_fichiers"])
+		fmt.Fprintf(stdout, "Valid archive (verification: %v), %v file(s).\n", backup.VerificationEnglish(res["verification"]), res["nb_fichiers"])
 	}
 	if !valide {
-		return &codeSortie{code: 1, err: fmt.Errorf("archive invalide : %v %v", res["erreur"], res["details"])}
+		return &codeSortie{code: 1, err: fmt.Errorf("invalid archive: %v %v", res["erreur"], res["details"])}
 	}
 	return nil
 }
 
 func cmdBackupRestore(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("backup restore", flag.ContinueOnError)
-	destination := fs.String("dest", "", "dossier de restauration (défaut : dossiers natifs, exige --yes)")
-	motDePasse := fs.String("password", "", "mot de passe d'archive (préférer --password-stdin)")
-	stdin := fs.Bool("password-stdin", false, "lire le mot de passe sur l'entrée standard")
-	cle := fs.String("key", "", "clé locale")
-	migrer := fs.Bool("migrate", true, "appliquer les migrations de données après restauration")
-	oui := fs.Bool("yes", false, "confirmer l'écrasement des dossiers natifs")
-	jsonOut := fs.Bool("json", false, "sortie JSON")
+	destination := fs.String("dest", "", "restore folder (default: native folders, requires --yes)")
+	motDePasse := fs.String("password", "", "archive password (prefer --password-stdin)")
+	stdin := fs.Bool("password-stdin", false, "read the password from the standard input")
+	cle := fs.String("key", "", "local key")
+	migrer := fs.Bool("migrate", true, "apply the data migrations after the restore")
+	oui := fs.Bool("yes", false, "confirm overwriting the native folders")
+	jsonOut := fs.Bool("json", false, "JSON output")
 	positionnels, err := parseAvecArgument(fs, args)
 	if err != nil {
 		return &codeSortie{code: 2, err: err}
 	}
 	if len(positionnels) != 1 {
-		return &codeSortie{code: 2, err: errors.New("usage : backup restore <archive> [--dest dossier]")}
+		return &codeSortie{code: 2, err: errors.New("usage: backup restore <archive> [--dest folder]")}
 	}
 	if *destination == "" && !*oui {
-		return &codeSortie{code: 2, err: errors.New("restaurer dans les dossiers natifs écrase la configuration actuelle : ajouter --yes, ou --dest pour un autre dossier")}
+		return &codeSortie{code: 2, err: errors.New("restoring to the native folders overwrites the current configuration: add --yes, or --dest for another folder")}
 	}
 	mdp, err := motDePasseBackup(*motDePasse, *stdin)
 	if err != nil {
@@ -212,13 +212,13 @@ func cmdBackupRestore(args []string, stdout io.Writer) error {
 			return err
 		}
 	} else {
-		fmt.Fprintf(stdout, "Restauration vers %s : %d élément(s).\n", res.Destination, len(res.ElementsRestores))
+		fmt.Fprintf(stdout, "Restore to %s: %d item(s).\n", res.Destination, len(res.ElementsRestores))
 		for _, a := range res.Avertissements {
 			fmt.Fprintf(stdout, "  ⚠ %s\n", a)
 		}
 	}
 	if !res.Reussite {
-		return &codeSortie{code: 1, err: fmt.Errorf("restauration échouée : %s", strings.Join(res.Erreurs, " ; "))}
+		return &codeSortie{code: 1, err: fmt.Errorf("restore failed: %s", strings.Join(res.Erreurs, " ; "))}
 	}
 	return nil
 }

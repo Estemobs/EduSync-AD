@@ -125,7 +125,7 @@ func NewADCache(chemin string, ttl time.Duration) (*ADCache, error) {
 
 	db, err := sql.Open("sqlite", dsnCache(chemin))
 	if err != nil {
-		return nil, fmt.Errorf("ad: ouverture du cache %s: %w", chemin, err)
+		return nil, fmt.Errorf("ad: opening the cache %s: %w", chemin, err)
 	}
 	// SQLite does not allow a pool of concurrent writers: one connection.
 	db.SetMaxOpenConns(1)
@@ -203,7 +203,7 @@ func (c *ADCache) creerSchema() error {
 	}
 	for _, instruction := range instructions {
 		if _, err := c.db.Exec(instruction); err != nil {
-			return fmt.Errorf("ad: création du schéma cache: %w", err)
+			return fmt.Errorf("ad: creating the cache schema: %w", err)
 		}
 	}
 	return nil
@@ -314,10 +314,10 @@ func (c *ADCache) Sync(ctx context.Context, p *Pool, full bool) (CacheStats, err
 	c.stats.LastSync = float64(time.Now().UnixNano()) / float64(time.Second)
 	c.stats.SyncDurationMs = int(time.Since(debut).Milliseconds())
 	if err := c.sauverMeta("last_sync", strconv.FormatFloat(c.stats.LastSync, 'f', -1, 64)); err != nil {
-		return c.stats, fmt.Errorf("ad: écriture last_sync: %w", err)
+		return c.stats, fmt.Errorf("ad: writing last_sync: %w", err)
 	}
 	if err := c.sauverMeta("last_usn_changed", strconv.FormatInt(c.stats.LastUSNChanged, 10)); err != nil {
-		return c.stats, fmt.Errorf("ad: écriture last_usn_changed: %w", err)
+		return c.stats, fmt.Errorf("ad: writing last_usn_changed: %w", err)
 	}
 	return c.stats, nil
 }
@@ -414,14 +414,14 @@ func (c *ADCache) memesDN(ctx context.Context, p *Pool, base string) (bool, erro
 	defer c.mu.Unlock()
 	rows, err := c.db.Query("SELECT dn FROM ous UNION ALL SELECT dn FROM groups UNION ALL SELECT dn FROM users")
 	if err != nil {
-		return false, fmt.Errorf("ad: lecture des DN du cache: %w", err)
+		return false, fmt.Errorf("ad: reading the DNs of the cache: %w", err)
 	}
 	defer rows.Close()
 	enCache := 0
 	for rows.Next() {
 		var dn string
 		if err := rows.Scan(&dn); err != nil {
-			return false, fmt.Errorf("ad: lecture des DN du cache: %w", err)
+			return false, fmt.Errorf("ad: reading the DNs of the cache: %w", err)
 		}
 		if !annuaire[dn] {
 			return false, nil
@@ -472,12 +472,12 @@ func (c *ADCache) remplacerOUs(ous []CacheOU) error {
 	defer func() { _ = tx.Rollback() }()
 
 	if _, err := tx.Exec("DELETE FROM ous"); err != nil {
-		return fmt.Errorf("ad: purge OUs: %w", err)
+		return fmt.Errorf("ad: purging OUs: %w", err)
 	}
 	for _, o := range ous {
 		if _, err := tx.Exec(`INSERT INTO ous (dn, name, parent_dn, depth, usn_changed) VALUES (?, ?, ?, ?, ?)`,
 			o.DN, o.Name, o.ParentDN, o.Depth, o.USNChanged); err != nil {
-			return fmt.Errorf("ad: insertion OU %s: %w", o.DN, err)
+			return fmt.Errorf("ad: inserting OU %s: %w", o.DN, err)
 		}
 	}
 	return tx.Commit()
@@ -487,17 +487,17 @@ func (c *ADCache) remplacerOUs(ous []CacheOU) error {
 func (c *ADCache) remplacerGroupes(groupes []CacheGroup) error {
 	tx, err := c.db.Begin()
 	if err != nil {
-		return fmt.Errorf("ad: transaction groupes: %w", err)
+		return fmt.Errorf("ad: groups transaction: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
 	if _, err := tx.Exec("DELETE FROM groups"); err != nil {
-		return fmt.Errorf("ad: purge groupes: %w", err)
+		return fmt.Errorf("ad: purging groups: %w", err)
 	}
 	for _, g := range groupes {
 		if _, err := tx.Exec(`INSERT INTO groups (dn, cn, ou_dn, group_type, member_count, usn_changed) VALUES (?, ?, ?, ?, ?, ?)`,
 			g.DN, g.CN, g.OUDN, g.GroupType, g.MemberCount, g.USNChanged); err != nil {
-			return fmt.Errorf("ad: insertion groupe %s: %w", g.DN, err)
+			return fmt.Errorf("ad: inserting group %s: %w", g.DN, err)
 		}
 	}
 	return tx.Commit()
@@ -507,18 +507,18 @@ func (c *ADCache) remplacerGroupes(groupes []CacheGroup) error {
 func (c *ADCache) remplacerUtilisateurs(utilisateurs []CacheUser) error {
 	tx, err := c.db.Begin()
 	if err != nil {
-		return fmt.Errorf("ad: transaction utilisateurs: %w", err)
+		return fmt.Errorf("ad: users transaction: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
 	if _, err := tx.Exec("DELETE FROM users"); err != nil {
-		return fmt.Errorf("ad: purge utilisateurs: %w", err)
+		return fmt.Errorf("ad: purging users: %w", err)
 	}
 	for _, u := range utilisateurs {
 		if _, err := tx.Exec(`INSERT INTO users (dn, sam, cn, given_name, sn, display_name, mail, ou_dn, user_account_control, usn_changed)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			u.DN, u.SAM, u.CN, u.GivenName, u.SN, u.DisplayName, u.Mail, u.OUDN, u.UAC, u.USNChanged); err != nil {
-			return fmt.Errorf("ad: insertion utilisateur %s: %w", u.DN, err)
+			return fmt.Errorf("ad: inserting user %s: %w", u.DN, err)
 		}
 	}
 	return tx.Commit()
@@ -536,7 +536,7 @@ func (c *ADCache) upsertOUs(ous []CacheOU) error {
 		if _, err := tx.Exec(`INSERT INTO ous (dn, name, parent_dn, depth, usn_changed) VALUES (?, ?, ?, ?, ?)
 			ON CONFLICT(dn) DO UPDATE SET name=excluded.name, parent_dn=excluded.parent_dn, depth=excluded.depth, usn_changed=excluded.usn_changed`,
 			o.DN, o.Name, o.ParentDN, o.Depth, o.USNChanged); err != nil {
-			return fmt.Errorf("ad: mise à jour OU %s: %w", o.DN, err)
+			return fmt.Errorf("ad: updating OU %s: %w", o.DN, err)
 		}
 	}
 	return tx.Commit()
@@ -546,7 +546,7 @@ func (c *ADCache) upsertOUs(ous []CacheOU) error {
 func (c *ADCache) upsertGroupes(groupes []CacheGroup) error {
 	tx, err := c.db.Begin()
 	if err != nil {
-		return fmt.Errorf("ad: transaction groupes: %w", err)
+		return fmt.Errorf("ad: groups transaction: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
@@ -554,7 +554,7 @@ func (c *ADCache) upsertGroupes(groupes []CacheGroup) error {
 		if _, err := tx.Exec(`INSERT INTO groups (dn, cn, ou_dn, group_type, member_count, usn_changed) VALUES (?, ?, ?, ?, ?, ?)
 			ON CONFLICT(dn) DO UPDATE SET cn=excluded.cn, ou_dn=excluded.ou_dn, group_type=excluded.group_type, member_count=excluded.member_count, usn_changed=excluded.usn_changed`,
 			g.DN, g.CN, g.OUDN, g.GroupType, g.MemberCount, g.USNChanged); err != nil {
-			return fmt.Errorf("ad: mise à jour groupe %s: %w", g.DN, err)
+			return fmt.Errorf("ad: updating group %s: %w", g.DN, err)
 		}
 	}
 	return tx.Commit()
@@ -564,7 +564,7 @@ func (c *ADCache) upsertGroupes(groupes []CacheGroup) error {
 func (c *ADCache) upsertUtilisateurs(utilisateurs []CacheUser) error {
 	tx, err := c.db.Begin()
 	if err != nil {
-		return fmt.Errorf("ad: transaction utilisateurs: %w", err)
+		return fmt.Errorf("ad: users transaction: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
@@ -575,13 +575,13 @@ func (c *ADCache) upsertUtilisateurs(utilisateurs []CacheUser) error {
 				display_name=excluded.display_name, mail=excluded.mail, ou_dn=excluded.ou_dn,
 				user_account_control=excluded.user_account_control, usn_changed=excluded.usn_changed`,
 			u.DN, u.SAM, u.CN, u.GivenName, u.SN, u.DisplayName, u.Mail, u.OUDN, u.UAC, u.USNChanged); err != nil {
-			return fmt.Errorf("ad: mise à jour utilisateur %s: %w", u.DN, err)
+			return fmt.Errorf("ad: updating user %s: %w", u.DN, err)
 		}
 	}
 	return tx.Commit()
 }
 
-// ─── Lecture ──────────────────────────────────────────────────────────────
+// ─── Reading ──────────────────────────────────────────────────────────────
 
 // colonnesUtilisateur is the ordered list of the columns read for a user
 // (nullable columns are turned into an empty string, like the None of the
@@ -601,7 +601,7 @@ func (c *ADCache) GetOUs(parentDN string) ([]CacheOU, error) {
 		rows, err = c.db.Query("SELECT dn, name, COALESCE(parent_dn,''), depth, usn_changed FROM ous ORDER BY depth, name")
 	}
 	if err != nil {
-		return nil, fmt.Errorf("ad: lecture OUs: %w", err)
+		return nil, fmt.Errorf("ad: reading OUs: %w", err)
 	}
 	defer rows.Close()
 
@@ -609,7 +609,7 @@ func (c *ADCache) GetOUs(parentDN string) ([]CacheOU, error) {
 	for rows.Next() {
 		var o CacheOU
 		if err := rows.Scan(&o.DN, &o.Name, &o.ParentDN, &o.Depth, &o.USNChanged); err != nil {
-			return nil, fmt.Errorf("ad: lecture OUs: %w", err)
+			return nil, fmt.Errorf("ad: reading OUs: %w", err)
 		}
 		resultat = append(resultat, o)
 	}
@@ -629,7 +629,7 @@ func (c *ADCache) GetGroups(ouDN string) ([]CacheGroup, error) {
 		rows, err = c.db.Query("SELECT dn, cn, COALESCE(ou_dn,''), COALESCE(group_type,0), member_count, usn_changed FROM groups ORDER BY cn")
 	}
 	if err != nil {
-		return nil, fmt.Errorf("ad: lecture groupes: %w", err)
+		return nil, fmt.Errorf("ad: reading groups: %w", err)
 	}
 	defer rows.Close()
 
@@ -637,7 +637,7 @@ func (c *ADCache) GetGroups(ouDN string) ([]CacheGroup, error) {
 	for rows.Next() {
 		var g CacheGroup
 		if err := rows.Scan(&g.DN, &g.CN, &g.OUDN, &g.GroupType, &g.MemberCount, &g.USNChanged); err != nil {
-			return nil, fmt.Errorf("ad: lecture groupes: %w", err)
+			return nil, fmt.Errorf("ad: reading groups: %w", err)
 		}
 		resultat = append(resultat, g)
 	}
@@ -653,7 +653,7 @@ func (c *ADCache) GetUsersInOU(ouDN string) ([]CacheUser, error) {
 		"SELECT "+colonnesUtilisateur+" FROM users WHERE ou_dn = ? COLLATE NOCASE ORDER BY cn",
 		ouDN)
 	if err != nil {
-		return nil, fmt.Errorf("ad: lecture utilisateurs: %w", err)
+		return nil, fmt.Errorf("ad: reading users: %w", err)
 	}
 	defer rows.Close()
 	return scannerUtilisateurs(rows)
@@ -673,7 +673,7 @@ func (c *ADCache) SearchUsers(query string, limit int) ([]CacheUser, error) {
 		 FROM users WHERE sam LIKE ? OR cn LIKE ? ORDER BY cn LIMIT ?`,
 		motif, motif, limit)
 	if err != nil {
-		return nil, fmt.Errorf("ad: recherche utilisateurs: %w", err)
+		return nil, fmt.Errorf("ad: searching users: %w", err)
 	}
 	defer rows.Close()
 	return scannerUtilisateurs(rows)
@@ -685,7 +685,7 @@ func scannerUtilisateurs(rows *sql.Rows) ([]CacheUser, error) {
 	for rows.Next() {
 		var u CacheUser
 		if err := rows.Scan(&u.DN, &u.SAM, &u.CN, &u.GivenName, &u.SN, &u.DisplayName, &u.Mail, &u.OUDN, &u.UAC, &u.USNChanged); err != nil {
-			return nil, fmt.Errorf("ad: lecture utilisateur: %w", err)
+			return nil, fmt.Errorf("ad: reading the user: %w", err)
 		}
 		u.Desactive = u.UAC&2 != 0
 		resultat = append(resultat, u)
@@ -705,7 +705,7 @@ func (c *ADCache) SearchOUs(query string, limit int) ([]CacheOU, error) {
 		"SELECT dn, name, COALESCE(parent_dn,''), depth, usn_changed FROM ous WHERE name LIKE ? ORDER BY depth, name LIMIT ?",
 		"%"+query+"%", limit)
 	if err != nil {
-		return nil, fmt.Errorf("ad: recherche OUs: %w", err)
+		return nil, fmt.Errorf("ad: searching OUs: %w", err)
 	}
 	defer rows.Close()
 
@@ -713,7 +713,7 @@ func (c *ADCache) SearchOUs(query string, limit int) ([]CacheOU, error) {
 	for rows.Next() {
 		var o CacheOU
 		if err := rows.Scan(&o.DN, &o.Name, &o.ParentDN, &o.Depth, &o.USNChanged); err != nil {
-			return nil, fmt.Errorf("ad: recherche OUs: %w", err)
+			return nil, fmt.Errorf("ad: searching OUs: %w", err)
 		}
 		resultat = append(resultat, o)
 	}
@@ -729,7 +729,7 @@ func (c *ADCache) GetOUChildren(ouDN string) ([]EnfantOU, error) {
 
 	ous, err := c.db.Query("SELECT dn, name FROM ous WHERE parent_dn = ? COLLATE NOCASE ORDER BY name", ouDN)
 	if err != nil {
-		return nil, fmt.Errorf("ad: lecture enfants OUs: %w", err)
+		return nil, fmt.Errorf("ad: reading child OUs: %w", err)
 	}
 	for ous.Next() {
 		var dn, nom string
@@ -743,7 +743,7 @@ func (c *ADCache) GetOUChildren(ouDN string) ([]EnfantOU, error) {
 
 	groupes, err := c.db.Query("SELECT dn, cn FROM groups WHERE ou_dn = ? COLLATE NOCASE ORDER BY cn", ouDN)
 	if err != nil {
-		return nil, fmt.Errorf("ad: lecture enfants groupes: %w", err)
+		return nil, fmt.Errorf("ad: reading child groups: %w", err)
 	}
 	for groupes.Next() {
 		var dn, cn string
@@ -757,7 +757,7 @@ func (c *ADCache) GetOUChildren(ouDN string) ([]EnfantOU, error) {
 
 	utilisateurs, err := c.db.Query("SELECT dn, sam, cn, user_account_control FROM users WHERE ou_dn = ? COLLATE NOCASE ORDER BY cn", ouDN)
 	if err != nil {
-		return nil, fmt.Errorf("ad: lecture enfants utilisateurs: %w", err)
+		return nil, fmt.Errorf("ad: reading child users: %w", err)
 	}
 	for utilisateurs.Next() {
 		var dn, sam, cn string
@@ -815,7 +815,7 @@ func (p *Pool) listerEntrees(ctx context.Context, base, filter string, attrs []s
 		req := ldap.NewSearchRequest(base, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 0, 0, false, filter, attrs, []ldap.Control{ctrl})
 		res, err := conn.Search(req)
 		if err != nil {
-			return nil, fmt.Errorf("ad: recherche cache sous %s: %w", base, err)
+			return nil, fmt.Errorf("ad: searching the cache under %s: %w", base, err)
 		}
 		entrees = append(entrees, res.Entries...)
 		for _, c := range res.Controls {
