@@ -6,9 +6,9 @@ notes.
 
 ## Before v2.0.0 (first stable Go version)
 
-- [ ] Test campaign on a real Windows Server domain (so far: Samba AD only).
-- [ ] Windows update trial: install an alpha, update it from the application to
-      the next one, then sign in.
+- [x] Test campaign on a Windows Server 2025 domain (#113).
+- [x] Windows update trial: alpha.8 updated to alpha.9 from the application,
+      then sign-in (#114).
 - [x] Finish the departures: archive OU, groups, confirmed deletions (#109).
 - [ ] Publish `v2.0.0`.
 
