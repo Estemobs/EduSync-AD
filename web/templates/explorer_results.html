@@ -5,13 +5,6 @@
       <h2 class="text-lg font-semibold">{{tr .Langue "explorer.results_title"}}</h2>
       <div class="flex items-center gap-3 text-sm">
         <span class="text-slate-500">{{.SearchResult.Total}} {{tr .Langue "explorer.total"}}</span>
-        {{if .SearchResult.Cookie}}
-          <button hx-post="/app/explorer/search" hx-target="#explorer-results" hx-swap="innerHTML"
-                  hx-include="#form-recherche" hx-vals='{"cookie": "{{.SearchResult.Cookie}}"}'
-                  class="text-sm text-indigo-600 hover:text-indigo-500">
-            {{tr .Langue "explorer.next_page"}}
-          </button>
-        {{end}}
       </div>
     </div>
   </div>
@@ -32,7 +25,7 @@
       <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
         {{range .SearchResult.Entries}}
         <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer"
-            @click="showDetails('{{.DN}}')">
+            data-dn="{{.DN}}" @click="showDetails($el.dataset.dn)">
           <td class="px-4 py-2">
             {{if eq .ObjectType "user"}}
             <svg class="w-5 h-5 text-emerald-500" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd"/></svg>
@@ -62,13 +55,7 @@
   </div>
 
   {{if .SearchResult.Cookie}}
-  <div class="border-t border-slate-200 px-4 py-3 dark:border-slate-800">
-    <button hx-post="/app/explorer/search" hx-target="#explorer-results" hx-swap="innerHTML"
-            hx-include="#form-recherche" hx-vals='{"cookie": "{{.SearchResult.Cookie}}"}'
-            class="w-full rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500">
-      {{tr .Langue "explorer.next_page"}}
-    </button>
-  </div>
+  <p class="border-t border-slate-200 px-4 py-3 text-sm text-amber-700 dark:border-slate-800 dark:text-amber-400">{{tr .Langue "explorer.more_results"}}</p>
   {{end}}
   {{else}}
   <div class="p-8 text-center text-slate-500">

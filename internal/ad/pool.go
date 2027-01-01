@@ -153,17 +153,18 @@ func join(parts []string, sep string) string {
 
 // Pool keeps a set of reusable LDAP connections.
 type Pool struct {
-	cfg      Config
-	sem      chan struct{}   // limits the number of simultaneous connections
-	idle     chan *ldap.Conn // available connections
-	tlsCfg   *tls.Config     // shared TLS configuration
-	closed   bool
-	closeMu  sync.Mutex // protects closed
-	dialFunc func(ctx context.Context, addr string) (net.Conn, error)
-	cache    *ExplorerCache                // explorer cache (tree, searches)
-	cacheAD  *ADCache                      // SQLite AD cache (T2), optional
-	krb5Cli  *client.Client                // Kerberos client for SASL/GSSAPI
-	policyFn atomic.Pointer[func() Policy] // RBAC guard (M26), optional
+	cfg       Config
+	sem       chan struct{}   // limits the number of simultaneous connections
+	idle      chan *ldap.Conn // available connections
+	tlsCfg    *tls.Config     // shared TLS configuration
+	closed    bool
+	closeMu   sync.Mutex // protects closed
+	dialFunc  func(ctx context.Context, addr string) (net.Conn, error)
+	cache     *ExplorerCache // explorer cache (tree, searches)
+	cacheOnce sync.Once
+	cacheAD   *ADCache                      // SQLite AD cache (T2), optional
+	krb5Cli   *client.Client                // Kerberos client for SASL/GSSAPI
+	policyFn  atomic.Pointer[func() Policy] // RBAC guard (M26), optional
 }
 
 // Policy is the permission guard (M26). An *rbac.Policy satisfies it.

@@ -145,9 +145,7 @@ func (c *ExplorerCache) Invalidate() {
 
 // Pool extended with the explorer.
 func (p *Pool) getCache() *ExplorerCache {
-	if p.cache == nil {
-		p.cache = NewExplorerCache(5*time.Minute, 100)
-	}
+	p.cacheOnce.Do(func() { p.cache = NewExplorerCache(5*time.Minute, 100) })
 	return p.cache
 }
 
@@ -166,7 +164,7 @@ func (p *Pool) BuildTree(ctx context.Context, baseDN string, maxDepth int, inclu
 
 	root := &ExplorerNode{
 		DN:       baseDN,
-		Name:     "Root",
+		Name:     domainName(baseDN),
 		Type:     "container",
 		Children: []*ExplorerNode{},
 		Expanded: true,
@@ -179,6 +177,12 @@ func (p *Pool) BuildTree(ctx context.Context, baseDN string, maxDepth int, inclu
 
 	p.getCache().SetTree(root)
 	return root, nil
+}
+
+// domainName turns "DC=school,DC=example" into "school.example".
+func domainName(baseDN string) string {
+	name := strings.NewReplacer("DC=", "", "dc=", "", ",", ".").Replace(baseDN)
+	return strings.ToLower(name)
 }
 
 func (p *Pool) buildTreeRecursive(ctx context.Context, conn *ldap.Conn, parent *ExplorerNode, depth, maxDepth int, includeGroups bool) error {
@@ -363,8 +367,8 @@ func (p *Pool) buildSearchFilter(f SearchFilter) string {
 	// Free text
 	if f.Query != "" {
 		escaped := ldap.EscapeFilter(f.Query)
-		parts = append(parts, fmt.Sprintf("(|(cn=*%s*)(sAMAccountName=*%s*)(displayName=*%s*)(mail=*%s*)(givenName=*%s*)(sn=*%s*))",
-			escaped, escaped, escaped, escaped, escaped, escaped))
+		parts = append(parts, fmt.Sprintf("(|(cn=*%[1]s*)(sAMAccountName=*%[1]s*)(displayName=*%[1]s*)(mail=*%[1]s*)(givenName=*%[1]s*)(sn=*%[1]s*)(ou=*%[1]s*))",
+			escaped))
 	}
 
 	return "(&" + strings.Join(parts, "") + ")"
@@ -394,10 +398,18 @@ func (p *Pool) entryToSearchResult(e *ldap.Entry) *SearchResultEntry {
 		fmt.Sscanf(v, "%d", &uac)
 	}
 
+	// Groups and OUs usually have no displayName.
+	name := e.GetAttributeValue("displayName")
+	for _, attr := range []string{"cn", "ou", "sAMAccountName"} {
+		if name == "" {
+			name = e.GetAttributeValue(attr)
+		}
+	}
+
 	return &SearchResultEntry{
 		DN:             e.DN,
 		ObjectType:     objType,
-		DisplayName:    e.GetAttributeValue("displayName"),
+		DisplayName:    name,
 		SAMAccountName: e.GetAttributeValue("sAMAccountName"),
 		OU:             parentDN(e.DN),
 		Enabled:        (uac & 2) == 0,
@@ -466,7 +478,5 @@ func (p *Pool) GetSubTree(ctx context.Context, parentDN string, includeGroups bo
 
 // InvalidateCache invalidates the explorer cache (call it after any AD write).
 func (p *Pool) InvalidateCache() {
-	if p.cache != nil {
-		p.getCache().Invalidate()
-	}
+	p.getCache().Invalidate()
 }
