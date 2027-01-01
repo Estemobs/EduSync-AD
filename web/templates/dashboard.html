@@ -59,11 +59,11 @@
             {{range .Actions}}
               <tr>
                 <td class="whitespace-nowrap px-4 py-2 font-mono text-xs text-slate-500 dark:text-slate-400">{{horodatage .Timestamp}}</td>
-                <td class="px-4 py-2 font-medium">{{.ActionType}}</td>
+                <td class="px-4 py-2 font-medium">{{actionLabel $.Langue .ActionType}}</td>
                 <td class="px-4 py-2">{{.Compte}}</td>
                 <td class="px-4 py-2">
                   <span class="rounded-full px-2 py-0.5 text-xs font-medium {{if eq .Resultat "succes"}}bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300{{else}}bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300{{end}}">
-                    {{.Resultat}}
+                    {{resultLabel $.Langue .Resultat}}
                   </span>
                 </td>
                 <td class="px-4 py-2">{{.Utilisateur}}</td>

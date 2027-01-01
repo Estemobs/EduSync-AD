@@ -14,7 +14,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
-	"encoding/csv"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -41,6 +40,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/classspaces"
 	"github.com/estemobs/EduSync-AD/internal/compliance"
 	"github.com/estemobs/EduSync-AD/internal/config"
+	"github.com/estemobs/EduSync-AD/internal/csvfile"
 	"github.com/estemobs/EduSync-AD/internal/exchange"
 	"github.com/estemobs/EduSync-AD/internal/graph"
 	"github.com/estemobs/EduSync-AD/internal/grouptemplates"
@@ -107,6 +107,9 @@ type PageData struct {
 	Version       string
 	Connecte      bool
 	LDAPFallback  bool // true si repli LDAP 389 effectué
+
+	// Settings page: saved values shown in the form.
+	Config config.AppConfig
 
 	// Updates page: nil Update means up to date, unless the check failed.
 	Update       *updater.UpdateInfo
@@ -455,7 +458,7 @@ func New(opts Options) (*Server, error) {
 
 	base, err := template.New("layout.html").
 		Funcs(template.FuncMap{"tr": Tr, "horodatage": horodatage, "noeud": noeudArbreConstruct,
-			"menu": func() []GroupeMenu { return menuModules }, "menuActif": menuActif, "groupeActif": groupeActif, "libelleMenu": libelleMenu}).
+			"menu": func() []GroupeMenu { return menuModules }, "menuActif": menuActif, "groupeActif": groupeActif, "actionTypes": func() []string { return actionTypes }, "actionLabel": actionLabel, "resultLabel": resultLabel, "libelleMenu": libelleMenu}).
 		ParseFS(web.FS, "templates/layout.html")
 	if err != nil {
 		_ = journal.Close()
@@ -603,6 +606,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /app/explorer", s.requireAuth(s.pageExplorer))
 	mux.HandleFunc("POST /app/explorer/search", s.requireAuth(s.explorerSearch))
 	mux.HandleFunc("POST /app/explorer/tree", s.requireAuth(s.explorerTree))
+	mux.HandleFunc("POST /app/explorer/details", s.requireAuth(s.explorerDetails))
 
 	mux.HandleFunc("GET /app/export", s.requireAuth(s.pageExport))
 	mux.HandleFunc("POST /app/export/csv", s.requireAuth(s.exportCSV))
@@ -1327,6 +1331,10 @@ func (s *Server) requireAuth(handler func(w http.ResponseWriter, r *http.Request
 			s.erreur(w, Tr(s.langue(r), "erreur.connexion_ad")+": "+err.Error())
 			return
 		}
+		if r.Method == http.MethodPost && !strings.HasPrefix(r.URL.Path, "/app/explorer/") {
+			// The action may change the directory: do not keep an old tree.
+			defer pool.InvalidateCache()
+		}
 		handler(w, r, sess, pool)
 	}
 }
@@ -1380,13 +1388,7 @@ func (s *Server) usersImport(w http.ResponseWriter, r *http.Request, sess *sessi
 	}
 	defer file.Close()
 
-	// Parser CSV (auto-détection séparateur)
-	reader := csv.NewReader(file)
-	reader.Comma = s.detectCSVSeparator(file)
-	reader.FieldsPerRecord = -1
-	reader.LazyQuotes = true
-
-	records, err := reader.ReadAll()
+	records, err := csvfile.Read(file)
 	if err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.csv_invalide"))
 		return
@@ -1399,10 +1401,7 @@ func (s *Server) usersImport(w http.ResponseWriter, r *http.Request, sess *sessi
 
 	// Header → indices
 	header := records[0]
-	indices := make(map[string]int)
-	for i, h := range header {
-		indices[strings.TrimSpace(strings.ToLower(h))] = i
-	}
+	indices := csvfile.Indexes(header)
 
 	get := func(row []string, key string) string {
 		if idx, ok := indices[key]; ok && idx < len(row) {
@@ -1442,24 +1441,6 @@ func (s *Server) usersImport(w http.ResponseWriter, r *http.Request, sess *sessi
 
 	// Rendre le template de simulation (fragment HTMX ou page complète).
 	s.rendreSimulationUsers(w, r, sess, simulated)
-}
-
-// detectCSVSeparator détecte automatiquement le séparateur (; ou ,)
-func (s *Server) detectCSVSeparator(file interface {
-	Seek(int64, int) (int64, error)
-	Read([]byte) (int, error)
-}) rune {
-	file.Seek(0, 0)
-	buf := make([]byte, 1024)
-	n, _ := file.Read(buf)
-	file.Seek(0, 0)
-	// Look at the header line only: the data rows hold DNs (OU=...,DC=...)
-	// whose commas would outvote the ";" separator.
-	line, _, _ := strings.Cut(string(buf[:n]), "\n")
-	if strings.Count(line, ";") > strings.Count(line, ",") {
-		return ';'
-	}
-	return ','
 }
 
 // simulerCreationUsers effectue la simulation complète de création d'utilisateurs
@@ -1857,12 +1838,7 @@ func (s *Server) passwordSimulate(w http.ResponseWriter, r *http.Request, sess *
 		}
 		defer file.Close()
 
-		reader := csv.NewReader(file)
-		reader.Comma = s.detectCSVSeparator(file)
-		reader.FieldsPerRecord = -1
-		reader.LazyQuotes = true
-
-		records, err := reader.ReadAll()
+		records, err := csvfile.Read(file)
 		if err != nil {
 			s.erreur(w, Tr(s.langue(r), "erreur.csv_invalide"))
 			return
@@ -1874,10 +1850,7 @@ func (s *Server) passwordSimulate(w http.ResponseWriter, r *http.Request, sess *
 		}
 
 		header := records[0]
-		indices := make(map[string]int)
-		for i, h := range header {
-			indices[strings.TrimSpace(strings.ToLower(h))] = i
-		}
+		indices := csvfile.Indexes(header)
 
 		get := func(row []string, key string) string {
 			if idx, ok := indices[key]; ok && idx < len(row) {
@@ -2147,12 +2120,7 @@ func (s *Server) migrationPlan(w http.ResponseWriter, r *http.Request, sess *ses
 	}
 	defer file.Close()
 
-	reader := csv.NewReader(file)
-	reader.Comma = s.detectCSVSeparator(file)
-	reader.FieldsPerRecord = -1
-	reader.LazyQuotes = true
-
-	records, err := reader.ReadAll()
+	records, err := csvfile.Read(file)
 	if err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.csv_invalide"))
 		return
@@ -2165,10 +2133,7 @@ func (s *Server) migrationPlan(w http.ResponseWriter, r *http.Request, sess *ses
 
 	// Header → indices
 	header := records[0]
-	indices := make(map[string]int)
-	for i, h := range header {
-		indices[strings.TrimSpace(strings.ToLower(h))] = i
-	}
+	indices := csvfile.Indexes(header)
 
 	get := func(row []string, key string) string {
 		if idx, ok := indices[key]; ok && idx < len(row) {
@@ -2534,11 +2499,22 @@ func (s *Server) rendreDepartResultat(w http.ResponseWriter, langue string, resu
 // ─── Page Paramètres globaux ───────────────────────────────────────────
 
 func (s *Server) pageParametres(w http.ResponseWriter, r *http.Request, sess *session, pool *ad.Pool) {
+	// The form must show the saved values: it posts every field of a tab,
+	// so anything else displayed would overwrite the configuration.
+	cfg, err := config.Load(s.opts.ConfigPath)
+	if err != nil {
+		s.erreur(w, Tr(s.langue(r), "erreur.config")+": "+err.Error())
+		return
+	}
 	d := s.donnees(r, Tr(s.langue(r), "parametres.titre"))
 	d.Connecte = true
 	d.Utilisateur = sess.Utilisateur
 	d.Domaine = sess.Domaine
 	d.Controleur = sess.Controleur
+
+	// The cookies win over the configuration: show the choice in effect.
+	cfg.Theme, cfg.Langue = s.themeCourant(r), s.langue(r)
+	d.Config = cfg
 
 	s.rendre(w, http.StatusOK, "parametres.html", d)
 }
@@ -2641,6 +2617,15 @@ func (s *Server) parametresApparence(w http.ResponseWriter, r *http.Request, ses
 		return
 	}
 
+	// The cookies take precedence over the configuration: align them, then
+	// reload the page to apply the choice.
+	if v := r.FormValue("theme"); v == "clair" || v == "sombre" {
+		http.SetCookie(w, &http.Cookie{Name: cookieTheme, Value: v, Path: "/", MaxAge: 31536000})
+	}
+	if v := r.FormValue("langue"); v == "fr" || v == "en" {
+		http.SetCookie(w, &http.Cookie{Name: cookieLangue, Value: v, Path: "/", MaxAge: 31536000})
+	}
+	w.Header().Set("HX-Refresh", "true")
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -2676,8 +2661,12 @@ func (s *Server) pageExplorer(w http.ResponseWriter, r *http.Request, sess *sess
 	s.rendre(w, http.StatusOK, "explorer.html", d)
 }
 
+// maxSearchResults bounds one search: beyond it, the page asks to refine.
+const maxSearchResults = 500
+
 func (s *Server) explorerSearch(w http.ResponseWriter, r *http.Request, sess *session, pool *ad.Pool) {
-	if err := r.ParseForm(); err != nil {
+	// The page sends a FormData (multipart), which ParseForm ignores.
+	if err := r.ParseMultipartForm(1 << 20); err != nil && !errors.Is(err, http.ErrNotMultipart) {
 		s.erreur(w, Tr(s.langue(r), "erreur.formulaire"))
 		return
 	}
@@ -2685,11 +2674,10 @@ func (s *Server) explorerSearch(w http.ResponseWriter, r *http.Request, sess *se
 	langue := s.langue(r)
 
 	filter := ad.SearchFilter{
-		Query:           r.PostFormValue("q"),
+		Query:           strings.TrimSpace(r.PostFormValue("q")),
 		ObjectTypes:     r.Form["object_types"],
 		BaseDN:          r.FormValue("base_dn"),
-		Cookie:          r.PostFormValue("cookie"),
-		PageSize:        100,
+		PageSize:        maxSearchResults,
 		IncludeDisabled: r.FormValue("include_disabled") == "1",
 	}
 
@@ -2709,6 +2697,10 @@ func (s *Server) explorerTree(w http.ResponseWriter, r *http.Request, sess *sess
 	langue := s.langue(r)
 	parentDN := r.FormValue("parent_dn")
 	includeGroups := r.FormValue("include_groups") == "1"
+
+	if r.FormValue("refresh") == "1" {
+		pool.InvalidateCache()
+	}
 
 	if parentDN == "" {
 		tree, err := pool.BuildTree(r.Context(), pool.BaseDN(), 3, includeGroups)
