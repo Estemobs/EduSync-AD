@@ -21,10 +21,10 @@ func TestComplianceMFA(t *testing.T) {
 		t.Fatalf("compliance mfa: %v", err)
 	}
 	if !strings.Contains(out, "MFA status: none") {
-		t.Errorf("statut attendu none, obtenu: %s", out)
+		t.Errorf("expected status none, got: %s", out)
 	}
 	if !strings.Contains(out, "MFA not enabled") {
-		t.Errorf("détail manquant: %s", out)
+		t.Errorf("detail missing: %s", out)
 	}
 }
 
@@ -38,10 +38,10 @@ func TestComplianceRGPD(t *testing.T) {
 		t.Fatalf("compliance rgpd: %v", err)
 	}
 	if !strings.Contains(out, "GDPR report") {
-		t.Errorf("titre manquant: %s", out)
+		t.Errorf("title missing: %s", out)
 	}
 	if !strings.Contains(out, "accounts: 0") {
-		t.Errorf("inventaire comptes manquant: %s", out)
+		t.Errorf("account inventory missing: %s", out)
 	}
 }
 
@@ -55,10 +55,10 @@ func TestCompliancePSO(t *testing.T) {
 		t.Fatalf("compliance pso: %v", err)
 	}
 	if !strings.Contains(out, "Compliance score") {
-		t.Errorf("score manquant: %s", out)
+		t.Errorf("score missing: %s", out)
 	}
 	if !strings.Contains(out, "PSO-Eleves") || !strings.Contains(out, "PSO-Personnels") {
-		t.Errorf("PSO proposées manquantes: %s", out)
+		t.Errorf("proposed PSOs missing: %s", out)
 	}
 }
 
@@ -84,10 +84,10 @@ func TestComplianceSignVerify(t *testing.T) {
 
 	var sig compliance.SignatureExport
 	if err := json.Unmarshal([]byte(out), &sig); err != nil {
-		t.Fatalf("JSON signature invalide: %v\n%s", err, out)
+		t.Fatalf("invalid signature JSON: %v\n%s", err, out)
 	}
 	if sig.Signature == "" || sig.DataHash == "" || sig.Algorithm != "HMAC-SHA256" {
-		t.Errorf("signature incomplète: %+v", sig)
+		t.Errorf("incomplete signature: %+v", sig)
 	}
 
 	// Verify
@@ -96,7 +96,7 @@ func TestComplianceSignVerify(t *testing.T) {
 		t.Fatalf("compliance verify: %v\n%s", err, out)
 	}
 	if !strings.Contains(out, "Valid signature") {
-		t.Errorf("vérification échouée: %s", out)
+		t.Errorf("verification failed: %s", out)
 	}
 
 	// Modify the file -> the verification must fail
@@ -108,7 +108,7 @@ func TestComplianceSignVerify(t *testing.T) {
 
 	_, err = execution(t, "compliance", "verify", "-fichier", fichier, "-signature", sigFile)
 	if err == nil {
-		t.Error("la vérification aurait dû échouer après modification")
+		t.Error("the verification should have failed after a change")
 	}
 }
 
@@ -126,21 +126,21 @@ func TestComplianceSecret(t *testing.T) {
 		t.Fatalf("invalid JSON: %v", err)
 	}
 	if res["mfa_secret"] == "" {
-		t.Error("secret manquant")
+		t.Error("secret missing")
 	}
 	if len(res["mfa_secret"].(string)) < 20 {
-		t.Errorf("secret trop court: %s", res["mfa_secret"])
+		t.Errorf("secret too short: %s", res["mfa_secret"])
 	}
 	if res["methode"] != "totp" {
-		t.Errorf("méthode inattendue: %v", res["methode"])
+		t.Errorf("unexpected method: %v", res["methode"])
 	}
 	codes := res["codes_secours"].([]any)
 	if len(codes) != 10 {
-		t.Errorf("10 codes attendus, obtenu %d", len(codes))
+		t.Errorf("expected 10 codes, got %d", len(codes))
 	}
 	empreintes := res["codes_empreintes"].([]any)
 	if len(empreintes) != 10 {
-		t.Errorf("10 empreintes attendues, obtenu %d", len(empreintes))
+		t.Errorf("expected 10 hashes, got %d", len(empreintes))
 	}
 }
 
@@ -159,9 +159,9 @@ func TestComplianceSession(t *testing.T) {
 		t.Fatalf("invalid JSON: %v", err)
 	}
 	if res.Statut != "compliant" {
-		t.Errorf("statut attendu compliant, obtenu: %s", res.Statut)
+		t.Errorf("expected status compliant, got: %s", res.Statut)
 	}
 	if res.SessionsActives != 0 {
-		t.Errorf("0 sessions attendues, obtenu %d", res.SessionsActives)
+		t.Errorf("expected 0 sessions, got %d", res.SessionsActives)
 	}
 }

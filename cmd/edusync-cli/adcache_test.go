@@ -43,10 +43,10 @@ func TestADCacheStatsVide(t *testing.T) {
 	}
 	var stats ad.CacheStats
 	if err := json.Unmarshal([]byte(out), &stats); err != nil {
-		t.Fatalf("sortie non JSON: %v\n%s", err, out)
+		t.Fatalf("output is not JSON: %v\n%s", err, out)
 	}
 	if stats.OUsCount != 0 || stats.UsersCount != 0 {
-		t.Errorf("cache vide attendu, obtenu %+v", stats)
+		t.Errorf("expected an empty cache, got %+v", stats)
 	}
 }
 
@@ -60,7 +60,7 @@ func TestADCacheSearchPopulee(t *testing.T) {
 	}
 	var users []ad.CacheUser
 	if err := json.Unmarshal([]byte(out), &users); err != nil {
-		t.Fatalf("sortie non JSON: %v\n%s", err, out)
+		t.Fatalf("output is not JSON: %v\n%s", err, out)
 	}
 	if len(users) != 1 || users[0].SAM != "amartin" {
 		t.Errorf("search = %+v", users)
@@ -72,7 +72,7 @@ func TestADCacheSearchPopulee(t *testing.T) {
 	}
 	var ous []ad.CacheOU
 	if err := json.Unmarshal([]byte(out), &ous); err != nil {
-		t.Fatalf("sortie non JSON: %v\n%s", err, out)
+		t.Fatalf("output is not JSON: %v\n%s", err, out)
 	}
 	if len(ous) != 1 || ous[0].Name != "Classes" {
 		t.Errorf("ous = %+v", ous)
@@ -90,21 +90,21 @@ func TestADCacheSyncAttenteAD(t *testing.T) {
 		Statut string `json:"Statut"`
 	}
 	if err := json.Unmarshal([]byte(out), &r); err != nil {
-		t.Fatalf("sortie non JSON: %v\n%s", err, out)
+		t.Fatalf("output is not JSON: %v\n%s", err, out)
 	}
 	if r.Statut != "attente_ad" || r.Mode != "complet" {
-		t.Errorf("résultat = %+v", r)
+		t.Errorf("result = %+v", r)
 	}
 }
 
 func TestADCacheUsersSansOU(t *testing.T) {
 	if _, err := execution(t, "ad-cache", "users", "--cache", filepath.Join(t.TempDir(), ad.NomFichierCache)); err == nil {
-		t.Fatal("--ou manquant doit échouer")
+		t.Fatal("a missing --ou must fail")
 	}
 }
 
 func TestADCacheSousCommandeInconnue(t *testing.T) {
 	if _, err := execution(t, "ad-cache", "bogus"); err == nil {
-		t.Fatal("sous-commande inconnue doit échouer")
+		t.Fatal("an unknown subcommand must fail")
 	}
 }

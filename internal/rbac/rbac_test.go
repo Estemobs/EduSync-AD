@@ -48,12 +48,12 @@ func TestMatriceDesRoles(t *testing.T) {
 		}
 	}
 	if len(RolePermissions) != len(RoleOrder) || len(RoleLabels) != len(RoleOrder) {
-		t.Errorf("les matrices devraient couvrir tous les rôles")
+		t.Errorf("the matrices should cover all the roles")
 	}
 	for _, role := range RoleOrder {
 		for permission := range RolePermissions[role] {
 			if _, ok := Permissions[permission]; !ok {
-				t.Errorf("permission inventée %q pour %s", permission, role)
+				t.Errorf("invented permission %q for %s", permission, role)
 			}
 		}
 		lecture := false
@@ -63,7 +63,7 @@ func TestMatriceDesRoles(t *testing.T) {
 			}
 		}
 		if !lecture {
-			t.Errorf("%s ne peut pas consulter", role)
+			t.Errorf("%s cannot read", role)
 		}
 	}
 }
@@ -89,7 +89,7 @@ func TestLectureSeuleNeLitQue(t *testing.T) {
 func TestSeulSuperAdminGereLaDelegation(t *testing.T) {
 	for _, role := range RoleOrder {
 		if RolePermissions[role]["admin"] && role != SuperAdmin {
-			t.Errorf("%s gère la délégation", role)
+			t.Errorf("%s manages the delegation", role)
 		}
 	}
 }
@@ -107,7 +107,7 @@ func TestRoleCreantDesComptesPeutFinirLeCycle(t *testing.T) {
 	for _, role := range RoleOrder {
 		perms := RolePermissions[role]
 		if perms["create_user"] && (!perms["reset_password"] || !perms["disable_account"]) {
-			t.Errorf("%s crée des comptes sans pouvoir finir le cycle", role)
+			t.Errorf("%s creates accounts but cannot finish the cycle", role)
 		}
 	}
 }
@@ -116,7 +116,7 @@ func TestHelpdeskReinitialiseMaisNeCreeJamais(t *testing.T) {
 	perms := RolePermissions[Helpdesk]
 	for _, requis := range []string{"reset_password", "disable_account", "modify_user"} {
 		if !perms[requis] {
-			t.Errorf("helpdesk sans %s", requis)
+			t.Errorf("helpdesk without %s", requis)
 		}
 	}
 	if perms["create_user"] || perms["delete_user"] {
@@ -129,7 +129,7 @@ func TestRoleLabelEstLaLegendeFrancaise(t *testing.T) {
 		t.Errorf("label = %q", RoleLabel(AdminClasse))
 	}
 	if grantTest(avecRole(Helpdesk)).RoleLabel() != "Helpdesk" {
-		t.Error("RoleLabel du délégué incorrect")
+		t.Error("wrong RoleLabel for the delegate")
 	}
 }
 
@@ -159,10 +159,10 @@ func TestOperateurAbsentEstLectureSeule(t *testing.T) {
 func TestDeleguesInactifsNeRestreignentPersonne(t *testing.T) {
 	grants := []Grant{grantTest(avecOperateur("alice"), avecRole(AdminSite), inactif())}
 	if PolicyForGrants("alice", "lycee.local", grants).Role != SuperAdmin {
-		t.Error("alice devrait rester super_admin")
+		t.Error("alice should stay super_admin")
 	}
 	if PolicyForGrants("bob", "lycee.local", grants).Role != SuperAdmin {
-		t.Error("bob devrait rester super_admin")
+		t.Error("bob should stay super_admin")
 	}
 }
 
@@ -181,7 +181,7 @@ func TestNomOperateurNormalise(t *testing.T) {
 	grants := []Grant{grantTest(avecOperateur(`LYCEE\alice`), avecRole(Helpdesk), avecOUs(ouA))}
 	for _, nom := range []string{"alice", "ALICE", " alice ", `lycee\alice`, "alice@lycee.local"} {
 		if PolicyForGrants(nom, "lycee.local", grants).Role != Helpdesk {
-			t.Errorf("nom %q non normalisé", nom)
+			t.Errorf("name %q not normalised", nom)
 		}
 	}
 }
@@ -192,16 +192,16 @@ func TestDelegueDUnAutreSiteNeSAppliquePas(t *testing.T) {
 		grantTest(avecOperateur("bob"), avecRole(Helpdesk), avecOUs(ouA)),
 	}
 	if PolicyForGrants("alice", "lycee.local", grants).Role != LectureSeule {
-		t.Error("alice ne devrait pas s'appliquer sur un autre site")
+		t.Error("alice should not apply to another site")
 	}
 	if PolicyForGrants("alice", "", grants).Role != LectureSeule {
-		t.Error("alice sans site ne devrait pas s'appliquer")
+		t.Error("alice without a site should not apply")
 	}
 	if PolicyForGrants("alice", "COLLEGE-B.LOCAL", grants).Role != AdminSite {
-		t.Error("alice devrait s'appliquer sur son site")
+		t.Error("alice should apply to her site")
 	}
 	if PolicyForGrants("bob", "autre.local", grants).Role != Helpdesk {
-		t.Error("bob (site vide) devrait s'appliquer partout")
+		t.Error("bob (empty site) should apply everywhere")
 	}
 }
 
@@ -216,7 +216,7 @@ func TestMatchingGrantsFiltreRoleSiteActivation(t *testing.T) {
 		t.Errorf("matched = %+v", matched)
 	}
 	if len(MatchingGrants(grants, "charlie", "lycee.local")) != 0 {
-		t.Error("charlie ne devrait correspondre à rien")
+		t.Error("charlie should not match anything")
 	}
 }
 
@@ -230,7 +230,7 @@ func TestCumulGardeLeRoleLePlusLargeEtLUnionDesPortees(t *testing.T) {
 		t.Errorf("role = %s", policy.Role)
 	}
 	if len(policy.OUs) != 2 || len(policy.Groupes) != 1 {
-		t.Errorf("portées = %+v", policy)
+		t.Errorf("scopes = %+v", policy)
 	}
 }
 
@@ -242,81 +242,81 @@ func TestNormalizeDN(t *testing.T) {
 		t.Errorf("NormalizeDN = %q", got)
 	}
 	if NormalizeDN("") != "" {
-		t.Error("NormalizeDN(\"\") devrait être vide")
+		t.Error("NormalizeDN(\"\") should be empty")
 	}
 }
 
 func TestDNInScopesCouvreLeSousArbre(t *testing.T) {
 	if !DNInScopes(ouA, []string{ouA}) {
-		t.Error("le DN racine devrait être dans les portées")
+		t.Error("the root DN should be in the scopes")
 	}
 	if !DNInScopes("cn=thomas.martin,"+ouA, []string{ouA}) {
-		t.Error("un enfant devrait être dans les portées")
+		t.Error("a child should be in the scopes")
 	}
 	if !DNInScopes("ou=3emeA-2,"+ouA, []string{ouA}) {
-		t.Error("une sous-OU devrait être dans les portées")
+		t.Error("a sub-OU should be in the scopes")
 	}
 	if !DNInScopes("cn=3emeA,ou=groupes,dc=lycee,dc=local", []string{"OU=groupes,DC=lycee,DC=local"}) {
-		t.Error("un groupe devrait être dans sa portée")
+		t.Error("a group should be in its scope")
 	}
 }
 
 func TestDNInScopesInsensibleCasseEtEspaces(t *testing.T) {
 	if !DNInScopes("cn=thomas martin, "+ouA, []string{ouA}) {
-		t.Error("espaces non tolérés")
+		t.Error("spaces not tolerated")
 	}
 	if !DNInScopes("cn=ThomasMartin,ou=3emea,ou=eleves,dc=lycee,dc=local",
 		[]string{"OU = 3emeA , OU = eleves , DC=lycee, DC=local"}) {
-		t.Error("casse non tolérée")
+		t.Error("case not tolerated")
 	}
 }
 
 func TestDNInScopesRejetteFreresEtVides(t *testing.T) {
 	if DNInScopes(ouB, []string{ouA}) {
-		t.Error("OU_B ne devrait pas être dans OU_A")
+		t.Error("OU_B should not be in OU_A")
 	}
 	if DNInScopes("cn=thomas.martin,"+ouB, []string{ouA}) {
-		t.Error("un enfant d'OU_B ne devrait pas être dans OU_A")
+		t.Error("a child of OU_B should not be in OU_A")
 	}
 	if DNInScopes("", []string{ouA}) || DNInScopes(ouA, nil) || DNInScopes(ouA, []string{""}) {
-		t.Error("les valeurs vides devraient être rejetées")
+		t.Error("the empty values should be rejected")
 	}
 }
 
 func TestRoleScopeNEcritQueDansSesPortees(t *testing.T) {
 	policy := &Policy{Operator: "alice", Role: AdminClasse, OUs: []string{ouA}, Groupes: []string{groupe}}
 	if !policy.May("create_ou", "ou=4emeB,"+ouA) {
-		t.Error("dans la portée : devrait être autorisé")
+		t.Error("in scope: should be allowed")
 	}
 	if !policy.May("create_group", groupe) {
-		t.Error("groupe délégué : devrait être autorisé")
+		t.Error("delegated group: should be allowed")
 	}
 	if policy.May("create_ou", ouB) || policy.May("create_ou", "cn=thomas.martin,"+ouB) {
-		t.Error("hors portée : devrait être refusé")
+		t.Error("out of scope: should be refused")
 	}
 	if policy.May("move_user", "cn=thomas.martin,"+ouA, ouB) {
-		t.Error("toutes les cibles doivent être couvertes")
+		t.Error("all the targets must be covered")
 	}
 }
 
 func TestLecturesJamaisScoped(t *testing.T) {
 	policy := &Policy{Operator: "alice", Role: AdminClasse, OUs: []string{ouA}}
 	if !policy.May("read_user", ouB) || !policy.May("export_data", ouB) || !policy.May("read_audit") {
-		t.Error("les lectures ne devraient jamais être limitées")
+		t.Error("reads should never be limited")
 	}
 }
 
 func TestRoleScopeSansPorteeNecritPas(t *testing.T) {
 	policy := &Policy{Operator: "alice", Role: Helpdesk}
 	if policy.May("reset_password", "cn=Existing User,"+ouA) || policy.May("disable_account", ouA) {
-		t.Error("un rôle scopé sans portée ne devrait pas écrire")
+		t.Error("a scoped role without a scope should not write")
 	}
 }
 
 func TestRoleNonScopeIgnoreLesPortees(t *testing.T) {
 	policy := &Policy{Operator: "alice", Role: AdminSite}
 	if !policy.May("delete_ou", ouB) || !policy.May("move_user", "cn=x,"+ouB, ouA) {
-		t.Error("un rôle non scopé ne devrait pas être limité")
+		t.Error("a role that is not scoped should not be limited")
 	}
 }
 
@@ -326,12 +326,12 @@ func TestCheckLeveUnMessageExploitable(t *testing.T) {
 	policy := &Policy{Operator: "bob", Role: LectureSeule}
 	err := policy.Check("delete_user", ouA)
 	if !errors.Is(err, ErrInsufficientRights) {
-		t.Fatalf("erreur = %v", err)
+		t.Fatalf("error = %v", err)
 	}
 	message := err.Error()
 	for _, attendu := range []string{"Permanently delete an account", "Read only", "bob"} {
 		if !contient(message, attendu) {
-			t.Errorf("message %q sans %q", message, attendu)
+			t.Errorf("message %q without %q", message, attendu)
 		}
 	}
 }
@@ -340,7 +340,7 @@ func TestCheckRefuseUnePermissionNonDeclaree(t *testing.T) {
 	policy := &Policy{Operator: "admin", Role: SuperAdmin}
 	err := policy.Check("une_permission_inventee")
 	if !errors.Is(err, ErrInsufficientRights) || !contient(err.Error(), "security lock") {
-		t.Errorf("erreur = %v", err)
+		t.Errorf("error = %v", err)
 	}
 }
 
@@ -348,37 +348,37 @@ func TestCheckRefuseUneCibleHorsPortee(t *testing.T) {
 	policy := &Policy{Operator: "alice", Role: AdminClasse, OUs: []string{ouA}}
 	err := policy.Check("create_ou", ouB)
 	if !errors.Is(err, ErrInsufficientRights) || !contient(err.Error(), "outside the OUs") {
-		t.Errorf("erreur = %v", err)
+		t.Errorf("error = %v", err)
 	}
 	if !contient(err.Error(), ouA) {
-		t.Errorf("message %q sans la portée", err.Error())
+		t.Errorf("message %q without the scope", err.Error())
 	}
 }
 
 func TestCheckPasseQuandAutorise(t *testing.T) {
 	policy := &Policy{Operator: "alice", Role: AdminClasse, OUs: []string{ouA}}
 	if err := policy.Check("create_ou", "ou=4emeB,"+ouA); err != nil {
-		t.Errorf("dans la portée: %v", err)
+		t.Errorf("in scope: %v", err)
 	}
 	if err := policy.Check("read_user", ouB); err != nil {
-		t.Errorf("lecture: %v", err)
+		t.Errorf("read: %v", err)
 	}
 }
 
 func TestHasAnyEtDescribe(t *testing.T) {
 	policy := &Policy{Operator: "alice", Role: Helpdesk, OUs: []string{ouA}, Groupes: []string{groupe}}
 	if !policy.HasAny("delete_user", "reset_password") {
-		t.Error("HasAny devrait être vrai")
+		t.Error("HasAny should be true")
 	}
 	if policy.HasAny("delete_user", "create_user") {
-		t.Error("HasAny devrait être faux")
+		t.Error("HasAny should be false")
 	}
 	described := policy.Describe()
 	if !contient(described, "Helpdesk") || !contient(described, "1 OU, 1 group(s)") {
 		t.Errorf("describe = %q", described)
 	}
 	if !(&Policy{Operator: "bob", Role: LectureSeule}).Readonly() {
-		t.Error("lecture_seule devrait être readonly")
+		t.Error("lecture_seule should be readonly")
 	}
 }
 
@@ -419,10 +419,10 @@ func TestDelegationsAllerRetourEnClair(t *testing.T) {
 	for i := range grants {
 		if relus[i].ID != grants[i].ID || relus[i].Role != grants[i].Role ||
 			relus[i].Actif != grants[i].Actif || relus[i].Site != grants[i].Site {
-			t.Errorf("délégué %d = %+v, attendu %+v", i, relus[i], grants[i])
+			t.Errorf("delegate %d = %+v, expected %+v", i, relus[i], grants[i])
 		}
 		if len(relus[i].OUs) != len(grants[i].OUs) || len(relus[i].Groupes) != len(grants[i].Groupes) {
-			t.Errorf("portées %d = %+v", i, relus[i])
+			t.Errorf("scopes %d = %+v", i, relus[i])
 		}
 	}
 }
@@ -430,20 +430,20 @@ func TestDelegationsAllerRetourEnClair(t *testing.T) {
 func TestFichierAbsentOuCorrompuDonneAucunDelegue(t *testing.T) {
 	dir := t.TempDir()
 	if grants, err := ChargerGrants(filepath.Join(dir, "absent.json")); err != nil || len(grants) != 0 {
-		t.Errorf("absent: %v %v", grants, err)
+		t.Errorf("missing: %v %v", grants, err)
 	}
 	casse := filepath.Join(dir, "delegations.json")
 	if err := os.WriteFile(casse, []byte("{ pas du json"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if grants, _ := ChargerGrants(casse); len(grants) != 0 {
-		t.Errorf("json cassé: %+v", grants)
+		t.Errorf("broken json: %+v", grants)
 	}
 	if err := os.WriteFile(casse, []byte(`{"grants": "pas une liste"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if grants, _ := ChargerGrants(casse); len(grants) != 0 {
-		t.Errorf("grants non-liste: %+v", grants)
+		t.Errorf("grants is not a list: %+v", grants)
 	}
 }
 
@@ -489,32 +489,32 @@ func TestFindGrantEtIDsUniques(t *testing.T) {
 		t.Errorf("FindGrant = %+v", g)
 	}
 	if FindGrant(grants, "") != nil || FindGrant(grants, "inconnu") != nil {
-		t.Error("FindGrant devrait retourner nil")
+		t.Error("FindGrant should return nil")
 	}
 	for i := 0; i < 50; i++ {
 		id := UniqueGrantID(grants)
 		if id == "g1" || id == "g2" {
-			t.Errorf("identifiant déjà pris : %q", id)
+			t.Errorf("identifier already taken: %q", id)
 		}
 	}
 	if UniqueGrantID(nil) == "" {
-		t.Error("identifiant vide")
+		t.Error("empty identifier")
 	}
 }
 
 func TestValidateExpliqueCeQuiManque(t *testing.T) {
 	erreurs := grantTest(avecOperateur("   ")).Validate()
 	if len(erreurs) != 1 || erreurs[0] != "The account of the operator is required." {
-		t.Errorf("erreurs = %v", erreurs)
+		t.Errorf("errors = %v", erreurs)
 	}
 	if !contientListe(grantTest(avecRole(AdminClasse)).Validate(), "at least one scope") {
-		t.Error("le rôle scopé sans portée devrait être refusé")
+		t.Error("the scoped role without a scope should be refused")
 	}
 	if !contientListe(grantTest(avecOUs("pas-un-dn")).Validate(), "DN expected") {
-		t.Error("une portée sans « = » devrait être refusée")
+		t.Error("a scope without \"=\" should be refused")
 	}
 	if len(grantTest(avecRole(AdminSite), avecOUs(ouA)).Validate()) != 0 {
-		t.Error("un délégué valide devrait être accepté")
+		t.Error("a valid delegate should be accepted")
 	}
 }
 

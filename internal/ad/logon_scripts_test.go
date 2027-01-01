@@ -84,7 +84,7 @@ func TestResoudreVariablesScript(t *testing.T) {
 	for _, c := range cas {
 		got := resoudreVariablesScript(c.contenu, c.user)
 		if got != c.attendu {
-			t.Errorf("resoudreVariablesScript(%q) = %q, attendu %q", c.contenu, got, c.attendu)
+			t.Errorf("resoudreVariablesScript(%q) = %q, expected %q", c.contenu, got, c.attendu)
 		}
 	}
 }

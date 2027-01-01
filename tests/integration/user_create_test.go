@@ -16,7 +16,7 @@ import (
 // available (AD_TEST environment variable not set).
 func skipIfNoSamba(t *testing.T) {
 	if os.Getenv("AD_TEST") == "" {
-		t.Skip("AD_TEST non défini — exécute : export AD_TEST=1 (voir docs/AD_TEST_ENV.md)")
+		t.Skip("AD_TEST is not set — run: export AD_TEST=1 (see docs/AD_TEST_ENV.md)")
 	}
 }
 
@@ -57,7 +57,7 @@ func TestUserCreateDuplicate(t *testing.T) {
 		// Create a first time
 		_, err := pool.UserCreate(ctx, params)
 		if err != nil {
-			t.Fatalf("première création: %v", err)
+			t.Fatalf("first creation: %v", err)
 		}
 
 		// Simulate the second creation: it should fail
@@ -66,16 +66,16 @@ func TestUserCreateDuplicate(t *testing.T) {
 			t.Fatalf("Simulate #2: %v", err)
 		}
 		if sim.WouldSucceed {
-			t.Error("Simulate #2 devrait échouer (doublon)")
+			t.Error("Simulate #2 should fail (duplicate)")
 		}
 		if sim.Error == "" {
-			t.Error("Simulate #2 devrait avoir un message d'erreur")
+			t.Error("Simulate #2 should have an error message")
 		}
 
 		// Execute should fail too
 		_, err = pool.UserCreate(ctx, params)
 		if err == nil {
-			t.Error("Create #2 devrait échouer")
+			t.Error("Create #2 should fail")
 		}
 
 		// Cleanup
@@ -94,7 +94,7 @@ func TestUserCreateWithGroups(t *testing.T) {
 		groups, err := pool.GroupSearch(ctx, "OU=Groupes,DC=EDUSYNC,DC=LOCAL",
 			"(cn=Classe_6e_A)", []string{"dn"}, 0)
 		if err != nil || len(groups) == 0 {
-			t.Skip("groupe Classe_6e_A non trouvé")
+			t.Skip("group Classe_6e_A not found")
 		}
 		groupDN := groups[0].DN
 
@@ -112,7 +112,7 @@ func TestUserCreateWithGroups(t *testing.T) {
 
 		user, err := pool.UserCreate(ctx, params)
 		if err != nil {
-			t.Fatalf("Create avec groupes: %v", err)
+			t.Fatalf("Create with groups: %v", err)
 		}
 
 		// Check the group membership
@@ -128,7 +128,7 @@ func TestUserCreateWithGroups(t *testing.T) {
 			}
 		}
 		if !foundInGroup {
-			t.Errorf("utilisateur devrait être membre de %s, MemberOf=%v", groupDN, found.MemberOf)
+			t.Errorf("user should be a member of %s, MemberOf=%v", groupDN, found.MemberOf)
 		}
 
 		_ = pool.UserDelete(ctx, user.DN)
@@ -156,17 +156,17 @@ func TestUserCreateSimulateOnly(t *testing.T) {
 			t.Fatalf("Simulate: %v", err)
 		}
 		if !sim.WouldSucceed {
-			t.Fatalf("Simulate devrait réussir: %s", sim.Error)
+			t.Fatalf("Simulate should succeed: %s", sim.Error)
 		}
 
 		// Check that the user does NOT exist
 		filter := "(&(objectClass=user)(sAMAccountName=simonly01))"
 		users, err := pool.UserSearch(ctx, "OU=Eleves,DC=EDUSYNC,DC=LOCAL", filter, []string{"dn"}, 0)
 		if err != nil {
-			t.Fatalf("Search après simulate: %v", err)
+			t.Fatalf("Search after simulate: %v", err)
 		}
 		if len(users) != 0 {
-			t.Error("Simulate ne devrait pas créer l'utilisateur")
+			t.Error("Simulate should not create the user")
 		}
 	})
 }
@@ -191,7 +191,7 @@ func TestUserCreateDisabled(t *testing.T) {
 			t.Fatalf("Create disabled: %v", err)
 		}
 		if user.Enabled {
-			t.Error("utilisateur devrait être désactivé")
+			t.Error("user should be disabled")
 		}
 
 		// Check userAccountControl = 514 (512 + 2 = ACCOUNTDISABLE)
@@ -200,7 +200,7 @@ func TestUserCreateDisabled(t *testing.T) {
 			t.Fatalf("UserGet: %v", err)
 		}
 		if found.Enabled {
-			t.Error("relecture: utilisateur devrait être désactivé")
+			t.Error("read again: user should be disabled")
 		}
 
 		_ = pool.UserDelete(ctx, user.DN)
@@ -286,10 +286,10 @@ func TestUserCreateValidate(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			err := tc.params.Validate()
 			if tc.wantErr && err == nil {
-				t.Error("devrait retourner une erreur")
+				t.Error("should return an error")
 			}
 			if !tc.wantErr && err != nil {
-				t.Errorf("ne devrait pas retourner d'erreur: %v", err)
+				t.Errorf("should not return an error: %v", err)
 			}
 		})
 	}
@@ -321,7 +321,7 @@ func TestUserCreateBulkCSV(t *testing.T) {
 			created = append(created, user)
 		}
 
-		t.Logf("Créés %d utilisateurs en bulk", len(created))
+		t.Logf("%d users created in bulk", len(created))
 
 		// Cleanup
 		for _, u := range created {

@@ -14,13 +14,13 @@ func TestLogonHoursSimulate(t *testing.T) {
 		t.Fatalf("logon-hours simulate: %v", err)
 	}
 	if !strings.Contains(out, "CN=Jean Dupont,OU=Users,DC=X") {
-		t.Errorf("user-dn absent: %s", out)
+		t.Errorf("user-dn missing: %s", out)
 	}
 	if !strings.Contains(out, "cours") {
-		t.Errorf("preset absent: %s", out)
+		t.Errorf("preset missing: %s", out)
 	}
 	if !strings.Contains(out, "attente_ad") {
-		t.Errorf("statut attendu attente_ad: %s", out)
+		t.Errorf("expected status attente_ad: %s", out)
 	}
 }
 
@@ -38,13 +38,13 @@ func TestLogonHoursSimulateJSON(t *testing.T) {
 		Detaille string `json:"Detaille"`
 	}
 	if err := json.Unmarshal([]byte(out), &r); err != nil {
-		t.Fatalf("sortie non JSON: %v\n%s", err, out)
+		t.Fatalf("output is not JSON: %v\n%s", err, out)
 	}
 	if r.UserDN != "CN=Jean Dupont,OU=Users,DC=X" {
 		t.Errorf("UserDN = %q", r.UserDN)
 	}
 	if r.Statut != "attente_ad" {
-		t.Errorf("Statut = %q, attendu attente_ad", r.Statut)
+		t.Errorf("Statut = %q, expected attente_ad", r.Statut)
 	}
 }
 
@@ -56,24 +56,24 @@ func TestLogonHoursExecute(t *testing.T) {
 		t.Fatalf("logon-hours execute: %v", err)
 	}
 	if !strings.Contains(out, "personnalise") {
-		t.Errorf("preset absent: %s", out)
+		t.Errorf("preset missing: %s", out)
 	}
 	if !strings.Contains(out, "attente_ad") {
-		t.Errorf("statut attendu attente_ad: %s", out)
+		t.Errorf("expected status attente_ad: %s", out)
 	}
 }
 
 func TestLogonHoursSansSousCommande(t *testing.T) {
 	_, err := execution(t, "logon-hours")
 	if err == nil {
-		t.Fatal("sous-commande manquante doit échouer")
+		t.Fatal("a missing subcommand must fail")
 	}
 }
 
 func TestLogonHoursSansUserDN(t *testing.T) {
 	_, err := execution(t, "logon-hours", "simulate")
 	if err == nil {
-		t.Fatal("--user-dn manquant doit échouer")
+		t.Fatal("a missing --user-dn must fail")
 	}
 }
 
@@ -82,6 +82,6 @@ func TestLogonHoursPresetInvalide(t *testing.T) {
 		"--user-dn", "CN=Test,OU=Users,DC=X",
 		"--preset", "invalide")
 	if err == nil {
-		t.Fatal("préréglage invalide doit échouer")
+		t.Fatal("an invalid preset must fail")
 	}
 }

@@ -39,7 +39,7 @@ func TestFormatsPredefinis(t *testing.T) {
 	for _, cas := range exemplesPredefinis {
 		moteur := MoteurIdentifiants{Format: cas.format}
 		if obtenu := moteur.IdentifiantBase("Thomas", "Martin"); obtenu != cas.attendu {
-			t.Errorf("format %q : obtenu %q, attendu %q", cas.format, obtenu, cas.attendu)
+			t.Errorf("format %q: got %q, expected %q", cas.format, obtenu, cas.attendu)
 		}
 	}
 }
@@ -51,12 +51,12 @@ func TestPresetsIdentifiantsCouvrentLesExemples(t *testing.T) {
 	}
 	for _, cas := range exemplesPredefinis {
 		if !index[cas.format] {
-			t.Errorf("format %q absent de PresetsIdentifiants", cas.format)
+			t.Errorf("format %q missing from PresetsIdentifiants", cas.format)
 		}
 	}
 	for _, format := range PresetsIdentifiantsCamel {
 		if !index[format] {
-			t.Errorf("format camel %q absent de PresetsIdentifiants", format)
+			t.Errorf("camel format %q missing from PresetsIdentifiants", format)
 		}
 	}
 }
@@ -80,7 +80,7 @@ func TestCleanTokenIdentifiants(t *testing.T) {
 	}
 	for _, c := range cas {
 		if got := CleanToken(c.entree); got != c.attendu {
-			t.Errorf("CleanToken(%q) = %q, attendu %q", c.entree, got, c.attendu)
+			t.Errorf("CleanToken(%q) = %q, expected %q", c.entree, got, c.attendu)
 		}
 	}
 }
@@ -98,7 +98,7 @@ func TestModelesPersonnalises(t *testing.T) {
 	for _, c := range cas {
 		moteur := MoteurIdentifiants{Format: c.format, Annee: c.annee}
 		if got := moteur.IdentifiantBase("Thomas", "Martin"); got != c.attendu {
-			t.Errorf("format %q : obtenu %q, attendu %q", c.format, got, c.attendu)
+			t.Errorf("format %q: got %q, expected %q", c.format, got, c.attendu)
 		}
 	}
 }
@@ -117,16 +117,16 @@ func TestRenderTemplatePartageAvecLeMoteur(t *testing.T) {
 func TestPrenomCompose(t *testing.T) {
 	premier := MoteurIdentifiants{Format: "prenom.nom", ReglePrenomCompose: models.PrenomPremierPrenom}
 	if got := premier.IdentifiantBase("Jean-Pierre", "Dupont"); got != "jean.dupont" {
-		t.Errorf("premier prénom : %q", got)
+		t.Errorf("first given name: %q", got)
 	}
 	concat := MoteurIdentifiants{Format: "prenom.nom", ReglePrenomCompose: models.PrenomConcatenation}
 	if got := concat.IdentifiantBase("Jean-Pierre", "Dupont"); got != "jeanpierre.dupont" {
-		t.Errorf("concaténation : %q", got)
+		t.Errorf("concatenation: %q", got)
 	}
 	// Truncation gives the same result as "first name only" (like Python).
 	tronc := MoteurIdentifiants{Format: "prenom.nom", ReglePrenomCompose: models.PrenomTroncature}
 	if got := tronc.IdentifiantBase("Jean-Pierre", "Dupont"); got != "jean.dupont" {
-		t.Errorf("troncature : %q", got)
+		t.Errorf("truncation: %q", got)
 	}
 }
 
@@ -147,7 +147,7 @@ func TestDoublonSuffixeNumerique(t *testing.T) {
 		t.Fatal(err)
 	}
 	if identifiant != "thomas.martin3" || !doublon {
-		t.Fatalf("obtenu %q (doublon=%v)", identifiant, doublon)
+		t.Fatalf("got %q (duplicate=%v)", identifiant, doublon)
 	}
 }
 
@@ -162,7 +162,7 @@ func TestDoublonSuffixeNumeriqueSeparateur(t *testing.T) {
 		t.Fatal(err)
 	}
 	if identifiant != "thomas.martin-2" || !doublon {
-		t.Fatalf("obtenu %q (doublon=%v)", identifiant, doublon)
+		t.Fatalf("got %q (duplicate=%v)", identifiant, doublon)
 	}
 }
 
@@ -173,7 +173,7 @@ func TestDoublonPrefixeNumerique(t *testing.T) {
 		t.Fatal(err)
 	}
 	if identifiant != "2.thomas.martin" || !doublon {
-		t.Fatalf("obtenu %q (doublon=%v)", identifiant, doublon)
+		t.Fatalf("got %q (duplicate=%v)", identifiant, doublon)
 	}
 }
 
@@ -185,7 +185,7 @@ func TestDoublonLettresPrenom(t *testing.T) {
 		t.Fatal(err)
 	}
 	if identifiant != "tho.martin" || !doublon {
-		t.Fatalf("obtenu %q (doublon=%v)", identifiant, doublon)
+		t.Fatalf("got %q (duplicate=%v)", identifiant, doublon)
 	}
 }
 
@@ -196,7 +196,7 @@ func TestDoublonLettresNom(t *testing.T) {
 		t.Fatal(err)
 	}
 	if identifiant != "thomas.mart" || !doublon {
-		t.Fatalf("obtenu %q (doublon=%v)", identifiant, doublon)
+		t.Fatalf("got %q (duplicate=%v)", identifiant, doublon)
 	}
 }
 
@@ -209,7 +209,7 @@ func TestDoublonLettresSansVariableDePrefixe(t *testing.T) {
 		t.Fatal(err)
 	}
 	if identifiant != "thomas.martin2" || !doublon {
-		t.Fatalf("obtenu %q (doublon=%v)", identifiant, doublon)
+		t.Fatalf("got %q (duplicate=%v)", identifiant, doublon)
 	}
 }
 
@@ -220,7 +220,7 @@ func TestDoublonAnneeSuffixe(t *testing.T) {
 		t.Fatal(err)
 	}
 	if identifiant != "thomas.martin2025" || !doublon {
-		t.Fatalf("obtenu %q (doublon=%v)", identifiant, doublon)
+		t.Fatalf("got %q (duplicate=%v)", identifiant, doublon)
 	}
 }
 
@@ -231,7 +231,7 @@ func TestSansDoublon(t *testing.T) {
 		t.Fatal(err)
 	}
 	if identifiant != "thomas.martin" || doublon {
-		t.Fatalf("obtenu %q (doublon=%v)", identifiant, doublon)
+		t.Fatalf("got %q (duplicate=%v)", identifiant, doublon)
 	}
 }
 
@@ -257,7 +257,7 @@ func TestDoublonNumeriqueResteDansLaLimiteSAM(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !doublon {
-		t.Fatal("doublon attendu")
+		t.Fatal("expected a duplicate")
 	}
 	if len(identifiant) > LongueurMaxIdentifiant {
 		t.Fatalf("longueur = %d (%q)", len(identifiant), identifiant)
@@ -265,10 +265,10 @@ func TestDoublonNumeriqueResteDansLaLimiteSAM(t *testing.T) {
 	// The suffix must never be cut by the truncation (otherwise
 	// the identifier would fall back on `base`, already taken).
 	if identifiant[len(identifiant)-1] != '2' {
-		t.Fatalf("identifiant = %q, doit se terminer par « 2 »", identifiant)
+		t.Fatalf("identifier = %q, must end with \"2\"", identifiant)
 	}
 	if identifiant == base {
-		t.Fatal("identifiant confondu avec la base")
+		t.Fatal("identifier identical to the base")
 	}
 }
 
@@ -281,26 +281,26 @@ func TestGenererUniqueRemonteUneErreurQuandToutEstPris(t *testing.T) {
 		existants["thomas.martin"+strconv.Itoa(n)] = true
 	}
 	if _, _, err := moteur.GenererUnique("Thomas", "Martin", existants); err == nil {
-		t.Fatal("une erreur est attendue quand tous les candidats sont pris")
+		t.Fatal("an error is expected when all the candidates are taken")
 	}
 }
 
 func TestGenerateEmailEtIdentifiantDepuisConfig(t *testing.T) {
 	cfg := DefaultAppConfig()
 	if got := cfg.GenerateIdentifiant("Thomas", "Martin", models.AccountEleve); got != "thomas.martin" {
-		t.Errorf("élève : %q", got)
+		t.Errorf("student: %q", got)
 	}
 	// The default staff format is "p.nom" (preset → "t.martin").
 	if got := cfg.GenerateIdentifiant("Thomas", "Martin", models.AccountPersonnel); got != "t.martin" {
-		t.Errorf("personnel : %q", got)
+		t.Errorf("staff: %q", got)
 	}
 	if got := cfg.GenerateEmail("Thomas", "Martin", "lycee.fr"); got != "thomas.martin@lycee.fr" {
-		t.Errorf("mail : %q", got)
+		t.Errorf("mail: %q", got)
 	}
 	// The compound first name rule applies to the mail address.
 	cfg.ReglePrenomCompose = models.PrenomConcatenation
 	if got := cfg.GenerateEmail("Jean-Pierre", "Dupont", "lycee.fr"); got != "jeanpierre.dupont@lycee.fr" {
-		t.Errorf("mail composé : %q", got)
+		t.Errorf("compound mail: %q", got)
 	}
 }
 

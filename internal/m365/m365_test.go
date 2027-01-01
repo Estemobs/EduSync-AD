@@ -53,7 +53,7 @@ func (f *fauxClient) SubscribedSkus() (map[string]string, error) { return f.skus
 
 func (f *fauxClient) CreateUser(params graph.ParamsCreationUtilisateur) (map[string]any, error) {
 	if f.failCreateUser {
-		return nil, &graph.GraphError{Message: "UPN déjà utilisé", Status: 409, Code: "Request_BadRequest"}
+		return nil, &graph.GraphError{Message: "UPN already in use", Status: 409, Code: "Request_BadRequest"}
 	}
 	f.creationsUtilisateur = append(f.creationsUtilisateur, params)
 	f.seq++
@@ -69,7 +69,7 @@ func (f *fauxClient) AssignLicense(userID, skuID string) (map[string]any, error)
 
 func (f *fauxClient) CreateGroup(params graph.ParamsCreationGroupe) (map[string]any, error) {
 	if f.failCreateGroup {
-		return nil, &graph.GraphError{Message: "mailNickname déjà utilisé", Status: 400, Code: "Request_BadRequest"}
+		return nil, &graph.GraphError{Message: "mailNickname already in use", Status: 400, Code: "Request_BadRequest"}
 	}
 	f.creationsGroupe = append(f.creationsGroupe, params)
 	f.seq++
@@ -155,20 +155,20 @@ func TestMailNickname(t *testing.T) {
 	}
 	for _, c := range cas {
 		if got := MailNickname(c.entree); got != c.attendu {
-			t.Errorf("MailNickname(%q) = %q, attendu %q", c.entree, got, c.attendu)
+			t.Errorf("MailNickname(%q) = %q, expected %q", c.entree, got, c.attendu)
 		}
 	}
 	if MailNickname(MailNickname("6ème A")) != MailNickname("6ème A") {
-		t.Error("MailNickname n'est pas idempotent")
+		t.Error("MailNickname is not idempotent")
 	}
 }
 
 func TestSplitDisplayName(t *testing.T) {
 	if p, n := SplitDisplayName("Jean Dupont", ""); p != "Jean" || n != "Dupont" {
-		t.Errorf("découpage = %q / %q", p, n)
+		t.Errorf("split = %q / %q", p, n)
 	}
 	if p, n := SplitDisplayName("Camille De La Croix", ""); p != "Camille" || n != "De La Croix" {
-		t.Errorf("découpage = %q / %q", p, n)
+		t.Errorf("split = %q / %q", p, n)
 	}
 	if p, n := SplitDisplayName("Paul Martin (pmartin)", "pmartin"); p != "Paul" || n != "Martin" {
 		t.Errorf("suffixe doublon = %q / %q", p, n)
@@ -181,20 +181,20 @@ func TestSplitDisplayName(t *testing.T) {
 func TestPolitiqueMotDePasseEtCatalogue(t *testing.T) {
 	policy := PolitiqueMotDePasseCloud()
 	if policy.Length < 16 || !policy.RequireUppercase || !policy.RequireDigits || !policy.RequireSpecial {
-		t.Errorf("politique faible : %+v", policy)
+		t.Errorf("weak policy: %+v", policy)
 	}
 	if _, ok := LicencesEducation[LicenceParDefaut]; !ok {
-		t.Error("licence par défaut absente du catalogue")
+		t.Error("default licence missing from the catalogue")
 	}
 	if !strings.Contains(LicencesEducation["M365EDU_A1"], "A1") {
-		t.Error("libellé A1 inattendu")
+		t.Error("unexpected A1 label")
 	}
 	if len(TypesGroupe) != 3 {
-		t.Errorf("types de groupe = %d", len(TypesGroupe))
+		t.Errorf("group types = %d", len(TypesGroupe))
 	}
 	for _, kind := range []string{"m365", "distribution", "security"} {
 		if _, ok := TypesGroupe[kind]; !ok {
-			t.Errorf("type %q manquant", kind)
+			t.Errorf("type %q missing", kind)
 		}
 	}
 }
@@ -212,7 +212,7 @@ func comptesTest() []CompteAD {
 func TestPlansUtilisateurs(t *testing.T) {
 	plans := ConstruirePlansUtilisateurs(comptesTest(), domaineTest, nil)
 	if len(plans) != 2 {
-		t.Fatalf("plans = %d (ligne sans sam ignorée)", len(plans))
+		t.Fatalf("plans = %d (row without sam ignored)", len(plans))
 	}
 	if plans[0].UPN != "jdurand@lycee.local" || plans[0].Prenom != "Jean" || plans[0].Nom != "Durand" {
 		t.Errorf("plan 0 = %+v", plans[0])
@@ -239,7 +239,7 @@ func TestPlansGroupes(t *testing.T) {
 	}
 	plans := ConstruirePlansGroupes(specs, "distribution", nil)
 	if len(plans) != 1 {
-		t.Fatalf("plans = %d (déduplication par mailNickname)", len(plans))
+		t.Fatalf("plans = %d (deduplication by mailNickname)", len(plans))
 	}
 	if plans[0].Kind != "distribution" || len(plans[0].Membres) != 2 || plans[0].Membres[0] != "a@l" {
 		t.Errorf("plan = %+v", plans[0])
@@ -247,11 +247,11 @@ func TestPlansGroupes(t *testing.T) {
 
 	existants := ConstruirePlansGroupes([]SpecGroupe{{Nom: "Profs"}}, "m365", map[string]string{"profs": "g-99"})
 	if existants[0].ExistingID != "g-99" || !strings.Contains(existants[0].Label(), "[existant") {
-		t.Errorf("plan existant = %+v", existants[0])
+		t.Errorf("existing plan = %+v", existants[0])
 	}
 
 	if vides := ConstruirePlansGroupes([]SpecGroupe{{Nom: "   "}}, "m365", nil); len(vides) != 0 {
-		t.Errorf("nom vide non ignoré : %v", vides)
+		t.Errorf("empty name not ignored: %v", vides)
 	}
 }
 
@@ -285,7 +285,7 @@ func TestMappingPhotos(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(vide) != 0 {
-		t.Errorf("mapping vide = %v", vide)
+		t.Errorf("empty mapping = %v", vide)
 	}
 }
 
@@ -308,7 +308,7 @@ func TestConnexionEtLicences(t *testing.T) {
 		t.Errorf("licences = %v", licences)
 	}
 	if !strings.Contains(licences["M365EDU_A1"]["label"], "A1") {
-		t.Errorf("libellé = %q", licences["M365EDU_A1"]["label"])
+		t.Errorf("label = %q", licences["M365EDU_A1"]["label"])
 	}
 }
 
@@ -319,10 +319,10 @@ func TestLicenceInconnueAvantCreation(t *testing.T) {
 	plans := []PlanUtilisateurCloud{{SAM: "a", UPN: "a@l", Prenom: "A", Nom: "A", DisplayName: "A A"}}
 	_, err := manager.SyncUsers(plans, "M365EDU_A5_FACULTY", nil)
 	if err == nil || !strings.Contains(err.Error(), "Licence missing") {
-		t.Fatalf("erreur = %v", err)
+		t.Fatalf("error = %v", err)
 	}
 	if len(client.creationsUtilisateur) != 0 || len(client.licencesAttribuees) != 0 {
-		t.Error("création effectuée malgré la licence inconnue")
+		t.Error("creation done despite the unknown licence")
 	}
 }
 
@@ -350,17 +350,17 @@ func TestSyncUsersCreeEtLicencie(t *testing.T) {
 		}
 	}
 	if crees != 1 || !strings.Contains(detailCreation, "licence") {
-		t.Errorf("résultats = %+v", resultats)
+		t.Errorf("results = %+v", resultats)
 	}
 	if len(client.creationsUtilisateur) != 1 {
-		t.Fatalf("créations = %d", len(client.creationsUtilisateur))
+		t.Fatalf("creations = %d", len(client.creationsUtilisateur))
 	}
 	params := client.creationsUtilisateur[0]
 	if !params.AccountEnabled || params.UsageLocation != "FR" || params.GivenName != "Jean" {
 		t.Errorf("params = %+v", params)
 	}
 	if len(params.Password) < 16 {
-		t.Errorf("mot de passe trop court : %q", params.Password)
+		t.Errorf("password too short: %q", params.Password)
 	}
 	if len(client.licencesAttribuees) != 1 || client.licencesAttribuees[0][1] != "sku-a1" {
 		t.Errorf("licences = %v", client.licencesAttribuees)
@@ -375,16 +375,16 @@ func TestSyncUsersExistantJamaisTouche(t *testing.T) {
 	}
 	for _, r := range resultats {
 		if r.Key == "amartin@lycee.local" && r.Action != "exists" {
-			t.Errorf("compte existant traité : %+v", r)
+			t.Errorf("existing account processed: %+v", r)
 		}
 	}
 	for _, params := range client.creationsUtilisateur {
 		if params.UserPrincipalName == "amartin@lycee.local" {
-			t.Error("compte existant recréé")
+			t.Error("existing account created again")
 		}
 	}
 	if len(client.creationsUtilisateur) != 1 || len(client.licencesAttribuees) != 1 {
-		t.Errorf("créations=%d licences=%d", len(client.creationsUtilisateur), len(client.licencesAttribuees))
+		t.Errorf("creations=%d licences=%d", len(client.creationsUtilisateur), len(client.licencesAttribuees))
 	}
 }
 
@@ -394,7 +394,7 @@ func TestSyncUsersSansLicence(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(client.licencesAttribuees) != 0 {
-		t.Errorf("licence attribuée sans demande : %v", client.licencesAttribuees)
+		t.Errorf("licence assigned without a request: %v", client.licencesAttribuees)
 	}
 }
 
@@ -410,18 +410,18 @@ func TestSyncUsersEchecRapporte(t *testing.T) {
 		if r.Action == "error" {
 			erreurs++
 			if r.OK() {
-				t.Error("erreur marquée OK")
+				t.Error("error marked as OK")
 			}
-			if !strings.Contains(r.Detail, "UPN déjà utilisé") {
-				t.Errorf("détail = %q", r.Detail)
+			if !strings.Contains(r.Detail, "UPN already in use") {
+				t.Errorf("detail = %q", r.Detail)
 			}
 		}
 	}
 	if erreurs != 1 {
-		t.Errorf("erreurs = %d", erreurs)
+		t.Errorf("errors = %d", erreurs)
 	}
 	if resultats[1].Action != "exists" || !resultats[1].OK() {
-		t.Errorf("le lot ne continue pas : %+v", resultats[1])
+		t.Errorf("the batch does not continue: %+v", resultats[1])
 	}
 }
 
@@ -432,7 +432,7 @@ func TestSyncUsersDesactiveResteDesactive(t *testing.T) {
 		t.Fatal(err)
 	}
 	if client.creationsUtilisateur[0].AccountEnabled {
-		t.Error("compte désactivé créé activé")
+		t.Error("disabled account created as enabled")
 	}
 }
 
@@ -466,13 +466,13 @@ func TestSyncGroupsCreeEtAjouteMembres(t *testing.T) {
 		t.Fatal(err)
 	}
 	if resultats[0].Action != "created" || !strings.Contains(resultats[0].Detail, "2 member(s)") {
-		t.Errorf("résultat = %+v", resultats[0])
+		t.Errorf("result = %+v", resultats[0])
 	}
 	if len(client.creationsGroupe) != 1 || client.creationsGroupe[0].MailNickname != "6emea" || client.creationsGroupe[0].Kind != "m365" {
-		t.Errorf("créations = %+v", client.creationsGroupe)
+		t.Errorf("creations = %+v", client.creationsGroupe)
 	}
 	if len(client.membresAjoutes) != 2 {
-		t.Errorf("membres ajoutés = %d (inconnu ignoré)", len(client.membresAjoutes))
+		t.Errorf("added members = %d (unknown one ignored)", len(client.membresAjoutes))
 	}
 }
 
@@ -487,10 +487,10 @@ func TestSyncGroupsExistantNonRecree(t *testing.T) {
 		t.Fatal(err)
 	}
 	if resultats[0].Action != "exists" || len(client.creationsGroupe) != 0 {
-		t.Errorf("groupe recréé : %+v", resultats[0])
+		t.Errorf("group created again: %+v", resultats[0])
 	}
 	if len(client.membresAjoutes) != 1 || client.membresAjoutes[0] != [2]string{"g-1", "u-1"} {
-		t.Errorf("membres = %v", client.membresAjoutes)
+		t.Errorf("members = %v", client.membresAjoutes)
 	}
 }
 
@@ -501,7 +501,7 @@ func TestSyncGroupsEquipeSeulementNouveauM365(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(client.equipes) != 1 {
-		t.Errorf("équipes = %v", client.equipes)
+		t.Errorf("teams = %v", client.equipes)
 	}
 
 	client2 := nouveauFauxClient()
@@ -511,7 +511,7 @@ func TestSyncGroupsEquipeSeulementNouveauM365(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(client2.equipes) != 0 {
-		t.Errorf("équipe recréée pour un groupe existant : %v", client2.equipes)
+		t.Errorf("team created again for an existing group: %v", client2.equipes)
 	}
 }
 
@@ -522,7 +522,7 @@ func TestSyncGroupsPasEquipePourSecurite(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(client.equipes) != 0 {
-		t.Errorf("équipe créée pour un groupe de sécurité : %v", client.equipes)
+		t.Errorf("team created for a security group: %v", client.equipes)
 	}
 }
 
@@ -535,7 +535,7 @@ func TestSyncGroupsEchecRapporte(t *testing.T) {
 		t.Fatal(err)
 	}
 	if resultats[0].Action != "error" || resultats[0].OK() {
-		t.Errorf("échec non rapporté : %+v", resultats[0])
+		t.Errorf("failure not reported: %+v", resultats[0])
 	}
 }
 
@@ -550,13 +550,13 @@ func TestSyncPhotosDeposeJPEG(t *testing.T) {
 		t.Fatal(err)
 	}
 	if resultats[0].Action != "updated" {
-		t.Fatalf("résultat = %+v", resultats[0])
+		t.Fatalf("result = %+v", resultats[0])
 	}
 	if len(client.photos) != 1 || client.photos[0].userID != "u-1" {
 		t.Fatalf("photos = %+v", client.photos)
 	}
 	if len(client.photos[0].jpeg) < 2 || client.photos[0].jpeg[0] != 0xFF || client.photos[0].jpeg[1] != 0xD8 {
-		t.Error("la photo déposée n'est pas un JPEG normalisé")
+		t.Error("the uploaded photo is not a normalised JPEG")
 	}
 }
 
@@ -567,7 +567,7 @@ func TestSyncPhotosCompteInconnu(t *testing.T) {
 		t.Fatal(err)
 	}
 	if resultats[0].Action != "error" || !strings.Contains(resultats[0].Detail, "not found") {
-		t.Errorf("résultat = %+v", resultats[0])
+		t.Errorf("result = %+v", resultats[0])
 	}
 }
 
@@ -579,7 +579,7 @@ func TestSyncPhotosFichierAbsent(t *testing.T) {
 		t.Fatal(err)
 	}
 	if resultats[0].Action != "error" {
-		t.Errorf("résultat = %+v", resultats[0])
+		t.Errorf("result = %+v", resultats[0])
 	}
 }
 
@@ -588,12 +588,12 @@ func TestSyncPhotosFichierAbsent(t *testing.T) {
 func TestChecklistHybride(t *testing.T) {
 	liste := HybridChecklist()
 	if len(liste) == 0 {
-		t.Fatal("check-list vide")
+		t.Fatal("empty checklist")
 	}
 	var titres strings.Builder
 	for _, etape := range liste {
 		if etape[0] == "" || etape[1] == "" {
-			t.Errorf("étape incomplète : %+v", etape)
+			t.Errorf("incomplete step: %+v", etape)
 		}
 		titres.WriteString(strings.ToLower(etape[0]) + " ")
 	}
@@ -607,6 +607,6 @@ func TestChecklistHybride(t *testing.T) {
 		t.Errorf("markdown = %q", markdown[:min(80, len(markdown))])
 	}
 	if strings.Count(markdown, "## ") != len(liste) {
-		t.Errorf("sections = %d, attendu %d", strings.Count(markdown, "## "), len(liste))
+		t.Errorf("sections = %d, expected %d", strings.Count(markdown, "## "), len(liste))
 	}
 }

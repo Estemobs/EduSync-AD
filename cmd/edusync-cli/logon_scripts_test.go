@@ -14,13 +14,13 @@ func TestLogonScriptsSimulate(t *testing.T) {
 		t.Fatalf("logon-scripts simulate: %v", err)
 	}
 	if !strings.Contains(out, "CN=Jean Dupont,OU=Users,DC=X") {
-		t.Errorf("user-dn absent: %s", out)
+		t.Errorf("user-dn missing: %s", out)
 	}
 	if !strings.Contains(out, "logon.bat") {
-		t.Errorf("script absent: %s", out)
+		t.Errorf("script missing: %s", out)
 	}
 	if !strings.Contains(out, "attente_ad") {
-		t.Errorf("statut attendu attente_ad: %s", out)
+		t.Errorf("expected status attente_ad: %s", out)
 	}
 }
 
@@ -39,16 +39,16 @@ func TestLogonScriptsSimulateJSON(t *testing.T) {
 		Detaille string `json:"Detaille"`
 	}
 	if err := json.Unmarshal([]byte(out), &r); err != nil {
-		t.Fatalf("sortie non JSON: %v\n%s", err, out)
+		t.Fatalf("output is not JSON: %v\n%s", err, out)
 	}
 	if r.UserDN != "CN=Jean Dupont,OU=Users,DC=X" {
 		t.Errorf("UserDN = %q", r.UserDN)
 	}
 	if r.Script != "logon.cmd" {
-		t.Errorf("Script = %q, attendu logon.cmd", r.Script)
+		t.Errorf("Script = %q, expected logon.cmd", r.Script)
 	}
 	if r.Statut != "attente_ad" {
-		t.Errorf("Statut = %q, attendu attente_ad", r.Statut)
+		t.Errorf("Statut = %q, expected attente_ad", r.Statut)
 	}
 }
 
@@ -60,24 +60,24 @@ func TestLogonScriptsExecute(t *testing.T) {
 		t.Fatalf("logon-scripts execute: %v", err)
 	}
 	if !strings.Contains(out, "logon.vbs") {
-		t.Errorf("script absent: %s", out)
+		t.Errorf("script missing: %s", out)
 	}
 	if !strings.Contains(out, "attente_ad") {
-		t.Errorf("statut attendu attente_ad: %s", out)
+		t.Errorf("expected status attente_ad: %s", out)
 	}
 }
 
 func TestLogonScriptsSansSousCommande(t *testing.T) {
 	_, err := execution(t, "logon-scripts")
 	if err == nil {
-		t.Fatal("sous-commande manquante doit échouer")
+		t.Fatal("a missing subcommand must fail")
 	}
 }
 
 func TestLogonScriptsSansUserDN(t *testing.T) {
 	_, err := execution(t, "logon-scripts", "simulate")
 	if err == nil {
-		t.Fatal("--user-dn manquant doit échouer")
+		t.Fatal("a missing --user-dn must fail")
 	}
 }
 
@@ -86,7 +86,7 @@ func TestLogonScriptsNomRefuse(t *testing.T) {
 		for _, action := range []string{"simulate", "execute"} {
 			if _, err := execution(t, "logon-scripts", action,
 				"--user-dn", "CN=Test,OU=Users,DC=X", "--script", script); err == nil {
-				t.Errorf("%s --script %q doit échouer", action, script)
+				t.Errorf("%s --script %q must fail", action, script)
 			}
 		}
 	}

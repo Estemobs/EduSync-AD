@@ -22,10 +22,10 @@ func TestRendreHTMXRenvoieSansLayout(t *testing.T) {
 	s.rendre(rec, 200, "users.html", d)
 	corps := rec.Body.String()
 	if strings.Contains(corps, "<html") || strings.Contains(corps, "<!doctype") {
-		t.Errorf("un rendu HTMX ne doit pas contenir le layout : %.200s", corps)
+		t.Errorf("an HTMX response must not contain the layout: %.200s", corps)
 	}
 	if !strings.Contains(corps, "users.import") && !strings.Contains(corps, "Gestion des utilisateurs") {
-		t.Errorf("le contenu de la page manque : %.200s", corps)
+		t.Errorf("the page content is missing: %.200s", corps)
 	}
 }
 
@@ -44,7 +44,7 @@ func TestPasswordPageModes(t *testing.T) {
 			t.Fatalf("mode %s: %v", mode, err)
 		}
 		if !strings.Contains(buf.String(), champ) {
-			t.Errorf("mode %s : champ %s absent", mode, champ)
+			t.Errorf("mode %s: field %s missing", mode, champ)
 		}
 	}
 }
@@ -73,7 +73,7 @@ func TestHXTargetsExistants(t *testing.T) {
 			}
 			for _, cible := range regexp.MustCompile(`#([A-Za-z0-9_-]+)`).FindAllStringSubmatch(m[1], -1) {
 				if !ids[cible[1]] {
-					t.Errorf("%s : hx-target #%s n'existe dans aucun gabarit", f, cible[1])
+					t.Errorf("%s: hx-target #%s does not exist in any template", f, cible[1])
 				}
 			}
 		}

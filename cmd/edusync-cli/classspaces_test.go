@@ -22,7 +22,7 @@ func TestClassSpacesCreationScript(t *testing.T) {
 		`BUILTIN\Administrators:(OI)(CI)FullControl`,
 	} {
 		if !strings.Contains(out, attendu) {
-			t.Errorf("script sans %q\n%s", attendu, out)
+			t.Errorf("script without %q\n%s", attendu, out)
 		}
 	}
 }
@@ -42,7 +42,7 @@ func TestClassSpacesSyncScript(t *testing.T) {
 		"CN=6emeA,OU=Classes,DC=lycee,DC=local",
 	} {
 		if !strings.Contains(out, attendu) {
-			t.Errorf("script sans %q\n%s", attendu, out)
+			t.Errorf("script without %q\n%s", attendu, out)
 		}
 	}
 }
@@ -63,7 +63,7 @@ func TestClassSpacesPlan(t *testing.T) {
 		Statut    string `json:"Statut"`
 	}
 	if err := json.Unmarshal([]byte(out), &r); err != nil {
-		t.Fatalf("sortie non JSON: %v\n%s", err, out)
+		t.Fatalf("output is not JSON: %v\n%s", err, out)
 	}
 	if r.Path != `\\srv\classes\6emeA` {
 		t.Errorf("Path = %q", r.Path)
@@ -72,20 +72,20 @@ func TestClassSpacesPlan(t *testing.T) {
 		t.Errorf("ShareName = %q", r.ShareName)
 	}
 	if r.Statut != "attente_ad" {
-		t.Errorf("Statut = %q, attendu attente_ad", r.Statut)
+		t.Errorf("Statut = %q, expected attente_ad", r.Statut)
 	}
 }
 
 func TestClassSpacesSansArgs(t *testing.T) {
 	_, err := execution(t, "class-spaces")
 	if err == nil {
-		t.Fatal("sous-commande manquante doit échouer")
+		t.Fatal("a missing subcommand must fail")
 	}
 }
 
 func TestClassSpacesCreationSansGroupName(t *testing.T) {
 	_, err := execution(t, "class-spaces", "creation-script", "--share-root", `\\srv\classes`)
 	if err == nil {
-		t.Fatal("--group-name manquant doit échouer")
+		t.Fatal("a missing --group-name must fail")
 	}
 }

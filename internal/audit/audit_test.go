@@ -13,7 +13,7 @@ func ouvrirJournal(t *testing.T) (*Log, string) {
 	path := filepath.Join(t.TempDir(), "journal.db")
 	l, err := Open(path)
 	if err != nil {
-		t.Fatalf("ouverture du journal: %v", err)
+		t.Fatalf("opening the log: %v", err)
 	}
 	t.Cleanup(func() { _ = l.Close() })
 	return l, path
@@ -36,35 +36,35 @@ func TestEnregistrementEtLecture(t *testing.T) {
 	e.OUSource = "OU=Eleves,DC=edusync,DC=local"
 	e.Detail = "Creation depuis CSV"
 	if err := l.Record(e); err != nil {
-		t.Fatalf("enregistrement: %v", err)
+		t.Fatalf("save: %v", err)
 	}
 
 	entries, err := l.List(Filter{})
 	if err != nil {
-		t.Fatalf("lecture: %v", err)
+		t.Fatalf("read: %v", err)
 	}
 	if len(entries) != 1 {
-		t.Fatalf("%d entrées, attendu 1", len(entries))
+		t.Fatalf("%d entries, expected 1", len(entries))
 	}
 
 	got := entries[0]
 	if got.ID <= 0 {
-		t.Error("l'identifiant SQLite doit être renseigné")
+		t.Error("the SQLite identifier must be set")
 	}
 	if got.ActionType != "creation_compte" || got.Compte != "eleve01" {
-		t.Errorf("entrées incohérentes: %+v", got)
+		t.Errorf("inconsistent entries: %+v", got)
 	}
 	if got.Utilisateur != "admin" {
-		t.Errorf("utilisateur = %q, attendu le contexte « admin »", got.Utilisateur)
+		t.Errorf("user = %q, expected the \"admin\" context", got.Utilisateur)
 	}
 	if got.Domaine != "EDUSYNC.LOCAL" {
 		t.Errorf("domaine = %q", got.Domaine)
 	}
 	if got.SessionID == "" {
-		t.Error("session_id doit être auto-renseigné")
+		t.Error("session_id must be filled automatically")
 	}
 	if got.Simulation {
-		t.Error("simulation doit être false par défaut")
+		t.Error("simulation must be false by default")
 	}
 	if got.OUSource != "OU=Eleves,DC=edusync,DC=local" {
 		t.Errorf("ou_source = %q", got.OUSource)
@@ -74,17 +74,17 @@ func TestEnregistrementEtLecture(t *testing.T) {
 func TestSessionUnique(t *testing.T) {
 	a, b := NewSessionID(), NewSessionID()
 	if len(a) != 12 || len(b) != 12 {
-		t.Errorf("longueur de session = %d/%d, attendu 12", len(a), len(b))
+		t.Errorf("session length = %d/%d, expected 12", len(a), len(b))
 	}
 	if a == b {
-		t.Error("deux sessions doivent être distinctes")
+		t.Error("two sessions must be different")
 	}
 }
 
 func TestHorodatageObligatoire(t *testing.T) {
 	l, _ := ouvrirJournal(t)
 	if err := l.Record(models.ActionLogEntry{ActionType: "x", Compte: "y", Resultat: "succes"}); err == nil {
-		t.Fatal("une entrée sans horodatage doit être refusée")
+		t.Fatal("an entry without a timestamp must be refused")
 	}
 }
 
@@ -104,7 +104,7 @@ func TestFiltres(t *testing.T) {
 			Simulation: simulation,
 		}
 		if err := l.Record(e); err != nil {
-			t.Fatalf("enregistrement: %v", err)
+			t.Fatalf("save: %v", err)
 		}
 	}
 
@@ -114,7 +114,7 @@ func TestFiltres(t *testing.T) {
 	ajouter("migration_classe", "eleve03", "succes", true, 3*time.Hour)
 
 	if n, _ := l.Count(); n != 4 {
-		t.Fatalf("comptage = %d, attendu 4", n)
+		t.Fatalf("count = %d, expected 4", n)
 	}
 
 	cas := []struct {
@@ -123,18 +123,18 @@ func TestFiltres(t *testing.T) {
 		attendu int
 		premier string
 	}{
-		{"tous", Filter{}, 4, "migration_classe"},
-		{"par type", Filter{ActionType: "creation_compte"}, 2, "creation_compte"},
-		{"par résultat", Filter{Resultat: "echec"}, 1, "creation_compte"},
+		{"all", Filter{}, 4, "migration_classe"},
+		{"by type", Filter{ActionType: "creation_compte"}, 2, "creation_compte"},
+		{"by result", Filter{Resultat: "echec"}, 1, "creation_compte"},
 		{"simulation", Filter{Simulation: boolPtr(true)}, 1, "migration_classe"},
-		{"réel", Filter{Simulation: boolPtr(false)}, 3, "reset_mdp"},
-		{"par domaine", Filter{Domaine: "EDUSYNC.LOCAL"}, 4, "migration_classe"},
-		{"domaine inconnu", Filter{Domaine: "AUTRE.LOCAL"}, 0, ""},
-		{"par opérateur", Filter{Operateur: "admin"}, 4, "migration_classe"},
-		{"recherche", Filter{Recherche: "eleve0"}, 3, "migration_classe"},
-		{"bornes", Filter{From: base.Format(time.RFC3339),
+		{"real", Filter{Simulation: boolPtr(false)}, 3, "reset_mdp"},
+		{"by domain", Filter{Domaine: "EDUSYNC.LOCAL"}, 4, "migration_classe"},
+		{"unknown domain", Filter{Domaine: "AUTRE.LOCAL"}, 0, ""},
+		{"by operator", Filter{Operateur: "admin"}, 4, "migration_classe"},
+		{"search", Filter{Recherche: "eleve0"}, 3, "migration_classe"},
+		{"bounds", Filter{From: base.Format(time.RFC3339),
 			To: base.Add(time.Hour).Format(time.RFC3339)}, 2, "creation_compte"},
-		{"limite", Filter{Limit: 1}, 1, "migration_classe"},
+		{"limit", Filter{Limit: 1}, 1, "migration_classe"},
 	}
 	for _, c := range cas {
 		entries, err := l.List(c.filtre)
@@ -142,11 +142,11 @@ func TestFiltres(t *testing.T) {
 			t.Fatalf("%s: %v", c.nom, err)
 		}
 		if len(entries) != c.attendu {
-			t.Errorf("%s: %d entrées, attendu %d", c.nom, len(entries), c.attendu)
+			t.Errorf("%s: %d entries, expected %d", c.nom, len(entries), c.attendu)
 			continue
 		}
 		if c.attendu > 0 && entries[0].ActionType != c.premier {
-			t.Errorf("%s: première entrée = %q, attendu %q (les plus récentes d'abord)",
+			t.Errorf("%s: first entry = %q, expected %q (most recent first)",
 				c.nom, entries[0].ActionType, c.premier)
 		}
 	}
@@ -218,10 +218,10 @@ func TestPagination(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(page1) != 2 || len(page2) != 2 {
-		t.Fatalf("pagination: %d/%d entrées, attendu 2/2", len(page1), len(page2))
+		t.Fatalf("pagination: %d/%d entries, expected 2/2", len(page1), len(page2))
 	}
 	if page1[0].ID <= page1[1].ID || page1[1].ID <= page2[0].ID {
-		t.Error("les entrées doivent être ordonnées par id décroissant")
+		t.Error("the entries must be sorted by descending id")
 	}
 }
 
@@ -234,24 +234,24 @@ func TestPersistanceReouverture(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := l.Close(); err != nil {
-		t.Fatalf("fermeture: %v", err)
+		t.Fatalf("close: %v", err)
 	}
 
 	l2, err := Open(path)
 	if err != nil {
-		t.Fatalf("réouverture: %v", err)
+		t.Fatalf("reopening: %v", err)
 	}
 	defer l2.Close() //nolint:errcheck
 
 	if n, _ := l2.Count(); n != 1 {
-		t.Fatalf("comptage après réouverture = %d, attendu 1", n)
+		t.Fatalf("count after reopening = %d, expected 1", n)
 	}
 	entries, err := l2.List(Filter{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if entries[0].Compte != "eleve99" {
-		t.Errorf("compte = %q", entries[0].Compte)
+		t.Errorf("account = %q", entries[0].Compte)
 	}
 }
 
@@ -264,7 +264,7 @@ func TestSchemaCompatiblePython(t *testing.T) {
 	for _, table := range []string{"actions", "pending_deletions"} {
 		cols, err := l.columns(table)
 		if err != nil {
-			t.Fatalf("schéma de %s: %v", table, err)
+			t.Fatalf("schema of %s: %v", table, err)
 		}
 		switch table {
 		case "actions":
@@ -274,7 +274,7 @@ func TestSchemaCompatiblePython(t *testing.T) {
 				"detail", "utilisateur", "domaine",
 			} {
 				if !cols[c] {
-					t.Errorf("colonne absente de actions: %s", c)
+					t.Errorf("column missing from actions: %s", c)
 				}
 			}
 		case "pending_deletions":
@@ -283,7 +283,7 @@ func TestSchemaCompatiblePython(t *testing.T) {
 				"moved_at", "session_id", "delai_jours",
 			} {
 				if !cols[c] {
-					t.Errorf("colonne absente de pending_deletions: %s", c)
+					t.Errorf("column missing from pending_deletions: %s", c)
 				}
 			}
 		}
@@ -300,13 +300,13 @@ func TestJournalAppendOnly(t *testing.T) {
 		}
 	}
 	if n, _ := l.Count(); n != 3 {
-		t.Fatalf("comptage = %d, attendu 3", n)
+		t.Fatalf("count = %d, expected 3", n)
 	}
 	if err := l.Record(entree("action", "compte")); err != nil {
 		t.Fatal(err)
 	}
 	if n, _ := l.Count(); n != 4 {
-		t.Errorf("comptage = %d, attendu 4", n)
+		t.Errorf("count = %d, expected 4", n)
 	}
 }
 

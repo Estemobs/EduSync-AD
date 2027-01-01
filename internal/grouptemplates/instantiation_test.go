@@ -87,33 +87,33 @@ func TestInstancierFluxComplet(t *testing.T) {
 
 	resultat, err := Instancier(context.Background(), annuaire, modele, map[string]string{"classe": "3emeA"}, opts)
 	if err != nil {
-		t.Fatalf("instanciation : %v", err)
+		t.Fatalf("instantiation: %v", err)
 	}
 
 	if !resultat.OUCreee {
-		t.Fatal("l'OU doit être signalée comme créée")
+		t.Fatal("the OU must be reported as created")
 	}
 	attenduOU := "ou=Eleves-3emeA," + elevesDNTest
 	if resultat.OUDN != attenduOU {
-		t.Fatalf("DN d'OU inattendu : %s", resultat.OUDN)
+		t.Fatalf("unexpected OU DN: %s", resultat.OUDN)
 	}
 	if len(resultat.Groupes) != 1 {
-		t.Fatalf("1 groupe attendu, obtenu %d", len(resultat.Groupes))
+		t.Fatalf("expected 1 group, got %d", len(resultat.Groupes))
 	}
 	groupe := resultat.Groupes[0]
 	if groupe.Nom != "3emeA" || groupe.DN != "cn=3emeA,"+attenduOU || groupe.Sam != "3emeA" || !groupe.Cree {
-		t.Fatalf("groupe inattendu : %+v", groupe)
+		t.Fatalf("unexpected group: %+v", groupe)
 	}
 	if len(annuaire.ous) != 1 || annuaire.ous[0] != attenduOU {
-		t.Fatalf("OU non créée dans l'annuaire : %v", annuaire.ous)
+		t.Fatalf("OU not created in the directory: %v", annuaire.ous)
 	}
 
 	if !contientFragment(resultat.Enregistres, "profil") || !contientFragment(resultat.Enregistres, "home folder") {
-		t.Fatalf("configs scopées non enregistrées : %v", resultat.Enregistres)
+		t.Fatalf("scoped configs not saved: %v", resultat.Enregistres)
 	}
 	profils := ChargerConfigsProfils(dossier)
 	if _, ok := profils.OU[attenduOU]; !ok {
-		t.Fatalf("profil non enregistré pour %s : %v", attenduOU, profils.OU)
+		t.Fatalf("profile not saved for %s: %v", attenduOU, profils.OU)
 	}
 	if _, ok := ChargerConfigsDossierPerso(dossier).OU[attenduOU]; !ok {
 		t.Fatalf("home folder not saved for %s", attenduOU)
@@ -125,17 +125,17 @@ func TestInstancierPorteesGroupes(t *testing.T) {
 	resultat, err := Instancier(context.Background(), annuaire,
 		modeleIntegre(t, "personnel_admin"), map[string]string{}, optionsTest(t.TempDir()))
 	if err != nil {
-		t.Fatalf("instanciation : %v", err)
+		t.Fatalf("instantiation: %v", err)
 	}
 	portees := map[string]string{}
 	for _, creation := range annuaire.creationsGroupe {
 		portees[creation.Sam] = creation.Portee
 	}
 	if portees["Administrateurs"] != "universal" || portees["Personnel-Admin"] != "global" {
-		t.Fatalf("portées écrites inattendues : %v", portees)
+		t.Fatalf("unexpected written scopes: %v", portees)
 	}
 	if resultat.OUDN != "ou=Personnel-Admin,"+elevesDNTest {
-		t.Fatalf("DN d'OU inattendu : %s", resultat.OUDN)
+		t.Fatalf("unexpected OU DN: %s", resultat.OUDN)
 	}
 }
 
@@ -147,23 +147,23 @@ func TestInstancierIdempotence(t *testing.T) {
 
 	premier, err := Instancier(context.Background(), annuaire, modele, valeurs, opts)
 	if err != nil {
-		t.Fatalf("première instanciation : %v", err)
+		t.Fatalf("first instantiation: %v", err)
 	}
 	second, err := Instancier(context.Background(), annuaire, modele, valeurs, opts)
 	if err != nil {
-		t.Fatalf("seconde instanciation : %v", err)
+		t.Fatalf("second instantiation: %v", err)
 	}
 	if !premier.OUCreee || second.OUCreee {
-		t.Fatal("la seconde instanciation ne doit pas recréer l'OU")
+		t.Fatal("the second instantiation must not create the OU again")
 	}
 	if !premier.Groupes[0].Cree || second.Groupes[0].Cree {
-		t.Fatal("la seconde instanciation ne doit pas recréer le groupe")
+		t.Fatal("the second instantiation must not create the group again")
 	}
 	if len(annuaire.ous) != 1 {
-		t.Fatalf("une seule OU attendue : %v", annuaire.ous)
+		t.Fatalf("expected a single OU: %v", annuaire.ous)
 	}
 	if len(annuaire.creationsGroupe) != 1 {
-		t.Fatalf("un seul groupe créé attendu : %v", annuaire.creationsGroupe)
+		t.Fatalf("expected a single created group: %v", annuaire.creationsGroupe)
 	}
 }
 
@@ -174,14 +174,14 @@ func TestInstancierSansOUGroupesDansParent(t *testing.T) {
 
 	resultat, err := Instancier(context.Background(), annuaire, modele, map[string]string{}, optionsTest(t.TempDir()))
 	if err != nil {
-		t.Fatalf("instanciation : %v", err)
+		t.Fatalf("instantiation: %v", err)
 	}
 	if resultat.OUDN != "" || resultat.OUCreee {
-		t.Fatalf("aucune OU dédiée attendue : %+v", resultat)
+		t.Fatalf("expected no dedicated OU: %+v", resultat)
 	}
 	for _, groupe := range resultat.Groupes {
 		if !strings.HasSuffix(groupe.DN, ","+elevesDNTest) {
-			t.Fatalf("groupe hors de l'OU parente : %s", groupe.DN)
+			t.Fatalf("group outside the parent OU: %s", groupe.DN)
 		}
 	}
 }
@@ -192,23 +192,23 @@ func TestInstancierDossierPersoGlobal(t *testing.T) {
 	modele := modeleIntegre(t, "service_technique")
 
 	if _, err := Instancier(context.Background(), annuaire, modele, map[string]string{}, optionsTest(dossier)); err != nil {
-		t.Fatalf("instanciation : %v", err)
+		t.Fatalf("instantiation: %v", err)
 	}
 	if ChargerConfigsDossierPerso(dossier).General != nil {
-		t.Fatal("la config globale ne doit pas être écrite par défaut")
+		t.Fatal("the global config must not be written by default")
 	}
 
 	opts := optionsTest(dossier)
 	opts.DossierPersoGlobal = true
 	resultat, err := Instancier(context.Background(), annuaire, modele, map[string]string{}, opts)
 	if err != nil {
-		t.Fatalf("instanciation : %v", err)
+		t.Fatalf("instantiation: %v", err)
 	}
 	if !contientFragment(resultat.Enregistres, "global") {
-		t.Fatalf("enregistrement global manquant : %v", resultat.Enregistres)
+		t.Fatalf("global save missing: %v", resultat.Enregistres)
 	}
 	if general := ChargerConfigsDossierPerso(dossier).General; general == nil || general.RacinePartage != RacinePartagePersoDefaut {
-		t.Fatal("la configuration globale des dossiers personnels n'a pas été écrite")
+		t.Fatal("the global configuration of the home folders was not written")
 	}
 }
 
@@ -222,12 +222,12 @@ func TestInstancierArtefacts(t *testing.T) {
 	resultat, err := Instancier(context.Background(), annuaire,
 		modeleIntegre(t, "classe_eleve"), map[string]string{"classe": "3emeA"}, opts)
 	if err != nil {
-		t.Fatalf("instanciation : %v", err)
+		t.Fatalf("instantiation: %v", err)
 	}
 
 	entrees, err := os.ReadDir(artefacts)
 	if err != nil {
-		t.Fatalf("lecture des artefacts : %v", err)
+		t.Fatalf("reading the artefacts: %v", err)
 	}
 	var noms []string
 	for _, entree := range entrees {
@@ -236,7 +236,7 @@ func TestInstancierArtefacts(t *testing.T) {
 	sort.Strings(noms)
 	attendus := []string{"espaces_classes.ps1", "instantiation-3emeA.json", "mapping-lecteur-h.bat"}
 	if strings.Join(noms, ",") != strings.Join(attendus, ",") {
-		t.Fatalf("artefacts inattendus : %v", noms)
+		t.Fatalf("unexpected artefacts: %v", noms)
 	}
 
 	brut, err := os.ReadFile(filepath.Join(artefacts, "mapping-lecteur-h.bat"))
@@ -244,25 +244,25 @@ func TestInstancierArtefacts(t *testing.T) {
 		t.Fatal(err)
 	}
 	if strings.HasPrefix(string(brut), "\ufeff") {
-		t.Fatal("un .bat ne doit jamais commencer par un BOM")
+		t.Fatal("a .bat must never start with a BOM")
 	}
 	if !strings.HasPrefix(string(brut), "@echo off") {
-		t.Fatalf("contenu du .bat inattendu : %q", string(brut))
+		t.Fatalf("unexpected .bat content: %q", string(brut))
 	}
 
 	partage := lireSansBOM(t, filepath.Join(artefacts, "espaces_classes.ps1"))
 	if !strings.Contains(partage, "New-SmbShare -Name '3emeA'") {
-		t.Fatalf("partage SMB absent :\n%s", partage)
+		t.Fatalf("SMB share missing:\n%s", partage)
 	}
 	if !strings.Contains(partage, `\\srv\classes\3emeA`) {
-		t.Fatalf("chemin de l'espace absent :\n%s", partage)
+		t.Fatalf("space path missing:\n%s", partage)
 	}
 
 	if resultat.CheminRapport == "" {
-		t.Fatal("le chemin du rapport doit être renseigné")
+		t.Fatal("the report path must be set")
 	}
 	if _, err := os.Stat(resultat.CheminRapport); err != nil {
-		t.Fatalf("rapport absent : %v", err)
+		t.Fatalf("report missing: %v", err)
 	}
 }
 
@@ -277,7 +277,7 @@ func TestInstancierRapport(t *testing.T) {
 
 	_, err := Instancier(context.Background(), annuaire, modele, map[string]string{"classe": "6emeB"}, opts)
 	if err != nil {
-		t.Fatalf("instanciation : %v", err)
+		t.Fatalf("instantiation: %v", err)
 	}
 
 	contenu, err := os.ReadFile(filepath.Join(artefacts, "instantiation-6emeB.json"))
@@ -286,39 +286,39 @@ func TestInstancierRapport(t *testing.T) {
 	}
 	var rapport map[string]any
 	if err := json.Unmarshal(contenu, &rapport); err != nil {
-		t.Fatalf("rapport illisible : %v", err)
+		t.Fatalf("unreadable report: %v", err)
 	}
 
 	valeurs, _ := carteAny(rapport["valeurs"])
 	if valeurs["classe"] != "6emeB" {
-		t.Fatalf("valeurs inattendues : %v", valeurs)
+		t.Fatalf("unexpected values: %v", valeurs)
 	}
 	if rapport["ou_parente"] != elevesDNTest {
-		t.Fatalf("OU parente inattendue : %v", rapport["ou_parente"])
+		t.Fatalf("unexpected parent OU: %v", rapport["ou_parente"])
 	}
 	groupes, _ := rapport["groupes"].([]any)
 	premier, _ := carteAny(groupes[0])
 	if premier["scope"] != "global" {
-		t.Fatalf("portée du groupe inattendue : %v", premier["scope"])
+		t.Fatalf("unexpected group scope: %v", premier["scope"])
 	}
 	heures, _ := carteAny(rapport["heures_connexion"])
 	if heures["preset"] != "Heures cours" || heures["resume"] == "" {
-		t.Fatalf("heures de connexion inattendues : %v", heures)
+		t.Fatalf("unexpected logon hours: %v", heures)
 	}
 	politique, _ := carteAny(rapport["politique_mdp"])
 	if politique["longueur"] != float64(12) {
-		t.Fatalf("politique MDP inattendue : %v", politique)
+		t.Fatalf("unexpected password policy: %v", politique)
 	}
 	licences, _ := rapport["licences_o365"].([]any)
 	if len(licences) != 1 || licences[0] != "SkuA3-student" {
-		t.Fatalf("licences inattendues : %v", licences)
+		t.Fatalf("unexpected licences: %v", licences)
 	}
 	dossierPerso, _ := carteAny(rapport["dossier_personnel"])
 	if dossierPerso["drive_letter"] != "H:" {
-		t.Fatalf("dossier personnel inattendu : %v", dossierPerso)
+		t.Fatalf("unexpected home folder: %v", dossierPerso)
 	}
 	if rapport["horodatage"] == "" {
-		t.Fatal("horodatage manquant")
+		t.Fatal("timestamp missing")
 	}
 }
 
@@ -326,10 +326,10 @@ func TestInstancierSansArtefacts(t *testing.T) {
 	resultat, err := Instancier(context.Background(), &fauxAnnuaire{},
 		modeleIntegre(t, "classe_eleve"), map[string]string{"classe": "X"}, optionsTest(t.TempDir()))
 	if err != nil {
-		t.Fatalf("instanciation : %v", err)
+		t.Fatalf("instantiation: %v", err)
 	}
 	if len(resultat.Artefacts) != 0 || resultat.CheminRapport != "" {
-		t.Fatalf("aucun artefact attendu : %+v", resultat)
+		t.Fatalf("expected no artefact: %+v", resultat)
 	}
 }
 
@@ -337,12 +337,12 @@ func TestInstancierResume(t *testing.T) {
 	resultat, err := Instancier(context.Background(), &fauxAnnuaire{},
 		modeleIntegre(t, "classe_eleve"), map[string]string{"classe": "3emeA"}, optionsTest(t.TempDir()))
 	if err != nil {
-		t.Fatalf("instanciation : %v", err)
+		t.Fatalf("instantiation: %v", err)
 	}
 	resume := resultat.Resume()
 	for _, fragment := range []string{"Student class", "ou=Eleves-3emeA", "created", "1 created"} {
 		if !strings.Contains(resume, fragment) {
-			t.Fatalf("fragment %q absent du résumé :\n%s", fragment, resume)
+			t.Fatalf("fragment %q missing from the summary:\n%s", fragment, resume)
 		}
 	}
 }
@@ -354,10 +354,10 @@ func TestInstancierEchecsAvantEcriture(t *testing.T) {
 	_, err := Instancier(context.Background(), annuaire,
 		modeleIntegre(t, "classe_eleve"), map[string]string{}, optionsTest(t.TempDir()))
 	if err == nil || !strings.Contains(err.Error(), "classe") {
-		t.Fatalf("valeur manquante attendue en erreur : %v", err)
+		t.Fatalf("a missing value should be an error: %v", err)
 	}
 	if len(annuaire.ous) != 0 || len(annuaire.groupes) != 0 {
-		t.Fatal("aucune écriture AD ne doit précéder la validation")
+		t.Fatal("nothing must be written to the AD before the validation")
 	}
 
 	// Script invalide.
@@ -368,10 +368,10 @@ func TestInstancierEchecsAvantEcriture(t *testing.T) {
 	_, err = Instancier(context.Background(), annuaire, modele,
 		map[string]string{"classe": "X"}, optionsTest(t.TempDir()))
 	if err == nil || !strings.Contains(err.Error(), "script content") {
-		t.Fatalf("script invalide attendu en erreur : %v", err)
+		t.Fatalf("an invalid script should be an error: %v", err)
 	}
 	if len(annuaire.ous) != 0 {
-		t.Fatal("aucune écriture AD ne doit précéder la validation du script")
+		t.Fatal("nothing must be written to the AD before the script is validated")
 	}
 
 	// Missing parent OU.
@@ -380,7 +380,7 @@ func TestInstancierEchecsAvantEcriture(t *testing.T) {
 	_, err = Instancier(context.Background(), annuaire,
 		modeleIntegre(t, "classe_eleve"), map[string]string{"classe": "X"}, opts)
 	if err == nil || !strings.Contains(err.Error(), "No parent OU") {
-		t.Fatalf("OU parente manquante attendue en erreur : %v", err)
+		t.Fatalf("a missing parent OU should be an error: %v", err)
 	}
 }
 
@@ -388,16 +388,16 @@ func TestResultatToDictSerialisable(t *testing.T) {
 	resultat := &ResultatInstantiation{IDModele: "x", NomModele: "X"}
 	donnees := resultat.ToDict()
 	if donnees["id"] != "x" {
-		t.Fatalf("id inattendu : %v", donnees["id"])
+		t.Fatalf("unexpected id: %v", donnees["id"])
 	}
 	if groupes, _ := donnees["groupes"].([]any); len(groupes) != 0 {
-		t.Fatalf("liste de groupes vide attendue : %v", groupes)
+		t.Fatalf("expected an empty list of groups: %v", groupes)
 	}
 	if _, err := json.Marshal(donnees); err != nil {
-		t.Fatalf("résultat non sérialisable : %v", err)
+		t.Fatalf("result cannot be serialised: %v", err)
 	}
 	if !strings.Contains(resultat.Resume(), "Template \"X\" instantiated.") {
-		t.Fatalf("résumé inattendu : %s", resultat.Resume())
+		t.Fatalf("unexpected summary: %s", resultat.Resume())
 	}
 }
 

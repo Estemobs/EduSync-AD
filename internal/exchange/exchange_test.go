@@ -45,10 +45,10 @@ func utilisateursExemple() []UtilisateurBal {
 
 func TestConfigSurSiteValide(t *testing.T) {
 	if errs := configSurSite().Validate(); len(errs) != 0 {
-		t.Errorf("config sur site rejetée : %v", errs)
+		t.Errorf("on-premises config rejected: %v", errs)
 	}
 	if errs := configEnLigne().Validate(); len(errs) != 0 {
-		t.Errorf("config en ligne rejetée : %v", errs)
+		t.Errorf("online config rejected: %v", errs)
 	}
 }
 
@@ -69,7 +69,7 @@ func TestConfigValidate(t *testing.T) {
 	for _, c := range cas {
 		errs := c.cfg.Validate()
 		if !contientContient(errs, c.attendu) {
-			t.Errorf("%s : %q absent de %v", c.nom, c.attendu, errs)
+			t.Errorf("%s: %q missing from %v", c.nom, c.attendu, errs)
 		}
 	}
 }
@@ -83,21 +83,21 @@ func TestConfigPersistence(t *testing.T) {
 		t.Fatalf("SauvegarderConfig: %v", err)
 	}
 	if relu := ChargerConfig(chemin); !reflect.DeepEqual(relu, cfg) {
-		t.Errorf("round-trip : %+v ≠ %+v", relu, cfg)
+		t.Errorf("round trip: %+v ≠ %+v", relu, cfg)
 	}
 }
 
 func TestConfigAbsentEtCorrompuEtPartiel(t *testing.T) {
 	dir := t.TempDir()
 	if cfg := ChargerConfig(filepath.Join(dir, "absent.json")); !reflect.DeepEqual(cfg, ConfigParDefaut()) {
-		t.Errorf("absent : %+v", cfg)
+		t.Errorf("missing: %+v", cfg)
 	}
 	bad := filepath.Join(dir, "bad.json")
 	if err := os.WriteFile(bad, []byte("{oops"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if cfg := ChargerConfig(bad); !reflect.DeepEqual(cfg, ConfigParDefaut()) {
-		t.Errorf("corrompu : %+v", cfg)
+		t.Errorf("corrupted: %+v", cfg)
 	}
 	partiel := filepath.Join(dir, "p.json")
 	if err := os.WriteFile(partiel, []byte(`{"smtp_domain":"lycee.fr"}`), 0o600); err != nil {
@@ -105,14 +105,14 @@ func TestConfigAbsentEtCorrompuEtPartiel(t *testing.T) {
 	}
 	cfg := ChargerConfig(partiel)
 	if cfg.Mode != "onprem" || cfg.MailboxQuota != "10GB" || cfg.SMTPDomain != "lycee.fr" {
-		t.Errorf("partiel : %+v", cfg)
+		t.Errorf("partial: %+v", cfg)
 	}
 }
 
 func TestMotifsAlias(t *testing.T) {
 	for _, motif := range []string{"{identifiant}", "{prenom}.{nom}"} {
 		if _, ok := MotifsAlias[motif]; !ok {
-			t.Errorf("motif %q manquant", motif)
+			t.Errorf("pattern %q missing", motif)
 		}
 	}
 }
@@ -128,7 +128,7 @@ func TestNormaliserPartieLocale(t *testing.T) {
 	}
 	for _, c := range cas {
 		if got := NormaliserPartieLocale(c.entree); got != c.attendu {
-			t.Errorf("NormaliserPartieLocale(%q) = %q, attendu %q", c.entree, got, c.attendu)
+			t.Errorf("NormaliserPartieLocale(%q) = %q, expected %q", c.entree, got, c.attendu)
 		}
 	}
 }
@@ -136,10 +136,10 @@ func TestNormaliserPartieLocale(t *testing.T) {
 func TestDecouperNomAffichage(t *testing.T) {
 	prenom, nom := DecouperNomAffichage("Alice Martin (amartin)", "amartin")
 	if prenom != "Alice" || nom != "Martin" {
-		t.Errorf("découpage = %q / %q", prenom, nom)
+		t.Errorf("split = %q / %q", prenom, nom)
 	}
 	if p, n := DecouperNomAffichage("", ""); p != "" || n != "" {
-		t.Errorf("vide = %q / %q", p, n)
+		t.Errorf("empty = %q / %q", p, n)
 	}
 	if p, n := DecouperNomAffichage("Solo", ""); p != "Solo" || n != "" {
 		t.Errorf("mono = %q / %q", p, n)
@@ -155,7 +155,7 @@ func TestQuotaAlerte(t *testing.T) {
 	}
 	for _, c := range cas {
 		if got := QuotaAlerte(c.entree); got != c.attendu {
-			t.Errorf("QuotaAlerte(%q) = %q, attendu %q", c.entree, got, c.attendu)
+			t.Errorf("QuotaAlerte(%q) = %q, expected %q", c.entree, got, c.attendu)
 		}
 	}
 }
@@ -163,7 +163,7 @@ func TestQuotaAlerte(t *testing.T) {
 func TestConstructionPlans(t *testing.T) {
 	plans := ConstruirePlansBals(utilisateursExemple(), configSurSite(), "lycee.local")
 	if len(plans) != 2 {
-		t.Fatalf("plans = %d (le compte sans sam doit être exclu)", len(plans))
+		t.Fatalf("plans = %d (the account without sam must be left out)", len(plans))
 	}
 	jd := plans[0]
 	if jd.Primaire != "jdurand@lycee.fr" {
@@ -189,23 +189,23 @@ func TestPlansMotifsEtDoublons(t *testing.T) {
 	users := []UtilisateurBal{{SAM: "jean.dupont", CN: "Jean Dupont", DN: "CN=x,DC=l,DC=local"}}
 	plans := ConstruirePlansBals(users, configSurSite(), "lycee.local")
 	if plans[0].Primaire != "jean.dupont@lycee.fr" || len(plans[0].Alias) != 0 {
-		t.Errorf("doublon non supprimé : %+v", plans[0])
+		t.Errorf("duplicate not removed: %+v", plans[0])
 	}
 
 	cfgIdent := configSurSite()
 	cfgIdent.AliasPattern = "{identifiant}"
 	if plans := ConstruirePlansBals(utilisateursExemple(), cfgIdent, "lycee.local"); len(plans[0].Alias) != 0 {
-		t.Errorf("motif identifiant produit un alias : %v", plans[0].Alias)
+		t.Errorf("the identifiant pattern produces an alias: %v", plans[0].Alias)
 	}
 
 	cfgNom := configSurSite()
 	cfgNom.AliasPattern = "{nom}.{prenom}"
 	if plans := ConstruirePlansBals(utilisateursExemple(), cfgNom, "lycee.local"); len(plans[0].Alias) != 1 || plans[0].Alias[0] != "durand.jean@lycee.fr" {
-		t.Errorf("motif nom.prenom = %v", plans[0].Alias)
+		t.Errorf("nom.prenom pattern = %v", plans[0].Alias)
 	}
 
 	if plans := ConstruirePlansBals(utilisateursExemple(), configSurSite(), ""); plans[0].UPN != "" {
-		t.Errorf("upn sans domaine = %q", plans[0].UPN)
+		t.Errorf("upn without a domain = %q", plans[0].UPN)
 	}
 }
 
@@ -223,10 +223,10 @@ func TestPlansGroupes(t *testing.T) {
 	}, configSurSite())
 	plan := plans[0]
 	if plan.Kind != "group" || plan.Primaire != "conseildeclasse@lycee.fr" {
-		t.Errorf("plan groupe = %+v", plan)
+		t.Errorf("group plan = %+v", plan)
 	}
 	if len(plan.Alias) != 1 || plan.Alias[0] != "conseil.de.classe@lycee.fr" {
-		t.Errorf("alias groupe = %v", plan.Alias)
+		t.Errorf("group alias = %v", plan.Alias)
 	}
 }
 
@@ -247,16 +247,16 @@ func TestScriptSurSite(t *testing.T) {
 		"-IssueWarningQuota '9GB'",
 	} {
 		if !strings.Contains(script, a) {
-			t.Errorf("script sur site sans %q", a)
+			t.Errorf("on-premises script without %q", a)
 		}
 	}
 	if strings.Contains(script, "Enable-Mailbox -Identity $identity -Archive") || strings.Contains(script, "RetentionPolicy") {
-		t.Error("archive/rétention présents alors que désactivés")
+		t.Error("archive/retention present although disabled")
 	}
 
 	avecBase := ScriptSurSite(plans, func() Config { c := configSurSite(); c.Database = "MBX01"; return c }())
 	if !strings.Contains(avecBase, "-Alias 'jdurand' -Database 'MBX01'") {
-		t.Errorf("base de données absente :\n%s", avecBase)
+		t.Errorf("database missing:\n%s", avecBase)
 	}
 
 	archive := ScriptSurSite(plans, func() Config {
@@ -266,12 +266,12 @@ func TestScriptSurSite(t *testing.T) {
 		return c
 	}())
 	if !strings.Contains(archive, "-Archive") || !strings.Contains(archive, "RetentionPolicy 'EduSync - 3 ans'") {
-		t.Errorf("archive/rétention absents :\n%s", archive)
+		t.Errorf("archive/retention missing:\n%s", archive)
 	}
 
 	sansDomaine := ConstruirePlansBals(utilisateursExemple(), configSurSite(), "")
 	if got := ScriptSurSite(sansDomaine, configSurSite()); !strings.Contains(got, "$identity = 'jdurand@lycee.fr'") {
-		t.Errorf("identité de repli absente")
+		t.Errorf("fallback identity missing")
 	}
 }
 
@@ -279,10 +279,10 @@ func TestScriptSurSiteGroupes(t *testing.T) {
 	groupes := ConstruirePlansGroupes([]GroupeBal{{DN: "CN=Profs,OU=Grp,DC=lycee,DC=local", Nom: "Profs"}}, configSurSite())
 	script := ScriptSurSite(groupes, configSurSite())
 	if !strings.Contains(script, "Enable-DistributionGroup") || !strings.Contains(script, "Set-DistributionGroup -Identity $group -EmailAddresses") {
-		t.Errorf("cmdlets de groupe absentes :\n%s", script)
+		t.Errorf("group cmdlets missing:\n%s", script)
 	}
 	if strings.Contains(script, "Enable-Mailbox") {
-		t.Error("Enable-Mailbox présent pour un groupe seul")
+		t.Error("Enable-Mailbox present for a group alone")
 	}
 }
 
@@ -303,17 +303,17 @@ func TestScriptEnLigne(t *testing.T) {
 			continue // 5GB quota tested separately
 		}
 		if !strings.Contains(script, a) {
-			t.Errorf("script en ligne sans %q", a)
+			t.Errorf("online script without %q", a)
 		}
 	}
 	avecQuota := ScriptEnLigne(plans, func() Config { c := configEnLigne(); c.MailboxQuota = "5GB"; return c }())
 	if !strings.Contains(avecQuota, "-ProhibitSendReceiveQuota '5GB'") {
-		t.Error("quota 5GB absent")
+		t.Error("5GB quota missing")
 	}
 
 	groupes := ConstruirePlansGroupes([]GroupeBal{{DN: "CN=Eleves,OU=Grp,DC=lycee,DC=local", Nom: "Eleves"}}, configEnLigne())
 	if got := ScriptEnLigne(groupes, configEnLigne()); !strings.Contains(got, "Set-DistributionGroup") {
-		t.Errorf("groupe absent du script en ligne")
+		t.Errorf("group missing from the online script")
 	}
 }
 
@@ -324,23 +324,23 @@ func TestScriptPolitiqueAdresses(t *testing.T) {
 		"SMTP:'%g.%s@lycee.fr'",
 	} {
 		if !strings.Contains(script, a) {
-			t.Errorf("politique sans %q", a)
+			t.Errorf("policy without %q", a)
 		}
 	}
 
 	surMesure := ScriptPolitiqueAdresses(func() Config { c := configSurSite(); c.AliasPattern = "{nom}.{prenom}"; return c }())
 	if !strings.Contains(surMesure, "SMTP:'%s.%g@lycee.fr'") {
-		t.Errorf("jeton EAP nom.prenom absent :\n%s", surMesure)
+		t.Errorf("nom.prenom EAP token missing:\n%s", surMesure)
 	}
 
 	repli := ScriptPolitiqueAdresses(func() Config { c := configSurSite(); c.AliasPattern = "{identifiant}"; return c }())
 	if !strings.Contains(repli, "SMTP:'%g.%s@lycee.fr'") || !strings.Contains(repli, "to be adapted by hand") {
-		t.Errorf("repli EAP absent :\n%s", repli)
+		t.Errorf("EAP fallback missing:\n%s", repli)
 	}
 
 	enLigne := ScriptPolitiqueAdresses(func() Config { c := configEnLigne(); c.ExchangeServer = "exch01"; return c }())
 	if !strings.Contains(enLigne, "Exchange Online no longer supports EAPs") {
-		t.Error("limite Exchange Online non mentionnée")
+		t.Error("Exchange Online limit not mentioned")
 	}
 }
 
@@ -356,7 +356,7 @@ func TestSauvegarderScriptBOM(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(donnees) < 3 || donnees[0] != 0xEF || donnees[1] != 0xBB || donnees[2] != 0xBF {
-		t.Error("BOM UTF-8 absent")
+		t.Error("UTF-8 BOM missing")
 	}
 }
 
@@ -373,13 +373,13 @@ func TestRapportCSV(t *testing.T) {
 	contenu := strings.TrimPrefix(string(donnees), "\xEF\xBB\xBF")
 	lignes := strings.Split(strings.TrimRight(contenu, "\n"), "\n")
 	if lignes[0] != "Identifier;Type;Primary SMTP;Aliases" {
-		t.Errorf("en-tête = %q", lignes[0])
+		t.Errorf("header = %q", lignes[0])
 	}
 	if len(lignes) != 3 {
-		t.Fatalf("lignes = %d", len(lignes))
+		t.Fatalf("rows = %d", len(lignes))
 	}
 	if lignes[1] != "jdurand;user;jdurand@lycee.fr;jean.durand@lycee.fr" {
-		t.Errorf("ligne 1 = %q", lignes[1])
+		t.Errorf("row 1 = %q", lignes[1])
 	}
 }
 
@@ -389,11 +389,11 @@ func TestAppliquerAdressesSansConnexion(t *testing.T) {
 	plans := ConstruirePlansBals(utilisateursExemple(), configSurSite(), "lycee.local")
 	resultats := AppliquerAdressesAD(context.Background(), nil, plans)
 	if len(resultats) != 2 {
-		t.Fatalf("résultats = %d", len(resultats))
+		t.Fatalf("results = %d", len(resultats))
 	}
 	for _, r := range resultats {
 		if r.OK() || !strings.Contains(r.Detail, "no AD connection") {
-			t.Errorf("résultat sans connexion = %+v", r)
+			t.Errorf("result without a connection = %+v", r)
 		}
 	}
 }
@@ -412,16 +412,16 @@ func TestAppliquerAdressesSansDN(t *testing.T) {
 	plans := []PlanBal{{Kind: "user", SAM: "x", Primaire: "x@lycee.fr"}}
 	resultats := AppliquerAdressesAD(context.Background(), pool, plans)
 	if len(resultats) != 1 || resultats[0].OK() || !strings.Contains(resultats[0].Detail, "unknown DN") {
-		t.Errorf("DN manquant non signalé : %+v", resultats)
+		t.Errorf("missing DN not reported: %+v", resultats)
 	}
 }
 
 func TestResultatAliasOK(t *testing.T) {
 	if !(ResultatAlias{Action: "updated"}).OK() {
-		t.Error("updated devrait être OK")
+		t.Error("updated should be OK")
 	}
 	if (ResultatAlias{Action: "error"}).OK() {
-		t.Error("error ne devrait pas être OK")
+		t.Error("error should not be OK")
 	}
 }
 

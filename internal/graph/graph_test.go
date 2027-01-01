@@ -100,7 +100,7 @@ var reponseJeton = map[string]any{
 
 func TestConfigValide(t *testing.T) {
 	if errs := configTest().Validate(); len(errs) != 0 {
-		t.Errorf("config valide rejetée : %v", errs)
+		t.Errorf("valid config rejected: %v", errs)
 	}
 }
 
@@ -132,7 +132,7 @@ func TestConfigValidate(t *testing.T) {
 	}
 	for _, c := range cas {
 		if !contientChaine(c.cfg.Validate(), c.attendu) {
-			t.Errorf("%s : %q absent de %v", c.nom, c.attendu, c.cfg.Validate())
+			t.Errorf("%s: %q missing from %v", c.nom, c.attendu, c.cfg.Validate())
 		}
 	}
 }
@@ -155,7 +155,7 @@ func TestConfigPersistenceChiffreSecret(t *testing.T) {
 		t.Fatal(err)
 	}
 	if bytes.Contains(brut, []byte("s3cret")) {
-		t.Error("le secret apparaît en clair sur le disque")
+		t.Error("the secret appears in clear text on disk")
 	}
 
 	relu := ChargerConfig(chemin)
@@ -167,14 +167,14 @@ func TestConfigPersistenceChiffreSecret(t *testing.T) {
 func TestConfigAbsentEtCorrompu(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	if cfg := ChargerConfig(filepath.Join(t.TempDir(), "absent.json")); cfg.TenantID != "" || cfg.UsageLocation != "FR" {
-		t.Errorf("fichier absent : %+v", cfg)
+		t.Errorf("missing file: %+v", cfg)
 	}
 	bad := filepath.Join(t.TempDir(), "bad.json")
 	if err := os.WriteFile(bad, []byte("{oops"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if cfg := ChargerConfig(bad); cfg.TenantID != "" || cfg.UsageLocation != "FR" {
-		t.Errorf("fichier corrompu : %+v", cfg)
+		t.Errorf("corrupt file: %+v", cfg)
 	}
 }
 
@@ -187,7 +187,7 @@ func TestJetonPayloadEtCache(t *testing.T) {
 		t.Fatalf("GetToken: %v", err)
 	}
 	if token != "jeton-fake" {
-		t.Errorf("jeton = %q", token)
+		t.Errorf("token = %q", token)
 	}
 	if len(doer.appels) != 1 {
 		t.Fatalf("appels = %d", len(doer.appels))
@@ -195,14 +195,14 @@ func TestJetonPayloadEtCache(t *testing.T) {
 	appel := doer.appels[0]
 	attendu := "https://login.microsoftonline.com/" + locataire + "/oauth2/v2.0/token"
 	if appel.url != attendu {
-		t.Errorf("url = %q, attendu %q", appel.url, attendu)
+		t.Errorf("url = %q, expected %q", appel.url, attendu)
 	}
 	form, err := url.ParseQuery(string(appel.corps))
 	if err != nil {
-		t.Fatalf("corps illisible : %v", err)
+		t.Fatalf("unreadable body: %v", err)
 	}
 	if form.Get("grant_type") != "client_credentials" || form.Get("client_secret") != "s3cret" {
-		t.Errorf("formulaire = %v", form)
+		t.Errorf("form = %v", form)
 	}
 	if form.Get("scope") != GraphScope {
 		t.Errorf("scope = %q", form.Get("scope"))
@@ -213,7 +213,7 @@ func TestJetonPayloadEtCache(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(doer.appels) != 1 {
-		t.Errorf("jeton non mis en cache : %d appels", len(doer.appels))
+		t.Errorf("token not cached: %d calls", len(doer.appels))
 	}
 }
 
@@ -232,7 +232,7 @@ func TestJetonRafraichiApresExpiration(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(doer.appels) != 2 {
-		t.Errorf("appels = %d, attendu 2 (rafraîchissement)", len(doer.appels))
+		t.Errorf("calls = %d, expected 2 (refresh)", len(doer.appels))
 	}
 }
 
@@ -242,20 +242,20 @@ func TestJetonErreur(t *testing.T) {
 	_, err := client.GetToken(false)
 	ge, ok := err.(*GraphError)
 	if !ok {
-		t.Fatalf("erreur = %v", err)
+		t.Fatalf("error = %v", err)
 	}
 	if ge.Status != 401 || !strings.Contains(ge.Message, "Client inconnu") {
-		t.Errorf("erreur = %+v", ge)
+		t.Errorf("error = %+v", ge)
 	}
 }
 
 func TestConfigIncompleteBloqueeAvantRequete(t *testing.T) {
 	client, doer := clientAvec(nil, ConfigParDefaut())
 	if _, err := client.GetToken(false); err == nil || !strings.Contains(err.Error(), "Incomplete configuration") {
-		t.Fatalf("erreur = %v", err)
+		t.Fatalf("error = %v", err)
 	}
 	if len(doer.appels) != 0 {
-		t.Errorf("requête envoyée malgré la config incomplète : %d", len(doer.appels))
+		t.Errorf("request sent despite the incomplete config: %d", len(doer.appels))
 	}
 }
 
@@ -276,7 +276,7 @@ func TestEnteteAuthorization(t *testing.T) {
 		t.Fatal(err)
 	}
 	if doer.appels[1].entetes.Get("Authorization") != "Bearer jeton-fake" {
-		t.Errorf("entête = %q", doer.appels[1].entetes.Get("Authorization"))
+		t.Errorf("header = %q", doer.appels[1].entetes.Get("Authorization"))
 	}
 }
 
@@ -286,10 +286,10 @@ func TestErreurGraphDecodee(t *testing.T) {
 	_, err := client.CreateUser(ParamsCreationUtilisateur{UserPrincipalName: "x@l", DisplayName: "X"})
 	ge, ok := err.(*GraphError)
 	if !ok {
-		t.Fatalf("erreur = %v", err)
+		t.Fatalf("error = %v", err)
 	}
 	if ge.Status != 400 || ge.Code != "BadRequest" || !strings.Contains(ge.Message, "Champ invalide") {
-		t.Errorf("erreur = %+v", ge)
+		t.Errorf("error = %+v", ge)
 	}
 }
 
@@ -297,20 +297,20 @@ func TestMessagesLimiteDebitEtPermissions(t *testing.T) {
 	corps429 := jsonBytesPad(map[string]any{"error": map[string]any{"code": "TooManyRequests", "message": "ralentir"}})
 	client, _ := clientAutorise([]any{reponseFixe{429, corps429}})
 	if _, err := client.ListUsers(); err == nil || !strings.Contains(err.Error(), "rate limit") {
-		t.Errorf("message 429 = %v", err)
+		t.Errorf("429 message = %v", err)
 	}
 
 	corps403 := jsonBytesPad(map[string]any{"error": map[string]any{"code": "Authorization_RequestDenied", "message": "refusé"}})
 	client, _ = clientAutorise([]any{reponseFixe{403, corps403}})
 	if _, err := client.ListUsers(); err == nil || !strings.Contains(err.Error(), "permissions") {
-		t.Errorf("message 403 = %v", err)
+		t.Errorf("403 message = %v", err)
 	}
 }
 
 func TestErreurReseau(t *testing.T) {
 	client, _ := clientAvec([]any{&url.Error{Op: "Post", URL: "x", Err: io.ErrUnexpectedEOF}}, configTest())
 	if _, err := client.GetToken(false); err == nil || !strings.Contains(err.Error(), "Cannot connect") {
-		t.Errorf("erreur réseau = %v", err)
+		t.Errorf("network error = %v", err)
 	}
 }
 
@@ -326,10 +326,10 @@ func TestPaginationSuitNextLink(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(users) != 2 || users[0]["id"] != "1" || users[1]["id"] != "2" {
-		t.Errorf("utilisateurs = %v", users)
+		t.Errorf("users = %v", users)
 	}
 	if len(doer.appels) != 3 {
-		t.Errorf("appels = %d, attendu 3", len(doer.appels))
+		t.Errorf("calls = %d, expected 3", len(doer.appels))
 	}
 }
 
@@ -340,7 +340,7 @@ func TestCorpsVideRetourneDict(t *testing.T) {
 		t.Fatal(err)
 	}
 	if objet, ok := reponse.(map[string]any); !ok || len(objet) != 0 {
-		t.Errorf("réponse = %#v", reponse)
+		t.Errorf("response = %#v", reponse)
 	}
 }
 
@@ -398,7 +398,7 @@ func TestAssignLicensePayload(t *testing.T) {
 		t.Fatal(err)
 	}
 	if payload["removeLicenses"] == nil {
-		t.Errorf("removeLicenses absent : %v", payload)
+		t.Errorf("removeLicenses missing: %v", payload)
 	}
 	ajouts, _ := payload["addLicenses"].([]any)
 	if len(ajouts) != 1 {
@@ -471,7 +471,7 @@ func TestUploadPhotoRawJPEG(t *testing.T) {
 		t.Errorf("content-type = %q", appel.entetes.Get("Content-Type"))
 	}
 	if !bytes.Equal(appel.corps, []byte("\xff\xd8jpeg")) {
-		t.Errorf("corps = %v", appel.corps)
+		t.Errorf("body = %v", appel.corps)
 	}
 }
 
@@ -482,7 +482,7 @@ func pemAutosigne(t *testing.T) string {
 	t.Helper()
 	cle, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
-		t.Fatalf("génération de clé: %v", err)
+		t.Fatalf("generating the key: %v", err)
 	}
 	modele := &x509.Certificate{
 		SerialNumber: big.NewInt(1),
@@ -492,11 +492,11 @@ func pemAutosigne(t *testing.T) string {
 	}
 	der, err := x509.CreateCertificate(rand.Reader, modele, modele, &cle.PublicKey, cle)
 	if err != nil {
-		t.Fatalf("création du certificat: %v", err)
+		t.Fatalf("creating the certificate: %v", err)
 	}
 	clePKCS8, err := x509.MarshalPKCS8PrivateKey(cle)
 	if err != nil {
-		t.Fatalf("encodage de clé: %v", err)
+		t.Fatalf("encoding the key: %v", err)
 	}
 	contenu := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: clePKCS8})
 	contenu = append(contenu, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})...)
@@ -531,7 +531,7 @@ func TestClientAssertionJWT(t *testing.T) {
 		t.Errorf("assertion JWT = %q", assertion)
 	}
 	if strings.Contains(form.Encode(), "client_secret") {
-		t.Error("client_secret présent en mode certificat")
+		t.Error("client_secret present in certificate mode")
 	}
 }
 
@@ -546,7 +546,7 @@ func TestPEMIllisible(t *testing.T) {
 	cfg.ClientSecret = ""
 	client, _ := clientAvec([]any{reponseFixe{200, jsonBytes(t, reponseJeton)}}, cfg)
 	if _, err := client.GetToken(false); err == nil || !strings.Contains(err.Error(), "PEM") {
-		t.Errorf("erreur = %v", err)
+		t.Errorf("error = %v", err)
 	}
 }
 

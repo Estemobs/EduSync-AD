@@ -55,7 +55,7 @@ func ids(modeles []ModeleLabel) []string {
 func TestPlanchesIntegreesValides(t *testing.T) {
 	for cle, planche := range Planches {
 		if errs := planche.Validate(); len(errs) != 0 {
-			t.Errorf("planche %s invalide: %v", cle, errs)
+			t.Errorf("invalid sheet %s: %v", cle, errs)
 		}
 	}
 }
@@ -72,10 +72,10 @@ func TestGeometrieAveryRepriseDeLExport(t *testing.T) {
 			t.Errorf("%s grille: %d×%d", cle, p.Colonnes, p.Lignes)
 		}
 		if p.MargeGaucheMM != f.MargeGaucheMM || p.PasHorizontalMM != f.PasHorizontalMM {
-			t.Errorf("%s marges/pas: %v", cle, p)
+			t.Errorf("%s margins/pitch: %v", cle, p)
 		}
 		if p.ParPlanche() != f.ParPlanche() {
-			t.Errorf("%s par planche: %d", cle, p.ParPlanche())
+			t.Errorf("%s per sheet: %d", cle, p.ParPlanche())
 		}
 	}
 }
@@ -84,10 +84,10 @@ func TestBadgeEtCarteOfferts(t *testing.T) {
 	badge, okBadge := Planches["badge_85x55"]
 	carte, okCarte := Planches["carte_85x54"]
 	if !okBadge || !okCarte {
-		t.Fatal("planches badge/carte manquantes")
+		t.Fatal("badge/card sheets missing")
 	}
 	if badge.LargeurMM != 85.0 || carte.HauteurMM != 54.0 {
-		t.Errorf("dimensions inattendues: %v / %v", badge, carte)
+		t.Errorf("unexpected dimensions: %v / %v", badge, carte)
 	}
 }
 
@@ -98,7 +98,7 @@ func TestOriginLabelPlaceLaGrille(t *testing.T) {
 		t.Errorf("origine = (%v,%v)", x, y)
 	}
 	if _, y1 := p.OriginLabel(1, 0); y1 != p.MargeHautMM+p.PasVerticalMM {
-		t.Errorf("ligne 1 = %v", y1)
+		t.Errorf("row 1 = %v", y1)
 	}
 }
 
@@ -106,7 +106,7 @@ func TestPasQuiSeChevaucheRejete(t *testing.T) {
 	p := Planche{Key: "bad", Nom: "Bad", Page: "A4", LargeurMM: 63.5, HauteurMM: 38.1, Colonnes: 3, Lignes: 7,
 		MargeGaucheMM: 7.5, MargeHautMM: 15.5, PasHorizontalMM: 50.0, PasVerticalMM: 38.1}
 	if !contientMot(p.Validate(), "overlap") {
-		t.Errorf("attendu chevauchement: %v", p.Validate())
+		t.Errorf("expected an overlap: %v", p.Validate())
 	}
 }
 
@@ -114,7 +114,7 @@ func TestDebordementRejete(t *testing.T) {
 	p := Planche{Key: "bad", Nom: "Bad", Page: "A4", LargeurMM: 63.5, HauteurMM: 38.1, Colonnes: 5, Lignes: 7,
 		MargeGaucheMM: 7.5, MargeHautMM: 15.5, PasHorizontalMM: 66.0, PasVerticalMM: 38.1}
 	if !contientMot(p.Validate(), "in width") {
-		t.Errorf("attendu débordement en largeur: %v", p.Validate())
+		t.Errorf("expected a width overflow: %v", p.Validate())
 	}
 }
 
@@ -122,7 +122,7 @@ func TestPageInconnueRejetee(t *testing.T) {
 	p := Planche{Key: "bad", Nom: "Bad", Page: "A5", LargeurMM: 63.5, HauteurMM: 38.1, Colonnes: 3, Lignes: 7,
 		MargeGaucheMM: 7.5, MargeHautMM: 15.5, PasHorizontalMM: 66.0, PasVerticalMM: 38.1}
 	if !contientMot(p.Validate(), "A4 or A3") {
-		t.Errorf("attendu page inconnue: %v", p.Validate())
+		t.Errorf("expected an unknown page: %v", p.Validate())
 	}
 }
 
@@ -130,7 +130,7 @@ func TestPageInconnueRejetee(t *testing.T) {
 
 func TestElementParDefautValide(t *testing.T) {
 	if errs := ElementLabelDefaut().Validate(nil); len(errs) != 0 {
-		t.Errorf("élément par défaut invalide: %v", errs)
+		t.Errorf("invalid default element: %v", errs)
 	}
 }
 
@@ -140,7 +140,7 @@ func TestCataloguesCoherents(t *testing.T) {
 	}
 	for _, cle := range []string{"texte", "statique", "photo", "qr"} {
 		if _, ok := TypesElement[cle]; !ok {
-			t.Errorf("type manquant: %s", cle)
+			t.Errorf("type missing: %s", cle)
 		}
 	}
 	if len(Alignements) != 3 {
@@ -156,7 +156,7 @@ func TestPolicesStandardUniquement(t *testing.T) {
 	for _, modele := range ModelesIntegres() {
 		for _, el := range modele.Elements {
 			if !contientChaine(Polices, el.Font) {
-				t.Errorf("police non standard %q dans %s", el.Font, modele.ID)
+				t.Errorf("non-standard font %q in %s", el.Font, modele.ID)
 			}
 		}
 	}
@@ -166,7 +166,7 @@ func TestElementTypeInconnu(t *testing.T) {
 	el := ElementLabelDefaut()
 	el.Kind = "logo"
 	if !contientMot(el.Validate(nil), "unknown type") {
-		t.Errorf("attendu inconnu: %v", el.Validate(nil))
+		t.Errorf("expected unknown: %v", el.Validate(nil))
 	}
 }
 
@@ -174,7 +174,7 @@ func TestElementChampInconnu(t *testing.T) {
 	el := ElementLabelDefaut()
 	el.Field = "numero_tele"
 	if !contientMot(el.Validate(nil), "unknown field") {
-		t.Errorf("attendu champ inconnu: %v", el.Validate(nil))
+		t.Errorf("expected an unknown field: %v", el.Validate(nil))
 	}
 }
 
@@ -183,7 +183,7 @@ func TestElementTexteFixeVide(t *testing.T) {
 	el.Kind = "statique"
 	el.Text = "   "
 	if !contientMot(el.Validate(nil), "Empty fixed text") {
-		t.Errorf("attendu texte vide: %v", el.Validate(nil))
+		t.Errorf("expected an empty text: %v", el.Validate(nil))
 	}
 }
 
@@ -191,7 +191,7 @@ func TestElementCouleurInvalide(t *testing.T) {
 	el := ElementLabelDefaut()
 	el.ColorHex = "rouge"
 	if !contientMot(el.Validate(nil), "#RRGGBB") {
-		t.Errorf("attendu couleur: %v", el.Validate(nil))
+		t.Errorf("expected a colour error: %v", el.Validate(nil))
 	}
 }
 
@@ -199,7 +199,7 @@ func TestElementAlignementInvalide(t *testing.T) {
 	el := ElementLabelDefaut()
 	el.Align = "milieu"
 	if !contientMot(el.Validate(nil), "alignment") {
-		t.Errorf("attendu alignement: %v", el.Validate(nil))
+		t.Errorf("expected an alignment error: %v", el.Validate(nil))
 	}
 }
 
@@ -207,7 +207,7 @@ func TestElementPoliceInconnue(t *testing.T) {
 	el := ElementLabelDefaut()
 	el.Font = "Comic"
 	if !contientMot(el.Validate(nil), "Unknown font") {
-		t.Errorf("attendu police: %v", el.Validate(nil))
+		t.Errorf("expected a font error: %v", el.Validate(nil))
 	}
 }
 
@@ -216,12 +216,12 @@ func TestElementDebordement(t *testing.T) {
 	el.XMM, el.WMM = 60, 40
 	taille := [2]float64{63.5, 38.1}
 	if !contientMot(el.Validate(&taille), "to the right") {
-		t.Errorf("attendu débordement droite: %v", el.Validate(&taille))
+		t.Errorf("expected a right overflow: %v", el.Validate(&taille))
 	}
 	el = ElementLabelDefaut()
 	el.YMM, el.HMM = 35, 10
 	if !contientMot(el.Validate(&taille), "at the bottom") {
-		t.Errorf("attendu débordement bas: %v", el.Validate(&taille))
+		t.Errorf("expected a bottom overflow: %v", el.Validate(&taille))
 	}
 }
 
@@ -229,7 +229,7 @@ func TestElementPositionNegative(t *testing.T) {
 	el := ElementLabelDefaut()
 	el.XMM = -1
 	if !contientMot(el.Validate(nil), "Negative") {
-		t.Errorf("attendu négative: %v", el.Validate(nil))
+		t.Errorf("expected a negative value: %v", el.Validate(nil))
 	}
 }
 
@@ -247,7 +247,7 @@ func TestElementValueLitLaLigne(t *testing.T) {
 	champ := ElementLabelDefaut()
 	champ.Field = "mail"
 	if champ.Value(map[string]any{}) != "" {
-		t.Errorf("value absente = %v", champ.Value(map[string]any{}))
+		t.Errorf("missing value = %v", champ.Value(map[string]any{}))
 	}
 }
 
@@ -266,7 +266,7 @@ func TestElementHitTest(t *testing.T) {
 		t.Errorf("hit-test = %d, %v", idx, ok)
 	}
 	if _, ok := modele.ElementIndexAt(-5, -5); ok {
-		t.Error("point hors étiquette détecté")
+		t.Error("point outside the label detected")
 	}
 }
 
@@ -275,14 +275,14 @@ func TestElementHitTest(t *testing.T) {
 func TestQuatreModelesIntegresValides(t *testing.T) {
 	modeles := ModelesIntegres()
 	if len(modeles) != 4 {
-		t.Fatalf("modeles = %d", len(modeles))
+		t.Fatalf("templates = %d", len(modeles))
 	}
 	for _, m := range modeles {
 		if !m.Integre {
-			t.Errorf("%s n'est pas marqué intégré", m.ID)
+			t.Errorf("%s is not marked as built-in", m.ID)
 		}
 		if errs := m.Validate(); len(errs) != 0 {
-			t.Errorf("%s invalide: %v", m.ID, errs)
+			t.Errorf("%s is invalid: %v", m.ID, errs)
 		}
 	}
 }
@@ -298,12 +298,12 @@ func TestModelesCouvrentLesFonctions(t *testing.T) {
 	}
 	for _, typ := range []string{"texte", "statique", "photo", "qr"} {
 		if !types[typ] {
-			t.Errorf("type absent: %s", typ)
+			t.Errorf("type missing: %s", typ)
 		}
 	}
 	for _, p := range []string{"avery_l7160", "avery_l7163", "badge_85x55", "carte_85x54"} {
 		if !planches[p] {
-			t.Errorf("planche absente: %s", p)
+			t.Errorf("sheet missing: %s", p)
 		}
 	}
 }
@@ -311,42 +311,42 @@ func TestModelesCouvrentLesFonctions(t *testing.T) {
 func TestModelePlancheInconnue(t *testing.T) {
 	m := ModeleLabel{ID: "x", Nom: "X", Planche: "inconnue", Elements: []ElementLabel{ElementLabelDefaut()}}
 	if !contientMot(m.Validate(), "Unknown sheet") {
-		t.Errorf("attendu planche: %v", m.Validate())
+		t.Errorf("expected a sheet error: %v", m.Validate())
 	}
 }
 
 func TestModeleIDInvalide(t *testing.T) {
 	m := ModeleLabel{ID: "Mauvais Id!", Nom: "X", Planche: "avery_l7160", Elements: []ElementLabel{ElementLabelDefaut()}}
 	if !contientMot(m.Validate(), "Invalid identifier") {
-		t.Errorf("attendu identifiant: %v", m.Validate())
+		t.Errorf("expected an identifier error: %v", m.Validate())
 	}
 }
 
 func TestModeleNomVide(t *testing.T) {
 	m := ModeleLabel{ID: "x", Nom: "  ", Planche: "avery_l7160", Elements: []ElementLabel{ElementLabelDefaut()}}
 	if !contientMot(m.Validate(), "Empty template name") {
-		t.Errorf("attendu nom vide: %v", m.Validate())
+		t.Errorf("expected an empty name: %v", m.Validate())
 	}
 }
 
 func TestModeleSansElement(t *testing.T) {
 	m := ModeleLabel{ID: "x", Nom: "X", Planche: "avery_l7160"}
 	if !contientMot(m.Validate(), "No element") {
-		t.Errorf("attendu aucun élément: %v", m.Validate())
+		t.Errorf("expected no element: %v", m.Validate())
 	}
 }
 
 func TestModeleFondInvalide(t *testing.T) {
 	m := ModeleLabel{ID: "x", Nom: "X", Planche: "avery_l7160", FondHex: "bleu", Elements: []ElementLabel{ElementLabelDefaut()}}
 	if !contientMot(m.Validate(), "background") {
-		t.Errorf("attendu fond: %v", m.Validate())
+		t.Errorf("expected a background error: %v", m.Validate())
 	}
 }
 
 func TestModeleAllerRetour(t *testing.T) {
 	m := ModelesIntegres()[1]
 	if got := ModeleDepuisDict(m.ToDict()); !reflect.DeepEqual(got, m) {
-		t.Errorf("aller-retour modèle: %+v != %+v", got, m)
+		t.Errorf("template round trip: %+v != %+v", got, m)
 	}
 }
 
@@ -356,10 +356,10 @@ func TestModeleCloneProfond(t *testing.T) {
 	clone.ID = "copie"
 	clone.Elements[0].XMM = 42
 	if m.Elements[0].XMM == 42 {
-		t.Error("clone non profond")
+		t.Error("the clone is not deep")
 	}
 	if clone.Integre {
-		t.Error("clone marqué intégré")
+		t.Error("clone marked as built-in")
 	}
 }
 
@@ -376,7 +376,7 @@ func TestSauvegardeEtChargement(t *testing.T) {
 		t.Fatalf("ids = %v", ids(charges))
 	}
 	if !reflect.DeepEqual(charges[0].ToDict(), modeles[0].ToDict()) {
-		t.Errorf("modèle 0 différent")
+		t.Errorf("template 0 is different")
 	}
 }
 
@@ -393,7 +393,7 @@ func TestFichierCorrompuRetourneIntegres(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(ids(ChargerModeles(chemin)), ids(ModelesIntegres())) {
-		t.Error("fichier corrompu mal géré")
+		t.Error("corrupt file badly handled")
 	}
 }
 
@@ -408,7 +408,7 @@ func TestIDModeleUnique(t *testing.T) {
 	}
 	for base, attendu := range cas {
 		if got := IDModeleUnique(modeles, base); got != attendu {
-			t.Errorf("IDModeleUnique(%q) = %q, attendu %q", base, got, attendu)
+			t.Errorf("IDModeleUnique(%q) = %q, expected %q", base, got, attendu)
 		}
 	}
 }
@@ -417,13 +417,13 @@ func TestDupliquerModeleGardeLOriginal(t *testing.T) {
 	modeles := ModelesIntegres()
 	clone := DupliquerModele(modeles, modeles[0], "")
 	if clone.ID == modeles[0].ID {
-		t.Error("id du clone identique")
+		t.Error("identical clone id")
 	}
 	if clone.Integre {
-		t.Error("clone marqué intégré")
+		t.Error("clone marked as built-in")
 	}
 	if len(modeles) != 4 {
-		t.Errorf("liste modifiée: %d", len(modeles))
+		t.Errorf("list modified: %d", len(modeles))
 	}
 }
 
@@ -438,7 +438,7 @@ func TestExportPuisImport(t *testing.T) {
 		t.Fatalf("ImporterModele: %v", err)
 	}
 	if !reflect.DeepEqual(importe.ToDict(), source.ToDict()) {
-		t.Error("modèle importé différent")
+		t.Error("imported template is different")
 	}
 }
 
@@ -448,7 +448,7 @@ func TestImportRejetteModeleInvalide(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := ImporterModele(chemin); err == nil {
-		t.Error("modèle invalide accepté")
+		t.Error("invalid template accepted")
 	}
 }
 
@@ -458,7 +458,7 @@ func TestImportRejetteNonObjet(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := ImporterModele(chemin); err == nil {
-		t.Error("fichier non objet accepté")
+		t.Error("non-object file accepted")
 	}
 }
 
@@ -471,10 +471,10 @@ func TestRenduMultiPages(t *testing.T) {
 		t.Fatalf("RendreEtiquettesPDF: %v", err)
 	}
 	if pages != 2 {
-		t.Errorf("pages = %d, attendu 2", pages)
+		t.Errorf("pages = %d, expected 2", pages)
 	}
 	if !bytes.HasPrefix(donnees, []byte("%PDF-")) {
-		t.Error("pas un PDF")
+		t.Error("not a PDF")
 	}
 }
 
@@ -493,7 +493,7 @@ func TestBadgeEtCarteRendent(t *testing.T) {
 func TestModeleInvalideRefuseLeRendu(t *testing.T) {
 	modele := ModeleLabel{ID: "x", Nom: "X", Planche: "inconnue", Elements: []ElementLabel{ElementLabelDefaut()}}
 	if _, _, err := RendreEtiquettesPDF(lignesTest(1), modele, nil); err == nil {
-		t.Error("modèle invalide accepté au rendu")
+		t.Error("invalid template accepted at rendering")
 	}
 }
 
@@ -514,7 +514,7 @@ func TestPhotoIntegreeSansErreur(t *testing.T) {
 		t.Errorf("pages = %d", pages)
 	}
 	if len(donnees) <= 1000 {
-		t.Errorf("PDF trop petit sans photo intégrée: %d", len(donnees))
+		t.Errorf("PDF too small without an embedded photo: %d", len(donnees))
 	}
 }
 
@@ -530,7 +530,7 @@ func TestPhotoManquantePlaceholder(t *testing.T) {
 		t.Fatalf("pages=%d err=%v", pages, err)
 	}
 	if !bytes.HasPrefix(donnees, []byte("%PDF-")) {
-		t.Error("pas un PDF")
+		t.Error("not a PDF")
 	}
 }
 
@@ -542,7 +542,7 @@ func TestQRSansIdentifiantIgnore(t *testing.T) {
 		t.Fatalf("pages=%d err=%v", pages, err)
 	}
 	if !bytes.HasPrefix(donnees, []byte("%PDF-")) {
-		t.Error("pas un PDF")
+		t.Error("not a PDF")
 	}
 }
 
@@ -555,7 +555,7 @@ func TestListeVideProduitUnePage(t *testing.T) {
 		t.Errorf("pages = %d", pages)
 	}
 	if !bytes.HasPrefix(donnees, []byte("%PDF-")) {
-		t.Error("pas un PDF")
+		t.Error("not a PDF")
 	}
 }
 
@@ -583,13 +583,13 @@ func TestTrombinoscopeColonnesBornees(t *testing.T) {
 
 func TestTrombinoscopePageInconnue(t *testing.T) {
 	if _, _, err := GenererTrombinoscopePDF(lignesTest(1), OptionsTrombinoscope{Page: "A5"}); err == nil {
-		t.Error("page inconnue acceptée")
+		t.Error("unknown page accepted")
 	}
 }
 
 func TestTrombinoscopeVideRefuse(t *testing.T) {
 	if _, _, err := GenererTrombinoscopePDF(nil, OptionsTrombinoscope{}); err == nil {
-		t.Error("liste vide acceptée")
+		t.Error("empty list accepted")
 	}
 }
 
@@ -607,7 +607,7 @@ func TestTrombinoscopePhotosEtPlaceholders(t *testing.T) {
 		t.Fatalf("pages=%d err=%v", pages, err)
 	}
 	if !bytes.HasPrefix(donnees, []byte("%PDF-")) {
-		t.Error("pas un PDF")
+		t.Error("not a PDF")
 	}
 }
 
@@ -629,7 +629,7 @@ func TestInitiales(t *testing.T) {
 	}
 	for entree, attendu := range cas {
 		if got := Initiales(entree); got != attendu {
-			t.Errorf("Initiales(%q) = %q, attendu %q", entree, got, attendu)
+			t.Errorf("Initiales(%q) = %q, expected %q", entree, got, attendu)
 		}
 	}
 }
@@ -640,7 +640,7 @@ func TestBuildLigneExportDeriveLaClasse(t *testing.T) {
 		"cn": "Eleve 3", "mail": "e3@lycee.fr", "disabled": true,
 	})
 	if row["classe"] != "3emeA" || row["identifiant"] != "eleve3" || row["etat"] != "Disabled" {
-		t.Errorf("ligne = %v", row)
+		t.Errorf("row = %v", row)
 	}
 }
 

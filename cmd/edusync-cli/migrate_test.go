@@ -93,18 +93,18 @@ func TestMigrateDryRunChangesNothing(t *testing.T) {
 		t.Fatalf("JSON: %v\n%s", err, out)
 	}
 	if !r.Simulation || r.Migrations == nil || len(r.Migrations.MigrationsEnAttente) != 3 {
-		t.Errorf("rapport: %+v", r.Migrations)
+		t.Errorf("report: %+v", r.Migrations)
 	}
 	if r.Validation["coffre"] != "ok (1 entries)" || !strings.HasPrefix(r.Validation["journal"], "ok") {
 		t.Errorf("validation: %v", r.Validation)
 	}
 	apres := lireTout(t, configDir, dataDir)
 	if len(apres) != len(avant) {
-		t.Fatalf("fichiers créés en simulation: %d → %d", len(avant), len(apres))
+		t.Fatalf("files created by the simulation: %d → %d", len(avant), len(apres))
 	}
 	for p, contenu := range avant {
 		if apres[p] != contenu {
-			t.Errorf("%s modifié en simulation", p)
+			t.Errorf("%s modified by the simulation", p)
 		}
 	}
 }
@@ -121,10 +121,10 @@ func TestMigrateFromPython(t *testing.T) {
 		t.Fatalf("JSON: %v\n%s", err, out)
 	}
 	if r.Sauvegarde == "" {
-		t.Fatal("pas de sauvegarde de sécurité")
+		t.Fatal("no safety backup")
 	}
 	if res := backup.VerifierIntegriteBackup(r.Sauvegarde, "", filepath.Join(configDir, backup.NomCle)); res["valide"] != true {
-		t.Errorf("sauvegarde de sécurité invalide: %v", res)
+		t.Errorf("invalid safety backup: %v", res)
 	}
 	if !r.Migrations.Reussite || r.Migrations.VersionArrivee != backup.DataVersionCurrent {
 		t.Errorf("migrations: %+v", r.Migrations)
@@ -137,7 +137,7 @@ func TestMigrateFromPython(t *testing.T) {
 	}
 	defer v.Close()
 	if mdp, ok := v.Get("eleve1"); !ok || mdp != "Secret1!" {
-		t.Errorf("coffre migré: %q %v", mdp, ok)
+		t.Errorf("migrated vault: %q %v", mdp, ok)
 	}
 
 	// Settings: split identifier format, other Python fields kept.
@@ -147,20 +147,20 @@ func TestMigrateFromPython(t *testing.T) {
 		t.Fatal(err)
 	}
 	if cfg["identifiant_format_eleve"] != "p.nom" || cfg["domaine_mail"] != "lycee-example.fr" {
-		t.Errorf("config migrée: %v", cfg)
+		t.Errorf("migrated config: %v", cfg)
 	}
 
 	// Second run: nothing left to migrate.
 	out, err = execution(t, "migrate", "--from-python", "--config-dir", configDir, "--data-dir", dataDir, "--json")
 	if err != nil {
-		t.Fatalf("deuxième passage: %v", err)
+		t.Fatalf("second run: %v", err)
 	}
 	_ = json.Unmarshal([]byte(out), &r)
 	if !r.Migrations.DejaMigre {
-		t.Errorf("deuxième passage: %+v", r.Migrations)
+		t.Errorf("second run: %+v", r.Migrations)
 	}
 	if archives, _ := filepath.Glob(filepath.Join(dataDir, "sauvegardes", "*")); len(archives) != 1 {
-		t.Errorf("le deuxième passage ne doit pas refaire de sauvegarde : %v", archives)
+		t.Errorf("the second run must not make another backup: %v", archives)
 	}
 }
 
@@ -171,10 +171,10 @@ func TestMigrateRefusesInvalidDataWithoutWriting(t *testing.T) {
 	}
 	avant := lireTout(t, configDir, dataDir)
 	if _, err := execution(t, "migrate", "--from-python", "--config-dir", configDir, "--data-dir", dataDir); err == nil {
-		t.Fatal("clé invalide acceptée")
+		t.Fatal("invalid key accepted")
 	}
 	if apres := lireTout(t, configDir, dataDir); len(apres) != len(avant) {
-		t.Errorf("fichiers écrits malgré l'échec de validation")
+		t.Errorf("files written although the validation failed")
 	}
 }
 
@@ -193,11 +193,11 @@ func TestMigrateRefusesNewerDataVersion(t *testing.T) {
 	for _, args := range [][]string{{"--dry-run"}, {}} {
 		base := []string{"migrate", "--from-python", "--config-dir", configDir, "--data-dir", dataDir}
 		if _, err := execution(t, append(base, args...)...); err == nil {
-			t.Errorf("version 99 acceptée (%v)", args)
+			t.Errorf("version 99 accepted (%v)", args)
 		}
 	}
 	if archives, _ := filepath.Glob(filepath.Join(dataDir, "sauvegardes", "*")); len(archives) != 0 {
-		t.Errorf("sauvegarde créée malgré le refus : %v", archives)
+		t.Errorf("backup created despite the refusal: %v", archives)
 	}
 }
 
@@ -221,13 +221,13 @@ func TestMigrateKeepsUnknownNestedFields(t *testing.T) {
 	var r rapportMigration
 	_ = json.Unmarshal([]byte(out), &r)
 	if r.ConfigReecrite {
-		t.Error("configuration réécrite alors qu'un champ imbriqué serait perdu")
+		t.Error("configuration rewritten although a nested field would be lost")
 	}
 	if len(r.ChampsNonReconnus) != 1 || r.ChampsNonReconnus[0] != "politique_mdp_eleve.option_python_seulement" {
-		t.Errorf("champs non reconnus : %v", r.ChampsNonReconnus)
+		t.Errorf("unrecognised fields: %v", r.ChampsNonReconnus)
 	}
 	data, _ = os.ReadFile(chemin)
 	if !strings.Contains(string(data), "option_python_seulement") {
-		t.Error("champ Python perdu")
+		t.Error("Python field lost")
 	}
 }

@@ -75,10 +75,10 @@ func TestM365ConfigChiffreLeSecret(t *testing.T) {
 	chemin := filepath.Join(dirConfig, graph.FichierConfig)
 	brut, err := os.ReadFile(chemin)
 	if err != nil {
-		t.Fatalf("fichier de config: %v", err)
+		t.Fatalf("config file: %v", err)
 	}
 	if strings.Contains(string(brut), "super-secret") {
-		t.Error("le secret apparaît en clair dans le fichier")
+		t.Error("the secret appears in clear text in the file")
 	}
 
 	// Read back: the secret must be decrypted correctly.
@@ -134,7 +134,7 @@ func TestM365GroupPlans(t *testing.T) {
 	}
 
 	if _, err := execution(t, "m365", "group-plans", "--src", chemin, "--kind", "inconnu"); err == nil {
-		t.Error("type de groupe inconnu accepté")
+		t.Error("unknown group type accepted")
 	}
 }
 
@@ -167,7 +167,7 @@ func TestM365Hybrid(t *testing.T) {
 		t.Fatalf("hybrid: %v", err)
 	}
 	if !strings.HasPrefix(out, "# AD ↔ Microsoft Entra ID hybrid identity") || !strings.Contains(out, "Entra Connect") {
-		t.Errorf("rapport markdown = %s", out)
+		t.Errorf("markdown report = %s", out)
 	}
 
 	outJSON, err := execution(t, "m365", "hybrid", "--json")
@@ -179,15 +179,15 @@ func TestM365Hybrid(t *testing.T) {
 		t.Fatalf("JSON: %v\n%s", err, outJSON)
 	}
 	if len(etapes) == 0 || etapes[0]["titre"] == "" || etapes[0]["detail"] == "" {
-		t.Errorf("étapes = %v", etapes)
+		t.Errorf("steps = %v", etapes)
 	}
 }
 
 func TestM365SousCommandeInconnue(t *testing.T) {
 	if _, err := execution(t, "m365", "inconnue"); err == nil {
-		t.Error("sous-commande inconnue acceptée")
+		t.Error("unknown subcommand accepted")
 	}
 	if _, err := execution(t, "m365"); err == nil {
-		t.Error("absence de sous-commande acceptée")
+		t.Error("missing subcommand accepted")
 	}
 }

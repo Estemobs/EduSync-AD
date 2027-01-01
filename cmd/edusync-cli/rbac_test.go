@@ -101,26 +101,26 @@ func TestRBACAddListRemovePolicy(t *testing.T) {
 		t.Fatal(err)
 	}
 	if strings.TrimSpace(outVide) != "[]" && strings.TrimSpace(outVide) != "null" {
-		t.Errorf("liste après suppression = %s", outVide)
+		t.Errorf("list after the deletion = %s", outVide)
 	}
 }
 
 func TestRBACAddValideLesChamps(t *testing.T) {
 	fichier := filepath.Join(t.TempDir(), "delegations.json")
 	if _, err := execution(t, "rbac", "add", "--role", "admin_site", "--file", fichier); err == nil {
-		t.Error("opérateur manquant accepté")
+		t.Error("missing operator accepted")
 	}
 	// Scoped role without a scope.
 	if _, err := execution(t, "rbac", "add", "--operateur", "alice", "--role", "helpdesk", "--file", fichier); err == nil {
-		t.Error("rôle scopé sans portée accepté")
+		t.Error("scoped role without a scope accepted")
 	}
 	// Scope without "=".
 	if _, err := execution(t, "rbac", "add", "--operateur", "alice", "--role", "admin_classe",
 		"--ou", "pas-un-dn", "--file", fichier); err == nil {
-		t.Error("portée invalide acceptée")
+		t.Error("invalid scope accepted")
 	}
 	if _, err := execution(t, "rbac", "remove", "--id", "inconnu", "--file", fichier); err == nil {
-		t.Error("suppression d'un délégué inconnu acceptée")
+		t.Error("deletion of an unknown delegate accepted")
 	}
 }
 

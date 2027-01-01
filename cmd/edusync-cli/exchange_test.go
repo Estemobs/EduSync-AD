@@ -67,7 +67,7 @@ func TestExchangeOnpremScript(t *testing.T) {
 		"-ProhibitSendReceiveQuota '10GB'",
 	} {
 		if !strings.Contains(out, attendu) {
-			t.Errorf("script sans %q", attendu)
+			t.Errorf("script without %q", attendu)
 		}
 	}
 }
@@ -87,17 +87,17 @@ func TestExchangeOnlineScriptFichier(t *testing.T) {
 		t.Fatalf("online-script: %v", err)
 	}
 	if !strings.Contains(out, dest) {
-		t.Errorf("confirmation absente : %q", out)
+		t.Errorf("confirmation missing: %q", out)
 	}
 	donnees, err := os.ReadFile(dest)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if donnees[0] != 0xEF || donnees[1] != 0xBB || donnees[2] != 0xBF {
-		t.Error("BOM UTF-8 absent")
+		t.Error("UTF-8 BOM missing")
 	}
 	if !strings.Contains(string(donnees), "Connect-ExchangeOnline") {
-		t.Error("connexion app-only absente")
+		t.Error("app-only connection missing")
 	}
 }
 
@@ -110,7 +110,7 @@ func TestExchangePolicyScript(t *testing.T) {
 	}
 	for _, attendu := range []string{"New-EmailAddressPolicy", "Update-EmailAddressPolicy", "-IncludedDomains 'lycee.fr'"} {
 		if !strings.Contains(out, attendu) {
-			t.Errorf("politique sans %q", attendu)
+			t.Errorf("policy without %q", attendu)
 		}
 	}
 }
@@ -132,10 +132,10 @@ func TestExchangeReport(t *testing.T) {
 	contenu := strings.TrimPrefix(string(donnees), "\xEF\xBB\xBF")
 	lignes := strings.Split(strings.TrimRight(contenu, "\n"), "\n")
 	if lignes[0] != "Identifier;Type;Primary SMTP;Aliases" {
-		t.Errorf("en-tête = %q", lignes[0])
+		t.Errorf("header = %q", lignes[0])
 	}
 	if !strings.Contains(lignes[1], "jdurand;user;jdurand@lycee.fr;jean.durand@lycee.fr") {
-		t.Errorf("ligne 1 = %q", lignes[1])
+		t.Errorf("row 1 = %q", lignes[1])
 	}
 }
 
@@ -151,27 +151,27 @@ func TestExchangeConfig(t *testing.T) {
 		t.Fatalf("JSON: %v\n%s", err, out)
 	}
 	if cfg.Mode != "onprem" || cfg.MailboxQuota != "10GB" {
-		t.Errorf("config par défaut = %+v", cfg)
+		t.Errorf("default config = %+v", cfg)
 	}
 
 	if _, err := execution(t, "exchange", "config", "--smtp-domain", "lycee.fr",
 		"--exchange-server", "exch01.lycee.local", "--save"); err != nil {
-		t.Fatalf("sauvegarde: %v", err)
+		t.Fatalf("save: %v", err)
 	}
 	out, err = execution(t, "exchange", "config", "--json")
 	if err != nil {
-		t.Fatalf("relecture: %v", err)
+		t.Fatalf("reading again: %v", err)
 	}
 	if err := json.Unmarshal([]byte(out), &cfg); err != nil {
 		t.Fatal(err)
 	}
 	if cfg.SMTPDomain != "lycee.fr" || cfg.ExchangeServer != "exch01.lycee.local" {
-		t.Errorf("config relue = %+v", cfg)
+		t.Errorf("config read again = %+v", cfg)
 	}
 }
 
 func TestExchangeSousCommandeInconnue(t *testing.T) {
 	if _, err := execution(t, "exchange", "bogus"); err == nil {
-		t.Error("sous-commande inconnue acceptée")
+		t.Error("unknown subcommand accepted")
 	}
 }

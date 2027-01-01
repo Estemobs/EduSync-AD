@@ -30,11 +30,11 @@ func creerSauvegardeUI(t *testing.T, s *Server, dir string, entetes map[string]s
 	}
 	archives, _ := filepath.Glob(filepath.Join(dir, "sauvegardes", "*"))
 	if len(archives) != 1 {
-		t.Fatalf("archives créées : %v", archives)
+		t.Fatalf("archives created: %v", archives)
 	}
 	nom := filepath.Base(archives[0])
 	if !strings.Contains(w.Body.String(), nom) {
-		t.Errorf("le nom de l'archive n'est pas affiché : %s", w.Body.String())
+		t.Errorf("the archive name is not shown: %s", w.Body.String())
 	}
 	return nom
 }
@@ -46,7 +46,7 @@ func TestBackupPage(t *testing.T) {
 		t.Fatalf("code = %d", w.Code)
 	}
 	if !strings.Contains(w.Body.String(), Tr("fr", "backup.titre")) {
-		t.Error("titre absent")
+		t.Error("title missing")
 	}
 }
 
@@ -56,16 +56,16 @@ func TestBackupCreateListAndVerify(t *testing.T) {
 
 	page := demander(t, s, "GET", "/app/backup", nil, entetes)
 	if !strings.Contains(page.Body.String(), nom) {
-		t.Error("l'archive n'est pas listée sur la page")
+		t.Error("the archive is not listed on the page")
 	}
 
 	ok := demander(t, s, "POST", "/app/backup/verify", url.Values{"archive": {nom}, "mot_de_passe": {"Sauvegarde#2026"}}, entetes)
 	if !strings.Contains(ok.Body.String(), Tr("fr", "backup.archive_valide")) {
-		t.Errorf("vérification : %s", ok.Body.String())
+		t.Errorf("verification: %s", ok.Body.String())
 	}
 	ko := demander(t, s, "POST", "/app/backup/verify", url.Values{"archive": {nom}, "mot_de_passe": {"faux"}}, entetes)
 	if strings.Contains(ko.Body.String(), Tr("fr", "backup.archive_valide")) {
-		t.Error("un mauvais mot de passe ne doit pas valider l'archive")
+		t.Error("a wrong password must not validate the archive")
 	}
 
 	entrees, err := s.journal.List(audit.Filter{})
@@ -79,7 +79,7 @@ func TestBackupCreateListAndVerify(t *testing.T) {
 		}
 	}
 	if !trouve {
-		t.Error("la sauvegarde n'est pas journalisée")
+		t.Error("the backup is not logged")
 	}
 }
 
@@ -89,7 +89,7 @@ func TestBackupRejectsPathTraversal(t *testing.T) {
 	for _, nom := range []string{"../config.json", "/etc/passwd", "sous/dossier.esb", ""} {
 		w := demander(t, s, "POST", "/app/backup/verify", url.Values{"archive": {nom}}, entetes)
 		if !strings.Contains(w.Body.String(), Tr("fr", "backup.archive_inconnue")) {
-			t.Errorf("%q accepté : %s", nom, w.Body.String())
+			t.Errorf("%q accepted: %s", nom, w.Body.String())
 		}
 	}
 }
@@ -104,44 +104,44 @@ func TestBackupRestoreIsAppliedAtNextStart(t *testing.T) {
 
 	sans := demander(t, s, "POST", "/app/backup/restore", url.Values{"archive": {nom}, "mot_de_passe": {"Sauvegarde#2026"}}, entetes)
 	if !strings.Contains(sans.Body.String(), Tr("fr", "backup.confirmation_requise")) {
-		t.Errorf("restauration sans confirmation acceptée : %s", sans.Body.String())
+		t.Errorf("restore without a confirmation accepted: %s", sans.Body.String())
 	}
 
 	w := demander(t, s, "POST", "/app/backup/restore", url.Values{
 		"archive": {nom}, "mot_de_passe": {"Sauvegarde#2026"}, "confirmer": {"on"},
 	}, entetes)
 	if !strings.Contains(w.Body.String(), "Restauration prête") {
-		t.Fatalf("restauration : %s", w.Body.String())
+		t.Fatalf("restore: %s", w.Body.String())
 	}
 
 	// Live files are untouched while the server runs.
 	if got, _ := os.ReadFile(configPath); !strings.Contains(string(got), "modifie.local") {
-		t.Errorf("config en service modifiée pendant l'exécution : %s", got)
+		t.Errorf("active config modified at run time: %s", got)
 	}
 	// A safety backup of the current state was made, with the current key.
 	if archives, _ := filepath.Glob(filepath.Join(dir, "sauvegardes", "*.aes")); len(archives) != 2 {
-		t.Errorf("sauvegarde de sécurité absente : %v", archives)
+		t.Errorf("safety backup missing: %v", archives)
 	}
 	if cles, _ := filepath.Glob(filepath.Join(dir, "*.aes.key")); len(cles) != 1 {
-		t.Errorf("clé de la sauvegarde de sécurité absente : %v", cles)
+		t.Errorf("key of the safety backup missing: %v", cles)
 	}
 	page := demander(t, s, "GET", "/app/backup", nil, entetes)
 	if !strings.Contains(page.Body.String(), "Une restauration est prête") {
-		t.Error("bandeau de restauration en attente absent")
+		t.Error("pending restore banner missing")
 	}
 
 	// Next start applies the staged restore before opening the journal.
 	_ = s.Close()
 	s2, err := New(Options{ConfigPath: configPath, AuditPath: filepath.Join(dir, "journal.db"), Version: "0.0.0-test"})
 	if err != nil {
-		t.Fatalf("redémarrage : %v", err)
+		t.Fatalf("restart: %v", err)
 	}
 	defer s2.Close()
 	if got, _ := os.ReadFile(configPath); !strings.Contains(string(got), "lycee.local") {
-		t.Errorf("config non restaurée au démarrage : %s", got)
+		t.Errorf("config not restored at startup: %s", got)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "restauration_en_attente")); !os.IsNotExist(err) {
-		t.Error("dossier d'attente non supprimé")
+		t.Error("pending folder not deleted")
 	}
 	entrees, err := s2.journal.List(audit.Filter{})
 	if err != nil {
@@ -154,7 +154,7 @@ func TestBackupRestoreIsAppliedAtNextStart(t *testing.T) {
 		}
 	}
 	if !applique {
-		t.Error("application de la restauration non journalisée")
+		t.Error("the applied restore is not logged")
 	}
 }
 
@@ -162,10 +162,10 @@ func TestBackupRefusesPlainVault(t *testing.T) {
 	s, dir, entetes := sessionBackup(t)
 	w := demander(t, s, "POST", "/app/backup/create", url.Values{}, entetes)
 	if !strings.Contains(w.Body.String(), "ne peut pas contenir le coffre") {
-		t.Errorf("archive en clair avec coffre acceptée : %s", w.Body.String())
+		t.Errorf("clear-text archive with a vault accepted: %s", w.Body.String())
 	}
 	if archives, _ := filepath.Glob(filepath.Join(dir, "sauvegardes", "*")); len(archives) != 0 {
-		t.Errorf("archive créée : %v", archives)
+		t.Errorf("archive created: %v", archives)
 	}
 }
 
@@ -173,7 +173,7 @@ func TestBackupSansSession(t *testing.T) {
 	s, _ := nouveauServeur(t)
 	w := demander(t, s, "GET", "/app/backup", nil, nil)
 	if w.Code != http.StatusSeeOther {
-		t.Errorf("code = %d, attendu 303", w.Code)
+		t.Errorf("code = %d, expected 303", w.Code)
 	}
 }
 

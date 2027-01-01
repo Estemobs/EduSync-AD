@@ -31,7 +31,7 @@ func TestCleanToken(t *testing.T) {
 	}
 	for entree, attendu := range cas {
 		if got := CleanToken(entree); got != attendu {
-			t.Errorf("CleanToken(%q) = %q, attendu %q", entree, got, attendu)
+			t.Errorf("CleanToken(%q) = %q, expected %q", entree, got, attendu)
 		}
 	}
 }
@@ -53,7 +53,7 @@ func TestRendreMotifMotDePasse(t *testing.T) {
 	}
 	for _, c := range cas {
 		if got := RendreMotifMotDePasse(c.motif, c.prenom, c.nom, c.annee); got != c.attendu {
-			t.Errorf("RendreMotifMotDePasse(%q, %q, %q, %d) = %q, attendu %q",
+			t.Errorf("RendreMotifMotDePasse(%q, %q, %q, %d) = %q, expected %q",
 				c.motif, c.prenom, c.nom, c.annee, got, c.attendu)
 		}
 	}
@@ -69,7 +69,7 @@ func TestGenererMotDePasseMotifFixe(t *testing.T) {
 		t.Fatalf("GenererMotDePasse: %v", err)
 	}
 	if got != "Ecolemartin!" {
-		t.Errorf("mot de passe = %q, attendu \"Ecolemartin!\"", got)
+		t.Errorf("password = %q, expected \"Ecolemartin!\"", got)
 	}
 }
 
@@ -83,7 +83,7 @@ func TestGenererMotDePasseAleatoire(t *testing.T) {
 		t.Fatalf("GenererMotDePasse: %v", err)
 	}
 	if len([]rune(got)) != 12 {
-		t.Errorf("longueur = %d, attendu 12 (%q)", len([]rune(got)), got)
+		t.Errorf("length = %d, expected 12 (%q)", len([]rune(got)), got)
 	}
 }
 
@@ -94,7 +94,7 @@ func TestValiderMotDePasse(t *testing.T) {
 
 	if got := ValiderMotDePasse(policy, ""); len(got) != 1 ||
 		got[0] != "The password is required." {
-		t.Errorf("mot de passe vide = %v", got)
+		t.Errorf("empty password = %v", got)
 	}
 
 	got := ValiderMotDePasse(policy, "abc")
@@ -104,18 +104,18 @@ func TestValiderMotDePasse(t *testing.T) {
 		"The password must contain at least one digit.",
 	}
 	if strings.Join(got, "|") != strings.Join(attendus, "|") {
-		t.Errorf("erreurs = %v, attendues %v", got, attendus)
+		t.Errorf("errors = %v, expected %v", got, attendus)
 	}
 
 	if got := ValiderMotDePasse(policy, "Abcdefg1"); len(got) != 0 {
-		t.Errorf("mot de passe valide rejeté : %v", got)
+		t.Errorf("valid password rejected: %v", got)
 	}
 
 	// Special character required
 	speciaux := models.PasswordPolicy{Longueur: 8, CaracteresSpeciaux: true}
 	got = ValiderMotDePasse(speciaux, "abcdefgh")
 	if len(got) != 1 || got[0] != "The password must contain at least one special character." {
-		t.Errorf("erreurs = %v", got)
+		t.Errorf("errors = %v", got)
 	}
 
 	// Forbidden values (comparison ignoring case)
@@ -138,12 +138,12 @@ func TestValiderMotDePasse(t *testing.T) {
 		}
 	}
 	if !trouve {
-		t.Errorf("dépassement de longueur non signalé : %v", got)
+		t.Errorf("excess length not reported: %v", got)
 	}
 
 	// The "special character" predicate must not count accented letters
 	// as special.
 	if !contientRune("é", unicode.IsLetter) {
-		t.Error("é doit être une lettre")
+		t.Error("é must be a letter")
 	}
 }

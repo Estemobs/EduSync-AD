@@ -29,7 +29,7 @@ func TestFiltresLDAP(t *testing.T) {
 	// No search text: every account of the domain.
 	obtenu := filtreUtilisateurs("")
 	if obtenu != "(&(objectClass=user)(objectCategory=person))" {
-		t.Errorf("filtre vide = %q", obtenu)
+		t.Errorf("empty filter = %q", obtenu)
 	}
 	// Text search: six attributes, pattern surrounded by stars.
 	obtenu = filtreUtilisateurs("Martin")
@@ -37,31 +37,31 @@ func TestFiltresLDAP(t *testing.T) {
 		!strings.Contains(obtenu, "(mail=*Martin*)") ||
 		!strings.Contains(obtenu, "(displayName=*Martin*)") ||
 		!strings.HasSuffix(obtenu, "))") {
-		t.Errorf("filtre = %q", obtenu)
+		t.Errorf("filter = %q", obtenu)
 	}
 	// LDAP special characters are neutralized (injection refused).
 	obtenu = filtreUtilisateurs("a)(objectClass=*)")
 	if strings.Contains(obtenu, ")(objectClass=*)") && !strings.Contains(obtenu, `\29`) {
-		t.Errorf("filtre non échappé = %q", obtenu)
+		t.Errorf("filter not escaped = %q", obtenu)
 	}
 	if !strings.Contains(obtenu, `\28`) || !strings.Contains(obtenu, `\29`) {
-		t.Errorf("filtre non échappé = %q", obtenu)
+		t.Errorf("filter not escaped = %q", obtenu)
 	}
 
 	if obtenu := filtreGroupes(""); obtenu != "(objectClass=group)" {
-		t.Errorf("filtre groupes vide = %q", obtenu)
+		t.Errorf("empty group filter = %q", obtenu)
 	}
 	obtenu = filtreGroupes("Eleves")
 	if !strings.Contains(obtenu, "(cn=*Eleves*)") ||
 		!strings.Contains(obtenu, "(sAMAccountName=*Eleves*)") {
-		t.Errorf("filtre groupes = %q", obtenu)
+		t.Errorf("group filter = %q", obtenu)
 	}
 
 	if obtenu := filtreOUs(""); obtenu != "(objectClass=organizationalUnit)" {
-		t.Errorf("filtre OU vide = %q", obtenu)
+		t.Errorf("empty OU filter = %q", obtenu)
 	}
 	if obtenu := filtreOUs("Eleves"); !strings.Contains(obtenu, "(ou=*Eleves*)") {
-		t.Errorf("filtre OU = %q", obtenu)
+		t.Errorf("OU filter = %q", obtenu)
 	}
 }
 
@@ -77,7 +77,7 @@ func TestDomaineDNS(t *testing.T) {
 	}
 	for entree, attendu := range cas {
 		if obtenu := domaineDNS(entree); obtenu != attendu {
-			t.Errorf("domaineDNS(%q) = %q, attendu %q", entree, obtenu, attendu)
+			t.Errorf("domaineDNS(%q) = %q, expected %q", entree, obtenu, attendu)
 		}
 	}
 }
@@ -90,7 +90,7 @@ func TestTraduireErreur(t *testing.T) {
 	// An API error is passed on as is.
 	origine := ErrIntrouvable("User", "x")
 	if obtenu := traduireErreur(origine); obtenu != origine {
-		t.Errorf("erreur d'API = %v", obtenu)
+		t.Errorf("API error = %v", obtenu)
 	}
 
 	cas := []struct {
@@ -109,10 +109,10 @@ func TestTraduireErreur(t *testing.T) {
 		obtenu := traduireErreur(errors.New(test.message))
 		var apiErr *ErreurAPI
 		if !errors.As(obtenu, &apiErr) {
-			t.Fatalf("%q : type = %T", test.message, obtenu)
+			t.Fatalf("%q: type = %T", test.message, obtenu)
 		}
 		if apiErr.Statut != test.statut || apiErr.Code != test.code {
-			t.Errorf("%q : statut = %d, code = %q (attendu %d / %q)",
+			t.Errorf("%q: status = %d, code = %q (expected %d / %q)",
 				test.message, apiErr.Statut, apiErr.Code, test.statut, test.code)
 		}
 	}
@@ -143,7 +143,7 @@ func TestAnnuaireADSansPool(t *testing.T) {
 		err := appel()
 		var apiErr *ErreurAPI
 		if !errors.As(err, &apiErr) || apiErr.Statut != http.StatusServiceUnavailable {
-			t.Errorf("appel %d : erreur = %v", index, err)
+			t.Errorf("call %d: error = %v", index, err)
 		}
 	}
 }
@@ -162,11 +162,11 @@ func TestVersUtilisateurGroupeUnite(t *testing.T) {
 	// A group without members (list) must not produce an empty field.
 	groupe := versGroupe(&adGroupeTest, false)
 	if groupe.Membres != nil {
-		t.Errorf("membres = %v", groupe.Membres)
+		t.Errorf("members = %v", groupe.Membres)
 	}
 	groupe = versGroupe(&adGroupeTest, true)
 	if len(groupe.Membres) != 1 {
-		t.Errorf("membres = %v", groupe.Membres)
+		t.Errorf("members = %v", groupe.Membres)
 	}
 }
 
@@ -188,11 +188,11 @@ func TestPaginer(t *testing.T) {
 	}
 	tranche, _, _, taille = paginer(elements, 1, 5000)
 	if taille != 500 || len(tranche) != 5 {
-		t.Errorf("taille bornée = %d (%v)", taille, tranche)
+		t.Errorf("bounded size = %d (%v)", taille, tranche)
 	}
 	tranche, _, _, _ = paginer(elements, 10, 2)
 	if len(tranche) != 0 {
-		t.Errorf("page hors bornes = %v", tranche)
+		t.Errorf("page out of range = %v", tranche)
 	}
 }
 
@@ -200,7 +200,7 @@ func TestPaginer(t *testing.T) {
 func TestAccesAuxChampsRequete(t *testing.T) {
 	requete := &Requete{Requete: nil}
 	if obtenu := requete.ValeurRequete("absent", "defaut"); obtenu != "defaut" {
-		t.Errorf("valeur = %q", obtenu)
+		t.Errorf("value = %q", obtenu)
 	}
 	if obtenu := requete.EntierRequete("absent", 7); obtenu != 7 {
 		t.Errorf("entier = %d", obtenu)
@@ -215,36 +215,36 @@ func TestAccesAuxChampsRequete(t *testing.T) {
 		t.Errorf("page_size = %d", obtenu)
 	}
 	if obtenu := requete.ValeurRequete("q", "defaut"); obtenu != "defaut" {
-		t.Errorf("valeur vide = %q", obtenu)
+		t.Errorf("empty value = %q", obtenu)
 	}
 	if obtenu := requete.ValeurRequete("vide", "defaut"); obtenu != "defaut" {
-		t.Errorf("valeur vide = %q", obtenu)
+		t.Errorf("empty value = %q", obtenu)
 	}
 
 	// Corps JSON.
 	requete = &Requete{Corps: []byte(`{"a":1}`)}
 	objet, err := requete.ObjetJSON()
 	if err != nil || objet["a"].(float64) != 1 {
-		t.Fatalf("objet = %v (%v)", objet, err)
+		t.Fatalf("object = %v (%v)", objet, err)
 	}
 	// The body is kept in memory: a second read does not fail.
 	if _, err := requete.JSON(); err != nil {
-		t.Errorf("seconde lecture: %v", err)
+		t.Errorf("second read: %v", err)
 	}
 	// Corps vide = objet vide.
 	requete = &Requete{}
 	if objet, err := requete.ObjetJSON(); err != nil || len(objet) != 0 {
-		t.Errorf("corps vide = %v (%v)", objet, err)
+		t.Errorf("empty body = %v (%v)", objet, err)
 	}
 	// Corps non-objet.
 	requete = &Requete{Corps: []byte(`[1,2]`)}
 	if _, err := requete.ObjetJSON(); err == nil {
-		t.Error("une liste doit être refusée")
+		t.Error("a list must be refused")
 	}
 	// Corps illisible.
 	requete = &Requete{Corps: []byte("pas du json")}
 	if _, err := requete.ObjetJSON(); err == nil {
-		t.Error("un corps invalide doit être refusé")
+		t.Error("an invalid body must be refused")
 	}
 
 	// Reading of strings and booleans.
@@ -253,10 +253,10 @@ func TestAccesAuxChampsRequete(t *testing.T) {
 		t.Errorf("Texte = %q", obtenu)
 	}
 	if obtenu := Texte(objet, "absent"); obtenu != "" {
-		t.Errorf("Texte absent = %q", obtenu)
+		t.Errorf("missing Texte = %q", obtenu)
 	}
 	if obtenu := Texte(objet, "nombre"); obtenu != "" {
-		t.Errorf("Texte non-chaîne = %q", obtenu)
+		t.Errorf("non-string Texte = %q", obtenu)
 	}
 	if obtenu := TexteOu(objet, "vide", "defaut"); obtenu != "defaut" {
 		t.Errorf("TexteOu = %q", obtenu)
@@ -323,7 +323,7 @@ func TestChainesJSON(t *testing.T) {
 		t.Errorf("events = %v", obtenu)
 	}
 	if obtenu := chainesJSON(objet, "absent"); obtenu != nil {
-		t.Errorf("absent = %v", obtenu)
+		t.Errorf("missing = %v", obtenu)
 	}
 	if obtenu := chainesJSON(objet, "scalaire"); obtenu != nil {
 		t.Errorf("scalaire = %v", obtenu)
@@ -352,11 +352,11 @@ func TestPointsEntree(t *testing.T) {
 func TestEvenementsDisponibles(t *testing.T) {
 	evenements := EvenementsDisponibles()
 	if len(evenements) != 24 {
-		t.Fatalf("événements = %d", len(evenements))
+		t.Fatalf("events = %d", len(evenements))
 	}
 	for index := 1; index < len(evenements); index++ {
 		if evenements[index-1] >= evenements[index] {
-			t.Fatalf("liste non triée: %v", evenements)
+			t.Fatalf("list not sorted: %v", evenements)
 		}
 	}
 }

@@ -13,7 +13,7 @@ import (
 func TestAdvIOValidateFilter(t *testing.T) {
 	out, err := execution(t, "advanced-io", "validate-filter", "--filter", "(&(objectClass=user))", "--json")
 	if err != nil {
-		t.Fatalf("filtre valide: %v", err)
+		t.Fatalf("valid filter: %v", err)
 	}
 	var rep struct {
 		Valide  bool     `json:"valid"`
@@ -23,11 +23,11 @@ func TestAdvIOValidateFilter(t *testing.T) {
 		t.Fatalf("JSON: %v\n%s", err, out)
 	}
 	if !rep.Valide || len(rep.Erreurs) != 0 {
-		t.Errorf("filtre valide rejeté : %s", out)
+		t.Errorf("valid filter rejected: %s", out)
 	}
 
 	if _, err := execution(t, "advanced-io", "validate-filter", "--filter", "objectClass=user", "--json"); err == nil {
-		t.Error("filtre invalide accepté")
+		t.Error("invalid filter accepted")
 	}
 }
 
@@ -49,7 +49,7 @@ func TestAdvIOSource(t *testing.T) {
 	}
 
 	if _, err := execution(t, "advanced-io", "source", "--mode", "ou", "--ou", "", "--json"); err == nil {
-		t.Error("OU vide acceptée")
+		t.Error("empty OU accepted")
 	}
 }
 
@@ -65,7 +65,7 @@ func TestAdvIOImportAttenteAD(t *testing.T) {
 		t.Fatalf("JSON: %v", err)
 	}
 	if rep.Statut != "attente_ad" {
-		t.Errorf("statut = %q", rep.Statut)
+		t.Errorf("status = %q", rep.Statut)
 	}
 }
 
@@ -82,10 +82,10 @@ func TestAdvIOExportCSV(t *testing.T) {
 	}
 	contenu, err := os.ReadFile(dest)
 	if err != nil {
-		t.Fatalf("lecture: %v", err)
+		t.Fatalf("read: %v", err)
 	}
 	if !strings.Contains(string(contenu), "memberOf") || !strings.Contains(string(contenu), "x | y") {
-		t.Errorf("contenu CSV = %q", contenu)
+		t.Errorf("CSV content = %q", contenu)
 	}
 }
 
@@ -126,10 +126,10 @@ func TestAdvIOMergeHTML(t *testing.T) {
 		t.Fatalf("merge-html: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(dest, "jdurand_document.html")); err != nil {
-		t.Errorf("document généré manquant : %v", err)
+		t.Errorf("generated document missing: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(dest, "index.html")); err != nil {
-		t.Errorf("index.html manquant : %v", err)
+		t.Errorf("index.html missing: %v", err)
 	}
 }
 
@@ -164,7 +164,7 @@ func TestAdvIOGEPMappingEtParse(t *testing.T) {
 		t.Fatalf("JSON parse: %v", err)
 	}
 	if rep.Rows != 1 || len(rep.Skipped) != 1 || rep.Skipped[0] != 2 {
-		t.Errorf("résultat GEP = %+v", rep)
+		t.Errorf("GEP result = %+v", rep)
 	}
 	converti, _ := os.ReadFile(dest)
 	if !strings.Contains(string(converti), "prenom;nom;classe") {
@@ -184,7 +184,7 @@ func TestAdvIOConfigEtRunTool(t *testing.T) {
 		t.Fatalf("JSON config: %v", err)
 	}
 	if cfg.CheminOutilGEP != "" {
-		t.Errorf("config initiale non vide : %+v", cfg)
+		t.Errorf("initial config not empty: %+v", cfg)
 	}
 
 	outil := filepath.Join(t.TempDir(), "outil")
@@ -196,18 +196,18 @@ func TestAdvIOConfigEtRunTool(t *testing.T) {
 	}
 	out, err = execution(t, "advanced-io", "config", "--json")
 	if err != nil {
-		t.Fatalf("relecture config: %v", err)
+		t.Fatalf("reading the config again: %v", err)
 	}
 	if err := json.Unmarshal([]byte(out), &cfg); err != nil {
 		t.Fatalf("JSON: %v", err)
 	}
 	if cfg.CheminOutilGEP != outil {
-		t.Errorf("chemin outil = %q, attendu %q", cfg.CheminOutilGEP, outil)
+		t.Errorf("tool path = %q, expected %q", cfg.CheminOutilGEP, outil)
 	}
 }
 
 func TestAdvIOSousCommandeInconnue(t *testing.T) {
 	if _, err := execution(t, "advanced-io", "bogus"); err == nil {
-		t.Error("sous-commande inconnue acceptée")
+		t.Error("unknown subcommand accepted")
 	}
 }

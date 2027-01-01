@@ -21,7 +21,7 @@ func TestAppliquerRestaurationEnAttente(t *testing.T) {
 	}
 	ecrire(filepath.Join(configDir, "config.json"), "actuelle")
 	ecrire(filepath.Join(dataDir, "journal.db"), "ancien")
-	ecrire(filepath.Join(dataDir, "journal.db-wal"), "wal périmé")
+	ecrire(filepath.Join(dataDir, "journal.db-wal"), "stale wal")
 	ecrire(filepath.Join(staging, "config", "config.json"), "restaurée")
 	ecrire(filepath.Join(staging, "data", "journal.db"), "nouveau")
 	ecrire(filepath.Join(staging, "data", "modeles", "a.json"), "{}")
@@ -31,7 +31,7 @@ func TestAppliquerRestaurationEnAttente(t *testing.T) {
 		t.Fatalf("application: %v", err)
 	}
 	if len(appliques) != 3 {
-		t.Errorf("fichiers appliqués: %v", appliques)
+		t.Errorf("applied files: %v", appliques)
 	}
 	for chemin, attendu := range map[string]string{
 		filepath.Join(configDir, "config.json"):     "restaurée",
@@ -39,19 +39,19 @@ func TestAppliquerRestaurationEnAttente(t *testing.T) {
 		filepath.Join(dataDir, "modeles", "a.json"): "{}",
 	} {
 		if got, _ := os.ReadFile(chemin); string(got) != attendu {
-			t.Errorf("%s = %q, attendu %q", chemin, got, attendu)
+			t.Errorf("%s = %q, expected %q", chemin, got, attendu)
 		}
 	}
 	if _, err := os.Stat(filepath.Join(dataDir, "journal.db-wal")); !os.IsNotExist(err) {
-		t.Error("le WAL périmé doit être supprimé")
+		t.Error("the stale WAL must be deleted")
 	}
 	if _, err := os.Stat(staging); !os.IsNotExist(err) {
-		t.Error("le dossier d'attente doit être supprimé")
+		t.Error("the pending folder must be deleted")
 	}
 
 	// Nothing staged: no-op.
 	if appliques, err := AppliquerRestaurationEnAttente(configDir, dataDir, ""); err != nil || appliques != nil {
-		t.Errorf("sans attente: %v %v", appliques, err)
+		t.Errorf("with nothing pending: %v %v", appliques, err)
 	}
 }
 
@@ -81,13 +81,13 @@ func TestAppliquerRestaurationRollsBackOnFailure(t *testing.T) {
 	}
 
 	if _, err := AppliquerRestaurationEnAttente(configDir, dataDir, ""); err == nil {
-		t.Fatal("une erreur est attendue")
+		t.Fatal("an error is expected")
 	}
 	if got, _ := os.ReadFile(filepath.Join(configDir, "config.json")); string(got) != "actuelle" {
-		t.Errorf("config.json non rétablie : %q", got)
+		t.Errorf("config.json not restored: %q", got)
 	}
 	if _, err := os.Stat(filepath.Join(staging, NomErreurRestauration)); err != nil {
-		t.Errorf("erreur non consignée : %v", err)
+		t.Errorf("error not recorded: %v", err)
 	}
 }
 
@@ -106,7 +106,7 @@ func TestAppliquerRestaurationCustomJournalPath(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got, _ := os.ReadFile(journal); string(got) != "restauré" {
-		t.Errorf("journal personnalisé = %q", got)
+		t.Errorf("custom log = %q", got)
 	}
 }
 
@@ -122,13 +122,13 @@ func TestPreparationIncompleteIsNeverApplied(t *testing.T) {
 	}
 	appliques, err := AppliquerRestaurationEnAttente(configDir, dataDir, "")
 	if err != nil || appliques != nil {
-		t.Fatalf("préparation incomplète appliquée: %v %v", appliques, err)
+		t.Fatalf("incomplete preparation applied: %v %v", appliques, err)
 	}
 	if _, err := os.Stat(filepath.Join(configDir, "config.json")); !os.IsNotExist(err) {
-		t.Error("fichier d'une préparation incomplète copié")
+		t.Error("file of an incomplete preparation copied")
 	}
 	if _, err := os.Stat(CheminPreparationRestauration(dataDir)); !os.IsNotExist(err) {
-		t.Error("préparation incomplète non purgée")
+		t.Error("incomplete preparation not purged")
 	}
 }
 
@@ -148,9 +148,9 @@ func TestPublierRestaurationReplacesPending(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(CheminRestaurationEnAttente(dataDir), "config", "b")); err != nil {
-		t.Error("nouvelle restauration non publiée")
+		t.Error("new restore not published")
 	}
 	if _, err := os.Stat(ancien); !os.IsNotExist(err) {
-		t.Error("ancienne restauration conservée")
+		t.Error("old restore kept")
 	}
 }

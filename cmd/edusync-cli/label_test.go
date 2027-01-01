@@ -31,10 +31,10 @@ func TestLabelTemplatesEtShow(t *testing.T) {
 		t.Fatalf("JSON: %v\n%s", err, out)
 	}
 	if len(modeles) != 4 {
-		t.Fatalf("modeles = %d", len(modeles))
+		t.Fatalf("templates = %d", len(modeles))
 	}
 	if modeles[0]["id"] != "etiquette_classe" {
-		t.Errorf("premier modèle = %v", modeles[0]["id"])
+		t.Errorf("first template = %v", modeles[0]["id"])
 	}
 
 	outShow, err := execution(t, "label", "show", "--id", "badge_porteur", "--json")
@@ -46,7 +46,7 @@ func TestLabelTemplatesEtShow(t *testing.T) {
 		t.Fatalf("JSON: %v", err)
 	}
 	if modele["sheet"] != "badge_85x55" {
-		t.Errorf("planche = %v", modele["sheet"])
+		t.Errorf("sheet = %v", modele["sheet"])
 	}
 }
 
@@ -67,14 +67,14 @@ func TestLabelRenderProduitPDF(t *testing.T) {
 		t.Fatalf("JSON: %v", err)
 	}
 	if resume["comptes"].(float64) != 2 {
-		t.Errorf("comptes = %v", resume["comptes"])
+		t.Errorf("accounts = %v", resume["comptes"])
 	}
 	donnees, err := os.ReadFile(out)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.HasPrefix(string(donnees), "%PDF-") {
-		t.Error("sortie non PDF")
+		t.Error("output is not a PDF")
 	}
 }
 
@@ -95,7 +95,7 @@ func TestLabelTrombinoscopeProduitPDF(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !strings.HasPrefix(string(donnees), "%PDF-") {
-		t.Error("sortie non PDF")
+		t.Error("output is not a PDF")
 	}
 }
 
@@ -130,7 +130,7 @@ func TestLabelExportImportRemove(t *testing.T) {
 		}
 	}
 	if !trouve {
-		t.Errorf("carte_visite absente après import: %v", modeles)
+		t.Errorf("carte_visite missing after import: %v", modeles)
 	}
 }
 
@@ -148,7 +148,7 @@ func TestLabelMailSetEtConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	if strings.Contains(string(brut), "Secret-123") {
-		t.Error("mot de passe en clair sur disque")
+		t.Error("clear-text password on disk")
 	}
 	out, err := execution(t, "label", "mail-config", "--mail-config", mailFile, "--key", cle, "--json")
 	if err != nil {
@@ -169,19 +169,19 @@ func TestLabelSendSansConfigEchoue(t *testing.T) {
 	_, err := execution(t, "label", "send", "--id", "etiquette_classe", "--to", "a@b.fr",
 		"--mail-config", mailFile, "--key", filepath.Join(dir, "k"))
 	if err == nil {
-		t.Fatal("envoi sans configuration SMTP accepté")
+		t.Fatal("sending accepted without an SMTP configuration")
 	}
 }
 
 func TestLabelArgsObligatoires(t *testing.T) {
 	if _, err := execution(t, "label", "render", "--out", "x.pdf"); err == nil {
-		t.Error("--id manquant accepté")
+		t.Error("missing --id accepted")
 	}
 	if _, err := execution(t, "label", "show"); err == nil {
-		t.Error("--id manquant accepté")
+		t.Error("missing --id accepted")
 	}
 	if _, err := execution(t, "label", "inconnu"); err == nil {
-		t.Error("sous-commande inconnue acceptée")
+		t.Error("unknown subcommand accepted")
 	}
 }
 

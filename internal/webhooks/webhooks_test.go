@@ -22,7 +22,7 @@ func nouveauMagasin(t *testing.T) (*Store, string) {
 	store, err := OuvrirStore(filepath.Join(dossier, NomFichier),
 		filepath.Join(dossier, NomFichierLivraisons))
 	if err != nil {
-		t.Fatalf("ouverture du magasin: %v", err)
+		t.Fatalf("opening the store: %v", err)
 	}
 	t.Cleanup(func() { _ = store.Fermer() })
 	return store, dossier
@@ -81,14 +81,14 @@ func TestValiderMessages(t *testing.T) {
 	for _, test := range cas {
 		erreurs := test.webhook.Valider()
 		if len(erreurs) == 0 || !contient(erreurs, test.attendre) {
-			t.Errorf("%s : erreurs = %v, attendu %q", test.nom, erreurs, test.attendre)
+			t.Errorf("%s: errors = %v, expected %q", test.nom, erreurs, test.attendre)
 		}
 	}
 	if erreurs := NouveauWebhook("w1", "n", "https://x.fr", []string{"*"}).Valider(); len(erreurs) != 0 {
-		t.Errorf("webhook par défaut invalide: %v", erreurs)
+		t.Errorf("invalid default webhook: %v", erreurs)
 	}
 	if erreurs := NouveauWebhook("w1", "n", "https://x.fr", Evenements).Valider(); len(erreurs) != 0 {
-		t.Errorf("tous les événements standards doivent être valides: %v", erreurs)
+		t.Errorf("all the standard events must be valid: %v", erreurs)
 	}
 }
 
@@ -110,7 +110,7 @@ func TestAllerRetourJSON(t *testing.T) {
 
 	donnees, err := ToJSON([]WebhookConfig{webhook})
 	if err != nil {
-		t.Fatalf("sérialisation: %v", err)
+		t.Fatalf("serialisation: %v", err)
 	}
 
 	var bruts []map[string]any
@@ -121,17 +121,17 @@ func TestAllerRetourJSON(t *testing.T) {
 		"active", "created_at", "last_triggered_at", "last_status", "last_error",
 		"retry_policy", "max_retries", "timeout_seconds"}
 	if len(bruts) != 1 || len(bruts[0]) != len(clesAttendues) {
-		t.Fatalf("clés = %v", bruts[0])
+		t.Fatalf("keys = %v", bruts[0])
 	}
 	for _, cle := range clesAttendues {
 		if _, ok := bruts[0][cle]; !ok {
-			t.Errorf("clé %q absente", cle)
+			t.Errorf("key %q missing", cle)
 		}
 	}
 
 	relus := DepuisJSON(donnees)
 	if len(relus) != 1 {
-		t.Fatalf("relus = %d", len(relus))
+		t.Fatalf("read again = %d", len(relus))
 	}
 	relu := relus[0]
 	if relu.ID != "w1" || relu.Nom != "Serveur" || relu.URL != "https://x.fr/hook" ||
@@ -147,15 +147,15 @@ func TestAllerRetourJSON(t *testing.T) {
 // blocking (same tolerance as `_load`).
 func TestDepuisJSONTolerant(t *testing.T) {
 	if obtenu := DepuisJSON([]byte("pas du json")); obtenu != nil {
-		t.Errorf("json invalide = %v", obtenu)
+		t.Errorf("invalid json = %v", obtenu)
 	}
 	if obtenu := DepuisJSON([]byte(`{"pas": "une liste"}`)); obtenu != nil {
-		t.Errorf("objet au lieu de liste = %v", obtenu)
+		t.Errorf("object instead of a list = %v", obtenu)
 	}
 	partiel := DepuisJSON([]byte(`[{"id":"w1","url":"https://x.fr","events":["*"]}]`))
 	if len(partiel) != 1 || !partiel[0].Actif || partiel[0].RetraitsMax != 5 ||
 		partiel[0].DelaiSecondes != 10 || partiel[0].PolitiqueRetrai != RetraitExponentiel {
-		t.Fatalf("valeurs par défaut = %+v", partiel)
+		t.Fatalf("default values = %+v", partiel)
 	}
 }
 
@@ -165,10 +165,10 @@ func TestStoreCycleDeVie(t *testing.T) {
 
 	webhook, err := store.Creer(NouveauWebhook("w1", "Serveur", "https://x.fr", []string{"*"}))
 	if err != nil {
-		t.Fatalf("création: %v", err)
+		t.Fatalf("creation: %v", err)
 	}
 	if webhook.CreeLe == "" {
-		t.Error("la date de création doit être renseignée")
+		t.Error("the creation date must be set")
 	}
 
 	// The file is written in 0600 and can be read back.
@@ -182,42 +182,42 @@ func TestStoreCycleDeVie(t *testing.T) {
 	}
 	contenu, err := os.ReadFile(chemin)
 	if err != nil {
-		t.Fatalf("lecture: %v", err)
+		t.Fatalf("read: %v", err)
 	}
 	if len(DepuisJSON(contenu)) != 1 {
-		t.Fatalf("fichier relu = %s", contenu)
+		t.Fatalf("file read again = %s", contenu)
 	}
 
 	if _, err := store.Creer(WebhookConfig{ID: "w2", URL: "https://x.fr",
 		Evenements: []string{"*"}, RetraitsMax: 5, DelaiSecondes: 10}); err == nil {
-		t.Error("un webhook sans nom doit être refusé")
+		t.Error("a webhook without a name must be refused")
 	}
 
 	if _, err := store.MettreAJour("w1", func(cible *WebhookConfig) { cible.Actif = false }); err != nil {
-		t.Fatalf("mise à jour: %v", err)
+		t.Fatalf("update: %v", err)
 	}
 	if actifs := store.Lister(true); len(actifs) != 0 {
-		t.Fatalf("webhooks actifs = %d", len(actifs))
+		t.Fatalf("active webhooks = %d", len(actifs))
 	}
 	if tous := store.Lister(false); len(tous) != 1 || tous[0].Actif {
 		t.Fatalf("webhooks = %+v", tous)
 	}
 	if _, err := store.MettreAJour("w1", func(cible *WebhookConfig) { cible.URL = "ftp://x" }); err == nil {
-		t.Error("une mise à jour invalide doit être refusée")
+		t.Error("an invalid update must be refused")
 	}
 	if _, err := store.MettreAJour("inconnu", nil); err != nil {
-		t.Errorf("mise à jour d'un webhook inconnu: %v", err)
+		t.Errorf("updating an unknown webhook: %v", err)
 	}
 
 	supprime, err := store.Supprimer("w1")
 	if err != nil || !supprime {
-		t.Fatalf("suppression = %v (%v)", supprime, err)
+		t.Fatalf("deletion = %v (%v)", supprime, err)
 	}
 	if supprime, _ := store.Supprimer("w1"); supprime {
-		t.Error("une seconde suppression doit retourner faux")
+		t.Error("a second deletion must return false")
 	}
 	if obtenu, _ := store.Obtenir("w1"); obtenu != nil {
-		t.Error("le webhook doit être absent")
+		t.Error("the webhook must be gone")
 	}
 }
 
@@ -232,7 +232,7 @@ func TestDispatcherSignature(t *testing.T) {
 		t.Fatalf("encryption: %v", err)
 	}
 	if secret == "" || secret == "s3cr3t" {
-		t.Fatalf("le secret doit être chiffré (obtenu %q)", secret)
+		t.Fatalf("the secret must be encrypted (got %q)", secret)
 	}
 
 	var (
@@ -255,32 +255,32 @@ func TestDispatcherSignature(t *testing.T) {
 	webhook.Secret = secret
 	webhook.Entetes = map[string]string{"X-Client": "edusync"}
 	if _, err := store.Creer(webhook); err != nil {
-		t.Fatalf("création: %v", err)
+		t.Fatalf("creation: %v", err)
 	}
 
 	livraisons, err := dispatcher.Diffuser("user.created", map[string]any{"sam": "l.martin"})
 	if err != nil {
-		t.Fatalf("diffusion: %v", err)
+		t.Fatalf("broadcast: %v", err)
 	}
 	if len(livraisons) != 1 {
-		t.Fatalf("livraisons = %d", len(livraisons))
+		t.Fatalf("deliveries = %d", len(livraisons))
 	}
 	livraison := livraisons[0]
 	if livraison.Statut == nil || *livraison.Statut != http.StatusAccepted {
-		t.Fatalf("statut = %v", livraison.Statut)
+		t.Fatalf("status = %v", livraison.Statut)
 	}
 	if livraison.Erreur != nil {
-		t.Errorf("erreur = %v", *livraison.Erreur)
+		t.Errorf("error = %v", *livraison.Erreur)
 	}
 	if livraison.Tentative != 1 || livraison.TermineLe == nil || livraison.ProchaineTent != nil {
-		t.Fatalf("livraison = %+v", livraison)
+		t.Fatalf("delivery = %+v", livraison)
 	}
 
 	mu.Lock()
 	defer mu.Unlock()
 	var charge map[string]any
 	if err := json.Unmarshal(recu, &charge); err != nil {
-		t.Fatalf("corps reçu: %v (%s)", err, recu)
+		t.Fatalf("received body: %v (%s)", err, recu)
 	}
 	if charge["event"] != "user.created" || charge["timestamp"] == "" {
 		t.Errorf("charge = %v", charge)
@@ -293,19 +293,19 @@ func TestDispatcherSignature(t *testing.T) {
 	mac.Write(recu)
 	attendu := "sha256=" + hex.EncodeToString(mac.Sum(nil))
 	if entetes.Get("X-Webhook-Signature") != attendu {
-		t.Errorf("signature = %q, attendu %q", entetes.Get("X-Webhook-Signature"), attendu)
+		t.Errorf("signature = %q, expected %q", entetes.Get("X-Webhook-Signature"), attendu)
 	}
 	if entetes.Get("X-Webhook-Event") != "user.created" ||
 		entetes.Get("X-Webhook-Delivery") != livraison.ID ||
 		entetes.Get("User-Agent") != "EduSync-Webhook/1.0" ||
 		entetes.Get("X-Client") != "edusync" {
-		t.Errorf("entêtes = %v", entetes)
+		t.Errorf("headers = %v", entetes)
 	}
 
 	// The log can be read back from the database, in the Python schema.
 	base, err := sql.Open("sqlite", dsnSQLite(filepath.Join(dossier, NomFichierLivraisons)))
 	if err != nil {
-		t.Fatalf("ouverture: %v", err)
+		t.Fatalf("open: %v", err)
 	}
 	defer base.Close()
 	var (
@@ -314,11 +314,11 @@ func TestDispatcherSignature(t *testing.T) {
 	)
 	if err := base.QueryRow(`SELECT id, webhook_id, event, payload, attempt, started_at
 		FROM deliveries`).Scan(&id, &webhookID, &evenement, &charge2, &tentative, &commence); err != nil {
-		t.Fatalf("lecture du journal: %v", err)
+		t.Fatalf("reading the log: %v", err)
 	}
 	if id != livraison.ID || webhookID != "w1" || evenement != "user.created" ||
 		tentative != 1 || commence != livraison.CommenceLe {
-		t.Errorf("ligne = %s %s %s %d %s", id, webhookID, evenement, tentative, commence)
+		t.Errorf("row = %s %s %s %d %s", id, webhookID, evenement, tentative, commence)
 	}
 }
 
@@ -342,35 +342,35 @@ func TestDispatcherEchecEtRetrait(t *testing.T) {
 
 	webhook := NouveauWebhook("w1", "Serveur", serveur.URL, []string{"*"})
 	if _, err := store.Creer(webhook); err != nil {
-		t.Fatalf("création: %v", err)
+		t.Fatalf("creation: %v", err)
 	}
 
 	livraisons, err := dispatcher.Diffuser("group.created", nil)
 	if err != nil {
-		t.Fatalf("diffusion: %v", err)
+		t.Fatalf("broadcast: %v", err)
 	}
 	if len(livraisons) != 1 {
-		t.Fatalf("livraisons = %d", len(livraisons))
+		t.Fatalf("deliveries = %d", len(livraisons))
 	}
 	if livraisons[0].Erreur == nil || *livraisons[0].Erreur != "HTTP 500" {
-		t.Fatalf("erreur = %v", livraisons[0].Erreur)
+		t.Fatalf("error = %v", livraisons[0].Erreur)
 	}
 	if livraisons[0].ProchaineTent == nil {
-		t.Fatal("une nouvelle tentative doit être planifiée")
+		t.Fatal("a new attempt must be scheduled")
 	}
 	// Exponential backoff: 2^1 * 60 = 120 s.
 	prochaine, err := time.Parse(formatISO, *livraisons[0].ProchaineTent)
 	if err != nil {
-		t.Fatalf("échéance: %v", err)
+		t.Fatalf("due date: %v", err)
 	}
 	if ecart := prochaine.Sub(moment); ecart != 120*time.Second {
-		t.Errorf("échéance dans %v, attendu 120s", ecart)
+		t.Errorf("due in %v, expected 120s", ecart)
 	}
 
 	// The state of the webhook is updated.
 	relu, err := store.Obtenir("w1")
 	if err != nil || relu == nil {
-		t.Fatalf("relu = %v (%v)", relu, err)
+		t.Fatalf("read again = %v (%v)", relu, err)
 	}
 	if relu.DernierStatut == nil || *relu.DernierStatut != 500 ||
 		relu.DerniereErreur == nil || *relu.DerniereErreur != "HTTP 500" ||
@@ -380,42 +380,42 @@ func TestDispatcherEchecEtRetrait(t *testing.T) {
 
 	// Nothing is replayed until the due time is reached.
 	if effectuees, err := dispatcher.ExecuterRetraits(); err != nil || len(effectuees) != 0 {
-		t.Fatalf("retraits avant échéance = %+v (%v)", effectuees, err)
+		t.Fatalf("retries before the due date = %+v (%v)", effectuees, err)
 	}
 	moment = moment.Add(2 * time.Minute)
 	if enAttente, err := store.TentativesEnAttente(moment, 10); err != nil ||
 		len(enAttente) != 1 {
-		t.Fatalf("tentatives en attente = %d (%v)", len(enAttente), err)
+		t.Fatalf("pending attempts = %d (%v)", len(enAttente), err)
 	}
 
 	// The replay succeeds and leaves no additional line.
 	statut = http.StatusOK
 	effectuees, err := dispatcher.ExecuterRetraits()
 	if err != nil {
-		t.Fatalf("retraits: %v", err)
+		t.Fatalf("retries: %v", err)
 	}
 	if len(effectuees) != 1 || effectuees[0].Tentative != 2 {
-		t.Fatalf("effectuées = %+v", effectuees)
+		t.Fatalf("done = %+v", effectuees)
 	}
 	if enAttente, _ := store.TentativesEnAttente(moment.Add(time.Hour), 10); len(enAttente) != 0 {
-		t.Errorf("plus aucune tentative ne doit être en attente: %+v", enAttente)
+		t.Errorf("no attempt must be pending any more: %+v", enAttente)
 	}
 	if nombre, err := store.CompterLivraisons(); err != nil || nombre != 1 {
-		t.Errorf("livraisons journalisées = %d (%v)", nombre, err)
+		t.Errorf("logged deliveries = %d (%v)", nombre, err)
 	}
 	if appels != 2 {
-		t.Errorf("appels HTTP = %d, attendu 2", appels)
+		t.Errorf("HTTP calls = %d, expected 2", appels)
 	}
 
 	// The disabled webhook stops the retries without an error.
 	_, _ = store.MettreAJour("w1", func(cible *WebhookConfig) { cible.Actif = false })
 	statut = http.StatusInternalServerError
 	if _, err := dispatcher.Diffuser("group.created", nil); err != nil {
-		t.Fatalf("diffusion: %v", err)
+		t.Fatalf("broadcast: %v", err)
 	}
 	moment = moment.Add(time.Hour)
 	if _, err := dispatcher.ExecuterRetraits(); err != nil {
-		t.Fatalf("retraits: %v", err)
+		t.Fatalf("retries: %v", err)
 	}
 }
 
@@ -427,32 +427,32 @@ func TestDiffuserSansAbonne(t *testing.T) {
 
 	if _, err := store.Creer(NouveauWebhook("w1", "Serveur", "https://x.fr",
 		[]string{"user.created"})); err != nil {
-		t.Fatalf("création: %v", err)
+		t.Fatalf("creation: %v", err)
 	}
 	livraisons, err := dispatcher.Diffuser("group.deleted", map[string]any{"cn": "X"})
 	if err != nil {
-		t.Fatalf("diffusion: %v", err)
+		t.Fatalf("broadcast: %v", err)
 	}
 	if len(livraisons) != 0 {
-		t.Fatalf("livraisons = %+v", livraisons)
+		t.Fatalf("deliveries = %+v", livraisons)
 	}
 	// The wildcard receives everything.
 	if _, err := store.Creer(NouveauWebhook("w2", "Tout", "https://x.fr", []string{"*"})); err != nil {
-		t.Fatalf("création: %v", err)
+		t.Fatalf("creation: %v", err)
 	}
 	dispatcher.Client = &http.Client{Timeout: time.Second}
 	livraisons, err = dispatcher.Diffuser("group.deleted", nil)
 	if err != nil {
-		t.Fatalf("diffusion: %v", err)
+		t.Fatalf("broadcast: %v", err)
 	}
 	if len(livraisons) != 1 || livraisons[0].WebhookID != "w2" {
-		t.Fatalf("livraisons = %+v", livraisons)
+		t.Fatalf("deliveries = %+v", livraisons)
 	}
 	if livraisons[0].Erreur == nil {
-		t.Error("une URL injoignable doit être journalisée en échec")
+		t.Error("an unreachable URL must be logged as a failure")
 	}
 	if livraisons[0].Statut == nil || *livraisons[0].Statut != 0 {
-		t.Errorf("statut = %v", livraisons[0].Statut)
+		t.Errorf("status = %v", livraisons[0].Statut)
 	}
 }
 
@@ -474,15 +474,15 @@ func TestSecretEnClair(t *testing.T) {
 	webhook := NouveauWebhook("w1", "Serveur", serveur.URL, []string{"*"})
 	webhook.Secret = "en-clair"
 	if _, err := store.Creer(webhook); err != nil {
-		t.Fatalf("création: %v", err)
+		t.Fatalf("creation: %v", err)
 	}
 	if _, err := dispatcher.Diffuser("system.startup", nil); err != nil {
-		t.Fatalf("diffusion: %v", err)
+		t.Fatalf("broadcast: %v", err)
 	}
 	mac := hmac.New(sha256.New, []byte("en-clair"))
 	mac.Write(recu)
 	if obtenu, attendu := dispatcher.signer(webhook, recu), hex.EncodeToString(mac.Sum(nil)); obtenu != attendu {
-		t.Errorf("signature = %q, attendu %q", obtenu, attendu)
+		t.Errorf("signature = %q, expected %q", obtenu, attendu)
 	}
 }
 
@@ -501,16 +501,16 @@ func TestBoucleRetrait(t *testing.T) {
 // TestEvenementsStables protects the list of events (API contract).
 func TestEvenementsStables(t *testing.T) {
 	if len(Evenements) != 24 {
-		t.Fatalf("événements = %d, attendu 24", len(Evenements))
+		t.Fatalf("events = %d, expected 24", len(Evenements))
 	}
 	for _, attendu := range []string{"user.created", "group.member_added", "ou.renamed",
 		"portal.request_approved", "audit.entry", "system.shutdown"} {
 		if !contient(Evenements, attendu) {
-			t.Errorf("événement %q absent", attendu)
+			t.Errorf("event %q missing", attendu)
 		}
 	}
 	if triés := EvenementsTries(); len(triés) != len(Evenements) {
-		t.Errorf("triés = %d", len(triés))
+		t.Errorf("sorted = %d", len(triés))
 	}
 }
 

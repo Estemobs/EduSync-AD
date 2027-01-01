@@ -19,27 +19,27 @@ const (
 func TestConfigResolvePath(t *testing.T) {
 	cfg := ConfigParDefaut()
 	if got := cfg.ResolvePath("6emeA"); got != `\\srv\classes\6emeA` {
-		t.Errorf("ResolvePath = %q, attendu %q", got, `\\srv\classes\6emeA`)
+		t.Errorf("ResolvePath = %q, expected %q", got, `\\srv\classes\6emeA`)
 	}
 
 	cfg = Config{PartageRacine: `\\fs01\partages\\`, ModeleDossier: `Classes\%GROUP%`}
 	if got := cfg.ResolvePath("6emeB"); got != `\\fs01\partages\Classes\6emeB` {
-		t.Errorf("ResolvePath personnalisé = %q", got)
+		t.Errorf("custom ResolvePath = %q", got)
 	}
 }
 
 func TestConfigValidate(t *testing.T) {
 	if errs := ConfigParDefaut().Validate(); len(errs) != 0 {
-		t.Errorf("config par défaut invalide : %v", errs)
+		t.Errorf("invalid default config: %v", errs)
 	}
 	if errs := (Config{PartageRacine: " "}).Validate(); len(errs) == 0 {
-		t.Error("partage racine vide attendu en erreur")
+		t.Error("an empty share root should be an error")
 	}
 	if errs := (Config{PartageRacine: "D:/classes", ModeleDossier: "%GROUP%"}).Validate(); !containsMot(errs, "UNC") {
-		t.Errorf("chemin non UNC attendu en erreur : %v", errs)
+		t.Errorf("a non-UNC path should be an error: %v", errs)
 	}
 	if errs := (Config{PartageRacine: `\\srv\c`, ModeleDossier: "classes"}).Validate(); !containsMot(errs, "%GROUP%") {
-		t.Errorf("modèle sans %%GROUP%% attendu en erreur : %v", errs)
+		t.Errorf("a template without %%GROUP%% should be an error: %v", errs)
 	}
 }
 
@@ -60,7 +60,7 @@ func TestConfigJSONParity(t *testing.T) {
 	}
 	for _, cle := range []string{"share_root", "folder_template", "teachers_group", "teachers_ou", "auto_on_group_create"} {
 		if !strings.Contains(string(donnees), `"`+cle+`"`) {
-			t.Errorf("clé JSON %q absente : %s", cle, donnees)
+			t.Errorf("JSON key %q missing: %s", cle, donnees)
 		}
 	}
 }
@@ -68,28 +68,28 @@ func TestConfigJSONParity(t *testing.T) {
 func TestClasserMembre(t *testing.T) {
 	cfg := Config{GroupeProfs: grpProfs}
 	if got := ClasserMembre(prof, []string{grpProfs}, cfg); got != RoleProf {
-		t.Errorf("membre du groupe profs = %q, attendu prof", got)
+		t.Errorf("member of the teachers group = %q, expected prof", got)
 	}
 
 	cfg = Config{OUProfs: ouProfs}
 	if got := ClasserMembre(prof, nil, cfg); got != RoleProf {
-		t.Errorf("membre de l'OU profs = %q, attendu prof", got)
+		t.Errorf("member of the teachers OU = %q, expected prof", got)
 	}
 
 	// Case-insensitive on the OU.
 	cfg = Config{OUProfs: strings.ToUpper(ouProfs)}
 	if got := ClasserMembre(strings.ToLower(prof), nil, cfg); got != RoleProf {
-		t.Errorf("OU insensible à la casse = %q, attendu prof", got)
+		t.Errorf("case-insensitive OU = %q, expected prof", got)
 	}
 
 	cfg = Config{GroupeProfs: grpProfs, OUProfs: ouProfs}
 	if got := ClasserMembre(eleve, nil, cfg); got != RoleEleve {
-		t.Errorf("élève = %q, attendu eleve", got)
+		t.Errorf("student = %q, expected eleve", got)
 	}
 
 	// No rule → eleve.
 	if got := ClasserMembre(eleve, nil, ConfigParDefaut()); got != RoleEleve {
-		t.Errorf("sans règle = %q, attendu eleve", got)
+		t.Errorf("without a rule = %q, expected eleve", got)
 	}
 }
 
@@ -102,11 +102,11 @@ func TestPlanShareNameEtMembres(t *testing.T) {
 		Eleves:    []string{"amartin"},
 	}
 	if got := plan.ShareName(); got != "6emeA" {
-		t.Errorf("ShareName = %q, attendu 6emeA", got)
+		t.Errorf("ShareName = %q, expected 6emeA", got)
 	}
 	membres := plan.Membres()
 	if len(membres) != 2 || membres[0] != "jdurand" || membres[1] != "amartin" {
-		t.Errorf("Membres = %v, attendu [jdurand amartin]", membres)
+		t.Errorf("Membres = %v, expected [jdurand amartin]", membres)
 	}
 }
 
@@ -124,7 +124,7 @@ func TestPlanifierSync(t *testing.T) {
 
 	diff = PlanifierSync([]string{}, []string{"x", "y"})
 	if strings.Join(diff.Ajoutes, ",") != "x,y" || len(diff.Retires) != 0 {
-		t.Errorf("premier sync = %+v", diff)
+		t.Errorf("first sync = %+v", diff)
 	}
 }
 
@@ -151,11 +151,11 @@ func TestScriptCreation(t *testing.T) {
 		`NT AUTHORITY\SYSTEM:(OI)(CI)FullControl`,
 	} {
 		if !strings.Contains(script, attendu) {
-			t.Errorf("script de création ne contient pas %q\n%s", attendu, script)
+			t.Errorf("the creation script does not contain %q\n%s", attendu, script)
 		}
 	}
 	if !strings.HasPrefix(script, "#Requires -RunAsAdministrator") {
-		t.Error("le script doit commencer par #Requires -RunAsAdministrator")
+		t.Error("the script must start with #Requires -RunAsAdministrator")
 	}
 }
 
@@ -166,10 +166,10 @@ func TestScriptCreationMultiPlans(t *testing.T) {
 	}
 	script := ScriptCreation(plans, "lycee.local")
 	if n := strings.Count(script, "New-SmbShare"); n != 2 {
-		t.Errorf("New-SmbShare = %d occurrences, attendu 2", n)
+		t.Errorf("New-SmbShare = %d occurrences, expected 2", n)
 	}
 	if !strings.Contains(script, "5emeB") {
-		t.Error("le second espace doit apparaître")
+		t.Error("the second space must appear")
 	}
 }
 
@@ -192,7 +192,7 @@ func TestScriptSync(t *testing.T) {
 		"$teachersOU = $null",
 	} {
 		if !strings.Contains(script, attendu) {
-			t.Errorf("script de synchro ne contient pas %q", attendu)
+			t.Errorf("the sync script does not contain %q", attendu)
 		}
 	}
 }
@@ -200,10 +200,10 @@ func TestScriptSync(t *testing.T) {
 func TestScriptSyncReglesProfs(t *testing.T) {
 	script := ScriptSync(planTest(), "lycee.local", grpProfs, ouProfs)
 	if !strings.Contains(script, grpProfs) {
-		t.Error("le groupe des profs doit être injecté")
+		t.Error("the teachers group must be injected")
 	}
 	if !strings.Contains(script, strings.ToLower(ouProfs)) {
-		t.Error("l'OU des profs doit être injectée en minuscules")
+		t.Error("the teachers OU must be injected in lowercase")
 	}
 }
 
@@ -214,12 +214,12 @@ func TestPersistanceConfig(t *testing.T) {
 		t.Fatalf("EnregistrerConfig: %v", err)
 	}
 	if got := ChargerConfig(dir); got != cfg {
-		t.Errorf("config relue = %+v, attendu %+v", got, cfg)
+		t.Errorf("config read again = %+v, expected %+v", got, cfg)
 	}
 
 	// Missing file.
 	if got := ChargerConfig(t.TempDir()); got != ConfigParDefaut() {
-		t.Errorf("fichier absent = %+v, attendu défaut", got)
+		t.Errorf("missing file = %+v, expected the default", got)
 	}
 
 	// Corrupted file.
@@ -228,7 +228,7 @@ func TestPersistanceConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got := ChargerConfig(mauvais); got != ConfigParDefaut() {
-		t.Errorf("fichier corrompu = %+v, attendu défaut", got)
+		t.Errorf("corrupt file = %+v, expected the default", got)
 	}
 }
 
@@ -240,13 +240,13 @@ func TestPersistanceEtat(t *testing.T) {
 	etat := ChargerEtat(dir)
 	entree, ok := etat[groupeDN]
 	if !ok {
-		t.Fatal("entrée absente de l'état")
+		t.Fatal("entry missing from the state")
 	}
 	if strings.Join(entree.Members, ",") != "a,b" {
-		t.Errorf("membres = %v, attendu [a b]", entree.Members)
+		t.Errorf("members = %v, expected [a b]", entree.Members)
 	}
 	if entree.Pending {
-		t.Error("l'espace synchronisé ne doit plus être en attente")
+		t.Error("the synchronised space must no longer be pending")
 	}
 }
 
@@ -258,10 +258,10 @@ func TestNotifierCreationGroupe(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, ok := NotifierCreationGroupe(dir, groupeDN, "6emeA"); ok {
-		t.Error("option désactivée : aucune création attendue")
+		t.Error("option disabled: expected no creation")
 	}
 	if len(ChargerEtat(dir)) != 0 {
-		t.Error("option désactivée : aucun état attendu")
+		t.Error("option disabled: expected no state")
 	}
 
 	// Option on.
@@ -270,18 +270,18 @@ func TestNotifierCreationGroupe(t *testing.T) {
 	}
 	path, ok := NotifierCreationGroupe(dir, groupeDN, "6emeA")
 	if !ok || path != `\\srv\classes\6emeA` {
-		t.Errorf("chemin = %q (ok=%v)", path, ok)
+		t.Errorf("path = %q (ok=%v)", path, ok)
 	}
 	etat := ChargerEtat(dir)
 	entree := etat[groupeDN]
 	if !entree.Pending || entree.Path != path || entree.GroupName != "6emeA" {
-		t.Errorf("état = %+v", entree)
+		t.Errorf("state = %+v", entree)
 	}
 
 	// Idempotent.
 	NotifierCreationGroupe(dir, groupeDN, "6emeA")
 	if len(ChargerEtat(dir)) != 1 {
-		t.Errorf("l'appel doit rester idempotent, état = %d entrées", len(ChargerEtat(dir)))
+		t.Errorf("the call must stay idempotent, state = %d entries", len(ChargerEtat(dir)))
 	}
 }
 
@@ -292,6 +292,6 @@ func TestNotifierNomDepuisDN(t *testing.T) {
 	}
 	path, ok := NotifierCreationGroupe(dir, "CN=5emeB,OU=Classes,DC=lycee,DC=local", "")
 	if !ok || path != `\\srv\classes\5emeB` {
-		t.Errorf("chemin = %q, attendu %q", path, `\\srv\classes\5emeB`)
+		t.Errorf("path = %q, expected %q", path, `\\srv\classes\5emeB`)
 	}
 }

@@ -64,7 +64,7 @@ func TestMigrerDonneesV1VersCourante(t *testing.T) {
 		t.Fatalf("migration: %v (%+v)", err, res)
 	}
 	if !res.Reussite || res.VersionArrivee != DataVersionCurrent {
-		t.Fatalf("résultat: %+v", res)
+		t.Fatalf("result: %+v", res)
 	}
 
 	// 0001: identifier format split.
@@ -72,10 +72,10 @@ func TestMigrerDonneesV1VersCourante(t *testing.T) {
 	data, _ := os.ReadFile(filepath.Join(configDir, NomConfig))
 	_ = json.Unmarshal(data, &cfg)
 	if cfg["identifiant_format_eleve"] != "prenom.nom" || cfg["identifiant_format_personnel"] != "prenom.nom" {
-		t.Errorf("config migrée: %v", cfg)
+		t.Errorf("migrated config: %v", cfg)
 	}
 	if _, reste := cfg["identifiant_format"]; reste {
-		t.Error("ancien champ identifiant_format conservé")
+		t.Error("old identifiant_format field kept")
 	}
 
 	// 0002: audit columns added, rows kept.
@@ -83,10 +83,10 @@ func TestMigrerDonneesV1VersCourante(t *testing.T) {
 	defer journal.Close()
 	var n int
 	if err := journal.QueryRow("SELECT COUNT(*) FROM actions WHERE utilisateur IS NULL AND domaine IS NULL").Scan(&n); err != nil || n != 1 {
-		t.Errorf("colonnes du journal: n=%d err=%v", n, err)
+		t.Errorf("log columns: n=%d err=%v", n, err)
 	}
 	if err := journal.QueryRow("SELECT COUNT(delai_jours) FROM pending_deletions").Scan(&n); err != nil {
-		t.Errorf("delai_jours absent: %v", err)
+		t.Errorf("delai_jours missing: %v", err)
 	}
 
 	// 0003: vault lower-cased, last row wins (Python rule, even with an
@@ -105,15 +105,15 @@ func TestMigrerDonneesV1VersCourante(t *testing.T) {
 	}
 	rows.Close()
 	if len(secrets) != 2 || secrets["thomas.martin"] != "dernier" || secrets["lea.durand"] != "x" {
-		t.Errorf("coffre migré: %v", secrets)
+		t.Errorf("migrated vault: %v", secrets)
 	}
 
 	// Registry recorded, second run is a no-op.
 	if v, _ := DetecterVersionDonnees(RegistrePath(dataDir)); v != DataVersionCurrent {
-		t.Errorf("version du registre = %d", v)
+		t.Errorf("registry version = %d", v)
 	}
 	res2, err := MigrerDonneesVnVn1(configDir, dataDir)
 	if err != nil || !res2.DejaMigre {
-		t.Errorf("deuxième passage: %+v %v", res2, err)
+		t.Errorf("second run: %+v %v", res2, err)
 	}
 }

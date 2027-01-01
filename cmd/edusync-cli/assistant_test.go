@@ -26,7 +26,7 @@ func TestAssistantSmartID(t *testing.T) {
 		t.Fatalf("smart-id: %v", err)
 	}
 	if strings.TrimSpace(out) != "thomas.martin" {
-		t.Fatalf("sortie = %q", out)
+		t.Fatalf("output = %q", out)
 	}
 
 	out, err = execution(t, "assistant", "smart-id", "--prenom", "Thomas", "--nom", "Martin",
@@ -35,7 +35,7 @@ func TestAssistantSmartID(t *testing.T) {
 		t.Fatalf("smart-id: %v", err)
 	}
 	if strings.TrimSpace(out) != "thomasMartin" {
-		t.Fatalf("sortie = %q", out)
+		t.Fatalf("output = %q", out)
 	}
 }
 
@@ -53,10 +53,10 @@ func TestAssistantSmartIDDoublon(t *testing.T) {
 		Format      string `json:"format"`
 	}
 	if err := json.Unmarshal([]byte(out), &resultat); err != nil {
-		t.Fatalf("JSON invalide (%s): %v", out, err)
+		t.Fatalf("invalid JSON (%s): %v", out, err)
 	}
 	if resultat.Identifiant != "thomas.martin2" || !resultat.Doublon {
-		t.Fatalf("résultat = %+v", resultat)
+		t.Fatalf("result = %+v", resultat)
 	}
 	if resultat.Format != "prenom.nom" {
 		t.Fatalf("format = %q", resultat.Format)
@@ -67,10 +67,10 @@ func TestAssistantSmartIDOptionsObligatoires(t *testing.T) {
 	configIsolee(t)
 
 	if _, err := execution(t, "assistant", "smart-id", "--nom", "Martin"); err == nil {
-		t.Fatal("une erreur est attendue sans --prenom")
+		t.Fatal("an error is expected without --prenom")
 	}
 	if _, err := execution(t, "assistant", "smart-id", "--prenom", "Thomas"); err == nil {
-		t.Fatal("une erreur est attendue sans --nom")
+		t.Fatal("an error is expected without --nom")
 	}
 }
 
@@ -90,7 +90,7 @@ func TestAssistantSecurity(t *testing.T) {
 		} `json:"recommandations"`
 	}
 	if err := json.Unmarshal([]byte(out), &rapport); err != nil {
-		t.Fatalf("JSON invalide (%s): %v", out, err)
+		t.Fatalf("invalid JSON (%s): %v", out, err)
 	}
 	if rapport.Score <= 0 || rapport.Score > 100 {
 		t.Fatalf("score = %d", rapport.Score)
@@ -105,7 +105,7 @@ func TestAssistantSecuritySuperAdmin(t *testing.T) {
 		t.Fatalf("security: %v", err)
 	}
 	if !strings.Contains(out, "\"type\": \"rbac\"") {
-		t.Fatalf("recommandation RBAC absente : %s", out)
+		t.Fatalf("RBAC recommendation missing: %s", out)
 	}
 }
 
@@ -115,7 +115,7 @@ func TestAssistantJournal(t *testing.T) {
 	chemin := filepath.Join(t.TempDir(), "journal.db")
 	journal, err := audit.Open(chemin)
 	if err != nil {
-		t.Fatalf("ouverture du journal: %v", err)
+		t.Fatalf("opening the log: %v", err)
 	}
 	entrees := []models.ActionLogEntry{
 		{Timestamp: "2026-10-17T09:00:00+00:00", ActionType: "create_user",
@@ -125,16 +125,16 @@ func TestAssistantJournal(t *testing.T) {
 	}
 	for _, entree := range entrees {
 		if err := journal.Record(entree); err != nil {
-			t.Fatalf("écriture du journal: %v", err)
+			t.Fatalf("writing the log: %v", err)
 		}
 	}
 	if err := journal.Close(); err != nil {
-		t.Fatalf("fermeture du journal: %v", err)
+		t.Fatalf("closing the log: %v", err)
 	}
 
 	out, err := execution(t, "assistant", "journal", "--journal", chemin, "--json")
 	if err != nil {
-		t.Fatalf("journal: %v", err)
+		t.Fatalf("log: %v", err)
 	}
 	var rapport struct {
 		Total        int `json:"total"`
@@ -142,10 +142,10 @@ func TestAssistantJournal(t *testing.T) {
 		HorsHoraires int `json:"hors_horaires"`
 	}
 	if err := json.Unmarshal([]byte(out), &rapport); err != nil {
-		t.Fatalf("JSON invalide (%s): %v", out, err)
+		t.Fatalf("invalid JSON (%s): %v", out, err)
 	}
 	if rapport.Total != 2 || rapport.Echecs != 1 || rapport.HorsHoraires != 1 {
-		t.Fatalf("rapport = %+v", rapport)
+		t.Fatalf("report = %+v", rapport)
 	}
 }
 
@@ -156,12 +156,12 @@ func TestAssistantAnomaliesSansSite(t *testing.T) {
 	// try a connection.
 	_, err := execution(t, "assistant", "anomalies")
 	if err == nil || !strings.Contains(err.Error(), "no saved site") {
-		t.Fatalf("erreur = %v", err)
+		t.Fatalf("error = %v", err)
 	}
 
 	_, err = execution(t, "assistant", "cleanup")
 	if err == nil || !strings.Contains(err.Error(), "no saved site") {
-		t.Fatalf("erreur = %v", err)
+		t.Fatalf("error = %v", err)
 	}
 }
 
@@ -169,9 +169,9 @@ func TestAssistantSousCommandeInconnue(t *testing.T) {
 	configIsolee(t)
 
 	if _, err := execution(t, "assistant", "inconnue"); err == nil {
-		t.Fatal("une erreur est attendue pour une sous-commande inconnue")
+		t.Fatal("an error is expected for an unknown subcommand")
 	}
 	if _, err := execution(t, "assistant"); err == nil {
-		t.Fatal("une erreur est attendue sans sous-commande")
+		t.Fatal("an error is expected without a subcommand")
 	}
 }

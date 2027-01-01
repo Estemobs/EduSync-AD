@@ -38,13 +38,13 @@ func TestExportCSVBasique(t *testing.T) {
 
 	lignes := strings.Split(strings.TrimRight(string(out), "\r\n"), "\r\n")
 	if len(lignes) != 3 {
-		t.Fatalf("lignes: attendu 3 (en-tête + 2), obtenu %d : %q", len(lignes), out)
+		t.Fatalf("rows: expected 3 (header + 2), got %d: %q", len(lignes), out)
 	}
 	if lignes[0] != "sAMAccountName;displayName;mail" {
-		t.Errorf("en-tête: %q", lignes[0])
+		t.Errorf("header: %q", lignes[0])
 	}
 	if !strings.Contains(lignes[1], "l.martin") || !strings.Contains(lignes[1], "Martin Léa") {
-		t.Errorf("ligne 1: %q", lignes[1])
+		t.Errorf("row 1: %q", lignes[1])
 	}
 }
 
@@ -62,10 +62,10 @@ func TestExportCSVSeparateurPersonnalise(t *testing.T) {
 	// Without a header: 2 rows, 1 field each (the comma must not
 	// appear in the data).
 	if len(lignes) != 2 {
-		t.Fatalf("lignes: attendu 2, obtenu %d : %q", len(lignes), out)
+		t.Fatalf("rows: expected 2, got %d: %q", len(lignes), out)
 	}
 	if strings.Contains(lignes[0], ",") {
-		t.Errorf("donnée contenant une virgule non échappée: %q", lignes[0])
+		t.Errorf("value with a comma not escaped: %q", lignes[0])
 	}
 }
 
@@ -74,7 +74,7 @@ func TestExportCSVSansUtilisateurErreur(t *testing.T) {
 	if _, err := p.ExportCSV(context.Background(), ExportParams{
 		Fields: []ExportField{FieldSAMAccountName},
 	}); err == nil {
-		t.Error("devrait refuser un export sans utilisateur")
+		t.Error("should refuse an export without users")
 	}
 }
 
@@ -84,7 +84,7 @@ func TestExportValidateDefauts(t *testing.T) {
 		t.Fatalf("Validate: %v", err)
 	}
 	if p.Separator != ';' {
-		t.Errorf("séparateur par défaut: %q, attendu ';'", p.Separator)
+		t.Errorf("default separator: %q, expected ';'", p.Separator)
 	}
 }
 

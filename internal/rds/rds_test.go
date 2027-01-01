@@ -67,7 +67,7 @@ func appExemple() PlanRemoteApp {
 func TestConfigValideSansProfil(t *testing.T) {
 	cfg := Config{ProfileMode: "none", Broker: "rdcb.lycee.local"}
 	if errs := cfg.Validate(); len(errs) != 0 {
-		t.Errorf("config simple rejetée : %v", errs)
+		t.Errorf("simple config rejected: %v", errs)
 	}
 }
 
@@ -94,7 +94,7 @@ func TestConfigValidate(t *testing.T) {
 			}
 		}
 		if !trouve {
-			t.Errorf("%s : %q absent de %v", c.nom, c.attendu, errs)
+			t.Errorf("%s: %q missing from %v", c.nom, c.attendu, errs)
 		}
 	}
 }
@@ -108,21 +108,21 @@ func TestConfigPersistence(t *testing.T) {
 		t.Fatalf("SauvegarderConfig: %v", err)
 	}
 	if relu := ChargerConfig(chemin); !reflect.DeepEqual(relu, cfg) {
-		t.Errorf("round-trip : %+v ≠ %+v", relu, cfg)
+		t.Errorf("round trip: %+v ≠ %+v", relu, cfg)
 	}
 }
 
 func TestConfigAbsentEtCorrompu(t *testing.T) {
 	dir := t.TempDir()
 	if cfg := ChargerConfig(filepath.Join(dir, "absent.json")); !reflect.DeepEqual(cfg, ConfigParDefaut()) {
-		t.Errorf("fichier absent : %+v", cfg)
+		t.Errorf("missing file: %+v", cfg)
 	}
 	bad := filepath.Join(dir, "bad.json")
 	if err := os.WriteFile(bad, []byte("{oops"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if cfg := ChargerConfig(bad); !reflect.DeepEqual(cfg, ConfigParDefaut()) {
-		t.Errorf("fichier corrompu : %+v", cfg)
+		t.Errorf("corrupt file: %+v", cfg)
 	}
 }
 
@@ -134,14 +134,14 @@ func TestConfigDepuisJSONPartiel(t *testing.T) {
 	}
 	cfg := ChargerConfig(chemin)
 	if cfg.Broker != "b1" || cfg.ProfileMode != "none" {
-		t.Errorf("config partielle : %+v", cfg)
+		t.Errorf("partial config: %+v", cfg)
 	}
 }
 
 func TestModesProfil(t *testing.T) {
 	for _, mode := range []string{"none", "upd", "fslogix"} {
 		if _, ok := ModesProfil[mode]; !ok {
-			t.Errorf("mode %q manquant", mode)
+			t.Errorf("mode %q missing", mode)
 		}
 	}
 	if len(ModesProfil) != 3 {
@@ -170,7 +170,7 @@ func TestNormaliserRefGroupe(t *testing.T) {
 	}
 	for _, c := range cas {
 		if got := NormaliserRefGroupe(c.groupe, c.domaine); got != c.attendu {
-			t.Errorf("NormaliserRefGroupe(%q,%q) = %q, attendu %q", c.groupe, c.domaine, got, c.attendu)
+			t.Errorf("NormaliserRefGroupe(%q,%q) = %q, expected %q", c.groupe, c.domaine, got, c.attendu)
 		}
 	}
 }
@@ -184,7 +184,7 @@ func TestCreerAlias(t *testing.T) {
 	}
 	for _, c := range cas {
 		if got := CreerAlias(c.entree); got != c.attendu {
-			t.Errorf("CreerAlias(%q) = %q, attendu %q", c.entree, got, c.attendu)
+			t.Errorf("CreerAlias(%q) = %q, expected %q", c.entree, got, c.attendu)
 		}
 	}
 }
@@ -194,10 +194,10 @@ func TestCreerAlias(t *testing.T) {
 func TestPlanCollectionDedoublonnageEtNormalisation(t *testing.T) {
 	plan := planExemple(configUPD())
 	if len(plan.SessionHosts) != 2 || plan.SessionHosts[0] != "rdsh01.lycee.local" || plan.SessionHosts[1] != "rdsh02.lycee.local" {
-		t.Errorf("hôtes = %v", plan.SessionHosts)
+		t.Errorf("hosts = %v", plan.SessionHosts)
 	}
 	if len(plan.UserGroups) != 2 || plan.UserGroups[0] != `LYCEE\Profs` || plan.UserGroups[1] != `LYCEE\Eleves` {
-		t.Errorf("groupes = %v", plan.UserGroups)
+		t.Errorf("groups = %v", plan.UserGroups)
 	}
 }
 
@@ -205,22 +205,22 @@ func TestPlanCollectionLabel(t *testing.T) {
 	label := planExemple(configUPD()).Label()
 	for _, attendu := range []string{"Edu-Sciences", "2 host(s)", "2 group(s)"} {
 		if !strings.Contains(label, attendu) {
-			t.Errorf("label %q sans %q", label, attendu)
+			t.Errorf("label %q without %q", label, attendu)
 		}
 	}
 }
 
 func TestValiderCollection(t *testing.T) {
 	if errs := ValiderCollection(planExemple(configUPD()), configSimple()); len(errs) != 0 {
-		t.Errorf("plan valide rejeté : %v", errs)
+		t.Errorf("valid plan rejected: %v", errs)
 	}
 	errs := ValiderCollection(PlanCollection{}, configSimple())
 	joint := strings.Join(errs, " ")
 	if !strings.Contains(joint, "collection name") || !strings.Contains(joint, "host") {
-		t.Errorf("erreurs = %v", errs)
+		t.Errorf("errors = %v", errs)
 	}
 	if bad := ValiderCollection(planExemple(configUPD()), Config{}); !contientContient(bad, "Broker") {
-		t.Errorf("broker vide non détecté : %v", bad)
+		t.Errorf("empty broker not detected: %v", bad)
 	}
 }
 
@@ -254,11 +254,11 @@ func TestScriptCollections(t *testing.T) {
 	}
 	for _, a := range attendus {
 		if !strings.Contains(script, a) {
-			t.Errorf("script sans %q :\n%s", a, script)
+			t.Errorf("script without %q:\n%s", a, script)
 		}
 	}
 	if !strings.HasSuffix(strings.TrimRight(script, "\n"), "'RDS collections configured.'") {
-		t.Errorf("fin inattendue : %q", script)
+		t.Errorf("unexpected end: %q", script)
 	}
 }
 
@@ -269,13 +269,13 @@ func TestScriptCollectionsSansDescriptionNiGroupe(t *testing.T) {
 		t.Fatalf("ScriptCollections: %v", err)
 	}
 	if strings.Contains(script, "-CollectionDescription") {
-		t.Error("description vide exportée")
+		t.Error("empty description exported")
 	}
 	if strings.Contains(script, "-UserGroup") {
-		t.Error("groupe vide exporté")
+		t.Error("empty group exported")
 	}
 	if strings.Contains(script, "-EnableUserProfileDisk") || !strings.Contains(script, "profiles: None") {
-		t.Error("UPD présent alors que le mode est « none »")
+		t.Error("UPD present although the mode is \"none\"")
 	}
 }
 
@@ -292,21 +292,21 @@ func TestScriptCollectionsMultiples(t *testing.T) {
 		t.Errorf("collections = %d", strings.Count(script, "New-RDSessionCollection"))
 	}
 	if !strings.Contains(script, "Collections: 2") {
-		t.Error("compte de collections incorrect")
+		t.Error("wrong number of collections")
 	}
 }
 
 func TestScriptCollectionsErreurs(t *testing.T) {
 	if _, err := ScriptCollections(nil, configUPD()); err == nil {
-		t.Error("aucune collection acceptée")
+		t.Error("no collection accepted")
 	}
 	brokerVide := ConfigParDefaut()
 	brokerVide.ProfileMode = "upd"
 	if _, err := ScriptCollections([]PlanCollection{planExemple(configUPD())}, brokerVide); err == nil || !strings.Contains(err.Error(), "Broker") {
-		t.Errorf("broker vide : %v", err)
+		t.Errorf("empty broker: %v", err)
 	}
 	if _, err := ScriptCollections([]PlanCollection{{Name: "X"}}, configSimple()); err == nil || !strings.Contains(err.Error(), "host") {
-		t.Errorf("hébergeur manquant : %v", err)
+		t.Errorf("host missing: %v", err)
 	}
 }
 
@@ -318,7 +318,7 @@ func TestScriptRemoteApp(t *testing.T) {
 		t.Fatalf("ScriptRemoteApp: %v", err)
 	}
 	if !strings.Contains(script, "#>") {
-		t.Fatal("en-tête absent")
+		t.Fatal("header missing")
 	}
 	corps := strings.SplitN(script, "#>", 2)[1]
 	for _, a := range []string{
@@ -334,7 +334,7 @@ func TestScriptRemoteApp(t *testing.T) {
 		"-ShowInWebAccess $true",
 	} {
 		if !strings.Contains(corps, a) {
-			t.Errorf("corps sans %q :\n%s", a, corps)
+			t.Errorf("body without %q:\n%s", a, corps)
 		}
 	}
 }
@@ -351,7 +351,7 @@ func TestScriptRemoteAppSansGroupeEtLigneCommande(t *testing.T) {
 	}
 	corps := strings.SplitN(script, "#>", 2)[1]
 	if strings.Contains(corps, "-UserGroups") {
-		t.Error("-UserGroups présent sans groupe")
+		t.Error("-UserGroups present without a group")
 	}
 	for _, a := range []string{
 		"-ShowInWebAccess $false",
@@ -359,40 +359,40 @@ func TestScriptRemoteAppSansGroupeEtLigneCommande(t *testing.T) {
 		"-RequiredCommandLine '/server=SRV1'",
 	} {
 		if !strings.Contains(corps, a) {
-			t.Errorf("corps sans %q", a)
+			t.Errorf("body without %q", a)
 		}
 	}
 }
 
 func TestScriptRemoteAppErreurs(t *testing.T) {
 	if _, err := ScriptRemoteApp(nil, configSimple()); err == nil {
-		t.Error("aucune app acceptée")
+		t.Error("no app accepted")
 	}
 	if _, err := ScriptRemoteApp([]PlanRemoteApp{appExemple()}, Config{}); err == nil || !strings.Contains(err.Error(), "Broker") {
-		t.Errorf("broker vide : %v", err)
+		t.Errorf("empty broker: %v", err)
 	}
 	if _, err := ScriptRemoteApp([]PlanRemoteApp{{Alias: "bad alias!"}}, configSimple()); err == nil || !strings.Contains(err.Error(), "Invalid") {
-		t.Errorf("alias invalide : %v", err)
+		t.Errorf("invalid alias: %v", err)
 	}
 	app := PlanRemoteApp{Alias: "a", DisplayName: "A", FilePath: `C:\a.exe`}
 	if _, err := ScriptRemoteApp([]PlanRemoteApp{app}, configSimple()); err == nil || !strings.Contains(err.Error(), "collection") {
-		t.Errorf("collection manquante : %v", err)
+		t.Errorf("collection missing: %v", err)
 	}
 }
 
 func TestValiderRemoteApp(t *testing.T) {
 	if errs := ValiderRemoteApp(appExemple()); len(errs) != 0 {
-		t.Errorf("app valide rejetée : %v", errs)
+		t.Errorf("valid app rejected: %v", errs)
 	}
 	joint := strings.Join(ValiderRemoteApp(PlanRemoteApp{}), " ")
 	for _, attendu := range []string{"alias", "display", "executable", "collection"} {
 		if !strings.Contains(joint, attendu) {
-			t.Errorf("%q absent de %q", attendu, joint)
+			t.Errorf("%q missing from %q", attendu, joint)
 		}
 	}
 	bad := ValiderRemoteApp(PlanRemoteApp{Alias: "a b", DisplayName: "X", FilePath: `C:\x.exe`, Collection: "C"})
 	if !contientContient(bad, "Invalid") {
-		t.Errorf("alias invalide non détecté : %v", bad)
+		t.Errorf("invalid alias not detected: %v", bad)
 	}
 }
 
@@ -415,7 +415,7 @@ func TestScriptFSLogix(t *testing.T) {
 		"restart",
 	} {
 		if !strings.Contains(script, a) {
-			t.Errorf("script sans %q :\n%s", a, script)
+			t.Errorf("script without %q:\n%s", a, script)
 		}
 	}
 }
@@ -428,28 +428,28 @@ func TestScriptFSLogixFlipFlopOptionnel(t *testing.T) {
 		t.Fatalf("ScriptFSLogix: %v", err)
 	}
 	if strings.Contains(script, "FlipFlopProfileDir") {
-		t.Error("FlipFlopProfileDir présent alors que désactivé")
+		t.Error("FlipFlopProfileDir present although disabled")
 	}
 }
 
 func TestScriptFSLogixErreurs(t *testing.T) {
 	if _, err := ScriptFSLogix(configUPD()); err == nil || !strings.Contains(err.Error(), "not FSLogix") {
-		t.Errorf("mode non-FSLogix : %v", err)
+		t.Errorf("non-FSLogix mode: %v", err)
 	}
 	c1 := configFSLogix()
 	c1.FSLogixLocations = nil
 	if _, err := ScriptFSLogix(c1); err == nil || !strings.Contains(err.Error(), "VHD") {
-		t.Errorf("lieux vides : %v", err)
+		t.Errorf("empty locations: %v", err)
 	}
 	c2 := configFSLogix()
 	c2.FSLogixLocations = []string{"//srv/x"}
 	if _, err := ScriptFSLogix(c2); err == nil || !strings.Contains(err.Error(), "Non-UNC") {
-		t.Errorf("lieu non-UNC : %v", err)
+		t.Errorf("non-UNC location: %v", err)
 	}
 	c3 := configFSLogix()
 	c3.FSLogixSizeMB = 0
 	if _, err := ScriptFSLogix(c3); err == nil || !strings.Contains(err.Error(), "greater") {
-		t.Errorf("taille nulle : %v", err)
+		t.Errorf("zero size: %v", err)
 	}
 }
 
@@ -475,7 +475,7 @@ func TestPlansAbsentsEtCorrompus(t *testing.T) {
 	dir := t.TempDir()
 	cols, apps := ChargerPlans(filepath.Join(dir, "absent.json"))
 	if len(cols) != 0 || len(apps) != 0 {
-		t.Errorf("fichier absent : %v / %v", cols, apps)
+		t.Errorf("missing file: %v / %v", cols, apps)
 	}
 	bad := filepath.Join(dir, "bad.json")
 	if err := os.WriteFile(bad, []byte("{oops"), 0o600); err != nil {
@@ -483,7 +483,7 @@ func TestPlansAbsentsEtCorrompus(t *testing.T) {
 	}
 	cols, apps = ChargerPlans(bad)
 	if len(cols) != 0 || len(apps) != 0 {
-		t.Errorf("fichier corrompu : %v / %v", cols, apps)
+		t.Errorf("corrupt file: %v / %v", cols, apps)
 	}
 }
 
@@ -499,7 +499,7 @@ func TestPlansClesInconnuesEtDefauts(t *testing.T) {
 		t.Errorf("collections = %+v", cols)
 	}
 	if len(apps) != 1 || !apps[0].ShowInWeb {
-		t.Errorf("show_in_web par défaut devrait être true : %+v", apps)
+		t.Errorf("show_in_web should be true by default: %+v", apps)
 	}
 }
 
@@ -515,10 +515,10 @@ func TestSauvegarderScript(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(donnees) < 3 || donnees[0] != 0xEF || donnees[1] != 0xBB || donnees[2] != 0xBF {
-		t.Errorf("BOM UTF-8 absent : % x", donnees[:3])
+		t.Errorf("UTF-8 BOM missing: % x", donnees[:3])
 	}
 	if !strings.Contains(string(donnees), "Write-Host 'ok'") {
-		t.Errorf("contenu = %q", donnees)
+		t.Errorf("content = %q", donnees)
 	}
 }
 
