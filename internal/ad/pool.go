@@ -515,12 +515,18 @@ func (p *Pool) Close() error {
 	p.closeMu.Lock()
 	defer p.closeMu.Unlock()
 	p.closed = true
+	p.CloseIdle()
+	return nil
+}
+
+// CloseIdle closes the connections nobody is using. The pool stays usable.
+func (p *Pool) CloseIdle() {
 	for {
 		select {
 		case conn := <-p.idle:
 			_ = conn.Close()
 		default:
-			return nil
+			return
 		}
 	}
 }

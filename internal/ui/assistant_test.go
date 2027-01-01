@@ -33,7 +33,7 @@ func preparerAssistant(t *testing.T, avecPool bool) (*Server, string, map[string
 			t.Fatalf("pool sans validation: %v", err)
 		}
 		s.mu.Lock()
-		s.adPools["Administrator@EDUSYNC.LOCAL"] = pool
+		s.adPools[cookie.Value] = pool
 		s.mu.Unlock()
 	}
 	return s, dir, entetesSession(cookie)
