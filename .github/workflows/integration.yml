@@ -27,7 +27,7 @@ permissions:
 
 jobs:
   integration:
-    name: Go — Tests d'intégration AD (container Samba)
+    name: Go — AD integration tests (Samba container)
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -48,7 +48,7 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Vérifier que Docker fonctionne
+      - name: Check that Docker works
         run: |
           docker version
           docker info
@@ -66,7 +66,7 @@ jobs:
           docker build -f Dockerfile.samba-ad -t edusync-ad-samba .
         timeout-minutes: 20
 
-      - name: Vérifier l'image Samba construite
+      - name: Check the built Samba image
         run: |
           docker images edusync-ad-samba
           docker inspect edusync-ad-samba --format='{{.Id}}'

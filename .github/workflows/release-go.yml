@@ -14,7 +14,7 @@ env:
   CLI_NAME: edusync-cli
 
 jobs:
-  # ─── Build CLI (5 cibles, pur Go, CGO_ENABLED=0) ──────────────────────
+  # ─── CLI build (5 targets, pure Go, CGO_ENABLED=0) ──────────────────────
   build-cli:
     name: CLI ${{ matrix.goos }}/${{ matrix.goarch }}
     runs-on: ubuntu-latest
@@ -38,17 +38,17 @@ jobs:
           go-version: "1.27.x"
           cache: true
 
-      - name: Récupérer la version depuis le tag
+      - name: Get the version from the tag
         id: version
         run: |
           echo "version=${GITHUB_REF_NAME#v}" >> $GITHUB_OUTPUT
 
-      - name: Définir le suffixe d'exécutable
+      - name: Set the executable suffix
         id: suffix
         run: |
           if [ "${{ matrix.goos }}" = "windows" ]; then echo "exe=.exe" >> $GITHUB_OUTPUT; else echo "exe=" >> $GITHUB_OUTPUT; fi
 
-      - name: Compiler la CLI
+      - name: Build the CLI
         env:
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
@@ -59,7 +59,7 @@ jobs:
             -o "dist/${CLI_NAME}-${{ matrix.goos }}-${{ matrix.goarch }}${SUFFIX}" \
             ./cmd/edusync-cli
 
-      - name: Calculer le hash SHA-256 (CLI)
+      - name: Compute the SHA-256 hash (CLI)
         run: |
           SUFFIX="${{ steps.suffix.outputs.exe }}"
           sha256sum "dist/${CLI_NAME}-${{ matrix.goos }}-${{ matrix.goarch }}${SUFFIX}" \
@@ -72,7 +72,7 @@ jobs:
             dist/${{ env.CLI_NAME }}-${{ matrix.goos }}-${{ matrix.goarch }}${{ steps.suffix.outputs.exe }}
             dist/${{ env.CLI_NAME }}-${{ matrix.goos }}-${{ matrix.goarch }}${{ steps.suffix.outputs.exe }}.sha256
 
-  # ─── Build Desktop Windows (Inno Setup) ───────────────────────────────
+  # ─── Windows desktop build (Inno Setup) ───────────────────────────────
   build-windows-desktop:
     name: Desktop Windows
     runs-on: windows-latest
@@ -87,39 +87,39 @@ jobs:
           go-version: "1.27.x"
           cache: true
 
-      - name: Récupérer la version depuis le tag
+      - name: Get the version from the tag
         id: version
         # Windows runners default to pwsh, which would leave the version empty.
         shell: bash
         run: |
           echo "version=${GITHUB_REF_NAME#v}" >> $GITHUB_OUTPUT
 
-      - name: Installer Inno Setup 6
+      - name: Install Inno Setup 6
         run: |
-          # Inno Setup est préinstallé sur windows-latest (C:\Program Files (x86)\Inno Setup 6\ISCC.exe)
+          # Inno Setup is preinstalled on windows-latest (C:\Program Files (x86)\Inno Setup 6\ISCC.exe)
           if (!(Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {
-            Write-Error "Inno Setup 6 introuvable sur ce runner"
+            Write-Error "Inno Setup 6 not found on this runner"
             exit 1
           }
-          Write-Host "Inno Setup 6 détecté"
+          Write-Host "Inno Setup 6 found"
 
-      - name: Compiler l'application desktop (Wails v3 / go build)
+      - name: Build the desktop application (Wails v3 / go build)
         shell: pwsh
         run: |
-          # WebView2 est présent sur Windows 10/11 (runner) ; mingw-w64 est disponible pour cgo.
+          # WebView2 is present on Windows 10/11 (runner); mingw-w64 is available for cgo.
           # -H windowsgui: no console window behind the app. The installer
           # script reads bin\edusync-ad.exe and writes dist\EduSyncAD-Setup.exe.
           go build -trimpath -ldflags="-s -w -H windowsgui -X main.version=${{ steps.version.outputs.version }}" `
             -o "bin\${env:APP_NAME}.exe" `
             ./cmd/edusync-ad
 
-      - name: Construire l'installeur Inno Setup
+      - name: Build the Inno Setup installer
         shell: pwsh
         run: |
           $version = "${{ steps.version.outputs.version }}"
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DMyAppVersion=$version" build/inno/installer.iss
 
-      - name: Calculer le hash SHA-256 (Setup.exe)
+      - name: Compute the SHA-256 hash (Setup.exe)
         shell: pwsh
         run: |
           (Get-FileHash dist\EduSyncAD-Setup.exe -Algorithm SHA256).Hash.ToLower() | Set-Content -NoNewline dist\EduSyncAD-Setup.exe.sha256
@@ -131,7 +131,7 @@ jobs:
             dist/EduSyncAD-Setup.exe
             dist/EduSyncAD-Setup.exe.sha256
 
-  # ─── Build Desktop Linux (tar.gz) ─────────────────────────────────────
+  # ─── Linux desktop build (tar.gz) ─────────────────────────────────────
   build-linux-desktop:
     name: Desktop Linux
     runs-on: ubuntu-latest
@@ -146,24 +146,24 @@ jobs:
           go-version: "1.27.x"
           cache: true
 
-      - name: Récupérer la version depuis le tag
+      - name: Get the version from the tag
         id: version
         run: |
           echo "version=${GITHUB_REF_NAME#v}" >> $GITHUB_OUTPUT
 
-      - name: Installer les dépendances système (GTK 4 / WebKitGTK 6.0 pour Wails)
+      - name: Install the system dependencies (GTK 4 / WebKitGTK 6.0 for Wails)
         run: |
           sudo apt-get update -y
           # Wails v3 builds against GTK 4 + WebKitGTK 6.0 unless -tags gtk3 is set.
           sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev libx11-dev
 
-      - name: Compiler l'application desktop (Wails v3 / go build)
+      - name: Build the desktop application (Wails v3 / go build)
         run: |
           go build -trimpath -ldflags="-s -w -X main.version=${{ steps.version.outputs.version }}" \
             -o "dist/${APP_NAME}" \
             ./cmd/edusync-ad
 
-      - name: Construire le tar.gz Linux
+      - name: Build the Linux tar.gz
         run: |
           mkdir -p dist/linux-pkg
           cp dist/${APP_NAME} dist/linux-pkg/
@@ -177,7 +177,7 @@ jobs:
           EOF
           tar -czf dist/${APP_NAME}-linux-amd64.tar.gz -C dist/linux-pkg .
 
-      - name: Calculer le hash SHA-256 (tar.gz)
+      - name: Compute the SHA-256 hash (tar.gz)
         run: |
           sha256sum dist/${APP_NAME}-linux-amd64.tar.gz | cut -d ' ' -f1 > dist/${APP_NAME}-linux-amd64.tar.gz.sha256
 
@@ -190,7 +190,7 @@ jobs:
 
   # ─── Publish the GitHub release ──────────────────────────
   release:
-    name: Créer la Release
+    name: Create the release
     needs: [build-cli, build-windows-desktop, build-linux-desktop]
     runs-on: ubuntu-latest
     steps:
@@ -199,7 +199,7 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
-      - name: Récupérer la version depuis le tag
+      - name: Get the version from the tag
         id: version
         run: |
           echo "version=${GITHUB_REF_NAME#v}" >> $GITHUB_OUTPUT
