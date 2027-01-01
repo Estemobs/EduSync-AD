@@ -14,7 +14,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
-	"encoding/csv"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -41,6 +40,7 @@ import (
 	"github.com/estemobs/EduSync-AD/internal/classspaces"
 	"github.com/estemobs/EduSync-AD/internal/compliance"
 	"github.com/estemobs/EduSync-AD/internal/config"
+	"github.com/estemobs/EduSync-AD/internal/csvfile"
 	"github.com/estemobs/EduSync-AD/internal/exchange"
 	"github.com/estemobs/EduSync-AD/internal/graph"
 	"github.com/estemobs/EduSync-AD/internal/grouptemplates"
@@ -458,7 +458,7 @@ func New(opts Options) (*Server, error) {
 
 	base, err := template.New("layout.html").
 		Funcs(template.FuncMap{"tr": Tr, "horodatage": horodatage, "noeud": noeudArbreConstruct,
-			"menu": func() []GroupeMenu { return menuModules }, "menuActif": menuActif, "groupeActif": groupeActif, "libelleMenu": libelleMenu}).
+			"menu": func() []GroupeMenu { return menuModules }, "menuActif": menuActif, "groupeActif": groupeActif, "actionTypes": func() []string { return actionTypes }, "actionLabel": actionLabel, "resultLabel": resultLabel, "libelleMenu": libelleMenu}).
 		ParseFS(web.FS, "templates/layout.html")
 	if err != nil {
 		_ = journal.Close()
@@ -1383,13 +1383,8 @@ func (s *Server) usersImport(w http.ResponseWriter, r *http.Request, sess *sessi
 	}
 	defer file.Close()
 
-	// Parse the CSV (automatic separator detection)
-	reader := csv.NewReader(file)
-	reader.Comma = s.detectCSVSeparator(file)
-	reader.FieldsPerRecord = -1
-	reader.LazyQuotes = true
-
-	records, err := reader.ReadAll()
+	// Parse the CSV (encoding and separator are detected)
+	records, err := csvfile.Read(file)
 	if err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.csv_invalide"))
 		return
@@ -1402,10 +1397,7 @@ func (s *Server) usersImport(w http.ResponseWriter, r *http.Request, sess *sessi
 
 	// Header → indices
 	header := records[0]
-	indices := make(map[string]int)
-	for i, h := range header {
-		indices[strings.TrimSpace(strings.ToLower(h))] = i
-	}
+	indices := csvfile.Indexes(header)
 
 	get := func(row []string, key string) string {
 		if idx, ok := indices[key]; ok && idx < len(row) {
@@ -1445,24 +1437,6 @@ func (s *Server) usersImport(w http.ResponseWriter, r *http.Request, sess *sessi
 
 	// Render the simulation template (HTMX fragment or complete page).
 	s.rendreSimulationUsers(w, r, sess, simulated)
-}
-
-// detectCSVSeparator automatically detects the separator (; or ,)
-func (s *Server) detectCSVSeparator(file interface {
-	Seek(int64, int) (int64, error)
-	Read([]byte) (int, error)
-}) rune {
-	file.Seek(0, 0)
-	buf := make([]byte, 1024)
-	n, _ := file.Read(buf)
-	file.Seek(0, 0)
-	// Look at the header line only: the data rows hold DNs (OU=...,DC=...)
-	// whose commas would outvote the ";" separator.
-	line, _, _ := strings.Cut(string(buf[:n]), "\n")
-	if strings.Count(line, ";") > strings.Count(line, ",") {
-		return ';'
-	}
-	return ','
 }
 
 // simulerCreationUsers performs the complete simulation of the user creation
@@ -1860,12 +1834,7 @@ func (s *Server) passwordSimulate(w http.ResponseWriter, r *http.Request, sess *
 		}
 		defer file.Close()
 
-		reader := csv.NewReader(file)
-		reader.Comma = s.detectCSVSeparator(file)
-		reader.FieldsPerRecord = -1
-		reader.LazyQuotes = true
-
-		records, err := reader.ReadAll()
+		records, err := csvfile.Read(file)
 		if err != nil {
 			s.erreur(w, Tr(s.langue(r), "erreur.csv_invalide"))
 			return
@@ -1877,10 +1846,7 @@ func (s *Server) passwordSimulate(w http.ResponseWriter, r *http.Request, sess *
 		}
 
 		header := records[0]
-		indices := make(map[string]int)
-		for i, h := range header {
-			indices[strings.TrimSpace(strings.ToLower(h))] = i
-		}
+		indices := csvfile.Indexes(header)
 
 		get := func(row []string, key string) string {
 			if idx, ok := indices[key]; ok && idx < len(row) {
@@ -2150,12 +2116,7 @@ func (s *Server) migrationPlan(w http.ResponseWriter, r *http.Request, sess *ses
 	}
 	defer file.Close()
 
-	reader := csv.NewReader(file)
-	reader.Comma = s.detectCSVSeparator(file)
-	reader.FieldsPerRecord = -1
-	reader.LazyQuotes = true
-
-	records, err := reader.ReadAll()
+	records, err := csvfile.Read(file)
 	if err != nil {
 		s.erreur(w, Tr(s.langue(r), "erreur.csv_invalide"))
 		return
@@ -2168,10 +2129,7 @@ func (s *Server) migrationPlan(w http.ResponseWriter, r *http.Request, sess *ses
 
 	// Header → indices
 	header := records[0]
-	indices := make(map[string]int)
-	for i, h := range header {
-		indices[strings.TrimSpace(strings.ToLower(h))] = i
-	}
+	indices := csvfile.Indexes(header)
 
 	get := func(row []string, key string) string {
 		if idx, ok := indices[key]; ok && idx < len(row) {
