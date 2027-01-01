@@ -34,7 +34,7 @@ The connection screen appears at startup.
 | Field | Description | Example |
 |-------|-------------|---------|
 | Domain name | Full DNS name of the domain | `lycee-victor-hugo.local` |
-| Domain controller | IP address or name of the AD server | `10.0.0.5` |
+| Domain controller | Name (recommended) or IP address of the AD server | `dc01.lycee-victor-hugo.local` |
 | Username | Administrator account of the domain | `admin` |
 | Password | Password of the account (never stored) | — |
 
@@ -44,23 +44,28 @@ The coloured indicator shows the state of the connection:
 - **Green** — Connected
 
 The encrypted **LDAPS** connection (port 636) is tried first. If it is
-unavailable, the application falls back to unencrypted LDAP with a warning.
+unavailable, the application uses port 389 encrypted with StartTLS and shows a
+warning. It never sends the password over an unencrypted connection.
 
 Tick **Remember the connection** to save the domain and the username (encrypted
 with AES-256). The password is never kept.
 
-### LDAPS certificate verification
+### Controller certificate verification
 
-Two more fields control how the certificate presented by the domain controller
-over LDAPS is validated:
+Two more fields control how the certificate presented by the domain controller is
+validated:
 
 | Field | Role |
 |-------|------|
-| **Verify the controller certificate over LDAPS** (ticked by default) | Checks that the certificate is valid and really belongs to the controller — protects against traffic interception. |
-| **CA certificate (optional)** | Path to the root certificate of the authority that issued the controller certificate (`.pem`/`.crt` file), with a **Browse…** button. |
+| **Verify the controller certificate** (ticked by default) | Checks that the certificate is valid and really belongs to the controller — protects against traffic interception. |
+| **Authority certificate (PEM, optional)** | Path of the root certificate of the authority that issued the controller certificate (text file in PEM format). Needed when the controller uses an internal authority. |
 
-If the connection fails with a message saying that the certificate presented by
-the domain controller over LDAPS could not be validated, see the section
+With the verification on, enter the **name** of the controller (for example
+`dc01.lycee-victor-hugo.local`) rather than its IP address: a certificate is
+normally issued for a name.
+
+If the connection fails with a message saying that the controller certificate
+could not be verified, see the section
 [11. Troubleshooting — LDAPS certificate error](#11-troubleshooting--ldaps-certificate-error).
 
 ### Top bar
@@ -282,79 +287,34 @@ year.
 
 ## 6. Module 5 — AD Explorer
 
-The AD Explorer lets you browse the directory and act on accounts directly,
-without a CSV import.
+The AD Explorer lets you browse and search the directory. It only reads: to change
+accounts, use the other modules ([password reset](#5-module-4--password-reset),
+[departures](#4-module-3--departures), [class migration](#3-module-2--class-migration)).
 
 ### Navigation
 
-**Left panel — OUs tab**: tree of the organisational units. Click an OU to show
-**all its direct content** in the central panel — users, groups and sub-OUs, with
-a **Type** column to tell them apart (nothing is hidden: a class group that lives
-in the same OU as the class, for example, appears just like the students). An OU
-with sub-OUs **unfolds automatically** when you click it, at any depth — no need to
-aim at the small arrow.
+**Tree (left)**: the organisational units and the groups of the domain. Click an OU
+to unfold it and show **its direct content** on the right: users, groups and
+sub-OUs, disabled accounts included, with a **Type** column to tell them apart.
+Click a group to show its details. **Refresh** reads the directory again, to see
+what another tool has just changed.
 
-**Left panel — Groups tab**: list of all AD groups (except the system groups).
-Click a group to list its members.
+**Search (under the tree)**: finds users, groups and OUs in the whole domain by
+name, identifier or email address. Tick the types you want, and **Include disabled**
+to find disabled accounts too.
 
-**Double-click, as in RSAT/ADUC**: on a sub-OU (tree or central panel), opens it;
-on a group (Groups tab or central panel), opens its member list; on a user, opens
-their **Properties** — all editable attributes in a single window (instead of one
-by one), with the **Account enabled** checkbox and shortcuts to change OU, reset
-the password or manage the groups.
-
-**Search bar**: filters the central panel by full name or identifier (live filter,
-all types).
-
-**Right-click, depending on the object**: on a user, the full menu (edit, change
-OU, reset the password, enable/disable, manage groups, delete); on a group, manage
-its members or delete it; a sub-OU is managed from the tree on the left. A multiple
-selection (Ctrl/Shift-click) that mixes users and groups can be deleted in one go.
-
-### Actions on a selected account
-
-Select a user in the central list (single click, right panel) or **right-click** it
-to open the same action menu directly:
-
-| Action | Description |
-|--------|-------------|
-| **Edit an attribute** | Edits displayName, description, phone, department, title or email address |
-| **Change OU** | Moves the account to another OU (tree selection dialog) |
-| **Reset the password** | Generates a new password, shown before you confirm |
-| **Enable / Disable** | Switches the state of the account (userAccountControl) |
-| **Manage groups** | Lists all groups with checkboxes to add/remove |
-| **Delete the user** (right-click) | Permanent deletion — cannot be undone, Yes/No confirmation |
-
-All these actions are logged.
-
-**Multiple deletion**: select several accounts in the central list
-(Ctrl/Shift-click), then right-click → **Delete the selected accounts…** — a single
-confirmation for the whole batch.
+**Details**: click a row on the right to open the details of the object. For a user:
+identifier, OU, state, email address, description and groups.
 
 ### See the password of an account
 
-When you select an account (single click, right panel) or open its **Properties**
-(double-click), a **Password** line appears:
-
-- **If EduSync AD set it** (account creation, reset): hidden by default, with a 👁
-  button to reveal it and a **Copy** button.
-- **Otherwise** (account that existed before the application, or password changed by
-  another tool such as ADUC/PowerShell): "Not recorded by the application." with a
-  **Reset…** button to set a new one (which will then be remembered).
+Open **Password vault** in the menu and search for the identifier. The vault only
+knows the passwords set by EduSync AD; a password changed by another tool
+(ADUC, PowerShell) cannot be found.
 
 The passwords are encrypted (AES-256) in a file local to the administrator, never
 on the AD server. See also [Export](#7-export-csv--labels) to include them in a
 CSV/labels, and [Global settings](#9-global-settings) to empty this vault.
-
-### Groups
-
-The **Groups** panel (as well as the "Manage groups" dialog and the "AD group"
-source of Module 4) only shows the groups created by the school — the system groups
-of Active Directory (Administrators, Backup Operators…) are hidden automatically.
-
-Right-click in the **Groups** panel: **Create a group…**, or on an existing group,
-**Manage members…** and **Delete the group…** (Yes/No confirmation — it does not
-remove the members first, they simply lose this membership).
 
 ---
 
@@ -579,10 +539,10 @@ recognised public authority (as usual websites do) — it uses a certificate iss
 therefore cannot validate by default. This is normal, not a fault of the domain
 controller.
 
-The message of EduSync AD says that the certificate presented by the domain
-controller over LDAPS could not be validated (unknown authority or host name that
-does not match), and suggests giving its root certificate (.pem/.crt) in the
-connection settings, or explicitly disabling the verification if you accept the risk.
+The message of EduSync AD says that the controller certificate could not be verified.
+It suggests giving the certificate of your authority, entering the name of the
+controller instead of its IP address, or unticking the verification on a trusted
+network.
 
 Two solutions: fix LDAPS properly (recommended), or bypass the verification (quick
 help / test lab only).
@@ -635,18 +595,17 @@ really need — it is **`ca_root_pem.cer`**, not `ca_root.cer`.
 Copy this file to the computer that runs EduSync AD (USB stick, network share…), then
 on the connection screen:
 
-1. **CA certificate (optional)** field → **Browse…** → select the file
-   `ca_root_pem.cer`.
-2. Leave **Verify the controller certificate over LDAPS** ticked.
+1. In **Authority certificate (PEM, optional)**, enter the full path of the file, for
+   example `C:\EduSync\ca_root_pem.cer`.
+2. Leave **Verify the controller certificate** ticked.
 3. Connect — the connection should now use LDAPS, with a real identity check of the
    controller.
 
 ### Quick solution (temporary help / test lab) — disable the verification
 
 If you cannot get the certificate right away (quick test, isolated lab without
-administrator access to the controller), untick **Verify the controller certificate
-over LDAPS** and leave the certificate field empty. The connection stays encrypted
-(LDAPS active), but the identity of the domain controller is no longer checked —
+administrator access to the controller), untick **Verify the controller certificate**
+and leave the certificate field empty. The connection stays encrypted, but the identity of the domain controller is no longer checked —
 someone able to intercept the network traffic between the computer and the controller
 could then impersonate it.
 

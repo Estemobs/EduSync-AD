@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/screenshots/logo.png" alt="EduSync AD" width="120">
+<img src="docs/images/logo.png" alt="EduSync AD" width="120">
 
 # EduSync AD
 
@@ -12,6 +12,28 @@ In a few clicks, not in PowerShell.
 📖 [User guide](docs/guide_utilisateur.md) · 📥 [Download the latest version](../../releases/latest) · 🗺️ [Go roadmap](ROADMAP_GO_MIGRATION.md) · 📊 [Status](docs/STATUS.md)
 
 </div>
+
+---
+
+## What it looks like
+
+**1. Import a CSV file and check every account before anything is written.** An account that already exists is flagged and left out.
+
+<img src="docs/images/csv-import.png" alt="Import simulation: five rows read from a CSV file with editable usernames, emails, passwords and groups, one flagged as already existing" width="800">
+
+**2. Create the accounts and read the result line by line.**
+
+<img src="docs/images/import-result.png" alt="Import result: four accounts created, one failure with its reason" width="700">
+
+**3. Browse and search the directory.**
+
+<img src="docs/images/ad-explorer.png" alt="AD Explorer: tree of organisational units on the left, search results on the right" width="800">
+
+**4. Every action is logged.**
+
+<img src="docs/images/dashboard.png" alt="Dashboard: connection state, number of log entries and recent actions" width="800">
+
+Pictures taken on a test domain with made-up accounts.
 
 ---
 
@@ -38,7 +60,7 @@ In a few clicks, not in PowerShell.
 | **Migration (restructuring)** | From CSV (first name/last name/team) or from the interface (OU selection), AD move + automatic groups, lookup by first and last name |
 | **Departures** | Immediate disable, or archiving + scheduled purge (configurable delay, 30 days by default) |
 | **Password reset** | By OU, AD group or CSV, separate policies (students/staff), forced change at next sign-in |
-| **AD Explorer** | OU/group tree, single central panel (users + groups + sub-OUs), full right-click menu (edit, move, password, groups, delete), live search |
+| **AD Explorer** | OU/group tree, direct content of an OU (users + groups + sub-OUs), search in the whole domain, details of an object (read only) |
 | **Export (CSV / PDF labels)** | OU selection with or without sub-OUs, selectable fields (including remembered passwords), Avery L7160/L7163 PDF, QR codes, pastel colours |
 | **Action log** | Filters by date/type/result/domain/operator, CSV export, local SQLite storage (append-only) |
 | **Simulation mode** | Every AD write = a preview that can be edited before validation |
@@ -99,18 +121,19 @@ If the controller uses a certificate issued by an internal authority (the usual 
 
 ---
 
-## CSV format (universal example)
-
-The column names are in French, as the application expects them:
+## CSV format
 
 ```csv
-prenom;nom;equipe
-Thomas;Martin;Comptabilité
-Léa;Petit;IT
+first_name;last_name;class;ou;email
+Sophie;Adams;Year 7A;OU=Year 7A,OU=Students,OU=School,DC=school,DC=local;
+Thomas;Baker;Year 7A;OU=Year 7A,OU=Students,OU=School,DC=school,DC=local;
 ```
 
-Only `prenom` (first name) and `nom` (last name) are required. `equipe` (or `classe`, `service`, `projet`, `site`) → OU resolved automatically.
-An `ou` column (full DN) is accepted for advanced cases: see the [user guide](docs/guide_utilisateur.md).
+- Only `first_name` and `last_name` are required. Without `ou`, the organisational unit comes from `class`.
+- The separator is `;` or `,`, and the encoding UTF-8 or Windows-1252.
+- The French column names of the 1.x files (`prenom`, `nom`, `classe`) still work.
+
+See the [user guide](docs/guide_utilisateur.md) for the other files.
 
 ---
 
