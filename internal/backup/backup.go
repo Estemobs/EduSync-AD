@@ -769,3 +769,17 @@ func contains(slice []string, item string) bool {
 	}
 	return false
 }
+
+// VerificationEnglish returns the English wording of a verification level
+// ("aucune", "enveloppe", "complète"). Any other value is returned as is.
+func VerificationEnglish(niveau any) any {
+	switch niveau {
+	case "complète":
+		return "full"
+	case "enveloppe":
+		return "envelope only"
+	case "aucune":
+		return "none"
+	}
+	return niveau
+}
