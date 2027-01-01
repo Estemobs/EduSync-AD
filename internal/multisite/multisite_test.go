@@ -34,7 +34,7 @@ func TestUniqueSiteIDNeverCollides(t *testing.T) {
 	for i := 0; i < 50; i++ {
 		id := NewSiteID(existants)
 		if id == "" || vus[id] {
-			t.Fatalf("identifiant en collision : %q", id)
+			t.Fatalf("colliding identifier: %q", id)
 		}
 		vus[id] = true
 		existants = append(existants, ProfilDomaine{ID: id, Label: "x", Domain: "x.local"})
@@ -44,16 +44,16 @@ func TestUniqueSiteIDNeverCollides(t *testing.T) {
 func TestNouveauProfilDefauts(t *testing.T) {
 	profil := NouveauProfil("Site", "college-a.local", AvecIdentifiant("admin"))
 	if profil.ID == "" {
-		t.Error("identifiant vide")
+		t.Error("empty identifier")
 	}
 	if !profil.VerifyCertificate {
-		t.Error("verify_certificate devrait valoir true par défaut")
+		t.Error("verify_certificate should be true by default")
 	}
 	if profil.RememberPassword {
-		t.Error("remember_password devrait valoir false par défaut")
+		t.Error("remember_password should be false by default")
 	}
 	if profil.StoredPassword() != "" {
-		t.Error("stored_password devrait être vide")
+		t.Error("stored_password should be empty")
 	}
 }
 
@@ -61,28 +61,28 @@ func TestNouveauProfilDefauts(t *testing.T) {
 
 func TestValidateAccepteUnProfilValide(t *testing.T) {
 	if errs := echantillon().Validate(); len(errs) != 0 {
-		t.Errorf("profil valide rejeté : %v", errs)
+		t.Errorf("valid profile rejected: %v", errs)
 	}
 }
 
 func TestValidateExigeLabelEtDomaine(t *testing.T) {
 	profil := ProfilDomaine{ID: "x"}
 	if errs := profil.Validate(); len(errs) != 2 {
-		t.Errorf("erreurs = %v", errs)
+		t.Errorf("errors = %v", errs)
 	}
 }
 
 func TestValidateRejetteDomaineMalforme(t *testing.T) {
 	profil := ProfilDomaine{ID: "x", Label: "Site", Domain: "domaine invalide!"}
 	if !contientSousChaine(profil.Validate(), "invalide") {
-		t.Errorf("erreurs = %v", profil.Validate())
+		t.Errorf("errors = %v", profil.Validate())
 	}
 }
 
 func TestValidateExigeMotDePasseSiMemorise(t *testing.T) {
 	profil := ProfilDomaine{ID: "x", Label: "S", Domain: "a.local", RememberPassword: true}
 	if !contientSousChaine(profil.Validate(), "password") {
-		t.Errorf("erreurs = %v", profil.Validate())
+		t.Errorf("errors = %v", profil.Validate())
 	}
 }
 
@@ -116,7 +116,7 @@ func TestSitesFichierChiffre(t *testing.T) {
 		t.Fatal(err)
 	}
 	if contientOctets(brut, []byte("lycee-victor-hugo.local")) || contientOctets(brut, []byte("S3cret!")) {
-		t.Error("données en clair dans le fichier")
+		t.Error("clear-text data in the file")
 	}
 	var enveloppe map[string]any
 	if err := json.Unmarshal(brut, &enveloppe); err != nil {
@@ -138,7 +138,7 @@ func TestSitesFichierPrive(t *testing.T) {
 		t.Fatal(err)
 	}
 	if info.Mode().Perm() != 0o600 {
-		t.Errorf("permissions = %o, attendu 600", info.Mode().Perm())
+		t.Errorf("permissions = %o, expected 600", info.Mode().Perm())
 	}
 }
 
@@ -157,7 +157,7 @@ func TestMotDePasseAbandonneSiNonMemorise(t *testing.T) {
 		t.Fatal(err)
 	}
 	if charges[0].Password != "" {
-		t.Errorf("mot de passe conservé : %q", charges[0].Password)
+		t.Errorf("password kept: %q", charges[0].Password)
 	}
 }
 
@@ -165,7 +165,7 @@ func TestChargerFichierAbsentRetourneVide(t *testing.T) {
 	dir := t.TempDir()
 	profils, err := ChargerSites(filepath.Join(dir, "domaines.json"), filepath.Join(dir, "secret.key"))
 	if err != nil {
-		t.Fatalf("erreur inattendue: %v", err)
+		t.Fatalf("unexpected error: %v", err)
 	}
 	if len(profils) != 0 {
 		t.Errorf("profils = %v", profils)
@@ -179,9 +179,9 @@ func TestChargerFichierCorrompuLeve(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := ChargerSites(chemin, filepath.Join(dir, "secret.key")); err == nil {
-		t.Error("fichier corrompu accepté")
+		t.Error("corrupt file accepted")
 	} else if _, ok := err.(*MultisiteError); !ok {
-		t.Errorf("type d'erreur = %T", err)
+		t.Errorf("error type = %T", err)
 	}
 }
 
@@ -222,19 +222,19 @@ func TestTrouverProfilEtProfilPourDomaine(t *testing.T) {
 		t.Errorf("TrouverProfil = %+v", p)
 	}
 	if TrouverProfil(profils, "inconnu") != nil {
-		t.Error("profil inconnu trouvé")
+		t.Error("unknown profile found")
 	}
 	if TrouverProfil(profils, "") != nil {
-		t.Error("identifiant vide accepté")
+		t.Error("empty identifier accepted")
 	}
 	if p := ProfilPourDomaine(profils, "LYCEE-VICTOR-HUGO.local"); p == nil || p.ID != "aaaa1111" {
 		t.Errorf("ProfilPourDomaine = %+v", p)
 	}
 	if ProfilPourDomaine(profils, "autre.local") != nil {
-		t.Error("domaine inconnu trouvé")
+		t.Error("unknown domain found")
 	}
 	if ProfilPourDomaine(profils, "") != nil {
-		t.Error("domaine vide accepté")
+		t.Error("empty domain accepted")
 	}
 }
 
@@ -280,11 +280,11 @@ func TestImportConnexionHeritee(t *testing.T) {
 		t.Fatal(err)
 	}
 	if profil == nil {
-		t.Fatal("profil nil")
+		t.Fatal("nil profile")
 	}
 	if profil.Domain != "lycee-victor-hugo.local" || profil.Controller != "dc01.lycee-victor-hugo.local" ||
 		profil.Username != "admin" || profil.Password != "Bienvenue01" || !profil.RememberPassword {
-		t.Errorf("profil = %+v", profil)
+		t.Errorf("profile = %+v", profil)
 	}
 }
 
@@ -298,10 +298,10 @@ func TestImportConnexionHeriteeSansMotDePasse(t *testing.T) {
 		t.Fatal(err)
 	}
 	if profil == nil {
-		t.Fatal("profil nil")
+		t.Fatal("nil profile")
 	}
 	if profil.Password != "" || profil.RememberPassword {
-		t.Errorf("profil = %+v", profil)
+		t.Errorf("profile = %+v", profil)
 	}
 }
 
@@ -312,7 +312,7 @@ func TestImportConnexionHeriteeAbsente(t *testing.T) {
 		t.Fatal(err)
 	}
 	if profil != nil {
-		t.Errorf("profil = %+v", profil)
+		t.Errorf("profile = %+v", profil)
 	}
 }
 
@@ -327,15 +327,15 @@ func TestAssurerSitesMigreUneFois(t *testing.T) {
 
 	premier := AssurerSites(chemin, cle, herite, nil)
 	if len(premier) != 1 {
-		t.Fatalf("premier = %v", premier)
+		t.Fatalf("first = %v", premier)
 	}
 	if _, err := os.Stat(chemin); err != nil {
-		t.Fatalf("fichier non créé: %v", err)
+		t.Fatalf("file not created: %v", err)
 	}
 
 	second := AssurerSites(chemin, cle, herite, nil)
 	if len(second) != 1 || second[0].ID != premier[0].ID {
-		t.Errorf("second = %v (premier = %v)", second, premier)
+		t.Errorf("second = %v (first = %v)", second, premier)
 	}
 }
 

@@ -30,12 +30,12 @@ func TestPermissionsStandards(t *testing.T) {
 		{"webhooks:write", "Create/edit/delete webhooks"},
 	}
 	if len(PermissionsStandards) != len(attendues) {
-		t.Fatalf("permissions = %d, attendu %d", len(PermissionsStandards), len(attendues))
+		t.Fatalf("permissions = %d, expected %d", len(PermissionsStandards), len(attendues))
 	}
 	for index, attendue := range attendues {
 		if PermissionsStandards[index].Code != attendue[0] ||
 			PermissionsStandards[index].Libelle != attendue[1] {
-			t.Errorf("permission %d = %+v, attendu %v",
+			t.Errorf("permission %d = %+v, expected %v",
 				index, PermissionsStandards[index], attendue)
 		}
 	}
@@ -47,19 +47,19 @@ func TestMagasinClesCycleDeVie(t *testing.T) {
 	chemin := filepath.Join(t.TempDir(), NomFichierCles)
 	magasin, err := OuvrirMagasinCles(chemin)
 	if err != nil {
-		t.Fatalf("ouverture: %v", err)
+		t.Fatalf("open: %v", err)
 	}
 	moment := time.Date(2026, 10, 17, 12, 0, 0, 0, time.UTC)
 
 	cle, info, err := magasin.Creer("Poste admin", []string{"users:read", "inexistante"}, 0, moment)
 	if err != nil {
-		t.Fatalf("création: %v", err)
+		t.Fatalf("creation: %v", err)
 	}
 	if !strings.HasPrefix(cle, "edusync_") || len(cle) != len(PrefixeCle)+32 {
-		t.Fatalf("clé = %q (%d caractères)", cle, len(cle))
+		t.Fatalf("key = %q (%d characters)", cle, len(cle))
 	}
 	if info.Prefixe != cle[:12] || info.ID[:3] != "ak_" || len(info.ID) != 15 {
-		t.Fatalf("métadonnées = %+v", info)
+		t.Fatalf("metadata = %+v", info)
 	}
 	if info.Empreinte == cle || len(info.Empreinte) != 64 {
 		t.Fatalf("empreinte = %q", info.Empreinte)
@@ -74,10 +74,10 @@ func TestMagasinClesCycleDeVie(t *testing.T) {
 	// The file never holds the key in clear text.
 	contenu, err := os.ReadFile(chemin)
 	if err != nil {
-		t.Fatalf("lecture: %v", err)
+		t.Fatalf("read: %v", err)
 	}
 	if strings.Contains(string(contenu), cle) {
-		t.Fatal("la clé complète ne doit jamais être écrite sur disque")
+		t.Fatal("the full key must never be written to disk")
 	}
 	var bruts []map[string]any
 	if err := json.Unmarshal(contenu, &bruts); err != nil {
@@ -86,11 +86,11 @@ func TestMagasinClesCycleDeVie(t *testing.T) {
 	clesPython := []string{"id", "name", "key_hash", "prefix", "permissions",
 		"created_at", "expires_at", "last_used_at", "active"}
 	if len(bruts) != 1 || len(bruts[0]) != len(clesPython) {
-		t.Fatalf("clés écrites = %v", bruts[0])
+		t.Fatalf("written keys = %v", bruts[0])
 	}
 	for _, clef := range clesPython {
 		if _, ok := bruts[0][clef]; !ok {
-			t.Errorf("clé %q absente", clef)
+			t.Errorf("key %q missing", clef)
 		}
 	}
 	infos, err := os.Stat(chemin)
@@ -108,42 +108,42 @@ func TestMagasinClesCycleDeVie(t *testing.T) {
 		t.Errorf("dernier usage = %v", obtenu.DernierUsage)
 	}
 	if obtenu := magasin.Valider(cle+"x", moment); obtenu != nil {
-		t.Error("une clé modifiée ne doit pas être acceptée")
+		t.Error("a modified key must not be accepted")
 	}
 	if obtenu := magasin.Valider("pas-une-cle", moment); obtenu != nil {
-		t.Error("une clé hors format ne doit pas être acceptée")
+		t.Error("a key with a wrong format must not be accepted")
 	}
 	if obtenu := magasin.Valider(cle[:11], moment); obtenu != nil {
-		t.Error("une clé trop courte ne doit pas être acceptée")
+		t.Error("a key that is too short must not be accepted")
 	}
 
 	// List: the key shows up, then disappears once revoked.
 	if liste := magasin.Lister(false, moment); len(liste) != 1 {
-		t.Fatalf("liste = %d", len(liste))
+		t.Fatalf("list = %d", len(liste))
 	}
 	if revoque, err := magasin.Revoquer(info.ID); err != nil || !revoque {
-		t.Fatalf("révocation = %v (%v)", revoque, err)
+		t.Fatalf("revocation = %v (%v)", revoque, err)
 	}
 	if obtenu := magasin.Valider(cle, moment); obtenu != nil {
-		t.Error("une clé révoquée ne doit plus être acceptée")
+		t.Error("a revoked key must no longer be accepted")
 	}
 	if liste := magasin.Lister(false, moment); len(liste) != 0 {
-		t.Errorf("liste après révocation = %d", len(liste))
+		t.Errorf("list after the revocation = %d", len(liste))
 	}
 	if liste := magasin.Lister(true, moment); len(liste) != 1 {
-		t.Errorf("liste complète = %d", len(liste))
+		t.Errorf("full list = %d", len(liste))
 	}
 	if revoque, _ := magasin.Revoquer("inconnu"); revoque {
-		t.Error("révoquer une clé inconnue doit retourner faux")
+		t.Error("revoking an unknown key must return false")
 	}
 	if supprime, err := magasin.Supprimer(info.ID); err != nil || !supprime {
-		t.Fatalf("suppression = %v (%v)", supprime, err)
+		t.Fatalf("deletion = %v (%v)", supprime, err)
 	}
 	if supprime, _ := magasin.Supprimer(info.ID); supprime {
-		t.Error("une seconde suppression doit retourner faux")
+		t.Error("a second deletion must return false")
 	}
 	if obtenu := magasin.Obtenir(info.ID); obtenu != nil {
-		t.Error("la clé doit être absente")
+		t.Error("the key must be gone")
 	}
 }
 
@@ -151,14 +151,14 @@ func TestMagasinClesCycleDeVie(t *testing.T) {
 func TestMagasinClesValidation(t *testing.T) {
 	magasin, err := OuvrirMagasinCles(filepath.Join(t.TempDir(), NomFichierCles))
 	if err != nil {
-		t.Fatalf("ouverture: %v", err)
+		t.Fatalf("open: %v", err)
 	}
 	moment := time.Date(2026, 10, 17, 12, 0, 0, 0, time.UTC)
 	if _, _, err := magasin.Creer("   ", []string{"*"}, 0, moment); err == nil {
-		t.Error("un nom vide doit être refusé")
+		t.Error("an empty name must be refused")
 	}
 	if _, _, err := magasin.Creer("Test", []string{"inexistante"}, 0, moment); err == nil {
-		t.Error("une permission inconnue doit être refusée")
+		t.Error("an unknown permission must be refused")
 	} else if err.Error() != "No valid permission" {
 		t.Errorf("message = %q", err.Error())
 	}
@@ -168,27 +168,27 @@ func TestMagasinClesValidation(t *testing.T) {
 func TestMagasinClesExpiration(t *testing.T) {
 	magasin, err := OuvrirMagasinCles(filepath.Join(t.TempDir(), NomFichierCles))
 	if err != nil {
-		t.Fatalf("ouverture: %v", err)
+		t.Fatalf("open: %v", err)
 	}
 	moment := time.Date(2026, 10, 17, 12, 0, 0, 0, time.UTC)
 	cle, info, err := magasin.Creer("Temporaire", []string{"audit:read"}, 30, moment)
 	if err != nil {
-		t.Fatalf("création: %v", err)
+		t.Fatalf("creation: %v", err)
 	}
 	if info.ExpireLe == nil || *info.ExpireLe != "2026-11-16T12:00:00+00:00" {
 		t.Fatalf("expiration = %v", info.ExpireLe)
 	}
 	if obtenu := magasin.Valider(cle, moment.AddDate(0, 0, 29)); obtenu == nil {
-		t.Error("une clé encore valide doit être acceptée")
+		t.Error("a key that is still valid must be accepted")
 	}
 	if obtenu := magasin.Valider(cle, moment.AddDate(0, 0, 31)); obtenu != nil {
-		t.Error("une clé expirée ne doit plus être acceptée")
+		t.Error("an expired key must no longer be accepted")
 	}
 	if liste := magasin.Lister(false, moment.AddDate(0, 0, 31)); len(liste) != 0 {
-		t.Errorf("liste des clés actives = %d", len(liste))
+		t.Errorf("list of active keys = %d", len(liste))
 	}
 	if info.Expiree(moment) {
-		t.Error("Expiree() doit être faux avant l'échéance")
+		t.Error("Expiree() must be false before the due date")
 	}
 }
 
@@ -196,41 +196,41 @@ func TestMagasinClesExpiration(t *testing.T) {
 func TestAutorisationPermissionsMiseAJour(t *testing.T) {
 	info := CleAPIInfo{Permissions: []string{"users:read", "groups:read"}}
 	if !info.Autorise() {
-		t.Error("sans exigence, l'accès doit être autorisé")
+		t.Error("without a requirement, access must be allowed")
 	}
 	if !info.Autorise("users:read") || !info.Autorise("groups:read", "users:write") {
-		t.Error("une permission détenue doit suffire")
+		t.Error("a held permission must be enough")
 	}
 	if info.Autorise("users:write") || info.Autorise("audit:read") {
-		t.Error("une permission absente doit être refusée")
+		t.Error("a missing permission must be refused")
 	}
 	admin := CleAPIInfo{Permissions: []string{"*"}}
 	if !admin.Autorise("n'importe:quoi") {
-		t.Error("le joker doit tout autoriser")
+		t.Error("the wildcard must allow everything")
 	}
 
 	magasin, err := OuvrirMagasinCles(filepath.Join(t.TempDir(), NomFichierCles))
 	if err != nil {
-		t.Fatalf("ouverture: %v", err)
+		t.Fatalf("open: %v", err)
 	}
 	moment := time.Date(2026, 10, 17, 12, 0, 0, 0, time.UTC)
 	_, cree, err := magasin.Creer("Test", []string{"users:read"}, 0, moment)
 	if err != nil {
-		t.Fatalf("création: %v", err)
+		t.Fatalf("creation: %v", err)
 	}
 	modifie, err := magasin.DefinirPermissions(cree.ID, []string{"audit:read", "inconnue"})
 	if err != nil {
-		t.Fatalf("définition: %v", err)
+		t.Fatalf("definition: %v", err)
 	}
 	if modifie == nil || len(modifie.Permissions) != 1 || modifie.Permissions[0] != "audit:read" {
 		t.Fatalf("permissions = %+v", modifie)
 	}
 	if vide, err := magasin.DefinirPermissions(cree.ID, nil); err != nil || vide == nil ||
 		len(vide.Permissions) != 0 {
-		t.Errorf("permissions vidées = %+v (%v)", vide, err)
+		t.Errorf("emptied permissions = %+v (%v)", vide, err)
 	}
 	if obtenu, err := magasin.DefinirPermissions("inconnu", []string{"*"}); err != nil || obtenu != nil {
-		t.Errorf("clé inconnue = %+v (%v)", obtenu, err)
+		t.Errorf("unknown key = %+v (%v)", obtenu, err)
 	}
 }
 
@@ -252,11 +252,11 @@ func TestMagasinClesRelitPython(t *testing.T) {
   }
 ]`
 	if err := os.WriteFile(chemin, []byte(contenu), 0o600); err != nil {
-		t.Fatalf("écriture: %v", err)
+		t.Fatalf("write: %v", err)
 	}
 	magasin, err := OuvrirMagasinCles(chemin)
 	if err != nil {
-		t.Fatalf("ouverture: %v", err)
+		t.Fatalf("open: %v", err)
 	}
 	// The Python prefix is 12 characters long: the full key must be
 	// accepted as is.
@@ -273,19 +273,19 @@ func TestMagasinClesRelitPython(t *testing.T) {
 func TestMagasinClesTolerant(t *testing.T) {
 	chemin := filepath.Join(t.TempDir(), NomFichierCles)
 	if err := os.WriteFile(chemin, []byte("pas du json"), 0o600); err != nil {
-		t.Fatalf("écriture: %v", err)
+		t.Fatalf("write: %v", err)
 	}
 	magasin, err := OuvrirMagasinCles(chemin)
 	if err != nil {
-		t.Fatalf("ouverture: %v", err)
+		t.Fatalf("open: %v", err)
 	}
 	if liste := magasin.Lister(true, time.Now().UTC()); len(liste) != 0 {
-		t.Errorf("liste = %d", len(liste))
+		t.Errorf("list = %d", len(liste))
 	}
 	if magasin.Chemin() != chemin {
-		t.Errorf("chemin = %q", magasin.Chemin())
+		t.Errorf("path = %q", magasin.Chemin())
 	}
 	if err := magasin.Enregistrer(); err != nil {
-		t.Errorf("enregistrement: %v", err)
+		t.Errorf("save: %v", err)
 	}
 }

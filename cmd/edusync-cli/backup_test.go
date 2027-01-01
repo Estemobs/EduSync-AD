@@ -45,10 +45,10 @@ func creerArchive(t *testing.T, extra ...string) string {
 		t.Fatalf("JSON: %v\n%s", err, out)
 	}
 	if res.NbFichiers == 0 || !strings.HasPrefix(res.ArchiveChemin, sortie) {
-		t.Fatalf("archive inattendue: %+v", res)
+		t.Fatalf("unexpected archive: %+v", res)
 	}
 	if _, err := os.Stat(res.ArchiveChemin); err != nil {
-		t.Fatalf("archive absente: %v", err)
+		t.Fatalf("archive missing: %v", err)
 	}
 	return res.ArchiveChemin
 }
@@ -60,7 +60,7 @@ func TestBackupCreateVerifyRestore(t *testing.T) {
 		t.Fatalf("verify: %v", err)
 	}
 	if _, err := execution(t, "backup", "verify", archive, "--password", "mauvais"); err == nil {
-		t.Fatal("verify doit échouer avec un mauvais mot de passe")
+		t.Fatal("verify must fail with a wrong password")
 	}
 
 	dest := t.TempDir()
@@ -77,19 +77,19 @@ func TestBackupCreateVerifyRestore(t *testing.T) {
 		return nil
 	})
 	if !trouve {
-		t.Error("config.json restauré introuvable ou incomplet")
+		t.Error("restored config.json not found or incomplete")
 	}
 }
 
 func TestBackupRestoreNativeNeedsConfirmation(t *testing.T) {
 	_, err := execution(t, "backup", "restore", "archive.zip")
 	if err == nil || !strings.Contains(err.Error(), "--yes") {
-		t.Fatalf("restauration native sans --yes doit être refusée, err = %v", err)
+		t.Fatalf("a native restore without --yes must be refused, err = %v", err)
 	}
 }
 
 func TestBackupRejectsUnknownSection(t *testing.T) {
 	if _, err := execution(t, "backup", "create", "--exclude", "photos"); err == nil {
-		t.Fatal("section inconnue acceptée")
+		t.Fatal("unknown section accepted")
 	}
 }

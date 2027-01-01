@@ -19,7 +19,7 @@ import (
 // available (environment variable AD_TEST not set).
 func skipIfNoSamba(t *testing.T) {
 	if os.Getenv("AD_TEST") == "" {
-		t.Skip("AD_TEST non défini — exécute : export AD_TEST=1 (voir docs/AD_TEST_ENV.md)")
+		t.Skip("AD_TEST is not set — run: export AD_TEST=1 (see docs/AD_TEST_ENV.md)")
 	}
 }
 
@@ -63,7 +63,7 @@ func TestPoolConnexionSimple(t *testing.T) {
 		t.Fatalf("Search: %v", err)
 	}
 	if len(res.Entries) != 1 {
-		t.Fatalf("attendu 1 entrée (domaine), obtenu %d", len(res.Entries))
+		t.Fatalf("expected 1 entry (domain), got %d", len(res.Entries))
 	}
 
 	p.Put(conn)
@@ -74,7 +74,7 @@ func TestPoolConnexionSimple(t *testing.T) {
 		t.Fatalf("Get #2: %v", err)
 	}
 	if conn2 != conn {
-		t.Log("connexion différente (acceptable si la première était idle timeout)")
+		t.Log("different connection (acceptable if the first one hit the idle timeout)")
 	}
 	p.Put(conn2)
 }
@@ -153,10 +153,10 @@ func TestPoolLimiteMaxConnexions(t *testing.T) {
 	// The third one must wait (no slot available)
 	_, err = p.Get(ctx)
 	if err == nil {
-		t.Error("Get aurait dû échouer par timeout")
+		t.Error("Get should have timed out")
 	}
 	if err != context.DeadlineExceeded {
-		t.Errorf("attendu DeadlineExceeded, obtenu %v", err)
+		t.Errorf("expected DeadlineExceeded, got %v", err)
 	}
 
 	p.Put(c1)
@@ -200,10 +200,10 @@ func TestPoolHealthCheck(t *testing.T) {
 	// The next Get must create a new connection
 	conn2, err := p.Get(context.Background())
 	if err != nil {
-		t.Fatalf("Get après connexion morte: %v", err)
+		t.Fatalf("Get after a dead connection: %v", err)
 	}
 	if conn2 == conn {
-		t.Error("une connexion fermée ne doit pas être réutilisée")
+		t.Error("a closed connection must not be reused")
 	}
 	p.Put(conn2)
 }
@@ -269,7 +269,7 @@ func TestPoolCertificatCustom(t *testing.T) {
 	// Extract the server certificate
 	tlsState, ok := conn.TLSConnectionState()
 	if !ok || len(tlsState.PeerCertificates) == 0 {
-		t.Fatal("aucun certificat pair")
+		t.Fatal("no peer certificate")
 	}
 	serverCert := tlsState.PeerCertificates[0]
 	p0.Put(conn)
@@ -282,7 +282,7 @@ func TestPoolCertificatCustom(t *testing.T) {
 		Bytes: serverCert.Raw,
 	})
 	if err := os.WriteFile(caFile, pemBlock, 0o600); err != nil {
-		t.Fatalf("écriture CA: %v", err)
+		t.Fatalf("writing the CA: %v", err)
 	}
 
 	// New pool with this CA — must verify without TLSSkipVerify
@@ -300,13 +300,13 @@ func TestPoolCertificatCustom(t *testing.T) {
 		MaxConns:      2,
 	})
 	if err != nil {
-		t.Fatalf("NewPool avec CA: %v", err)
+		t.Fatalf("NewPool with CA: %v", err)
 	}
 	defer p.Close()
 
 	conn2, err := p.Get(context.Background())
 	if err != nil {
-		t.Fatalf("Get avec CA: %v", err)
+		t.Fatalf("Get with CA: %v", err)
 	}
 	p.Put(conn2)
 }
@@ -320,7 +320,7 @@ func TestPasswordGenerate(t *testing.T) {
 			t.Fatalf("Generate: %v", err)
 		}
 		if err := student.Validate(pwd, "", "", ""); err != nil {
-			t.Errorf("pwd %q invalide: %v", pwd, err)
+			t.Errorf("pwd %q invalid: %v", pwd, err)
 		}
 		if len(pwd) < student.Length {
 			t.Errorf("longueur %d < %d", len(pwd), student.Length)
@@ -334,7 +334,7 @@ func TestPasswordGenerate(t *testing.T) {
 			t.Fatalf("Generate staff: %v", err)
 		}
 		if err := staff.Validate(pwd, "", "", ""); err != nil {
-			t.Errorf("pwd staff %q invalide: %v", pwd, err)
+			t.Errorf("staff pwd %q invalid: %v", pwd, err)
 		}
 		if len(pwd) < staff.Length {
 			t.Errorf("longueur staff %d < %d", len(pwd), staff.Length)
@@ -359,23 +359,23 @@ func TestPasswordValidate(t *testing.T) {
 	for _, c := range cas {
 		err := p.Validate(c.pwd, "", "", "")
 		if c.shouldOK && err != nil {
-			t.Errorf("%q devrait passer: %v", c.pwd, err)
+			t.Errorf("%q should pass: %v", c.pwd, err)
 		}
 		if !c.shouldOK && err == nil {
-			t.Errorf("%q devrait échouer", c.pwd)
+			t.Errorf("%q should fail", c.pwd)
 		}
 	}
 
 	// ForbidUserInfo
 	p.ForbidUserInfo = true
 	if err := p.Validate("Abcdef123!john", "jdoe", "John", "Doe"); err == nil {
-		t.Error("devrait refuser prénom dans MDP")
+		t.Error("should refuse the first name in the password")
 	}
 	if err := p.Validate("Abcdef123!doe", "jdoe", "John", "Doe"); err == nil {
-		t.Error("devrait refuser nom dans MDP")
+		t.Error("should refuse the last name in the password")
 	}
 	if err := p.Validate("Abcdef123!jdoe", "jdoe", "John", "Doe"); err == nil {
-		t.Error("devrait refuser identifiant dans MDP")
+		t.Error("should refuse the identifier in the password")
 	}
 }
 

@@ -11,7 +11,7 @@ func nouveauStoreTest(t *testing.T) *Store {
 	t.Helper()
 	store, err := OuvrirStore(filepath.Join(t.TempDir(), "portail.db"))
 	if err != nil {
-		t.Fatalf("ouverture du magasin: %v", err)
+		t.Fatalf("opening the store: %v", err)
 	}
 	t.Cleanup(func() { _ = store.Fermer() })
 	return store
@@ -37,7 +37,7 @@ func TestStoreSchemaReprisTelQuel(t *testing.T) {
 			"SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
 			table).Scan(&nom)
 		if err != nil || nom != table {
-			t.Fatalf("table %s absente : %v", table, err)
+			t.Fatalf("table %s missing: %v", table, err)
 		}
 	}
 
@@ -57,11 +57,11 @@ func TestStoreSchemaReprisTelQuel(t *testing.T) {
 	attendues := []string{"id", "scope", "cible", "dn", "sam", "cn", "mail",
 		"disabled", "salt", "digest", "expires_at", "attempts", "consumed"}
 	if len(colonnes["codes"]) != len(attendues) {
-		t.Fatalf("colonnes = %v", colonnes["codes"])
+		t.Fatalf("columns = %v", colonnes["codes"])
 	}
 	for i, attendu := range attendues {
 		if colonnes["codes"][i] != attendu {
-			t.Fatalf("colonne %d = %q, attendu %q", i, colonnes["codes"][i], attendu)
+			t.Fatalf("column %d = %q, expected %q", i, colonnes["codes"][i], attendu)
 		}
 	}
 }
@@ -92,13 +92,13 @@ func TestStoreCycleDeVieCode(t *testing.T) {
 		t.Fatalf("sel = %d octets, empreinte = %d octets", len(sel), len(empreinte))
 	}
 	if string(empreinte) == "123456" {
-		t.Fatal("le code ne doit jamais être stocké en clair")
+		t.Fatal("the code must never be stored in clear text")
 	}
 
 	// Wrong code: refused, but the attempt is counted.
 	valide, raison, compte, err := store.VerifierCode(ticket, "000000", 5, moment)
 	if err != nil || valide || raison != raisonCodeIncorrect || compte != nil {
-		t.Fatalf("mauvais code : %v %q %v %v", valide, raison, compte, err)
+		t.Fatalf("wrong code: %v %q %v %v", valide, raison, compte, err)
 	}
 	var tentatives int
 	if err := store.db.QueryRow("SELECT attempts FROM codes WHERE id = ?",
@@ -109,23 +109,23 @@ func TestStoreCycleDeVieCode(t *testing.T) {
 	// Right code: accepted, without consumption.
 	valide, raison, compte, err = store.VerifierCode(ticket, "123456", 5, moment)
 	if err != nil || !valide || raison != raisonOK {
-		t.Fatalf("bon code : %v %q %v", valide, raison, err)
+		t.Fatalf("right code: %v %q %v", valide, raison, err)
 	}
 	if compte == nil || compte.SAM != "l.martin" || compte.Mail != "lea.martin@college.fr" {
-		t.Fatalf("compte = %+v", compte)
+		t.Fatalf("account = %+v", compte)
 	}
 
 	// Consommation unique.
 	consomme, err := store.ConsommerCode(ticket)
 	if err != nil || !consomme {
-		t.Fatalf("première consommation : %v %v", consomme, err)
+		t.Fatalf("first use: %v %v", consomme, err)
 	}
 	if consomme, err = store.ConsommerCode(ticket); err != nil || consomme {
-		t.Fatalf("seconde consommation : %v %v", consomme, err)
+		t.Fatalf("second use: %v %v", consomme, err)
 	}
 	if valide, raison, _, _ = store.VerifierCode(ticket, "123456", 5, moment); valide ||
 		raison != raisonConsomme {
-		t.Fatalf("code consommé : %v %q", valide, raison)
+		t.Fatalf("used code: %v %q", valide, raison)
 	}
 }
 
@@ -142,12 +142,12 @@ func TestStoreExpirationEtPlafond(t *testing.T) {
 	}
 	if valide, raison, _, _ := store.VerifierCode(ticket, "111111", 5,
 		moment.Add(11*time.Minute)); valide || raison != raisonExpire {
-		t.Fatalf("code expiré : %v %q", valide, raison)
+		t.Fatalf("expired code: %v %q", valide, raison)
 	}
 	// Just before the deadline, it is still valid.
 	if valide, raison, _, _ := store.VerifierCode(ticket, "111111", 5,
 		moment.Add(9*time.Minute)); !valide || raison != raisonOK {
-		t.Fatalf("code valide : %v %q", valide, raison)
+		t.Fatalf("valid code: %v %q", valide, raison)
 	}
 
 	ticket2, err := store.CreerCode(ScopeConsultation, "l.martin", utilisateurTest(),
@@ -162,13 +162,13 @@ func TestStoreExpirationEtPlafond(t *testing.T) {
 	}
 	if valide, raison, _, _ := store.VerifierCode(ticket2, "222222", 2, moment); valide ||
 		raison != raisonTropDeTentatives {
-		t.Fatalf("plafond : %v %q", valide, raison)
+		t.Fatalf("limit: %v %q", valide, raison)
 	}
 
 	// An unknown ticket is never valid.
 	if valide, raison, _, _ := store.VerifierCode("inconnu", "222222", 5, moment); valide ||
 		raison != raisonInconnu {
-		t.Fatalf("ticket inconnu : %v %q", valide, raison)
+		t.Fatalf("unknown ticket: %v %q", valide, raison)
 	}
 }
 
@@ -185,18 +185,18 @@ func TestStoreLimitationEnvois(t *testing.T) {
 	}
 	n, err := store.CompterCodesRecents("l.martin", moment.Add(time.Minute))
 	if err != nil || n != 3 {
-		t.Fatalf("codes récents = %d (%v)", n, err)
+		t.Fatalf("recent codes = %d (%v)", n, err)
 	}
 	// Another identifier is not affected.
 	if n, _ := store.CompterCodesRecents("j.durand", moment.Add(time.Minute)); n != 0 {
-		t.Fatalf("codes récents = %d", n)
+		t.Fatalf("recent codes = %d", n)
 	}
 	// In practice the limit covers the lifetime of the code (10 min) **and**
 	// the sliding window (15 min), since the count is about the codes
 	// not yet expired at the reference date, like `count_recent_codes`.
 	if n, _ := store.CompterCodesRecents("l.martin",
 		moment.Add((FenetreLimitationMinutes+10+1)*time.Minute)); n != 0 {
-		t.Fatalf("codes récents hors fenêtre = %d", n)
+		t.Fatalf("recent codes outside the window = %d", n)
 	}
 }
 
@@ -212,20 +212,20 @@ func TestStoreDemandes(t *testing.T) {
 		t.Fatalf("CreerDemande: %v", err)
 	}
 	if len(demande.ID) != 8 {
-		t.Fatalf("identifiant de demande = %q", demande.ID)
+		t.Fatalf("request identifier = %q", demande.ID)
 	}
 	if demande.Prenom != "Léa" || demande.Nom != "Martin" || demande.Classe != "6e A" ||
 		demande.Motif != "nouvelle élève" || demande.Statut != StatutEnAttente ||
 		demande.CreatedAt != "2026-10-17T12:00:00+00:00" {
-		t.Fatalf("demande = %+v", demande)
+		t.Fatalf("request = %+v", demande)
 	}
 
 	relue, err := store.DemandeParID(demande.ID)
 	if err != nil || relue == nil || *relue != *demande {
-		t.Fatalf("relecture = %+v (%v)", relue, err)
+		t.Fatalf("read again = %+v (%v)", relue, err)
 	}
 	if absente, err := store.DemandeParID("inconnue"); err != nil || absente != nil {
-		t.Fatalf("demande inconnue = %+v (%v)", absente, err)
+		t.Fatalf("unknown request = %+v (%v)", absente, err)
 	}
 
 	if _, err := store.CreerDemande(ProfilPersonnel, "Jean", "Durand", "", "", "",
@@ -234,14 +234,14 @@ func TestStoreDemandes(t *testing.T) {
 	}
 	attentes, err := store.ListerDemandes(StatutEnAttente)
 	if err != nil || len(attentes) != 2 {
-		t.Fatalf("demandes en attente = %d (%v)", len(attentes), err)
+		t.Fatalf("pending requests = %d (%v)", len(attentes), err)
 	}
 	// The newest first.
 	if attentes[0].Nom != "Durand" {
 		t.Fatalf("ordre = %v", attentes)
 	}
 	if toutes, _ := store.ListerDemandes(""); len(toutes) != 2 {
-		t.Fatalf("toutes les demandes = %d", len(toutes))
+		t.Fatalf("all the requests = %d", len(toutes))
 	}
 
 	maj, err := store.DefinirStatutDemande(demande.ID, StatutApprouvee, "interface",
@@ -251,13 +251,13 @@ func TestStoreDemandes(t *testing.T) {
 	}
 	if maj.Statut != StatutApprouvee || maj.TraitePar != "interface" ||
 		maj.Note != "account created" || maj.TraiteLe != "2026-10-17T12:02:00+00:00" {
-		t.Fatalf("demande mise à jour = %+v", maj)
+		t.Fatalf("updated request = %+v", maj)
 	}
 	if attentes, _ := store.ListerDemandes(StatutEnAttente); len(attentes) != 1 {
-		t.Fatalf("demandes en attente = %d", len(attentes))
+		t.Fatalf("pending requests = %d", len(attentes))
 	}
 	if approuvees, _ := store.ListerDemandes(StatutApprouvee); len(approuvees) != 1 {
-		t.Fatalf("demandes approuvées = %d", len(approuvees))
+		t.Fatalf("approved requests = %d", len(approuvees))
 	}
 }
 
@@ -273,9 +273,9 @@ func TestStoreFermetureIdempotente(t *testing.T) {
 	}
 	if _, err := store.CreerDemande(ProfilEleve, "Léa", "Martin", "", "", "",
 		time.Now()); err == nil {
-		t.Fatal("un magasin fermé doit refuser les écritures")
+		t.Fatal("a closed store must refuse writes")
 	}
 	if _, err := store.ListerDemandes(""); err == nil {
-		t.Fatal("un magasin fermé doit refuser les lectures")
+		t.Fatal("a closed store must refuse reads")
 	}
 }

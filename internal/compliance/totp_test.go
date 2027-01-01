@@ -28,17 +28,17 @@ func TestCodeTOTPVecteursRFC6238(t *testing.T) {
 	for _, c := range cas {
 		obtenu, err := codeTOTPPourCompteur(secretRFC6238(), c.compteur, 8)
 		if err != nil {
-			t.Fatalf("compteur %d : %v", c.compteur, err)
+			t.Fatalf("counter %d: %v", c.compteur, err)
 		}
 		if obtenu != c.attendu {
-			t.Errorf("compteur %d : obtenu %s, attendu %s", c.compteur, obtenu, c.attendu)
+			t.Errorf("counter %d: got %s, expected %s", c.compteur, obtenu, c.attendu)
 		}
 	}
 }
 
 func TestCodeTOTPPourCompteurSecretVide(t *testing.T) {
 	if _, err := codeTOTPPourCompteur(nil, 1, 6); err == nil {
-		t.Fatal("un secret vide doit être refusé")
+		t.Fatal("an empty secret must be refused")
 	}
 }
 
@@ -49,13 +49,13 @@ func TestGenererSecretTOTP(t *testing.T) {
 	}
 	brut, err := DecoderSecretTOTP(secret)
 	if err != nil {
-		t.Fatalf("secret non décodable : %v", err)
+		t.Fatalf("secret cannot be decoded: %v", err)
 	}
 	if len(brut) != TOTPSecretOctets {
-		t.Fatalf("%d octets, attendu %d", len(brut), TOTPSecretOctets)
+		t.Fatalf("%d bytes, expected %d", len(brut), TOTPSecretOctets)
 	}
 	if strings.Contains(secret, "=") {
-		t.Errorf("le secret ne doit pas contenir de remplissage : %q", secret)
+		t.Errorf("the secret must not contain padding: %q", secret)
 	}
 
 	autre, err := GenererSecretTOTP()
@@ -63,7 +63,7 @@ func TestGenererSecretTOTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	if autre == secret {
-		t.Error("deux secrets successifs doivent différer")
+		t.Error("two successive secrets must differ")
 	}
 }
 
@@ -79,21 +79,21 @@ func TestDecoderSecretTOTPTolerant(t *testing.T) {
 	} {
 		brut, err := DecoderSecretTOTP(variante)
 		if err != nil {
-			t.Fatalf("décodage de %q : %v", variante, err)
+			t.Fatalf("decoding %q: %v", variante, err)
 		}
 		if string(brut) != string(secretRFC6238()) {
-			t.Errorf("décodage de %q = %q", variante, brut)
+			t.Errorf("decoding %q = %q", variante, brut)
 		}
 	}
 
 	if _, err := DecoderSecretTOTP(""); err == nil {
-		t.Error("un secret vide doit être refusé")
+		t.Error("an empty secret must be refused")
 	}
 	if _, err := DecoderSecretTOTP("!!!"); err == nil {
-		t.Error("un secret invalide doit être refusé")
+		t.Error("an invalid secret must be refused")
 	}
 	if _, err := DecoderSecretTOTP("ABC"); err == nil {
-		t.Error("un secret trop court doit être refusé")
+		t.Error("a secret that is too short must be refused")
 	}
 }
 
@@ -114,39 +114,39 @@ func TestCodeTOTPEtVerification(t *testing.T) {
 
 	ok, err := VerifierTOTP(secret, code, moment, TOTPTolerance)
 	if err != nil || !ok {
-		t.Fatalf("code courant refusé (ok=%v, err=%v)", ok, err)
+		t.Fatalf("current code refused (ok=%v, err=%v)", ok, err)
 	}
 
 	// Tolerance: a code generated one step earlier is still valid on the current
 	// step, and the other way round.
 	precedent, _ := CodeTOTP(secret, moment.Add(-TOTPPeriode))
 	if ok, _ := VerifierTOTP(secret, precedent, moment, TOTPTolerance); !ok {
-		t.Error("le code du pas précédent doit être accepté dans la tolérance")
+		t.Error("the code of the previous step must be accepted within the tolerance")
 	}
 	suivant, _ := CodeTOTP(secret, moment.Add(TOTPPeriode))
 	if ok, _ := VerifierTOTP(secret, suivant, moment, TOTPTolerance); !ok {
-		t.Error("le code du pas suivant doit être accepté dans la tolérance")
+		t.Error("the code of the next step must be accepted within the tolerance")
 	}
 
 	// Out of tolerance.
 	lointain, _ := CodeTOTP(secret, moment.Add(5*TOTPPeriode))
 	if ok, _ := VerifierTOTP(secret, lointain, moment, TOTPTolerance); ok {
-		t.Error("un code hors tolérance ne doit pas être accepté")
+		t.Error("a code outside the tolerance must not be accepted")
 	}
 
 	// Wrong length and wrong code.
 	if ok, _ := VerifierTOTP(secret, "12345", moment, TOTPTolerance); ok {
-		t.Error("un code trop court ne doit pas être accepté")
+		t.Error("a code that is too short must not be accepted")
 	}
 	if ok, _ := VerifierTOTP(secret, "000000", moment, TOTPTolerance); ok {
-		t.Error("un code erroné ne doit pas être accepté")
+		t.Error("a wrong code must not be accepted")
 	}
 
 	if _, err := VerifierTOTP("!!!", code, moment, TOTPTolerance); err == nil {
-		t.Error("un secret illisible doit remonter une erreur")
+		t.Error("an unreadable secret must return an error")
 	}
 	if _, err := VerifierTOTP("ABC", code, moment, TOTPTolerance); err == nil {
-		t.Error("un secret trop court doit remonter une erreur")
+		t.Error("a secret that is too short must return an error")
 	}
 }
 
@@ -154,13 +154,13 @@ func TestCompteurTOTP(t *testing.T) {
 	// The counter must be 0 at the Unix epoch and 1 after one step.
 	epoque := time.Unix(0, 0).UTC()
 	if got := compteurTOTP(epoque); got != 0 {
-		t.Errorf("compteur à l'époque = %d", got)
+		t.Errorf("counter at the epoch = %d", got)
 	}
 	if got := compteurTOTP(epoque.Add(TOTPPeriode)); got != 1 {
-		t.Errorf("compteur après un pas = %d", got)
+		t.Errorf("counter after one step = %d", got)
 	}
 	if got := compteurTOTP(time.Unix(59, 0).UTC()); got != 1 {
-		t.Errorf("compteur à T=59 = %d", got)
+		t.Errorf("counter at T=59 = %d", got)
 	}
 }
 
@@ -175,14 +175,14 @@ func TestGenererCodesSecours(t *testing.T) {
 	vus := map[string]bool{}
 	for index, code := range codes {
 		if len(code) != 9 || code[4] != '-' {
-			t.Errorf("format de code inattendu : %q", code)
+			t.Errorf("unexpected code format: %q", code)
 		}
 		if vus[code] {
-			t.Errorf("code de secours dupliqué : %q", code)
+			t.Errorf("duplicate backup code: %q", code)
 		}
 		vus[code] = true
 		if empreintes[index] != EmpreinteCodeSecours(code) {
-			t.Errorf("empreinte incohérente pour %q", code)
+			t.Errorf("inconsistent hash for %q", code)
 		}
 	}
 }
@@ -193,17 +193,17 @@ func TestVerifierCodeSecours(t *testing.T) {
 		t.Fatal(err)
 	}
 	if index := VerifierCodeSecours(codes[2], empreintes); index != 2 {
-		t.Errorf("index = %d, attendu 2", index)
+		t.Errorf("index = %d, expected 2", index)
 	}
 	// Tolerance to case and to the separator, as when typed by a human.
 	variante := strings.ToLower(strings.ReplaceAll(codes[0], "-", ""))
 	if index := VerifierCodeSecours(variante, empreintes); index != 0 {
-		t.Errorf("index = %d, attendu 0", index)
+		t.Errorf("index = %d, expected 0", index)
 	}
 	if index := VerifierCodeSecours("ZZZZ-ZZZZ", empreintes); index != -1 {
-		t.Errorf("index = %d, attendu -1", index)
+		t.Errorf("index = %d, expected -1", index)
 	}
 	if index := VerifierCodeSecours("", empreintes); index != -1 {
-		t.Errorf("index = %d, attendu -1", index)
+		t.Errorf("index = %d, expected -1", index)
 	}
 }

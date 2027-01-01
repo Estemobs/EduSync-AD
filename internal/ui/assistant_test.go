@@ -30,7 +30,7 @@ func preparerAssistant(t *testing.T, avecPool bool) (*Server, string, map[string
 			Timeout: 500 * time.Millisecond, MaxConns: 2,
 		})
 		if err != nil {
-			t.Fatalf("pool sans validation: %v", err)
+			t.Fatalf("pool without validation: %v", err)
 		}
 		s.mu.Lock()
 		s.adPools[cookie.Value] = pool
@@ -46,12 +46,12 @@ func TestAssistantPage(t *testing.T) {
 
 	w := demander(t, s, "GET", "/app/assistant", nil, entetes)
 	if w.Code != http.StatusOK {
-		t.Fatalf("code = %d (corps: %.200s)", w.Code, w.Body.String())
+		t.Fatalf("code = %d (body: %.200s)", w.Code, w.Body.String())
 	}
 	corps := w.Body.String()
 	for _, attendu := range []string{"Assistant IA", "prenom.nom", "prenomNom", "Aucune connexion AD"} {
 		if !strings.Contains(corps, attendu) {
-			t.Errorf("page sans %q", attendu)
+			t.Errorf("page without %q", attendu)
 		}
 	}
 }
@@ -66,7 +66,7 @@ func TestAssistantPageAvecAD(t *testing.T) {
 		t.Fatalf("code = %d", w.Code)
 	}
 	if strings.Contains(w.Body.String(), "Aucune connexion AD") {
-		t.Error("l'avertissement AD ne devrait pas s'afficher avec un pool")
+		t.Error("the AD warning should not be shown with a pool")
 	}
 }
 
@@ -82,10 +82,10 @@ func TestAssistantIdentifiant(t *testing.T) {
 		t.Fatalf("code = %d", w.Code)
 	}
 	if !strings.Contains(w.Body.String(), "thomas.martin") {
-		t.Errorf("corps = %.300s", w.Body.String())
+		t.Errorf("body = %.300s", w.Body.String())
 	}
 	if strings.Contains(w.Body.String(), "Doublon résolu") {
-		t.Error("aucun doublon ne devait être résolu")
+		t.Error("no duplicate should have been resolved")
 	}
 
 	w = demander(t, s, "POST", "/app/assistant/identifiant", url.Values{
@@ -96,7 +96,7 @@ func TestAssistantIdentifiant(t *testing.T) {
 		t.Fatalf("code = %d", w.Code)
 	}
 	if !strings.Contains(w.Body.String(), "thomasMartin") {
-		t.Errorf("format imposé ignoré : %.300s", w.Body.String())
+		t.Errorf("requested format ignored: %.300s", w.Body.String())
 	}
 }
 
@@ -112,10 +112,10 @@ func TestAssistantIdentifiantDoublon(t *testing.T) {
 		t.Fatalf("code = %d", w.Code)
 	}
 	if !strings.Contains(w.Body.String(), "thomas.martin2") {
-		t.Errorf("doublon non résolu : %.300s", w.Body.String())
+		t.Errorf("duplicate not resolved: %.300s", w.Body.String())
 	}
 	if !strings.Contains(w.Body.String(), "Doublon résolu") {
-		t.Errorf("message de doublon absent : %.300s", w.Body.String())
+		t.Errorf("duplicate message missing: %.300s", w.Body.String())
 	}
 }
 
@@ -130,10 +130,10 @@ func TestAssistantIdentifiantRequis(t *testing.T) {
 		t.Fatalf("code = %d", w.Code)
 	}
 	if !strings.Contains(w.Body.String(), "Le prénom et le nom sont obligatoires") {
-		t.Errorf("corps = %.300s", w.Body.String())
+		t.Errorf("body = %.300s", w.Body.String())
 	}
 	if !strings.Contains(w.Body.String(), "text-rose-700") {
-		t.Error("l'erreur doit être signalée visuellement")
+		t.Error("the error must be shown visually")
 	}
 }
 
@@ -149,10 +149,10 @@ func TestAssistantSecurite(t *testing.T) {
 	}
 	corps := w.Body.String()
 	if !strings.Contains(corps, "Score de sécurité") {
-		t.Errorf("score absent : %.300s", corps)
+		t.Errorf("score missing: %.300s", corps)
 	}
 	if !strings.Contains(corps, "super administrator") {
-		t.Errorf("recommandation RBAC absente : %.300s", corps)
+		t.Errorf("RBAC recommendation missing: %.300s", corps)
 	}
 }
 
@@ -163,16 +163,16 @@ func TestAssistantJournal(t *testing.T) {
 	// An entry that is out of hours and failed, to trigger recommendations.
 	journal, err := audit.Open(filepath.Join(dir, "journal.db"))
 	if err != nil {
-		t.Fatalf("ouverture du journal: %v", err)
+		t.Fatalf("opening the log: %v", err)
 	}
 	if err := journal.Record(models.ActionLogEntry{
 		Timestamp: "2026-10-17T23:00:00+00:00", ActionType: "delete_user",
 		Resultat: "echec", Utilisateur: "aide",
 	}); err != nil {
-		t.Fatalf("écriture: %v", err)
+		t.Fatalf("write: %v", err)
 	}
 	if err := journal.Close(); err != nil {
-		t.Fatalf("fermeture: %v", err)
+		t.Fatalf("close: %v", err)
 	}
 
 	w := demander(t, s, "POST", "/app/assistant/journal", nil, entetes)
@@ -181,10 +181,10 @@ func TestAssistantJournal(t *testing.T) {
 	}
 	corps := w.Body.String()
 	if !strings.Contains(corps, "Entrées") {
-		t.Errorf("résumé absent : %.300s", corps)
+		t.Errorf("summary missing: %.300s", corps)
 	}
 	if !strings.Contains(corps, "Hors horaires") {
-		t.Errorf("compteur hors horaires absent : %.300s", corps)
+		t.Errorf("counter of actions outside working hours missing: %.300s", corps)
 	}
 }
 
@@ -198,7 +198,7 @@ func TestAssistantAnomaliesSansAD(t *testing.T) {
 		t.Fatalf("code = %d", w.Code)
 	}
 	if !strings.Contains(w.Body.String(), "Annuaire indisponible") {
-		t.Errorf("corps = %.300s", w.Body.String())
+		t.Errorf("body = %.300s", w.Body.String())
 	}
 }
 
@@ -216,7 +216,7 @@ func TestAssistantRendus(t *testing.T) {
 		t.Errorf("anomalies = %s", html)
 	}
 	if got := assistantListeAnomalies("fr", nil); !strings.Contains(got, "Aucune anomalie") {
-		t.Errorf("liste vide = %s", got)
+		t.Errorf("empty list = %s", got)
 	}
 
 	suggestions := []assistant.Suggestion{{
@@ -228,7 +228,7 @@ func TestAssistantRendus(t *testing.T) {
 		t.Errorf("suggestions = %s", got)
 	}
 	if got := assistantListeSuggestions("fr", nil); !strings.Contains(got, "Aucun nettoyage") {
-		t.Errorf("suggestions vides = %s", got)
+		t.Errorf("empty suggestions = %s", got)
 	}
 
 	rapportSecurite := assistant.RapportSecurite{
@@ -239,10 +239,10 @@ func TestAssistantRendus(t *testing.T) {
 		}},
 	}
 	if got := assistantRapportSecurite("fr", rapportSecurite); !strings.Contains(got, "89/100") {
-		t.Errorf("sécurité = %s", got)
+		t.Errorf("security = %s", got)
 	}
 	if got := assistantRapportSecurite("fr", assistant.RapportSecurite{Score: 100}); !strings.Contains(got, "Aucune recommandation") {
-		t.Errorf("sécurité sans alerte = %s", got)
+		t.Errorf("security without an alert = %s", got)
 	}
 
 	rapportJournal := assistant.RapportJournal{
@@ -253,19 +253,19 @@ func TestAssistantRendus(t *testing.T) {
 		}},
 	}
 	if got := assistantRapportJournal("fr", rapportJournal); !strings.Contains(got, "create_user") {
-		t.Errorf("journal = %s", got)
+		t.Errorf("log = %s", got)
 	}
 
 	// The severity labels are translated in both languages.
 	if got := libelleGravite("en", assistant.GraviteCritique); got != "critical" {
-		t.Errorf("libellé en = %q", got)
+		t.Errorf("en label = %q", got)
 	}
 	if got := libelleGravite("fr", "inconnu"); got != "info" {
-		t.Errorf("libellé par défaut = %q", got)
+		t.Errorf("default label = %q", got)
 	}
 
 	// The formats offered cover the presets and the camelCase variants.
 	if formats := formatsAssistant(); len(formats) < 20 {
-		t.Errorf("formatsAssistant = %d entrées", len(formats))
+		t.Errorf("formatsAssistant = %d entries", len(formats))
 	}
 }

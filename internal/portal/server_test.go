@@ -33,7 +33,7 @@ func lireCorps(t *testing.T, reponse *http.Response) string {
 	defer reponse.Body.Close()
 	brut, err := io.ReadAll(reponse.Body)
 	if err != nil {
-		t.Fatalf("lecture du corps: %v", err)
+		t.Fatalf("reading the body: %v", err)
 	}
 	return string(brut)
 }
@@ -43,7 +43,7 @@ func TestServeurAccueil(t *testing.T) {
 	b := nouveauBouchonTest(t)
 	reponse := demander(t, b, http.MethodGet, "/", nil)
 	if reponse.StatusCode != http.StatusOK {
-		t.Fatalf("statut = %d", reponse.StatusCode)
+		t.Fatalf("status = %d", reponse.StatusCode)
 	}
 	if got := reponse.Header.Get("X-Content-Type-Options"); got != "nosniff" {
 		t.Errorf("X-Content-Type-Options = %q", got)
@@ -60,7 +60,7 @@ func TestServeurAccueil(t *testing.T) {
 		"Request an account", "Self-service portal",
 	} {
 		if !strings.Contains(corps, attendu) {
-			t.Errorf("page d'accueil sans %q", attendu)
+			t.Errorf("home page without %q", attendu)
 		}
 	}
 }
@@ -74,10 +74,10 @@ func TestServeurCodeParcours(t *testing.T) {
 	corps := lireCorps(t, reponse)
 	if reponse.StatusCode != http.StatusOK ||
 		!strings.Contains(corps, "Find my identifier") {
-		t.Fatalf("statut = %d, corps = %s", reponse.StatusCode, corps)
+		t.Fatalf("status = %d, body = %s", reponse.StatusCode, corps)
 	}
 	if !strings.Contains(corps, `name="portee" value="consultation"`) {
-		t.Fatalf("portée absente : %s", corps)
+		t.Fatalf("scope missing: %s", corps)
 	}
 
 	reponse = demander(t, b, http.MethodPost, "/code", url.Values{
@@ -87,18 +87,18 @@ func TestServeurCodeParcours(t *testing.T) {
 	corps = lireCorps(t, reponse)
 	if reponse.StatusCode != http.StatusOK ||
 		!strings.Contains(corps, "Enter the code received") {
-		t.Fatalf("statut = %d, corps = %s", reponse.StatusCode, corps)
+		t.Fatalf("status = %d, body = %s", reponse.StatusCode, corps)
 	}
 	ticket := b.dernierCode(t) // the code was actually sent
 	if !strings.Contains(corps, "Enter the code received") || ticket == "" {
-		t.Fatalf("corps = %s", corps)
+		t.Fatalf("body = %s", corps)
 	}
 
 	// An unknown scope falls back to the reset.
 	reponse = demander(t, b, http.MethodGet, "/code?portee=n-importe-quoi", nil)
 	corps = lireCorps(t, reponse)
 	if !strings.Contains(corps, "Reset my password") {
-		t.Fatalf("portée par défaut : %s", corps)
+		t.Fatalf("default scope: %s", corps)
 	}
 }
 
@@ -116,16 +116,16 @@ func TestServeurVerificationReinitialisation(t *testing.T) {
 	if reponse.StatusCode != http.StatusOK ||
 		!strings.Contains(corps, `name="mot_de_passe"`) ||
 		!strings.Contains(corps, `name="ticket" value="`+ticket+`"`) {
-		t.Fatalf("statut = %d, corps = %s", reponse.StatusCode, corps)
+		t.Fatalf("status = %d, body = %s", reponse.StatusCode, corps)
 	}
 	if !strings.Contains(corps, "Policy applied: Students") {
-		t.Fatalf("indice de politique absent : %s", corps)
+		t.Fatalf("policy hint missing: %s", corps)
 	}
 
 	// Without a ticket: explicit error.
 	reponse = demander(t, b, http.MethodGet, "/verifier", nil)
 	if reponse.StatusCode != http.StatusBadRequest {
-		t.Fatalf("statut sans ticket = %d", reponse.StatusCode)
+		t.Fatalf("status without a ticket = %d", reponse.StatusCode)
 	}
 	lireCorps(t, reponse)
 
@@ -135,10 +135,10 @@ func TestServeurVerificationReinitialisation(t *testing.T) {
 		"mot_de_passe": {"Voyage2026!"}, "confirmation": {"Autre2026!"},
 	})
 	if reponse.StatusCode != http.StatusBadRequest {
-		t.Fatalf("statut = %d", reponse.StatusCode)
+		t.Fatalf("status = %d", reponse.StatusCode)
 	}
 	if corps := lireCorps(t, reponse); !strings.Contains(corps, "are different") {
-		t.Fatalf("corps = %s", corps)
+		t.Fatalf("body = %s", corps)
 	}
 
 	// Password too weak.
@@ -147,7 +147,7 @@ func TestServeurVerificationReinitialisation(t *testing.T) {
 		"mot_de_passe": {"court"}, "confirmation": {"court"},
 	})
 	if corps := lireCorps(t, reponse); !strings.Contains(corps, "at least 8 characters") {
-		t.Fatalf("corps = %s", corps)
+		t.Fatalf("body = %s", corps)
 	}
 
 	// Success.
@@ -156,13 +156,13 @@ func TestServeurVerificationReinitialisation(t *testing.T) {
 		"mot_de_passe": {"Voyage2026!"}, "confirmation": {"Voyage2026!"},
 	})
 	if reponse.StatusCode != http.StatusOK {
-		t.Fatalf("statut = %d", reponse.StatusCode)
+		t.Fatalf("status = %d", reponse.StatusCode)
 	}
 	if corps := lireCorps(t, reponse); !strings.Contains(corps, "Password changed") {
-		t.Fatalf("corps = %s", corps)
+		t.Fatalf("body = %s", corps)
 	}
 	if b.annuaire.mdpDefinis[utilisateurTest().DN] != "Voyage2026!" {
-		t.Fatal("le mot de passe n'a pas été écrit dans l'annuaire")
+		t.Fatal("the password was not written to the directory")
 	}
 }
 
@@ -177,12 +177,12 @@ func TestServeurVerificationConsultation(t *testing.T) {
 	})
 	corps := lireCorps(t, reponse)
 	if reponse.StatusCode != http.StatusOK {
-		t.Fatalf("statut = %d", reponse.StatusCode)
+		t.Fatalf("status = %d", reponse.StatusCode)
 	}
 	for _, attendu := range []string{"Your login details", "l.martin",
 		"lea.martin@college.fr", "Léa Martin"} {
 		if !strings.Contains(corps, attendu) {
-			t.Errorf("corps sans %q : %s", attendu, corps)
+			t.Errorf("body without %q: %s", attendu, corps)
 		}
 	}
 
@@ -191,7 +191,7 @@ func TestServeurVerificationConsultation(t *testing.T) {
 		"ticket": {ticket}, "portee": {ScopeConsultation}, "code": {"000000"},
 	})
 	if reponse.StatusCode != http.StatusBadRequest {
-		t.Fatalf("statut = %d", reponse.StatusCode)
+		t.Fatalf("status = %d", reponse.StatusCode)
 	}
 	lireCorps(t, reponse)
 }
@@ -204,7 +204,7 @@ func TestServeurDemande(t *testing.T) {
 	corps := lireCorps(t, reponse)
 	if reponse.StatusCode != http.StatusOK ||
 		!strings.Contains(corps, "Account creation request") {
-		t.Fatalf("statut = %d, corps = %s", reponse.StatusCode, corps)
+		t.Fatalf("status = %d, body = %s", reponse.StatusCode, corps)
 	}
 
 	// Invalid input: form sent back with the error.
@@ -212,10 +212,10 @@ func TestServeurDemande(t *testing.T) {
 		"profil": {ProfilEleve}, "prenom": {""}, "nom": {"Martin"},
 	})
 	if reponse.StatusCode != http.StatusBadRequest {
-		t.Fatalf("statut = %d", reponse.StatusCode)
+		t.Fatalf("status = %d", reponse.StatusCode)
 	}
 	if corps := lireCorps(t, reponse); !strings.Contains(corps, "first name and the last name") {
-		t.Fatalf("corps = %s", corps)
+		t.Fatalf("body = %s", corps)
 	}
 
 	// Saisie valide.
@@ -224,15 +224,15 @@ func TestServeurDemande(t *testing.T) {
 		"mail": {"lea.martin@college.fr"}, "classe": {"6e A"}, "motif": {"arrivée"},
 	})
 	if reponse.StatusCode != http.StatusOK {
-		t.Fatalf("statut = %d", reponse.StatusCode)
+		t.Fatalf("status = %d", reponse.StatusCode)
 	}
 	if corps := lireCorps(t, reponse); !strings.Contains(corps, "sent to the administrator") ||
 		!strings.Contains(corps, "login details") {
-		t.Fatalf("corps = %s", corps)
+		t.Fatalf("body = %s", corps)
 	}
 	demandes, _ := b.store.ListerDemandes(StatutEnAttente)
 	if len(demandes) != 1 {
-		t.Fatalf("demandes = %+v", demandes)
+		t.Fatalf("requests = %+v", demandes)
 	}
 }
 
@@ -246,14 +246,14 @@ func TestServeurEtat(t *testing.T) {
 
 	reponse := demander(t, b, http.MethodGet, "/etat", nil)
 	if reponse.StatusCode != http.StatusOK {
-		t.Fatalf("statut = %d", reponse.StatusCode)
+		t.Fatalf("status = %d", reponse.StatusCode)
 	}
 	if got := reponse.Header.Get("Content-Type"); got != "application/json; charset=utf-8" {
 		t.Errorf("Content-Type = %q", got)
 	}
 	var charge map[string]any
 	if err := json.Unmarshal([]byte(lireCorps(t, reponse)), &charge); err != nil {
-		t.Fatalf("JSON invalide : %v", err)
+		t.Fatalf("invalid JSON: %v", err)
 	}
 	if charge["service"] != "portail" || charge["titre"] != "Self-service portal" ||
 		charge["code_minutes"].(float64) != 10 ||
@@ -271,14 +271,14 @@ func TestServeurLimites(t *testing.T) {
 
 	reponse := demander(t, b, http.MethodGet, "/inexistant", nil)
 	if reponse.StatusCode != http.StatusNotFound {
-		t.Fatalf("statut = %d", reponse.StatusCode)
+		t.Fatalf("status = %d", reponse.StatusCode)
 	}
 	lireCorps(t, reponse)
 
 	gros := url.Values{"identifiant": {strings.Repeat("x", CorpsMax+10)}}
 	reponse = demander(t, b, http.MethodPost, "/code", gros)
 	if reponse.StatusCode != http.StatusRequestEntityTooLarge {
-		t.Fatalf("statut = %d", reponse.StatusCode)
+		t.Fatalf("status = %d", reponse.StatusCode)
 	}
 	lireCorps(t, reponse)
 
@@ -289,7 +289,7 @@ func TestServeurLimites(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	serveur.routeur().ServeHTTP(recorder, requete)
 	if recorder.Code != http.StatusUnsupportedMediaType {
-		t.Fatalf("statut = %d", recorder.Code)
+		t.Fatalf("status = %d", recorder.Code)
 	}
 }
 
@@ -308,10 +308,10 @@ func TestServeurEchappementHTML(t *testing.T) {
 	reponse := demander(t, b, http.MethodGet, "/", nil)
 	corps := lireCorps(t, reponse)
 	if strings.Contains(corps, "<script>") || strings.Contains(corps, "<b>X</b>") {
-		t.Fatalf("valeur non échappée : %s", corps)
+		t.Fatalf("value not escaped: %s", corps)
 	}
 	if !strings.Contains(corps, "&lt;script&gt;") {
-		t.Fatalf("échappement attendu absent : %s", corps)
+		t.Fatalf("expected escaping missing: %s", corps)
 	}
 
 	_, ticket := b.service.DemanderCode("x.y", ScopeConsultation)
@@ -321,7 +321,7 @@ func TestServeurEchappementHTML(t *testing.T) {
 	})
 	corps = lireCorps(t, reponse)
 	if strings.Contains(corps, "<script>") {
-		t.Fatalf("identifiant non échappé : %s", corps)
+		t.Fatalf("identifier not escaped: %s", corps)
 	}
 }
 
@@ -331,14 +331,14 @@ func TestServeurCycleDeVie(t *testing.T) {
 	serveur := NouveauServeur(b.service, "127.0.0.1", 0)
 
 	if serveur.EnEcoute() {
-		t.Fatal("le serveur ne doit pas être en écoute au départ")
+		t.Fatal("the server must not listen at the beginning")
 	}
 	adresse, err := serveur.Demarrer()
 	if err != nil {
 		t.Fatalf("Demarrer: %v", err)
 	}
 	if !serveur.EnEcoute() {
-		t.Fatal("le serveur devrait être en écoute")
+		t.Fatal("the server should be listening")
 	}
 	if !strings.HasPrefix(adresse, "http://127.0.0.1:") ||
 		strings.HasSuffix(adresse, ":0") {
@@ -351,18 +351,18 @@ func TestServeurCycleDeVie(t *testing.T) {
 		t.Fatalf("appel HTTP: %v", err)
 	}
 	if reponse.StatusCode != http.StatusOK {
-		t.Fatalf("statut = %d", reponse.StatusCode)
+		t.Fatalf("status = %d", reponse.StatusCode)
 	}
 	_ = reponse.Body.Close()
 
 	// A second call is idempotent.
 	if seconde, err := serveur.Demarrer(); err != nil || seconde != adresse {
-		t.Fatalf("second démarrage = %q (%v)", seconde, err)
+		t.Fatalf("second start = %q (%v)", seconde, err)
 	}
 
 	serveur.Arreter()
 	serveur.Arreter() // idempotent
 	if serveur.EnEcoute() {
-		t.Fatal("le serveur devrait être arrêté")
+		t.Fatal("the server should be stopped")
 	}
 }

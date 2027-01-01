@@ -64,7 +64,7 @@ func nouveauServeur(t *testing.T) (*Server, string) {
 		Version:    "0.0.0-test",
 	})
 	if err != nil {
-		t.Fatalf("création du serveur: %v", err)
+		t.Fatalf("creating the server: %v", err)
 	}
 	t.Cleanup(func() { _ = s.Close() })
 	return s, dir
@@ -101,14 +101,14 @@ func ouvrirSession(t *testing.T, s *Server) *http.Cookie {
 	}, nil)
 
 	if w.Code != http.StatusSeeOther {
-		t.Fatalf("code = %d, attendu 303 (corps: %s)", w.Code, w.Body.String())
+		t.Fatalf("code = %d, expected 303 (body: %s)", w.Code, w.Body.String())
 	}
 	for _, c := range w.Result().Cookies() {
 		if c.Name == cookieSession && c.Value != "" {
 			return c
 		}
 	}
-	t.Fatal("cookie de session absent")
+	t.Fatal("session cookie missing")
 	return nil
 }
 
@@ -121,16 +121,16 @@ func TestAccueilAfficheLaConnexion(t *testing.T) {
 	}
 	body := w.Body.String()
 	if !strings.Contains(body, "Connexion au domaine") {
-		t.Error("la page de connexion doit être affichée")
+		t.Error("the sign-in page must be shown")
 	}
 	if !strings.Contains(body, "0.0.0-test") {
-		t.Error("la version doit figurer dans la page")
+		t.Error("the version must be on the page")
 	}
 	if !strings.Contains(body, "/static/js/htmx.min.js") {
-		t.Error("HTMX doit être chargé")
+		t.Error("HTMX must be loaded")
 	}
 	if !strings.Contains(body, "/static/css/tailwind.css") {
-		t.Error("Tailwind doit être chargé")
+		t.Error("Tailwind must be loaded")
 	}
 }
 
@@ -139,12 +139,12 @@ func TestConnexionRefuseeSiChampsManquants(t *testing.T) {
 
 	w := demander(t, s, "POST", "/login", url.Values{}, nil)
 	if w.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("code = %d, attendu 422", w.Code)
+		t.Fatalf("code = %d, expected 422", w.Code)
 	}
 	body := w.Body.String()
 	for _, attendu := range []string{"domaine est obligatoire", "contrôleur de domaine est obligatoire", "utilisateur est obligatoire"} {
 		if !strings.Contains(body, attendu) {
-			t.Errorf("message manquant: %q (corps: %s)", attendu, body)
+			t.Errorf("message missing: %q (body: %s)", attendu, body)
 		}
 	}
 }
@@ -160,10 +160,10 @@ func TestConnexionReussie(t *testing.T) {
 	}, nil)
 
 	if w.Code != http.StatusSeeOther {
-		t.Fatalf("code = %d, attendu 303", w.Code)
+		t.Fatalf("code = %d, expected 303", w.Code)
 	}
 	if loc := w.Header().Get("Location"); loc != "/app" {
-		t.Errorf("Location = %q, attendu /app", loc)
+		t.Errorf("Location = %q, expected /app", loc)
 	}
 
 	var cookie *http.Cookie
@@ -173,10 +173,10 @@ func TestConnexionReussie(t *testing.T) {
 		}
 	}
 	if cookie == nil || cookie.Value == "" {
-		t.Fatal("cookie de session manquant")
+		t.Fatal("session cookie is missing")
 	}
 	if !cookie.HttpOnly {
-		t.Error("le cookie de session doit être HttpOnly")
+		t.Error("the session cookie must be HttpOnly")
 	}
 }
 
@@ -192,10 +192,10 @@ func TestConnexionViaHTMX(t *testing.T) {
 	}, map[string]string{"HX-Request": "true"})
 
 	if w.Code != http.StatusOK {
-		t.Fatalf("code = %d, attendu 200", w.Code)
+		t.Fatalf("code = %d, expected 200", w.Code)
 	}
 	if vers := w.Header().Get("HX-Redirect"); vers != "/app" {
-		t.Errorf("HX-Redirect = %q, attendu /app", vers)
+		t.Errorf("HX-Redirect = %q, expected /app", vers)
 	}
 }
 
@@ -204,10 +204,10 @@ func TestTableauBordProtege(t *testing.T) {
 
 	w := demander(t, s, "GET", "/app", nil, nil)
 	if w.Code != http.StatusSeeOther {
-		t.Fatalf("code = %d, attendu 303", w.Code)
+		t.Fatalf("code = %d, expected 303", w.Code)
 	}
 	if loc := w.Header().Get("Location"); loc != "/login" {
-		t.Errorf("Location = %q, attendu /login", loc)
+		t.Errorf("Location = %q, expected /login", loc)
 	}
 }
 
@@ -222,7 +222,7 @@ func TestTableauBordApresConnexion(t *testing.T) {
 	body := w.Body.String()
 	for _, attendu := range []string{"Tableau de bord", "EDUSYNC.LOCAL", "dc1.edusync.local", "0.0.0-test"} {
 		if !strings.Contains(body, attendu) {
-			t.Errorf("contenu manquant: %q", attendu)
+			t.Errorf("content missing: %q", attendu)
 		}
 	}
 }
@@ -239,7 +239,7 @@ func TestDeconnexion(t *testing.T) {
 	// The old token must no longer open the application.
 	apres := demander(t, s, "GET", "/app", nil, map[string]string{"Cookie": cookie.Name + "=" + cookie.Value})
 	if apres.Code != http.StatusSeeOther || apres.Header().Get("Location") != "/login" {
-		t.Errorf("la session doit être invalide après déconnexion (code=%d)", apres.Code)
+		t.Errorf("the session must be invalid after the sign-out (code=%d)", apres.Code)
 	}
 }
 
@@ -251,7 +251,7 @@ func TestJournaliseConnexionEtDeconnexion(t *testing.T) {
 
 	l, err := audit.Open(filepath.Join(dir, "journal.db"))
 	if err != nil {
-		t.Fatalf("réouverture du journal: %v", err)
+		t.Fatalf("reopening the log: %v", err)
 	}
 	defer l.Close() //nolint:errcheck
 
@@ -260,13 +260,13 @@ func TestJournaliseConnexionEtDeconnexion(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(entries) != 1 {
-		t.Fatalf("%d entrées, attendu 1 (connexion)", len(entries))
+		t.Fatalf("%d entries, expected 1 (sign-in)", len(entries))
 	}
 	if entries[0].ActionType != "connexion" {
-		t.Errorf("action = %q, attendu connexion", entries[0].ActionType)
+		t.Errorf("action = %q, expected connexion", entries[0].ActionType)
 	}
 	if entries[0].Utilisateur != "Administrator" {
-		t.Errorf("opérateur = %q", entries[0].Utilisateur)
+		t.Errorf("operator = %q", entries[0].Utilisateur)
 	}
 	if entries[0].Domaine != "EDUSYNC.LOCAL" {
 		t.Errorf("domaine = %q", entries[0].Domaine)
@@ -274,7 +274,7 @@ func TestJournaliseConnexionEtDeconnexion(t *testing.T) {
 
 	demander(t, s, "POST", "/logout", nil, map[string]string{"Cookie": cookie.Name + "=" + cookie.Value})
 	if n, _ := l.Count(); n != 2 {
-		t.Errorf("%d entrées après déconnexion, attendu 2", n)
+		t.Errorf("%d entries after the sign-out, expected 2", n)
 	}
 }
 
@@ -311,7 +311,7 @@ func TestChangementDeLangue(t *testing.T) {
 		}
 	}
 	if cookie == nil || cookie.Value != "en" {
-		t.Fatal("cookie de langue absent ou incorrect")
+		t.Fatal("language cookie missing or wrong")
 	}
 
 	// The preference is persisted in config.json (can be shared with Python).
@@ -320,12 +320,12 @@ func TestChangementDeLangue(t *testing.T) {
 		t.Fatal(err)
 	}
 	if cfg.Langue != "en" {
-		t.Errorf("config.Langue = %q, attendu en", cfg.Langue)
+		t.Errorf("config.Langue = %q, expected en", cfg.Langue)
 	}
 
 	page := demander(t, s, "GET", "/login", nil, map[string]string{"Cookie": cookieLangue + "=en"})
 	if !strings.Contains(page.Body.String(), "Domain sign-in") {
-		t.Errorf("la page doit être en anglais (corps: %s)", page.Body.String())
+		t.Errorf("the page must be in English (body: %s)", page.Body.String())
 	}
 
 	// Back to French.
@@ -341,7 +341,7 @@ func TestChangementDeTheme(t *testing.T) {
 
 	w := demander(t, s, "POST", "/theme", url.Values{"theme": {"sombre"}}, nil)
 	if w.Code != http.StatusNoContent {
-		t.Fatalf("code = %d, attendu 204", w.Code)
+		t.Fatalf("code = %d, expected 204", w.Code)
 	}
 
 	cfg, err := config.Load(filepath.Join(dir, "config.json"))
@@ -349,11 +349,11 @@ func TestChangementDeTheme(t *testing.T) {
 		t.Fatal(err)
 	}
 	if cfg.Theme != "sombre" {
-		t.Errorf("config.Theme = %q, attendu sombre", cfg.Theme)
+		t.Errorf("config.Theme = %q, expected sombre", cfg.Theme)
 	}
 
 	if code := demander(t, s, "POST", "/theme", url.Values{"theme": {"invalide"}}, nil).Code; code != http.StatusBadRequest {
-		t.Errorf("un thème inconnu doit être refusé (code %d)", code)
+		t.Errorf("an unknown theme must be refused (code %d)", code)
 	}
 }
 
@@ -364,7 +364,7 @@ func TestPageDeConnexionRefleteLeTheme(t *testing.T) {
 
 	w := demander(t, s, "GET", "/login", nil, map[string]string{"Cookie": cookieTheme + "=sombre"})
 	if !strings.Contains(w.Body.String(), `class="sombre"`) {
-		t.Error("la classe sombre doit être appliquée sur <html>")
+		t.Error("the dark class must be applied to <html>")
 	}
 }
 
@@ -372,7 +372,7 @@ func TestRoutesInconnues(t *testing.T) {
 	s, _ := nouveauServeur(t)
 	w := demander(t, s, "GET", "/nimporte/quoi", nil, nil)
 	if w.Code != http.StatusNotFound {
-		t.Errorf("code = %d, attendu 404", w.Code)
+		t.Errorf("code = %d, expected 404", w.Code)
 	}
 }
 
@@ -381,12 +381,12 @@ func TestRoutesInconnues(t *testing.T) {
 func TestDictionnaireComplet(t *testing.T) {
 	for cle := range messages["fr"] {
 		if _, ok := messages["en"][cle]; !ok {
-			t.Errorf("clé absente de l'anglais: %s", cle)
+			t.Errorf("key missing from English: %s", cle)
 		}
 	}
 	for cle := range messages["en"] {
 		if _, ok := messages["fr"][cle]; !ok {
-			t.Errorf("clé absente du français: %s", cle)
+			t.Errorf("key missing from French: %s", cle)
 		}
 	}
 }
@@ -399,7 +399,7 @@ func TestTrRepli(t *testing.T) {
 		t.Errorf("an unknown language must fall back to English (got %q)", got)
 	}
 	if got := Tr("fr", "cle.absente"); got != "cle.absente" {
-		t.Errorf("une clé inconnue doit être renvoyée telle quelle (got %q)", got)
+		t.Errorf("an unknown key must be returned as is (got %q)", got)
 	}
 }
 
@@ -411,10 +411,10 @@ func TestFichiersDeConfigEcrites(t *testing.T) {
 
 	raw, err := os.ReadFile(filepath.Join(dir, "config.json"))
 	if err != nil {
-		t.Fatalf("config.json absent: %v", err)
+		t.Fatalf("config.json missing: %v", err)
 	}
 	if !strings.Contains(string(raw), `"theme": "sombre"`) || !strings.Contains(string(raw), `"langue": "en"`) {
-		t.Errorf("préférences non enregistrées: %s", raw)
+		t.Errorf("preferences not saved: %s", raw)
 	}
 }
 
@@ -429,7 +429,7 @@ func TestProgressListVide(t *testing.T) {
 		t.Fatalf("code = %d", w.Code)
 	}
 	if !strings.Contains(w.Body.String(), "Aucune opération en cours") {
-		t.Errorf("devrait afficher aucune opération, body: %s", w.Body.String())
+		t.Errorf("should show no operation, body: %s", w.Body.String())
 	}
 }
 
@@ -447,13 +447,13 @@ func TestProgressAnnuler(t *testing.T) {
 		t.Fatalf("code = %d, body: %s", w.Code, w.Body.String())
 	}
 	if !strings.Contains(w.Body.String(), "annule") {
-		t.Errorf("devrait confirmer l'annulation, body: %s", w.Body.String())
+		t.Errorf("should confirm the cancellation, body: %s", w.Body.String())
 	}
 
 	// Check that the operation is cancelled.
 	op := s.progress.Get(opID)
 	if op == nil || op.Statut != progress.StatutAnnule {
-		t.Errorf("statut = %q, attendu annule", op.Statut)
+		t.Errorf("status = %q, expected annule", op.Statut)
 	}
 }
 
@@ -463,7 +463,7 @@ func TestProgressAnnulerIDInconnu(t *testing.T) {
 
 	w := demander(t, s, "POST", "/app/progress/cancel", url.Values{"id": {"op-inexistant"}}, map[string]string{"Cookie": cookie.Name + "=" + cookie.Value})
 	if w.Code != http.StatusNotFound {
-		t.Errorf("code = %d, attendu 404", w.Code)
+		t.Errorf("code = %d, expected 404", w.Code)
 	}
 }
 
@@ -476,7 +476,7 @@ func TestProgressPage(t *testing.T) {
 		t.Fatalf("code = %d", w.Code)
 	}
 	if !strings.Contains(w.Body.String(), "Suivi des opérations") {
-		t.Errorf("titre absent, body: %s", w.Body.String())
+		t.Errorf("title missing, body: %s", w.Body.String())
 	}
 }
 
@@ -486,7 +486,7 @@ func TestProgressAnnulerSansSession(t *testing.T) {
 
 	w := demander(t, s, "POST", "/app/progress/cancel", url.Values{"id": {"op-1"}}, nil)
 	if w.Code != http.StatusSeeOther {
-		t.Errorf("code = %d, attendu 303 (redirection login)", w.Code)
+		t.Errorf("code = %d, expected 303 (redirect to login)", w.Code)
 	}
 }
 
@@ -501,7 +501,7 @@ func TestProfilsPage(t *testing.T) {
 		t.Fatalf("code = %d", w.Code)
 	}
 	if !strings.Contains(w.Body.String(), "Profils utilisateurs") {
-		t.Errorf("titre absent, body: %s", w.Body.String())
+		t.Errorf("title missing, body: %s", w.Body.String())
 	}
 }
 
@@ -518,10 +518,10 @@ func TestProfilsSimule(t *testing.T) {
 		t.Fatalf("code = %d, body: %s", w.Code, w.Body.String())
 	}
 	if !strings.Contains(w.Body.String(), "attente_ad") {
-		t.Errorf("statut attendu attente_ad, body: %s", w.Body.String())
+		t.Errorf("expected status attente_ad, body: %s", w.Body.String())
 	}
 	if !strings.Contains(w.Body.String(), "itinérant") {
-		t.Errorf("type absent, body: %s", w.Body.String())
+		t.Errorf("type missing, body: %s", w.Body.String())
 	}
 }
 
@@ -537,10 +537,10 @@ func TestProfilsExecute(t *testing.T) {
 		t.Fatalf("code = %d, body: %s", w.Code, w.Body.String())
 	}
 	if !strings.Contains(w.Body.String(), "attente_ad") {
-		t.Errorf("statut attendu attente_ad, body: %s", w.Body.String())
+		t.Errorf("expected status attente_ad, body: %s", w.Body.String())
 	}
 	if !strings.Contains(w.Body.String(), "local") {
-		t.Errorf("type absent, body: %s", w.Body.String())
+		t.Errorf("type missing, body: %s", w.Body.String())
 	}
 }
 
@@ -549,7 +549,7 @@ func TestProfilsSansSession(t *testing.T) {
 
 	w := demander(t, s, "GET", "/app/profils", nil, nil)
 	if w.Code != http.StatusSeeOther {
-		t.Errorf("code = %d, attendu 303 (redirection login)", w.Code)
+		t.Errorf("code = %d, expected 303 (redirect to login)", w.Code)
 	}
 }
 
@@ -564,7 +564,7 @@ func TestLogonHoursPage(t *testing.T) {
 		t.Fatalf("code = %d", w.Code)
 	}
 	if !strings.Contains(w.Body.String(), "Heures de connexion") {
-		t.Errorf("titre absent, body: %s", w.Body.String())
+		t.Errorf("title missing, body: %s", w.Body.String())
 	}
 }
 
@@ -580,7 +580,7 @@ func TestLogonHoursSimule(t *testing.T) {
 		t.Fatalf("code = %d, body: %s", w.Code, w.Body.String())
 	}
 	if !strings.Contains(w.Body.String(), "attente_ad") {
-		t.Errorf("statut attendu attente_ad, body: %s", w.Body.String())
+		t.Errorf("expected status attente_ad, body: %s", w.Body.String())
 	}
 }
 
@@ -596,7 +596,7 @@ func TestLogonHoursExecute(t *testing.T) {
 		t.Fatalf("code = %d, body: %s", w.Code, w.Body.String())
 	}
 	if !strings.Contains(w.Body.String(), "attente_ad") {
-		t.Errorf("statut attendu attente_ad, body: %s", w.Body.String())
+		t.Errorf("expected status attente_ad, body: %s", w.Body.String())
 	}
 }
 
@@ -605,7 +605,7 @@ func TestLogonHoursSansSession(t *testing.T) {
 
 	w := demander(t, s, "GET", "/app/logon-hours", nil, nil)
 	if w.Code != http.StatusSeeOther {
-		t.Errorf("code = %d, attendu 303 (redirection login)", w.Code)
+		t.Errorf("code = %d, expected 303 (redirect to login)", w.Code)
 	}
 }
 
@@ -620,7 +620,7 @@ func TestLogonScriptsPage(t *testing.T) {
 		t.Fatalf("code = %d", w.Code)
 	}
 	if !strings.Contains(w.Body.String(), "Scripts de connexion") {
-		t.Errorf("titre absent, body: %s", w.Body.String())
+		t.Errorf("title missing, body: %s", w.Body.String())
 	}
 }
 
@@ -636,7 +636,7 @@ func TestLogonScriptsSimule(t *testing.T) {
 		t.Fatalf("code = %d, body: %s", w.Code, w.Body.String())
 	}
 	if !strings.Contains(w.Body.String(), "attente_ad") {
-		t.Errorf("statut attendu attente_ad, body: %s", w.Body.String())
+		t.Errorf("expected status attente_ad, body: %s", w.Body.String())
 	}
 }
 
@@ -652,7 +652,7 @@ func TestLogonScriptsExecute(t *testing.T) {
 		t.Fatalf("code = %d, body: %s", w.Code, w.Body.String())
 	}
 	if !strings.Contains(w.Body.String(), "attente_ad") {
-		t.Errorf("statut attendu attente_ad, body: %s", w.Body.String())
+		t.Errorf("expected status attente_ad, body: %s", w.Body.String())
 	}
 }
 
@@ -661,7 +661,7 @@ func TestLogonScriptsSansSession(t *testing.T) {
 
 	w := demander(t, s, "GET", "/app/logon-scripts", nil, nil)
 	if w.Code != http.StatusSeeOther {
-		t.Errorf("code = %d, attendu 303 (redirection login)", w.Code)
+		t.Errorf("code = %d, expected 303 (redirect to login)", w.Code)
 	}
 }
 
@@ -692,7 +692,7 @@ func TestHomeDirsPage(t *testing.T) {
 		t.Fatalf("code = %d", w.Code)
 	}
 	if !strings.Contains(w.Body.String(), "Dossiers personnels") {
-		t.Errorf("titre absent, body: %s", w.Body.String())
+		t.Errorf("title missing, body: %s", w.Body.String())
 	}
 }
 
@@ -710,7 +710,7 @@ func TestHomeDirsSimule(t *testing.T) {
 		t.Fatalf("code = %d, body: %s", w.Code, w.Body.String())
 	}
 	if !strings.Contains(w.Body.String(), "attente_ad") {
-		t.Errorf("statut attendu attente_ad, body: %s", w.Body.String())
+		t.Errorf("expected status attente_ad, body: %s", w.Body.String())
 	}
 }
 
@@ -728,7 +728,7 @@ func TestHomeDirsExecute(t *testing.T) {
 		t.Fatalf("code = %d, body: %s", w.Code, w.Body.String())
 	}
 	if !strings.Contains(w.Body.String(), "attente_ad") {
-		t.Errorf("statut attendu attente_ad, body: %s", w.Body.String())
+		t.Errorf("expected status attente_ad, body: %s", w.Body.String())
 	}
 }
 
@@ -737,7 +737,7 @@ func TestHomeDirsSansSession(t *testing.T) {
 
 	w := demander(t, s, "GET", "/app/homedirs", nil, nil)
 	if w.Code != http.StatusSeeOther {
-		t.Errorf("code = %d, attendu 303 (redirection login)", w.Code)
+		t.Errorf("code = %d, expected 303 (redirect to login)", w.Code)
 	}
 }
 
@@ -752,7 +752,7 @@ func TestPhotosPage(t *testing.T) {
 		t.Fatalf("code = %d", w.Code)
 	}
 	if !strings.Contains(w.Body.String(), "Photos d") {
-		t.Errorf("titre absent, body: %s", w.Body.String())
+		t.Errorf("title missing, body: %s", w.Body.String())
 	}
 }
 
@@ -769,7 +769,7 @@ func TestPhotosSimule(t *testing.T) {
 		t.Fatalf("code = %d, body: %s", w.Code, w.Body.String())
 	}
 	if !strings.Contains(w.Body.String(), "attente_ad") {
-		t.Errorf("statut attendu attente_ad, body: %s", w.Body.String())
+		t.Errorf("expected status attente_ad, body: %s", w.Body.String())
 	}
 }
 
@@ -786,7 +786,7 @@ func TestPhotosExecute(t *testing.T) {
 		t.Fatalf("code = %d, body: %s", w.Code, w.Body.String())
 	}
 	if !strings.Contains(w.Body.String(), "attente_ad") {
-		t.Errorf("statut attendu attente_ad, body: %s", w.Body.String())
+		t.Errorf("expected status attente_ad, body: %s", w.Body.String())
 	}
 }
 
@@ -795,7 +795,7 @@ func TestPhotosSansSession(t *testing.T) {
 
 	w := demander(t, s, "GET", "/app/photos", nil, nil)
 	if w.Code != http.StatusSeeOther {
-		t.Errorf("code = %d, attendu 303 (redirection login)", w.Code)
+		t.Errorf("code = %d, expected 303 (redirect to login)", w.Code)
 	}
 }
 
@@ -811,10 +811,10 @@ func TestClassSpacesPage(t *testing.T) {
 	}
 	corps := w.Body.String()
 	if !strings.Contains(corps, "Espaces partag") {
-		t.Errorf("titre absent, body: %s", corps)
+		t.Errorf("title missing, body: %s", corps)
 	}
 	if !strings.Contains(corps, "share_root") {
-		t.Errorf("formulaire de configuration absent")
+		t.Errorf("configuration form missing")
 	}
 }
 
@@ -841,7 +841,7 @@ func TestClassSpacesConfig(t *testing.T) {
 		t.Errorf("GroupeProfs = %q", cfg.GroupeProfs)
 	}
 	if !cfg.AutoSurCreation {
-		t.Error("AutoSurCreation devrait être vrai")
+		t.Error("AutoSurCreation should be true")
 	}
 }
 
@@ -858,7 +858,7 @@ func TestClassSpacesConfigInvalide(t *testing.T) {
 	}
 	// Invalid configuration: nothing must be saved.
 	if cfg := classspaces.ChargerConfig(dir); cfg.PartageRacine == "D:/classes" {
-		t.Error("une configuration invalide ne doit pas être enregistrée")
+		t.Error("an invalid configuration must not be saved")
 	}
 }
 
@@ -875,10 +875,10 @@ func TestClassSpacesPlan(t *testing.T) {
 	}
 	corps := w.Body.String()
 	if !strings.Contains(corps, "attente_ad") {
-		t.Errorf("statut attendu attente_ad, body: %s", corps)
+		t.Errorf("expected status attente_ad, body: %s", corps)
 	}
 	if !strings.Contains(corps, `classes\6emeA`) {
-		t.Errorf("chemin de l'espace absent, body: %s", corps)
+		t.Errorf("space path missing, body: %s", corps)
 	}
 }
 
@@ -893,7 +893,7 @@ func TestClassSpacesCreationScript(t *testing.T) {
 		t.Fatalf("code = %d, body: %s", w.Code, w.Body.String())
 	}
 	if !strings.Contains(w.Body.String(), "New-SmbShare") {
-		t.Errorf("script de création absent, body: %s", w.Body.String())
+		t.Errorf("creation script missing, body: %s", w.Body.String())
 	}
 }
 
@@ -909,7 +909,7 @@ func TestClassSpacesSyncScript(t *testing.T) {
 		t.Fatalf("code = %d, body: %s", w.Code, w.Body.String())
 	}
 	if !strings.Contains(w.Body.String(), "Get-ADGroupMember") {
-		t.Errorf("script de synchro absent, body: %s", w.Body.String())
+		t.Errorf("sync script missing, body: %s", w.Body.String())
 	}
 }
 
@@ -918,7 +918,7 @@ func TestClassSpacesSansSession(t *testing.T) {
 
 	w := demander(t, s, "GET", "/app/class-spaces", nil, nil)
 	if w.Code != http.StatusSeeOther {
-		t.Errorf("code = %d, attendu 303 (redirection login)", w.Code)
+		t.Errorf("code = %d, expected 303 (redirect to login)", w.Code)
 	}
 }
 
@@ -934,7 +934,7 @@ func TestClassSpacesMarkSyncedSansAd(t *testing.T) {
 		t.Fatalf("code = %d, body: %s", w.Code, w.Body.String())
 	}
 	if !strings.Contains(w.Body.String(), "AD connection required") {
-		t.Errorf("message attendu, body: %s", w.Body.String())
+		t.Errorf("expected a message, body: %s", w.Body.String())
 	}
 }
 
@@ -950,10 +950,10 @@ func TestADCachePage(t *testing.T) {
 	}
 	corps := w.Body.String()
 	if !strings.Contains(corps, "Cache AD local") {
-		t.Errorf("titre absent, body: %s", corps)
+		t.Errorf("title missing, body: %s", corps)
 	}
 	if !strings.Contains(corps, "ad-cache/search") {
-		t.Errorf("formulaire de recherche absent")
+		t.Errorf("search form missing")
 	}
 }
 
@@ -967,7 +967,7 @@ func TestADCacheSearchVide(t *testing.T) {
 		t.Fatalf("code = %d, body: %s", w.Code, w.Body.String())
 	}
 	if !strings.Contains(w.Body.String(), "Aucun résultat") {
-		t.Errorf("cache vide attendu, body: %s", w.Body.String())
+		t.Errorf("expected an empty cache, body: %s", w.Body.String())
 	}
 }
 
@@ -981,7 +981,7 @@ func TestADCacheSearchSansQuery(t *testing.T) {
 		t.Fatalf("code = %d", w.Code)
 	}
 	if !strings.Contains(w.Body.String(), "obligatoire") {
-		t.Errorf("message d'erreur attendu, body: %s", w.Body.String())
+		t.Errorf("expected an error message, body: %s", w.Body.String())
 	}
 }
 
@@ -995,7 +995,7 @@ func TestADCacheSyncSansAd(t *testing.T) {
 		t.Fatalf("code = %d, body: %s", w.Code, w.Body.String())
 	}
 	if !strings.Contains(w.Body.String(), "Connexion AD requise") {
-		t.Errorf("message attente_ad attendu, body: %s", w.Body.String())
+		t.Errorf("expected the attente_ad message, body: %s", w.Body.String())
 	}
 }
 
@@ -1004,7 +1004,7 @@ func TestADCacheSansSession(t *testing.T) {
 
 	w := demander(t, s, "GET", "/app/ad-cache", nil, nil)
 	if w.Code != http.StatusSeeOther {
-		t.Errorf("code = %d, attendu 303 (redirection login)", w.Code)
+		t.Errorf("code = %d, expected 303 (redirect to login)", w.Code)
 	}
 }
 
@@ -1019,7 +1019,7 @@ func TestAdvancedIOPage(t *testing.T) {
 		t.Fatalf("code = %d", w.Code)
 	}
 	if !strings.Contains(w.Body.String(), "Import / Export avancés") {
-		t.Errorf("titre absent, body: %s", w.Body.String())
+		t.Errorf("title missing, body: %s", w.Body.String())
 	}
 }
 
@@ -1033,13 +1033,13 @@ func TestAdvancedIOValidateFilter(t *testing.T) {
 		t.Fatalf("code = %d", w.Code)
 	}
 	if !strings.Contains(w.Body.String(), "Filtre valide") {
-		t.Errorf("filtre valide attendu, body: %s", w.Body.String())
+		t.Errorf("expected a valid filter, body: %s", w.Body.String())
 	}
 
 	w = demander(t, s, "POST", "/app/advanced-io/validate-filter", url.Values{"filtre": {"objectClass=user"}},
 		map[string]string{"Cookie": cookie.Name + "=" + cookie.Value})
 	if !strings.Contains(w.Body.String(), "parentheses") {
-		t.Errorf("message d'erreur attendu, body: %s", w.Body.String())
+		t.Errorf("expected an error message, body: %s", w.Body.String())
 	}
 }
 
@@ -1056,7 +1056,7 @@ func TestAdvancedIOSource(t *testing.T) {
 	}
 	corps := w.Body.String()
 	if !strings.Contains(corps, "OU=Eleves,DC=lycee,DC=local") || !strings.Contains(corps, "Source valide") {
-		t.Errorf("source attendue, body: %s", corps)
+		t.Errorf("expected a source, body: %s", corps)
 	}
 }
 
@@ -1072,7 +1072,7 @@ func TestAdvancedIOImportSansAd(t *testing.T) {
 		t.Fatalf("code = %d, body: %s", w.Code, w.Body.String())
 	}
 	if !strings.Contains(w.Body.String(), "Connexion AD requise") {
-		t.Errorf("message attente_ad attendu, body: %s", w.Body.String())
+		t.Errorf("expected the attente_ad message, body: %s", w.Body.String())
 	}
 }
 
@@ -1087,7 +1087,7 @@ func TestAdvancedIOGEPMapping(t *testing.T) {
 	}
 	corps := w.Body.String()
 	if !strings.Contains(corps, "NOM") || !strings.Contains(corps, "PRENOM") {
-		t.Errorf("mapping attendu, body: %s", corps)
+		t.Errorf("expected a mapping, body: %s", corps)
 	}
 }
 
@@ -1096,7 +1096,7 @@ func TestAdvancedIOSansSession(t *testing.T) {
 
 	w := demander(t, s, "GET", "/app/advanced-io", nil, nil)
 	if w.Code != http.StatusSeeOther {
-		t.Errorf("code = %d, attendu 303 (redirection login)", w.Code)
+		t.Errorf("code = %d, expected 303 (redirect to login)", w.Code)
 	}
 }
 
@@ -1111,7 +1111,7 @@ func TestRDSPage(t *testing.T) {
 		t.Fatalf("code = %d", w.Code)
 	}
 	if !strings.Contains(w.Body.String(), "RDS / Bureau à distance") {
-		t.Errorf("titre absent, body: %s", w.Body.String())
+		t.Errorf("title missing, body: %s", w.Body.String())
 	}
 }
 
@@ -1129,7 +1129,7 @@ func TestRDSConfigEnregistrer(t *testing.T) {
 		t.Fatalf("code = %d", w.Code)
 	}
 	if !strings.Contains(w.Body.String(), "Configuration enregistrée") {
-		t.Errorf("confirmation absente, body: %s", w.Body.String())
+		t.Errorf("confirmation missing, body: %s", w.Body.String())
 	}
 }
 
@@ -1157,7 +1157,7 @@ func TestRDSCollectionScript(t *testing.T) {
 	corps := w.Body.String()
 	for _, attendu := range []string{"New-RDSessionCollection", "rdsh01.lycee.local", "LYCEE\\Profs"} {
 		if !strings.Contains(corps, attendu) {
-			t.Errorf("script sans %q", attendu)
+			t.Errorf("script without %q", attendu)
 		}
 	}
 }
@@ -1170,7 +1170,7 @@ func TestRDSCollectionScriptNomObligatoire(t *testing.T) {
 		"hosts": {"rdsh01"},
 	}, map[string]string{"Cookie": cookie.Name + "=" + cookie.Value})
 	if !strings.Contains(w.Body.String(), "obligatoire") {
-		t.Errorf("erreur attendue, body: %s", w.Body.String())
+		t.Errorf("expected an error, body: %s", w.Body.String())
 	}
 }
 
@@ -1181,7 +1181,7 @@ func TestRDSFSLogixErreurSansConfig(t *testing.T) {
 	w := demander(t, s, "POST", "/app/rds/fslogix-script", url.Values{},
 		map[string]string{"Cookie": cookie.Name + "=" + cookie.Value})
 	if !strings.Contains(w.Body.String(), "FSLogix") {
-		t.Errorf("erreur FSLogix attendue, body: %s", w.Body.String())
+		t.Errorf("expected an FSLogix error, body: %s", w.Body.String())
 	}
 }
 
@@ -1190,7 +1190,7 @@ func TestRDSSansSession(t *testing.T) {
 
 	w := demander(t, s, "GET", "/app/rds", nil, nil)
 	if w.Code != http.StatusSeeOther {
-		t.Errorf("code = %d, attendu 303 (redirection login)", w.Code)
+		t.Errorf("code = %d, expected 303 (redirect to login)", w.Code)
 	}
 }
 
@@ -1205,7 +1205,7 @@ func TestExchangePage(t *testing.T) {
 		t.Fatalf("code = %d", w.Code)
 	}
 	if !strings.Contains(w.Body.String(), "Microsoft Exchange") {
-		t.Errorf("titre absent, body: %s", w.Body.String())
+		t.Errorf("title missing, body: %s", w.Body.String())
 	}
 }
 
@@ -1225,7 +1225,7 @@ func TestExchangeConfigEnregistrer(t *testing.T) {
 		t.Fatalf("code = %d", w.Code)
 	}
 	if !strings.Contains(w.Body.String(), "Configuration enregistrée") {
-		t.Errorf("confirmation absente, body: %s", w.Body.String())
+		t.Errorf("confirmation missing, body: %s", w.Body.String())
 	}
 }
 
@@ -1250,7 +1250,7 @@ func TestExchangePlans(t *testing.T) {
 	corps := w.Body.String()
 	for _, attendu := range []string{"jdurand@lycee.fr", "jean.durand@lycee.fr", "jdurand@lycee.local"} {
 		if !strings.Contains(corps, attendu) {
-			t.Errorf("plans sans %q : %s", attendu, corps)
+			t.Errorf("plans without %q: %s", attendu, corps)
 		}
 	}
 }
@@ -1270,7 +1270,7 @@ func TestExchangeOnpremScript(t *testing.T) {
 		"comptes": {"jdurand;Jean Durand"},
 	}, entetes)
 	if !strings.Contains(w.Body.String(), "New-PSSession -ConfigurationName Microsoft.Exchange") {
-		t.Errorf("script sur site absent, body: %s", w.Body.String())
+		t.Errorf("on-premises script missing, body: %s", w.Body.String())
 	}
 }
 
@@ -1287,7 +1287,7 @@ func TestExchangePolicyScript(t *testing.T) {
 
 	w := demander(t, s, "POST", "/app/exchange/policy-script", url.Values{}, entetes)
 	if !strings.Contains(w.Body.String(), "New-EmailAddressPolicy") {
-		t.Errorf("politique absente, body: %s", w.Body.String())
+		t.Errorf("policy missing, body: %s", w.Body.String())
 	}
 }
 
@@ -1296,7 +1296,7 @@ func TestExchangeSansSession(t *testing.T) {
 
 	w := demander(t, s, "GET", "/app/exchange", nil, nil)
 	if w.Code != http.StatusSeeOther {
-		t.Errorf("code = %d, attendu 303 (redirection login)", w.Code)
+		t.Errorf("code = %d, expected 303 (redirect to login)", w.Code)
 	}
 }
 
@@ -1311,7 +1311,7 @@ func TestM365Page(t *testing.T) {
 		t.Fatalf("code = %d", w.Code)
 	}
 	if !strings.Contains(w.Body.String(), "Microsoft 365") {
-		t.Errorf("titre absent, body: %s", w.Body.String())
+		t.Errorf("title missing, body: %s", w.Body.String())
 	}
 }
 
@@ -1331,13 +1331,13 @@ func TestM365ConfigEnregistrer(t *testing.T) {
 		t.Fatalf("code = %d", w.Code)
 	}
 	if !strings.Contains(w.Body.String(), "Configuration enregistrée") {
-		t.Errorf("confirmation absente, body: %s", w.Body.String())
+		t.Errorf("confirmation missing, body: %s", w.Body.String())
 	}
 
 	// The secret must never be displayed in clear text again, even in a comment.
 	w2 := demander(t, s, "GET", "/app/m365", nil, entetes)
 	if strings.Contains(w2.Body.String(), "super-secret") {
-		t.Error("le secret est réaffiché dans la page")
+		t.Error("the secret is shown again on the page")
 	}
 }
 
@@ -1356,7 +1356,7 @@ func TestM365UserPlans(t *testing.T) {
 	corps := w.Body.String()
 	for _, attendu := range []string{"jdurand@lycee.onmicrosoft.com", "amartin@lycee.onmicrosoft.com", "2 plan(s)"} {
 		if !strings.Contains(corps, attendu) {
-			t.Errorf("plans sans %q : %s", attendu, corps)
+			t.Errorf("plans without %q: %s", attendu, corps)
 		}
 	}
 }
@@ -1375,7 +1375,7 @@ func TestM365GroupPlans(t *testing.T) {
 	}
 	corps := w.Body.String()
 	if !strings.Contains(corps, "to create") || !strings.Contains(corps, "2 membre(s)") {
-		t.Errorf("plan de groupe inattendu : %s", corps)
+		t.Errorf("unexpected group plan: %s", corps)
 	}
 }
 
@@ -1386,7 +1386,7 @@ func TestM365PlansSansDonnees(t *testing.T) {
 
 	w := demander(t, s, "POST", "/app/m365/user-plans", url.Values{"comptes": {""}}, entetes)
 	if !strings.Contains(w.Body.String(), "au moins un compte") {
-		t.Errorf("message d'erreur absent : %s", w.Body.String())
+		t.Errorf("error message missing: %s", w.Body.String())
 	}
 }
 
@@ -1395,7 +1395,7 @@ func TestM365SansSession(t *testing.T) {
 
 	w := demander(t, s, "GET", "/app/m365", nil, nil)
 	if w.Code != http.StatusSeeOther {
-		t.Errorf("code = %d, attendu 303 (redirection login)", w.Code)
+		t.Errorf("code = %d, expected 303 (redirect to login)", w.Code)
 	}
 }
 
@@ -1410,7 +1410,7 @@ func TestVaultPage(t *testing.T) {
 		t.Fatalf("code = %d", w.Code)
 	}
 	if !strings.Contains(w.Body.String(), "Coffre-fort") {
-		t.Errorf("titre absent, body: %s", w.Body.String())
+		t.Errorf("title missing, body: %s", w.Body.String())
 	}
 }
 
@@ -1422,7 +1422,7 @@ func TestVaultRechercherEtSupprimer(t *testing.T) {
 	// Fill the vault of the same folder as the one used by the UI.
 	v, err := vault.New(filepath.Join(dir, vault.NomFichier), filepath.Join(dir, vault.NomFichierCle))
 	if err != nil {
-		t.Fatalf("ouverture du coffre: %v", err)
+		t.Fatalf("opening the vault: %v", err)
 	}
 	if err := v.Store("eleve1", "Secret123!"); err != nil {
 		t.Fatal(err)
@@ -1433,20 +1433,20 @@ func TestVaultRechercherEtSupprimer(t *testing.T) {
 
 	w := demander(t, s, "POST", "/app/vault/rechercher", url.Values{"sam": {"eleve1"}}, entetes)
 	if w.Code != http.StatusOK {
-		t.Fatalf("rechercher: code = %d", w.Code)
+		t.Fatalf("search: code = %d", w.Code)
 	}
 	if !strings.Contains(w.Body.String(), "Secret123!") {
-		t.Errorf("mot de passe absent, body: %s", w.Body.String())
+		t.Errorf("password missing, body: %s", w.Body.String())
 	}
 
 	wAbsent := demander(t, s, "POST", "/app/vault/rechercher", url.Values{"sam": {"inconnu"}}, entetes)
 	if !strings.Contains(wAbsent.Body.String(), "Aucun mot de passe") {
-		t.Errorf("message d'absence manquant : %s", wAbsent.Body.String())
+		t.Errorf("not-found message missing: %s", wAbsent.Body.String())
 	}
 
 	wSuppr := demander(t, s, "POST", "/app/vault/supprimer", url.Values{"sam": {"eleve1"}}, entetes)
 	if !strings.Contains(wSuppr.Body.String(), "Entrée supprimée") {
-		t.Errorf("confirmation de suppression manquante : %s", wSuppr.Body.String())
+		t.Errorf("deletion confirmation is missing: %s", wSuppr.Body.String())
 	}
 }
 
@@ -1468,7 +1468,7 @@ func TestVaultPurger(t *testing.T) {
 
 	w := demander(t, s, "POST", "/app/vault/purger", url.Values{}, entetes)
 	if !strings.Contains(w.Body.String(), "Coffre purgé") {
-		t.Errorf("confirmation de purge manquante : %s", w.Body.String())
+		t.Errorf("purge confirmation missing: %s", w.Body.String())
 	}
 }
 
@@ -1477,7 +1477,7 @@ func TestVaultSansSession(t *testing.T) {
 
 	w := demander(t, s, "GET", "/app/vault", nil, nil)
 	if w.Code != http.StatusSeeOther {
-		t.Errorf("code = %d, attendu 303 (redirection login)", w.Code)
+		t.Errorf("code = %d, expected 303 (redirect to login)", w.Code)
 	}
 }
 
@@ -1492,7 +1492,7 @@ func TestMultisitePage(t *testing.T) {
 		t.Fatalf("code = %d", w.Code)
 	}
 	if !strings.Contains(w.Body.String(), "Multisite") {
-		t.Errorf("titre absent, body: %s", w.Body.String())
+		t.Errorf("title missing, body: %s", w.Body.String())
 	}
 }
 
@@ -1510,10 +1510,10 @@ func TestMultisiteAjouterEtSupprimer(t *testing.T) {
 		"password":          {"S3cret!"},
 	}, entetes)
 	if w.Code != http.StatusOK {
-		t.Fatalf("ajouter: code = %d", w.Code)
+		t.Fatalf("add: code = %d", w.Code)
 	}
 	if !strings.Contains(w.Body.String(), "Site ajouté") {
-		t.Errorf("confirmation absente : %s", w.Body.String())
+		t.Errorf("confirmation missing: %s", w.Body.String())
 	}
 
 	profils, err := multisite.ChargerSites(
@@ -1527,7 +1527,7 @@ func TestMultisiteAjouterEtSupprimer(t *testing.T) {
 
 	wSuppr := demander(t, s, "POST", "/app/multisite/supprimer", url.Values{"id": {profils[0].ID}}, entetes)
 	if !strings.Contains(wSuppr.Body.String(), "Site supprimé") {
-		t.Errorf("confirmation de suppression absente : %s", wSuppr.Body.String())
+		t.Errorf("deletion confirmation missing: %s", wSuppr.Body.String())
 	}
 }
 
@@ -1538,7 +1538,7 @@ func TestMultisiteProfilInvalide(t *testing.T) {
 
 	w := demander(t, s, "POST", "/app/multisite/ajouter", url.Values{"domain": {"a.local"}}, entetes)
 	if !strings.Contains(w.Body.String(), "label") {
-		t.Errorf("message d'erreur absent : %s", w.Body.String())
+		t.Errorf("error message missing: %s", w.Body.String())
 	}
 }
 
@@ -1547,7 +1547,7 @@ func TestMultisiteSansSession(t *testing.T) {
 
 	w := demander(t, s, "GET", "/app/multisite", nil, nil)
 	if w.Code != http.StatusSeeOther {
-		t.Errorf("code = %d, attendu 303 (redirection login)", w.Code)
+		t.Errorf("code = %d, expected 303 (redirect to login)", w.Code)
 	}
 }
 
@@ -1564,7 +1564,7 @@ func TestRBACPage(t *testing.T) {
 	corps := w.Body.String()
 	for _, attendu := range []string{"RBAC", "Super-admin", "Helpdesk"} {
 		if !strings.Contains(corps, attendu) {
-			t.Errorf("page sans %q", attendu)
+			t.Errorf("page without %q", attendu)
 		}
 	}
 }
@@ -1580,7 +1580,7 @@ func TestRBACAjouterEtSupprimer(t *testing.T) {
 		"operateur": {"Administrator"}, "role": {"super_admin"}, "actif": {"1"},
 	}, entetes)
 	if !strings.Contains(soi.Body.String(), "Délégué ajouté") {
-		t.Fatalf("ajout de soi : %s", soi.Body.String())
+		t.Fatalf("adding oneself: %s", soi.Body.String())
 	}
 
 	w := demander(t, s, "POST", "/app/rbac/ajouter", url.Values{
@@ -1591,10 +1591,10 @@ func TestRBACAjouterEtSupprimer(t *testing.T) {
 		"actif":     {"1"},
 	}, entetes)
 	if w.Code != http.StatusOK {
-		t.Fatalf("ajouter: code = %d", w.Code)
+		t.Fatalf("add: code = %d", w.Code)
 	}
 	if !strings.Contains(w.Body.String(), "Délégué ajouté") {
-		t.Errorf("confirmation absente : %s", w.Body.String())
+		t.Errorf("confirmation missing: %s", w.Body.String())
 	}
 
 	grants, err := rbac.ChargerGrants(filepath.Join(dir, rbac.NomFichier))
@@ -1608,19 +1608,19 @@ func TestRBACAjouterEtSupprimer(t *testing.T) {
 	// Removing one's own grant while alice remains would lock the operator out.
 	wSoi := demander(t, s, "POST", "/app/rbac/supprimer", url.Values{"id": {grants[0].ID}}, entetes)
 	if !strings.Contains(wSoi.Body.String(), "vous perdriez") {
-		t.Errorf("suppression de son propre accès acceptée : %s", wSoi.Body.String())
+		t.Errorf("deletion of one's own access accepted: %s", wSoi.Body.String())
 	}
 
 	wSuppr := demander(t, s, "POST", "/app/rbac/supprimer", url.Values{"id": {grants[1].ID}}, entetes)
 	if !strings.Contains(wSuppr.Body.String(), "Délégué supprimé") {
-		t.Errorf("confirmation de suppression absente : %s", wSuppr.Body.String())
+		t.Errorf("deletion confirmation missing: %s", wSuppr.Body.String())
 	}
 	restants, err := rbac.ChargerGrants(filepath.Join(dir, rbac.NomFichier))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(restants) != 1 {
-		t.Errorf("restants = %+v", restants)
+		t.Errorf("remaining = %+v", restants)
 	}
 }
 
@@ -1635,7 +1635,7 @@ func TestRBACRoleScopeSansPorteeRefuse(t *testing.T) {
 		"actif":     {"1"},
 	}, entetes)
 	if !strings.Contains(w.Body.String(), "at least one scope") {
-		t.Errorf("message d'erreur absent : %s", w.Body.String())
+		t.Errorf("error message missing: %s", w.Body.String())
 	}
 }
 
@@ -1644,7 +1644,7 @@ func TestRBACSansSession(t *testing.T) {
 
 	w := demander(t, s, "GET", "/app/rbac", nil, nil)
 	if w.Code != http.StatusSeeOther {
-		t.Errorf("code = %d, attendu 303 (redirection login)", w.Code)
+		t.Errorf("code = %d, expected 303 (redirect to login)", w.Code)
 	}
 }
 
@@ -1661,7 +1661,7 @@ func TestLabelPage(t *testing.T) {
 	corps := w.Body.String()
 	for _, attendu := range []string{"badge_porteur", "etiquette_classe", "SMTP"} {
 		if !strings.Contains(corps, attendu) {
-			t.Errorf("page sans %q", attendu)
+			t.Errorf("page without %q", attendu)
 		}
 	}
 }
@@ -1681,7 +1681,7 @@ func TestLabelApercuProduitPDF(t *testing.T) {
 		t.Errorf("content-type = %q", ct)
 	}
 	if !strings.HasPrefix(w.Body.String(), "%PDF-") {
-		t.Error("aperçu non PDF")
+		t.Error("preview is not a PDF")
 	}
 }
 
@@ -1714,14 +1714,14 @@ func TestLabelMailEnregistre(t *testing.T) {
 		"password":  {"Secret-SMTP-123"},
 	}, entetes)
 	if w.Code != http.StatusSeeOther {
-		t.Fatalf("code = %d, attendu 303", w.Code)
+		t.Fatalf("code = %d, expected 303", w.Code)
 	}
 	brut, err := os.ReadFile(filepath.Join(dir, mailer.NomFichier))
 	if err != nil {
-		t.Fatalf("fichier SMTP: %v", err)
+		t.Fatalf("SMTP file: %v", err)
 	}
 	if strings.Contains(string(brut), "Secret-SMTP-123") || !strings.Contains(string(brut), "password_token") {
-		t.Error("mot de passe non chiffré sur disque")
+		t.Error("password not encrypted on disk")
 	}
 }
 
@@ -1742,12 +1742,12 @@ func TestLabelSupprimerModelePersonnalise(t *testing.T) {
 	w := demander(t, s, "POST", "/app/label/supprimer", url.Values{"id": {"mon_modele"}},
 		map[string]string{"Cookie": cookie.Name + "=" + cookie.Value})
 	if w.Code != http.StatusSeeOther {
-		t.Fatalf("code = %d, attendu 303", w.Code)
+		t.Fatalf("code = %d, expected 303", w.Code)
 	}
 	restants := label.ChargerModeles(store)
 	for _, m := range restants {
 		if m.ID == "mon_modele" {
-			t.Error("modèle personnalisé non supprimé")
+			t.Error("custom template not deleted")
 		}
 	}
 }
@@ -1757,7 +1757,7 @@ func TestLabelSansSession(t *testing.T) {
 
 	w := demander(t, s, "GET", "/app/label", nil, nil)
 	if w.Code != http.StatusSeeOther {
-		t.Errorf("code = %d, attendu 303 (redirection login)", w.Code)
+		t.Errorf("code = %d, expected 303 (redirect to login)", w.Code)
 	}
 }
 
@@ -1775,7 +1775,7 @@ func TestGroupTemplatesPage(t *testing.T) {
 	corps := w.Body.String()
 	for _, attendu := range []string{"classe_eleve", "Eleves-{classe}", "personnel_admin"} {
 		if !strings.Contains(corps, attendu) {
-			t.Errorf("page sans %q", attendu)
+			t.Errorf("page without %q", attendu)
 		}
 	}
 }
@@ -1793,14 +1793,14 @@ func TestGroupTemplatesApercuPlan(t *testing.T) {
 		"scope":     {"1"},
 	}, map[string]string{"Cookie": cookie.Name + "=" + cookie.Value})
 	if w.Code != http.StatusOK {
-		t.Fatalf("code = %d (corps: %s)", w.Code, w.Body.String())
+		t.Fatalf("code = %d (body: %s)", w.Code, w.Body.String())
 	}
 	corps := w.Body.String()
 	if !strings.Contains(corps, "ou=Eleves-3emeA,ou=Eleves,dc=lycee,dc=local") {
-		t.Errorf("OU cible absente : %s", corps)
+		t.Errorf("target OU missing: %s", corps)
 	}
 	if !strings.Contains(corps, "mapping-lecteur-h.bat") {
-		t.Errorf("artefact absent : %s", corps)
+		t.Errorf("artefact missing: %s", corps)
 	}
 	if n := strings.Count(corps, artefacts); n != 3 {
 		t.Errorf("want 3 files listed in the requested directory, got %d: %s", n, corps)
@@ -1813,7 +1813,7 @@ func TestGroupTemplatesApercuPlan(t *testing.T) {
 	}
 	// The preview writes no scoped config.
 	if _, err := os.Stat(filepath.Join(dir, grouptemplates.FichierConfigsProfils)); !os.IsNotExist(err) {
-		t.Error("l'aperçu ne doit pas écrire les configs scopées")
+		t.Error("the preview must not write the scoped configs")
 	}
 }
 
@@ -1826,10 +1826,10 @@ func TestGroupTemplatesApercuValeursManquantes(t *testing.T) {
 		"parent_dn": {"ou=Eleves,dc=lycee,dc=local"},
 	}, map[string]string{"Cookie": cookie.Name + "=" + cookie.Value})
 	if w.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("code = %d, attendu 422", w.Code)
+		t.Fatalf("code = %d, expected 422", w.Code)
 	}
 	if !strings.Contains(w.Body.String(), "classe") {
-		t.Errorf("erreur sans mention du champ : %s", w.Body.String())
+		t.Errorf("error that does not mention the field: %s", w.Body.String())
 	}
 }
 
@@ -1844,21 +1844,21 @@ func TestGroupTemplatesDupliquerEtSupprimer(t *testing.T) {
 		"nom":    {"Classe 6e"},
 	}, entetes)
 	if w.Code != http.StatusSeeOther {
-		t.Fatalf("code = %d, attendu 303", w.Code)
+		t.Fatalf("code = %d, expected 303", w.Code)
 	}
 	modeles := grouptemplates.ChargerModeles(chemin)
 	if len(modeles) != 5 {
-		t.Fatalf("5 modèles attendus après duplication, obtenu %d", len(modeles))
+		t.Fatalf("expected 5 templates after the duplication, got %d", len(modeles))
 	}
 
 	wSuppr := demander(t, s, "POST", "/app/group-templates/supprimer", url.Values{
 		"id": {"classe_eleve-2"},
 	}, entetes)
 	if wSuppr.Code != http.StatusSeeOther {
-		t.Fatalf("code = %d, attendu 303", wSuppr.Code)
+		t.Fatalf("code = %d, expected 303", wSuppr.Code)
 	}
 	if len(grouptemplates.ChargerModeles(chemin)) != 4 {
-		t.Error("modèle dupliqué non supprimé")
+		t.Error("duplicated template not deleted")
 	}
 }
 
@@ -1878,7 +1878,7 @@ func TestGroupTemplatesExportXML(t *testing.T) {
 		t.Errorf("content-disposition = %q", w.Header().Get("Content-Disposition"))
 	}
 	if !strings.HasPrefix(w.Body.String(), "<?xml") {
-		t.Error("corps non XML")
+		t.Error("body is not XML")
 	}
 }
 
@@ -1892,7 +1892,7 @@ func TestGroupTemplatesExportJSON(t *testing.T) {
 		t.Fatalf("code = %d", w.Code)
 	}
 	if !strings.Contains(w.Body.String(), `"ou_rdn_pattern"`) {
-		t.Errorf("JSON sans motif d'OU : %s", w.Body.String())
+		t.Errorf("JSON without an OU pattern: %s", w.Body.String())
 	}
 }
 
@@ -1901,6 +1901,6 @@ func TestGroupTemplatesSansSession(t *testing.T) {
 
 	w := demander(t, s, "GET", "/app/group-templates", nil, nil)
 	if w.Code != http.StatusSeeOther {
-		t.Errorf("code = %d, attendu 303 (redirection login)", w.Code)
+		t.Errorf("code = %d, expected 303 (redirect to login)", w.Code)
 	}
 }

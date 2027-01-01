@@ -14,7 +14,7 @@ func ecrireCSV(t *testing.T, chemin string, lignes []string) {
 	t.Helper()
 	f, err := os.Create(chemin)
 	if err != nil {
-		t.Fatalf("création CSV: %v", err)
+		t.Fatalf("CSV creation: %v", err)
 	}
 	defer f.Close()
 	for _, ligne := range lignes {
@@ -36,10 +36,10 @@ func TestUsersImportSimulate(t *testing.T) {
 		t.Fatalf("users import-simulate: %v", err)
 	}
 	if !strings.Contains(out, "3 valid") {
-		t.Errorf("attendu 3 valides, sortie: %s", out)
+		t.Errorf("expected 3 valid, output: %s", out)
 	}
 	if !strings.Contains(out, "lea.martin2") {
-		t.Errorf("doublon non résolu, sortie: %s", out)
+		t.Errorf("duplicate not resolved, output: %s", out)
 	}
 }
 
@@ -56,19 +56,19 @@ func TestUsersImportSimulateJSON(t *testing.T) {
 	}
 	var r resultatUsersImport
 	if err := json.Unmarshal([]byte(out), &r); err != nil {
-		t.Fatalf("sortie non JSON: %v\n%s", err, out)
+		t.Fatalf("output is not JSON: %v\n%s", err, out)
 	}
 	if r.Total != 1 {
-		t.Errorf("total = %d, attendu 1", r.Total)
+		t.Errorf("total = %d, expected 1", r.Total)
 	}
 	if r.Valides != 1 {
-		t.Errorf("valides = %d, attendu 1", r.Valides)
+		t.Errorf("valid = %d, expected 1", r.Valides)
 	}
 	if r.Lignes[0].Identifiant == "" {
-		t.Error("identifiant vide")
+		t.Error("empty identifier")
 	}
 	if r.Lignes[0].Mail == "" {
-		t.Error("mail vide")
+		t.Error("empty mail")
 	}
 	if !strings.Contains(r.Lignes[0].OUCible, "OU=Eleves") {
 		t.Errorf("ou_cible = %q", r.Lignes[0].OUCible)
@@ -78,11 +78,11 @@ func TestUsersImportSimulateJSON(t *testing.T) {
 func TestUsersImportSimulateSansFichier(t *testing.T) {
 	_, err := execution(t, "users", "import-simulate")
 	if err == nil {
-		t.Fatal("sous-commande manquante doit échouer")
+		t.Fatal("a missing subcommand must fail")
 	}
 	_, err = execution(t, "users", "import-simulate", "-f", "/inexistant.csv")
 	if err == nil {
-		t.Fatal("fichier inexistant doit échouer")
+		t.Fatal("a missing file must fail")
 	}
 }
 
@@ -92,7 +92,7 @@ func TestPasswordSimulate(t *testing.T) {
 		t.Fatalf("password simulate: %v", err)
 	}
 	if !strings.Contains(out, "5 valid") {
-		t.Errorf("attendu 5 valides, sortie: %s", out)
+		t.Errorf("expected 5 valid, output: %s", out)
 	}
 }
 
@@ -103,23 +103,23 @@ func TestPasswordSimulateJSON(t *testing.T) {
 	}
 	var r resultatPasswordSim
 	if err := json.Unmarshal([]byte(out), &r); err != nil {
-		t.Fatalf("sortie non JSON: %v\n%s", err, out)
+		t.Fatalf("output is not JSON: %v\n%s", err, out)
 	}
 	if r.Total != 2 {
-		t.Errorf("total = %d, attendu 2", r.Total)
+		t.Errorf("total = %d, expected 2", r.Total)
 	}
 	if r.Politique != "personnel" {
-		t.Errorf("politique = %q, attendu personnel", r.Politique)
+		t.Errorf("policy = %q, expected personnel", r.Politique)
 	}
 	if r.Longueur != 12 {
-		t.Errorf("longueur = %d, attendu 12", r.Longueur)
+		t.Errorf("length = %d, expected 12", r.Longueur)
 	}
 	for _, l := range r.Lignes {
 		if l.MDP == "" {
-			t.Error("MDP vide")
+			t.Error("empty password")
 		}
 		if len(l.MDP) < 12 {
-			t.Errorf("MDP trop court: %s", l.MDP)
+			t.Errorf("password too short: %s", l.MDP)
 		}
 	}
 }
@@ -138,10 +138,10 @@ func TestMigrationPlan(t *testing.T) {
 		t.Fatalf("migration plan: %v", err)
 	}
 	if !strings.Contains(out, "1 to move") {
-		t.Errorf("attendu 1 à déplacer, sortie: %s", out)
+		t.Errorf("expected 1 to move, output: %s", out)
 	}
 	if !strings.Contains(out, "2 unchanged") {
-		t.Errorf("attendu 2 inchangés, sortie: %s", out)
+		t.Errorf("expected 2 unchanged, output: %s", out)
 	}
 }
 
@@ -164,16 +164,16 @@ func TestMigrationPlanJSON(t *testing.T) {
 		WillSkip int `json:"will_skip"`
 	}
 	if err := json.Unmarshal([]byte(out), &r); err != nil {
-		t.Fatalf("sortie non JSON: %v\n%s", err, out)
+		t.Fatalf("output is not JSON: %v\n%s", err, out)
 	}
 	if r.WillMove != 1 {
-		t.Errorf("will_move = %d, attendu 1", r.WillMove)
+		t.Errorf("will_move = %d, expected 1", r.WillMove)
 	}
 	if r.WillSkip != 0 {
-		t.Errorf("will_skip = %d, attendu 0", r.WillSkip)
+		t.Errorf("will_skip = %d, expected 0", r.WillSkip)
 	}
 	if len(r.Lignes) != 1 || r.Lignes[0].Action != "move" {
-		t.Errorf("ligne inattendue: %+v", r.Lignes)
+		t.Errorf("unexpected row: %+v", r.Lignes)
 	}
 }
 
@@ -183,10 +183,10 @@ func TestExportFields(t *testing.T) {
 		t.Fatalf("export fields: %v", err)
 	}
 	if !strings.Contains(out, "sAMAccountName") {
-		t.Error("champ sAMAccountName absent")
+		t.Error("sAMAccountName field missing")
 	}
 	if !strings.Contains(out, "L7160") || !strings.Contains(out, "L7163") {
-		t.Error("modèles d'étiquettes absents")
+		t.Error("label templates missing")
 	}
 }
 
@@ -197,13 +197,13 @@ func TestExportFieldsJSON(t *testing.T) {
 	}
 	var r resultatExportFields
 	if err := json.Unmarshal([]byte(out), &r); err != nil {
-		t.Fatalf("sortie non JSON: %v\n%s", err, out)
+		t.Fatalf("output is not JSON: %v\n%s", err, out)
 	}
 	if len(r.Champs) == 0 {
-		t.Error("aucuns champs retournés")
+		t.Error("no fields returned")
 	}
 	if len(r.Templates) != 2 {
-		t.Errorf("templates = %d, attendu 2", len(r.Templates))
+		t.Errorf("templates = %d, expected 2", len(r.Templates))
 	}
 	trouveSAM := false
 	for _, c := range r.Champs {
@@ -212,7 +212,7 @@ func TestExportFieldsJSON(t *testing.T) {
 		}
 	}
 	if !trouveSAM {
-		t.Error("champ sAMAccountName manquant")
+		t.Error("sAMAccountName field is missing")
 	}
 }
 

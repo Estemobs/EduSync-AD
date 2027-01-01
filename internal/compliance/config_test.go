@@ -10,22 +10,22 @@ import (
 func TestConfigDefaut(t *testing.T) {
 	cfg := ConfigDefaut()
 	if cfg.MFAActif {
-		t.Error("le MFA ne doit pas être activé par défaut (verrouillage d'une installation existante)")
+		t.Error("MFA must not be enabled by default (it would lock an existing installation)")
 	}
 	if cfg.MFAMethode != MethodeTOTP {
-		t.Errorf("méthode = %q", cfg.MFAMethode)
+		t.Errorf("method = %q", cfg.MFAMethode)
 	}
 	if !cfg.SessionUnique {
-		t.Error("la session unique doit être exigée par défaut")
+		t.Error("a single session must be required by default")
 	}
 	if cfg.ConservationJours != ConservationDefautJours {
 		t.Errorf("conservation = %d", cfg.ConservationJours)
 	}
 	if cfg.MFACodesSecours == nil {
-		t.Error("la liste des codes de secours doit être non nil (sérialisée en [])")
+		t.Error("the list of backup codes must be non-nil (serialised as [])")
 	}
 	if erreurs := cfg.Valider(); len(erreurs) != 0 {
-		t.Fatalf("configuration par défaut invalide : %v", erreurs)
+		t.Fatalf("invalid default configuration: %v", erreurs)
 	}
 }
 
@@ -33,36 +33,36 @@ func TestConfigValider(t *testing.T) {
 	cfg := ConfigDefaut()
 	cfg.MFAMethode = "sms"
 	if erreurs := cfg.Valider(); len(erreurs) == 0 {
-		t.Error("une méthode inconnue doit être refusée")
+		t.Error("an unknown method must be refused")
 	}
 
 	cfg = ConfigDefaut()
 	cfg.DureeSessionMinutes = 1
 	if erreurs := cfg.Valider(); len(erreurs) == 0 {
-		t.Error("une durée de session trop courte doit être refusée")
+		t.Error("a session duration that is too short must be refused")
 	}
 	cfg = ConfigDefaut()
 	cfg.DureeSessionMinutes = 24*60 + 1
 	if erreurs := cfg.Valider(); len(erreurs) == 0 {
-		t.Error("une durée de session trop longue doit être refusée")
+		t.Error("a session duration that is too long must be refused")
 	}
 
 	cfg = ConfigDefaut()
 	cfg.ConservationJours = 10
 	if erreurs := cfg.Valider(); len(erreurs) == 0 {
-		t.Error("une conservation trop courte doit être refusée")
+		t.Error("a retention that is too short must be refused")
 	}
 
 	// TOTP MFA on without a secret: inconsistent.
 	cfg = ConfigDefaut()
 	cfg.MFAActif = true
 	if erreurs := cfg.Valider(); len(erreurs) == 0 {
-		t.Error("MFA TOTP sans secret doit être signalé")
+		t.Error("TOTP MFA without a secret must be reported")
 	}
 	// MFA with a hardware key: no secret to require.
 	cfg.MFAMethode = MethodeCleLog
 	if erreurs := cfg.Valider(); len(erreurs) != 0 {
-		t.Errorf("configuration cle_log valide : %v", erreurs)
+		t.Errorf("valid cle_log configuration: %v", erreurs)
 	}
 }
 
@@ -75,14 +75,14 @@ func TestCheminsDefaut(t *testing.T) {
 		t.Fatal(err)
 	}
 	if filepath.Base(cheminConfig) != NomFichier {
-		t.Errorf("chemin de configuration = %q", cheminConfig)
+		t.Errorf("configuration path = %q", cheminConfig)
 	}
 	cheminCle, err := CheminCleDefaut()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if filepath.Base(cheminCle) != NomFichierCle {
-		t.Errorf("chemin de clé = %q", cheminCle)
+		t.Errorf("key path = %q", cheminCle)
 	}
 }
 
@@ -92,7 +92,7 @@ func TestChargerConfigTolerant(t *testing.T) {
 	// Missing file: default values.
 	absent := filepath.Join(dir, "absent.json")
 	if cfg := ChargerConfig(absent); !memeConfig(cfg, ConfigDefaut()) {
-		t.Errorf("configuration absente = %+v", cfg)
+		t.Errorf("missing configuration = %+v", cfg)
 	}
 
 	// Partial file: the missing fields keep their default.
@@ -102,13 +102,13 @@ func TestChargerConfigTolerant(t *testing.T) {
 	}
 	cfg := ChargerConfig(partiel)
 	if !cfg.MFAActif || cfg.MFAMethode != MethodeTOTP {
-		t.Errorf("valeurs lues = %+v", cfg)
+		t.Errorf("values read = %+v", cfg)
 	}
 	if !cfg.SessionUnique || cfg.DureeSessionMinutes != 480 || cfg.ConservationJours != ConservationDefautJours {
-		t.Errorf("défauts perdus = %+v", cfg)
+		t.Errorf("defaults lost = %+v", cfg)
 	}
 	if cfg.MFACodesSecours == nil {
-		t.Error("codes de secours non initialisés")
+		t.Error("backup codes not initialised")
 	}
 
 	// Unreadable file: back to the defaults.
@@ -123,7 +123,7 @@ func TestChargerConfigTolerant(t *testing.T) {
 	// Empty path: default configuration file (missing here).
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	if cfg := ChargerConfig(""); !memeConfig(cfg, ConfigDefaut()) {
-		t.Errorf("configuration par défaut = %+v", cfg)
+		t.Errorf("default configuration = %+v", cfg)
 	}
 }
 
@@ -140,25 +140,25 @@ func TestSauvegarderConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	if obtenu != chemin {
-		t.Errorf("chemin = %q", obtenu)
+		t.Errorf("path = %q", obtenu)
 	}
 	info, err := os.Stat(chemin)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if info.Mode().Perm() != 0o600 {
-		t.Errorf("permissions = %v, attendu 0600", info.Mode().Perm())
+		t.Errorf("permissions = %v, expected 0600", info.Mode().Perm())
 	}
 
 	if relu := ChargerConfig(chemin); !memeConfig(relu, cfg) {
-		t.Errorf("aller-retour : %+v ≠ %+v", relu, cfg)
+		t.Errorf("round trip: %+v ≠ %+v", relu, cfg)
 	}
 
 	// Invalid configuration: refused before writing.
 	invalide := ConfigDefaut()
 	invalide.MFAMethode = "inconnue"
 	if _, err := SauvegarderConfig(invalide, filepath.Join(t.TempDir(), NomFichier)); err == nil {
-		t.Error("une configuration invalide doit être refusée")
+		t.Error("an invalid configuration must be refused")
 	}
 
 	// Empty path: written in the configuration folder.
@@ -168,7 +168,7 @@ func TestSauvegarderConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	if filepath.Base(cheminDefaut) != NomFichier {
-		t.Errorf("chemin par défaut = %q", cheminDefaut)
+		t.Errorf("default path = %q", cheminDefaut)
 	}
 }
 

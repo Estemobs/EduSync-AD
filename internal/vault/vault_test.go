@@ -32,7 +32,7 @@ func TestStoreAndGetRoundTrip(t *testing.T) {
 func TestGetInconnu(t *testing.T) {
 	v := coffreTest(t)
 	if motDePasse, ok := v.Get("inconnu"); ok || motDePasse != "" {
-		t.Errorf("Get(inconnu) = %q, %v", motDePasse, ok)
+		t.Errorf("Get(unknown) = %q, %v", motDePasse, ok)
 	}
 }
 
@@ -45,7 +45,7 @@ func TestRechercheInsensibleALaCasse(t *testing.T) {
 		t.Errorf("Get = %q, %v", motDePasse, ok)
 	}
 	if !v.Has("THOMAS.MARTIN") {
-		t.Error("Has insensible à la casse attendu")
+		t.Error("expected a case-insensitive Has")
 	}
 }
 
@@ -71,10 +71,10 @@ func TestDelete(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, ok := v.Get("thomas.martin"); ok {
-		t.Error("entrée non supprimée")
+		t.Error("entry not deleted")
 	}
 	if v.Has("thomas.martin") {
-		t.Error("Has vrai après suppression")
+		t.Error("Has is true after the deletion")
 	}
 }
 
@@ -94,7 +94,7 @@ func TestMotDePasseJamaisEnClairSurDisque(t *testing.T) {
 		t.Fatal(err)
 	}
 	if containsBytes(brut, []byte("MotDePasseTresSecret")) {
-		t.Error("le mot de passe apparaît en clair dans le fichier")
+		t.Error("the password appears in clear text in the file")
 	}
 }
 
@@ -111,13 +111,13 @@ func TestClearAll(t *testing.T) {
 		t.Fatal(err)
 	}
 	if supprimes != 2 {
-		t.Errorf("supprimés = %d", supprimes)
+		t.Errorf("deleted = %d", supprimes)
 	}
 	if nombre, _ := v.Count(); nombre != 0 {
 		t.Errorf("count = %d", nombre)
 	}
 	if _, ok := v.Get("eleve1"); ok {
-		t.Error("entrée encore présente après purge")
+		t.Error("entry still present after the purge")
 	}
 }
 
@@ -130,7 +130,7 @@ func TestStoreIgnoreLesVides(t *testing.T) {
 		t.Fatal(err)
 	}
 	if nombre, _ := v.Count(); nombre != 0 {
-		t.Errorf("count = %d, attendu 0", nombre)
+		t.Errorf("count = %d, expected 0", nombre)
 	}
 }
 
@@ -158,7 +158,7 @@ func TestCompatiblePython(t *testing.T) {
 	}
 	defer func() { _ = v2.Close() }()
 	if motDePasse, ok := v2.Get("eleve"); !ok || motDePasse != "UnMotDePasse" {
-		t.Errorf("relecture = %q, %v", motDePasse, ok)
+		t.Errorf("read again = %q, %v", motDePasse, ok)
 	}
 }
 

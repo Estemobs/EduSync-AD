@@ -46,7 +46,7 @@ func TestVaultSetGet(t *testing.T) {
 func TestVaultGetInconnu(t *testing.T) {
 	chemin, cle := coffreArgs(t)
 	if _, err := execution(t, "vault", "get", "--sam", "inconnu", "--vault", chemin, "--key", cle); err == nil {
-		t.Error("get d'un compte inconnu devrait échouer")
+		t.Error("get of an unknown account should fail")
 	}
 }
 
@@ -68,7 +68,7 @@ func TestVaultListCountDelete(t *testing.T) {
 		t.Fatalf("JSON: %v\n%s", err, out)
 	}
 	if len(sams) != 2 || sams[0] != "eleve1" || sams[1] != "eleve2" {
-		t.Errorf("liste = %v", sams)
+		t.Errorf("list = %v", sams)
 	}
 
 	if _, err := execution(t, "vault", "delete", "--sam", "eleve1", "--vault", chemin, "--key", cle); err != nil {
@@ -93,7 +93,7 @@ func TestVaultClearExigeConfirmation(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := execution(t, "vault", "clear", "--vault", chemin, "--key", cle); err == nil {
-		t.Error("clear sans --yes devrait échouer")
+		t.Error("clear without --yes should fail")
 	}
 	out, err := execution(t, "vault", "clear", "--yes", "--vault", chemin, "--key", cle, "--json")
 	if err != nil {

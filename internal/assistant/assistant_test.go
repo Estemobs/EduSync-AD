@@ -41,13 +41,13 @@ func inventaireTest() Inventaire {
 func TestDetecterAnomaliesIdentifiantsDoubles(t *testing.T) {
 	anomalies := DetecterAnomalies(inventaireTest(), OptionsAnomalies{Doublons: true})
 	if len(anomalies) != 1 {
-		t.Fatalf("attendu 1 anomalie, obtenu %d (%+v)", len(anomalies), anomalies)
+		t.Fatalf("expected 1 anomaly, got %d (%+v)", len(anomalies), anomalies)
 	}
 	if anomalies[0].Type != AnomalieIdentifiantsDoubles || anomalies[0].Gravite != GraviteCritique {
 		t.Fatalf("anomalie = %+v", anomalies[0])
 	}
 	if len(anomalies[0].Objets) != 2 {
-		t.Fatalf("objets = %v", anomalies[0].Objets)
+		t.Fatalf("objects = %v", anomalies[0].Objets)
 	}
 }
 
@@ -60,7 +60,7 @@ func TestDetecterAnomaliesComptesOrphelins(t *testing.T) {
 	// in a default container and must not be flagged.
 	if len(anomalies[0].Objets) != 1 ||
 		anomalies[0].Objets[0] != "CN=Ancien Élève,OU=6e_Z,OU=Eleves,DC=lycee,DC=local" {
-		t.Fatalf("objets = %v", anomalies[0].Objets)
+		t.Fatalf("objects = %v", anomalies[0].Objets)
 	}
 }
 
@@ -81,7 +81,7 @@ func TestDetecterAnomaliesOUsVides(t *testing.T) {
 		t.Fatalf("anomalies = %+v", anomalies)
 	}
 	if len(anomalies[0].Objets) != 1 || anomalies[0].Objets[0] != "OU=Archives,DC=lycee,DC=local" {
-		t.Fatalf("objets = %v", anomalies[0].Objets)
+		t.Fatalf("objects = %v", anomalies[0].Objets)
 	}
 }
 
@@ -91,14 +91,14 @@ func TestDetecterAnomaliesGroupesSansMembres(t *testing.T) {
 		t.Fatalf("anomalies = %+v", anomalies)
 	}
 	if anomalies[0].Objets[0] != "CN=Vide,OU=Groupes,DC=lycee,DC=local" {
-		t.Fatalf("objets = %v", anomalies[0].Objets)
+		t.Fatalf("objects = %v", anomalies[0].Objets)
 	}
 }
 
 func TestDetecterAnomaliesToutes(t *testing.T) {
 	anomalies := DetecterAnomalies(inventaireTest(), OptionsAnomaliesToutes())
 	if len(anomalies) != 4 {
-		t.Fatalf("attendu 4 anomalies, obtenu %d (%+v)", len(anomalies), anomalies)
+		t.Fatalf("expected 4 anomalies, got %d (%+v)", len(anomalies), anomalies)
 	}
 	// Stable output, sorted by type.
 	types := []string{}
@@ -111,7 +111,7 @@ func TestDetecterAnomaliesToutes(t *testing.T) {
 	}
 	for _, nom := range types {
 		if !attendus[nom] {
-			t.Fatalf("type inattendu %q", nom)
+			t.Fatalf("unexpected type %q", nom)
 		}
 	}
 }
@@ -129,16 +129,16 @@ func TestSuggererNettoyage(t *testing.T) {
 		parType[suggestion.Type] = suggestion
 	}
 	if _, ok := parType[SuggestionComptesDesactives]; !ok {
-		t.Errorf("suggestion d'archivage absente : %+v", suggestions)
+		t.Errorf("archiving suggestion missing: %+v", suggestions)
 	}
 	if _, ok := parType[SuggestionGroupesVides]; !ok {
-		t.Errorf("suggestion de suppression de groupe absente : %+v", suggestions)
+		t.Errorf("group deletion suggestion missing: %+v", suggestions)
 	}
 	if _, ok := parType[SuggestionOUsVides]; !ok {
-		t.Errorf("suggestion de suppression d'OU absente : %+v", suggestions)
+		t.Errorf("OU deletion suggestion missing: %+v", suggestions)
 	}
 	if _, ok := parType[SuggestionComptesOrphelins]; !ok {
-		t.Errorf("suggestion de déplacement absente : %+v", suggestions)
+		t.Errorf("move suggestion missing: %+v", suggestions)
 	}
 }
 
@@ -156,7 +156,7 @@ func TestGenererIdentifiantIntelligent(t *testing.T) {
 		t.Fatal(err)
 	}
 	if identifiant != "thomas.martin" || doublon {
-		t.Fatalf("obtenu %q (doublon=%v)", identifiant, doublon)
+		t.Fatalf("got %q (duplicate=%v)", identifiant, doublon)
 	}
 
 	// Imposed format (camelCase preset).
@@ -165,7 +165,7 @@ func TestGenererIdentifiantIntelligent(t *testing.T) {
 		t.Fatal(err)
 	}
 	if identifiant != "thomasMartin" {
-		t.Fatalf("format camel : %q", identifiant)
+		t.Fatalf("camel format: %q", identifiant)
 	}
 
 	// Duplicate resolved.
@@ -175,7 +175,7 @@ func TestGenererIdentifiantIntelligent(t *testing.T) {
 		t.Fatal(err)
 	}
 	if identifiant != "thomas.martin2" || !doublon {
-		t.Fatalf("obtenu %q (doublon=%v)", identifiant, doublon)
+		t.Fatalf("got %q (duplicate=%v)", identifiant, doublon)
 	}
 }
 

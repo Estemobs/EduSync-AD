@@ -15,13 +15,13 @@ func TestProfilsSimulate(t *testing.T) {
 		t.Fatalf("profils simulate: %v", err)
 	}
 	if !strings.Contains(out, "CN=Jean Dupont,OU=Users,DC=X") {
-		t.Errorf("user-dn absent: %s", out)
+		t.Errorf("user-dn missing: %s", out)
 	}
 	if !strings.Contains(out, "itinérant") {
-		t.Errorf("type absent: %s", out)
+		t.Errorf("type missing: %s", out)
 	}
 	if !strings.Contains(out, "attente_ad") {
-		t.Errorf("statut attendu attente_ad: %s", out)
+		t.Errorf("expected status attente_ad: %s", out)
 	}
 }
 
@@ -39,16 +39,16 @@ func TestProfilsSimulateJSON(t *testing.T) {
 		Statut string `json:"Statut"`
 	}
 	if err := json.Unmarshal([]byte(out), &r); err != nil {
-		t.Fatalf("sortie non JSON: %v\n%s", err, out)
+		t.Fatalf("output is not JSON: %v\n%s", err, out)
 	}
 	if r.UserDN != "CN=Jean Dupont,OU=Users,DC=X" {
 		t.Errorf("UserDN = %q", r.UserDN)
 	}
 	if r.Type != "local" {
-		t.Errorf("Type = %q, attendu local", r.Type)
+		t.Errorf("Type = %q, expected local", r.Type)
 	}
 	if r.Statut != "attente_ad" {
-		t.Errorf("Statut = %q, attendu attente_ad", r.Statut)
+		t.Errorf("Statut = %q, expected attente_ad", r.Statut)
 	}
 }
 
@@ -61,23 +61,23 @@ func TestProfilsExecute(t *testing.T) {
 		t.Fatalf("profils execute: %v", err)
 	}
 	if !strings.Contains(out, "obligatoire") {
-		t.Errorf("type absent: %s", out)
+		t.Errorf("type missing: %s", out)
 	}
 	if !strings.Contains(out, "attente_ad") {
-		t.Errorf("statut attendu attente_ad: %s", out)
+		t.Errorf("expected status attente_ad: %s", out)
 	}
 }
 
 func TestProfilsSansSousCommande(t *testing.T) {
 	_, err := execution(t, "profils")
 	if err == nil {
-		t.Fatal("sous-commande manquante doit échouer")
+		t.Fatal("a missing subcommand must fail")
 	}
 }
 
 func TestProfilsSansUserDN(t *testing.T) {
 	_, err := execution(t, "profils", "simulate")
 	if err == nil {
-		t.Fatal("--user-dn manquant doit échouer")
+		t.Fatal("a missing --user-dn must fail")
 	}
 }

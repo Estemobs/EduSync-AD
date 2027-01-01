@@ -36,7 +36,7 @@ func TestClesUtiliseesDefinies(t *testing.T) {
 				}
 				for _, langue := range []string{"fr", "en"} {
 					if _, ok := messages[langue][cle]; !ok {
-						t.Errorf("%s : clé %q absente en %s", f, cle, langue)
+						t.Errorf("%s: key %q missing in %s", f, cle, langue)
 					}
 				}
 			}

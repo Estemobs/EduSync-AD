@@ -19,7 +19,7 @@ func TestFormateTaille(t *testing.T) {
 	for _, c := range cas {
 		got := FormateTaille(c.octets)
 		if got != c.attendu {
-			t.Errorf("FormateTaille(%d) = %q, attendu %q", c.octets, got, c.attendu)
+			t.Errorf("FormateTaille(%d) = %q, expected %q", c.octets, got, c.attendu)
 		}
 	}
 }

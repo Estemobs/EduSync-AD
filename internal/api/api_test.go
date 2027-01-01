@@ -103,7 +103,7 @@ func (a *annuaireFactice) CreerUtilisateur(_ context.Context, params CreationUti
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if _, existe := a.comptes[strings.ToLower(params.SAM)]; existe {
-		return nil, nouvelleErreurAPI(409, "conflict", "Le compte existe déjà", nil)
+		return nil, nouvelleErreurAPI(409, "conflict", "The account already exists", nil)
 	}
 	compte := Utilisateur{
 		SAM: params.SAM, CN: params.CN, Mail: params.Mail, OU: params.OU,
@@ -194,7 +194,7 @@ func (a *annuaireFactice) CreerGroupe(_ context.Context, params CreationGroupe) 
 	defer a.mu.Unlock()
 	for _, existant := range a.groupes {
 		if strings.EqualFold(existant.CN, params.CN) {
-			return nil, nouvelleErreurAPI(409, "conflict", "Le groupe existe déjà", nil)
+			return nil, nouvelleErreurAPI(409, "conflict", "The group already exists", nil)
 		}
 	}
 	groupe := Groupe{
@@ -308,17 +308,17 @@ func nouveauBanc(t *testing.T) *banc {
 
 	magasin, err := OuvrirMagasinCles(filepath.Join(dossier, NomFichierCles))
 	if err != nil {
-		t.Fatalf("ouverture du magasin de clés: %v", err)
+		t.Fatalf("opening the key store: %v", err)
 	}
 	cle, _, err := magasin.Creer("Tests", []string{"*"}, 0, time.Now().UTC())
 	if err != nil {
-		t.Fatalf("création de la clé: %v", err)
+		t.Fatalf("creating the key: %v", err)
 	}
 
 	storeWebhooks, err := webhooks.OuvrirStore(filepath.Join(dossier, webhooks.NomFichier),
 		filepath.Join(dossier, webhooks.NomFichierLivraisons))
 	if err != nil {
-		t.Fatalf("ouverture du magasin de webhooks: %v", err)
+		t.Fatalf("opening the webhook store: %v", err)
 	}
 	t.Cleanup(func() { _ = storeWebhooks.Fermer() })
 
@@ -327,7 +327,7 @@ func nouveauBanc(t *testing.T) *banc {
 
 	storePortail, err := portal.OuvrirStore(filepath.Join(dossier, portal.FichierBase))
 	if err != nil {
-		t.Fatalf("ouverture du magasin du portail: %v", err)
+		t.Fatalf("opening the portal store: %v", err)
 	}
 	t.Cleanup(func() { _ = storePortail.Fermer() })
 	configPortail := portal.ConfigDefaut()
@@ -384,7 +384,7 @@ func charge(t *testing.T, enregistreur *httptest.ResponseRecorder) map[string]an
 	t.Helper()
 	var valeur map[string]any
 	if err := json.Unmarshal(enregistreur.Body.Bytes(), &valeur); err != nil {
-		t.Fatalf("corps JSON invalide: %v (%s)", err, enregistreur.Body.String())
+		t.Fatalf("invalid JSON body: %v (%s)", err, enregistreur.Body.String())
 	}
 	return valeur
 }
@@ -395,7 +395,7 @@ func donnees(t *testing.T, enregistreur *httptest.ResponseRecorder) map[string]a
 	charge := charge(t, enregistreur)
 	bloc, ok := charge["data"].(map[string]any)
 	if !ok {
-		t.Fatalf("champ data absent: %s", enregistreur.Body.String())
+		t.Fatalf("data field missing: %s", enregistreur.Body.String())
 	}
 	return bloc
 }
@@ -406,14 +406,14 @@ func donnees(t *testing.T, enregistreur *httptest.ResponseRecorder) map[string]a
 func TestConfigValider(t *testing.T) {
 	cfg := ConfigDefaut()
 	if erreurs := cfg.Valider(); len(erreurs) != 0 {
-		t.Fatalf("configuration par défaut invalide: %v", erreurs)
+		t.Fatalf("invalid default configuration: %v", erreurs)
 	}
 	cas := []struct {
 		nom      string
 		config   Config
 		attendre string
 	}{
-		{"hôte vide", Config{Port: 8080}, "Listening interface required (e.g. 127.0.0.1)."},
+		{"empty host", Config{Port: 8080}, "Listening interface required (e.g. 127.0.0.1)."},
 		{"port nul", Config{Hote: "127.0.0.1", Port: 0}, "Invalid port (1-65535)."},
 		{"port haut", Config{Hote: "127.0.0.1", Port: 70000}, "Invalid port (1-65535)."},
 		{"limite", Config{Hote: "127.0.0.1", Port: 80, LimiteRPM: 10001},
@@ -421,7 +421,7 @@ func TestConfigValider(t *testing.T) {
 	}
 	for _, test := range cas {
 		if erreurs := test.config.Valider(); !contientMessage(erreurs, test.attendre) {
-			t.Errorf("%s : erreurs = %v, attendu %q", test.nom, erreurs, test.attendre)
+			t.Errorf("%s: errors = %v, expected %q", test.nom, erreurs, test.attendre)
 		}
 	}
 	if obtenu := cfg.BaseURL(); obtenu != "http://127.0.0.1:8788" {
@@ -430,7 +430,7 @@ func TestConfigValider(t *testing.T) {
 	partage := ConfigDefaut()
 	partage.Hote = "0.0.0.0"
 	if obtenu := partage.BaseURL(); obtenu != "http://127.0.0.1:8788" {
-		t.Errorf("BaseURL() sur 0.0.0.0 = %q", obtenu)
+		t.Errorf("BaseURL() on 0.0.0.0 = %q", obtenu)
 	}
 }
 
@@ -442,12 +442,12 @@ func TestConfigAllerRetour(t *testing.T) {
 	cfg.Port = 9099
 	cfg.CORSOrigines = []string{"https://admin.edusync.local"}
 	if _, err := SauvegarderConfig(cfg, chemin); err != nil {
-		t.Fatalf("sauvegarde: %v", err)
+		t.Fatalf("save: %v", err)
 	}
 
 	donnees, err := os.ReadFile(chemin)
 	if err != nil {
-		t.Fatalf("lecture: %v", err)
+		t.Fatalf("read: %v", err)
 	}
 	var brut map[string]any
 	if err := json.Unmarshal(donnees, &brut); err != nil {
@@ -455,11 +455,11 @@ func TestConfigAllerRetour(t *testing.T) {
 	}
 	clesPython := []string{"actif", "hote", "port", "cors_origins", "rate_limit_rpm", "titre"}
 	if len(brut) != len(clesPython) {
-		t.Fatalf("clés = %v", brut)
+		t.Fatalf("keys = %v", brut)
 	}
 	for _, cle := range clesPython {
 		if _, ok := brut[cle]; !ok {
-			t.Errorf("clé %q absente", cle)
+			t.Errorf("key %q missing", cle)
 		}
 	}
 
@@ -469,13 +469,13 @@ func TestConfigAllerRetour(t *testing.T) {
 		t.Fatalf("relu = %+v", relu)
 	}
 	if _, err := SauvegarderConfig(Config{Hote: "127.0.0.1", Port: 0}, chemin); err == nil {
-		t.Error("une configuration invalide ne doit pas être écrite")
+		t.Error("an invalid configuration must not be written")
 	}
 	if obtenu := ChargerConfig(filepath.Join(t.TempDir(), "absent.json")); obtenu.Port != 8788 {
-		t.Errorf("fichier absent = %+v", obtenu)
+		t.Errorf("missing file = %+v", obtenu)
 	}
 	if obtenu := ChargerConfig(chemin + ".absent"); obtenu.Hote != "127.0.0.1" {
-		t.Errorf("chemin absent = %+v", obtenu)
+		t.Errorf("missing path = %+v", obtenu)
 	}
 }
 

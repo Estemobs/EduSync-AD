@@ -33,7 +33,7 @@ func TestMultisiteAddListRemove(t *testing.T) {
 		t.Fatalf("JSON: %v\n%s", err, out)
 	}
 	if profil.ID == "" || profil.Domain != "lycee-victor-hugo.local" {
-		t.Errorf("profil = %+v", profil)
+		t.Errorf("profile = %+v", profil)
 	}
 
 	// The file must never hold the data in clear text.
@@ -42,7 +42,7 @@ func TestMultisiteAddListRemove(t *testing.T) {
 		t.Fatal(err)
 	}
 	if strings.Contains(string(brut), "lycee-victor-hugo.local") || strings.Contains(string(brut), "S3cret!") {
-		t.Error("données en clair dans domaines.json")
+		t.Error("clear-text data in domaines.json")
 	}
 
 	outList, err := execution(t, "multisite", "list", "--file", fichier, "--key", cle, "--json")
@@ -65,20 +65,20 @@ func TestMultisiteAddListRemove(t *testing.T) {
 		t.Fatal(err)
 	}
 	if strings.TrimSpace(outVide) != "[]" && strings.TrimSpace(outVide) != "null" {
-		t.Errorf("liste après suppression = %s", outVide)
+		t.Errorf("list after the deletion = %s", outVide)
 	}
 }
 
 func TestMultisiteAddValideLesChamps(t *testing.T) {
 	fichier, cle := cheminsMultisite(t)
 	if _, err := execution(t, "multisite", "add", "--domain", "a.local", "--file", fichier, "--key", cle); err == nil {
-		t.Error("label manquant accepté")
+		t.Error("missing label accepted")
 	}
 	if _, err := execution(t, "multisite", "add", "--label", "S", "--domain", "domaine invalide!", "--file", fichier, "--key", cle); err == nil {
-		t.Error("domaine invalide accepté")
+		t.Error("invalid domain accepted")
 	}
 	if _, err := execution(t, "multisite", "remove", "--id", "inconnu", "--file", fichier, "--key", cle); err == nil {
-		t.Error("suppression d'un site inconnu acceptée")
+		t.Error("deletion of an unknown site accepted")
 	}
 }
 
@@ -117,7 +117,7 @@ func TestMultisiteImportLegacy(t *testing.T) {
 		t.Fatalf("JSON: %v\n%s", err, out)
 	}
 	if profil.Domain != "college.local" || profil.Password != "Bienvenue01" || !profil.RememberPassword {
-		t.Errorf("profil = %+v", profil)
+		t.Errorf("profile = %+v", profil)
 	}
 
 	// Second import: nothing left to migrate.

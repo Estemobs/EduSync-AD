@@ -41,7 +41,7 @@ func TestPoolCloseNeBloquePas(t *testing.T) {
 		t.Fatal("Pool.Close() bloque")
 	}
 	if _, err := p.Get(context.Background()); err == nil {
-		t.Fatal("Get après Close devrait échouer")
+		t.Fatal("Get after Close should fail")
 	}
 }
 
@@ -58,14 +58,14 @@ func TestBuildTLSConfigLitLeCA(t *testing.T) {
 	cfg.TLSCAPath = invalide
 	_, err := buildTLSConfig(cfg)
 	if err == nil {
-		t.Fatal("un CA invalide devrait être refusé")
+		t.Fatal("an invalid CA should be refused")
 	}
 	if strings.Contains(err.Error(), "not implemented") {
-		t.Fatalf("readFile n'est toujours pas implémenté: %v", err)
+		t.Fatalf("readFile is still not implemented: %v", err)
 	}
 
 	cfg.TLSCAPath = filepath.Join(dir, "absent.pem")
 	if _, err := buildTLSConfig(cfg); err == nil || !strings.Contains(err.Error(), "reading CA") {
-		t.Fatalf("erreur attendue sur fichier absent, obtenu %v", err)
+		t.Fatalf("expected an error for a missing file, got %v", err)
 	}
 }

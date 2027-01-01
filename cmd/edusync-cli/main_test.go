@@ -33,7 +33,7 @@ func TestHelp(t *testing.T) {
 	}
 	for _, attendu := range []string{"Commands:", "connect", "audit list"} {
 		if !strings.Contains(out, attendu) {
-			t.Errorf("aide incomplète: %q absent", attendu)
+			t.Errorf("incomplete help: %q missing", attendu)
 		}
 	}
 }
@@ -41,22 +41,22 @@ func TestHelp(t *testing.T) {
 func TestSansArgument(t *testing.T) {
 	_, err := execution(t)
 	if err == nil {
-		t.Fatal("aucune commande = erreur d'usage")
+		t.Fatal("no command = usage error")
 	}
 	var code *codeSortie
 	if !errors.As(err, &code) || code.code != 2 {
-		t.Errorf("code d'usage attendu 2, obtenu %v", err)
+		t.Errorf("expected usage code 2, got %v", err)
 	}
 }
 
 func TestCommandeInconnue(t *testing.T) {
 	_, err := execution(t, "nimporte")
 	if err == nil {
-		t.Fatal("une commande inconnue doit échouer")
+		t.Fatal("an unknown command must fail")
 	}
 	var code *codeSortie
 	if !errors.As(err, &code) || code.code != 2 {
-		t.Errorf("code 2 attendu, obtenu %v", err)
+		t.Errorf("expected code 2, got %v", err)
 	}
 }
 
@@ -66,7 +66,7 @@ func TestVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out, "edusync-cli") {
-		t.Errorf("sortie = %q", out)
+		t.Errorf("output = %q", out)
 	}
 }
 
@@ -85,18 +85,18 @@ func TestPathsIsole(t *testing.T) {
 
 	var valeurs map[string]string
 	if err := json.Unmarshal([]byte(out), &valeurs); err != nil {
-		t.Fatalf("sortie non JSON: %v\n%s", err, out)
+		t.Fatalf("output is not JSON: %v\n%s", err, out)
 	}
 	for _, clee := range []string{"configuration", "donnees", "cache", "journal", "version"} {
 		if valeurs[clee] == "" {
-			t.Errorf("clé absente ou vide: %s", clee)
+			t.Errorf("key missing or empty: %s", clee)
 		}
 	}
 	if !strings.Contains(valeurs["configuration"], "config.json") {
 		t.Errorf("configuration = %q", valeurs["configuration"])
 	}
 	if !strings.Contains(valeurs["journal"], "journal.db") {
-		t.Errorf("journal = %q", valeurs["journal"])
+		t.Errorf("log = %q", valeurs["journal"])
 	}
 }
 
@@ -114,10 +114,10 @@ func TestConfigShow(t *testing.T) {
 		t.Fatalf("invalid JSON: %v", err)
 	}
 	if cfg["theme"] != "clair" || cfg["langue"] != "en" {
-		t.Errorf("défauts inattendus: %v", cfg)
+		t.Errorf("unexpected defaults: %v", cfg)
 	}
 	if _, ok := cfg["politique_mdp_eleve"]; !ok {
-		t.Error("politique_mdp_eleve absente")
+		t.Error("politique_mdp_eleve missing")
 	}
 }
 
@@ -135,7 +135,7 @@ func TestConfigShowFichierInvalide(t *testing.T) {
 		t.Fatalf("config show: %v", err)
 	}
 	if !strings.Contains(out, `"theme": "clair"`) {
-		t.Errorf("défauts attendus: %s", out)
+		t.Errorf("expected the defaults: %s", out)
 	}
 }
 
@@ -146,7 +146,7 @@ func TestAuditListVide(t *testing.T) {
 		t.Fatalf("audit list: %v", err)
 	}
 	if strings.TrimSpace(out) != "[]" {
-		t.Errorf("sortie = %q, attendu []", out)
+		t.Errorf("output = %q, expected []", out)
 	}
 }
 
@@ -154,7 +154,7 @@ func TestAuditListSansSousCommande(t *testing.T) {
 	_, err := execution(t, "audit")
 	var code *codeSortie
 	if !errors.As(err, &code) || code.code != 2 {
-		t.Errorf("code 2 attendu, obtenu %v", err)
+		t.Errorf("expected code 2, got %v", err)
 	}
 }
 
@@ -238,7 +238,7 @@ func TestConnectSansServeur(t *testing.T) {
 	_, err := execution(t, "connect")
 	var code *codeSortie
 	if !errors.As(err, &code) || code.code != 2 {
-		t.Errorf("code 2 attendu, obtenu %v", err)
+		t.Errorf("expected code 2, got %v", err)
 	}
 }
 
@@ -249,30 +249,30 @@ func TestConnectAvecCABon(t *testing.T) {
 	out, err := execution(t, "connect",
 		"--server", "127.0.0.1", "--port", port, "--ca", cheminCA, "--tls", "--timeout", "5s")
 	if err != nil {
-		t.Fatalf("connect: %v (sortie: %s)", err, out)
+		t.Fatalf("connect: %v (output: %s)", err, out)
 	}
 
 	var res resultatConnect
 	if err := json.Unmarshal([]byte(out), &res); err != nil {
-		t.Fatalf("JSON invalide: %v\n%s", err, out)
+		t.Fatalf("invalid JSON: %v\n%s", err, out)
 	}
 	if !res.OK || res.TCP != "ok" || res.TLS != "ok" {
-		t.Fatalf("résultat inattendu: %+v", res)
+		t.Fatalf("unexpected result: %+v", res)
 	}
 	if !res.ChaineValide {
-		t.Error("la chaîne doit être validée avec le CA fourni")
+		t.Error("the chain must be validated with the given CA")
 	}
 	if res.Sujet == "" || res.Emetteur == "" {
-		t.Errorf("certificat non détaillé: %+v", res)
+		t.Errorf("certificate without details: %+v", res)
 	}
 	if res.JoursRestants <= 0 {
 		t.Errorf("jours_restants = %d", res.JoursRestants)
 	}
 	if len(res.EmpreinteSHA) != 64 {
-		t.Errorf("empreinte SHA-256 invalide: %q", res.EmpreinteSHA)
+		t.Errorf("invalid SHA-256 fingerprint: %q", res.EmpreinteSHA)
 	}
 	if !strings.Contains(res.LDAPBind, "non_implante") {
-		t.Errorf("ldap_bind doit signaler l'absence de bind: %q", res.LDAPBind)
+		t.Errorf("ldap_bind must report the missing bind: %q", res.LDAPBind)
 	}
 }
 
@@ -284,21 +284,21 @@ func TestConnectSansCAValide(t *testing.T) {
 
 	out, err := execution(t, "connect", "--server", "127.0.0.1", "--port", port, "--tls", "--timeout", "5s")
 	if err == nil {
-		t.Fatalf("la connexion sans CA de confiance doit échouer: %s", out)
+		t.Fatalf("the connection without a trusted CA must fail: %s", out)
 	}
 
 	var res resultatConnect
 	if e := json.Unmarshal([]byte(out), &res); e != nil {
-		t.Fatalf("JSON invalide: %v\n%s", e, out)
+		t.Fatalf("invalid JSON: %v\n%s", e, out)
 	}
 	if res.OK {
-		t.Error("ok doit être false")
+		t.Error("ok must be false")
 	}
 	if res.TLS != "echec" {
-		t.Errorf("tls = %q, attendu echec", res.TLS)
+		t.Errorf("tls = %q, expected echec", res.TLS)
 	}
 	if res.Erreur == "" {
-		t.Error("une erreur doit être expliquée")
+		t.Error("an error must be explained")
 	}
 }
 
@@ -311,7 +311,7 @@ func TestConnectVerificationDesactivee(t *testing.T) {
 	out, err := execution(t, "connect",
 		"--server", "127.0.0.1", "--port", port, "--verify=false", "--tls", "--timeout", "5s")
 	if err != nil {
-		t.Fatalf("connect: %v (sortie: %s)", err, out)
+		t.Fatalf("connect: %v (output: %s)", err, out)
 	}
 
 	var res resultatConnect
@@ -319,10 +319,10 @@ func TestConnectVerificationDesactivee(t *testing.T) {
 		t.Fatalf("invalid JSON: %v", err)
 	}
 	if !res.OK || res.TLS != "ok" {
-		t.Fatalf("résultat inattendu: %+v", res)
+		t.Fatalf("unexpected result: %+v", res)
 	}
 	if res.ChaineValide {
-		t.Error("chaine_valide doit être false quand la vérification est désactivée")
+		t.Error("chaine_valide must be false when the verification is disabled")
 	}
 }
 
@@ -335,16 +335,16 @@ func TestConnectPortFerme(t *testing.T) {
 
 	out, err := execution(t, "connect", "--server", "127.0.0.1", "--port", port, "--timeout", "2s")
 	if err == nil {
-		t.Fatalf("un port fermé doit échouer: %s", out)
+		t.Fatalf("a closed port must fail: %s", out)
 	}
 	var res resultatConnect
 	if e := json.Unmarshal([]byte(out), &res); e != nil {
-		t.Fatalf("JSON invalide: %v\n%s", e, out)
+		t.Fatalf("invalid JSON: %v\n%s", e, out)
 	}
 	if res.TCP != "echec" || res.OK {
-		t.Errorf("tcp = %q ok = %v, attendu echec/false", res.TCP, res.OK)
+		t.Errorf("tcp = %q ok = %v, expected echec/false", res.TCP, res.OK)
 	}
 	if !strings.Contains(res.Erreur, "TCP connection") {
-		t.Errorf("erreur = %q", res.Erreur)
+		t.Errorf("error = %q", res.Erreur)
 	}
 }

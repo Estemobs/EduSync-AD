@@ -63,20 +63,20 @@ func TestCheckUpdateVersionDisponible(t *testing.T) {
 		t.Fatalf("CheckForUpdate: %v", err)
 	}
 	if info == nil {
-		t.Fatal("attendu une mise à jour disponible, obtenu nil")
+		t.Fatal("expected an available update, got nil")
 	}
 	if info.Version != "v0.1.0-alpha.2" {
-		t.Errorf("version = %q, attendu v0.1.0-alpha.2", info.Version)
+		t.Errorf("version = %q, expected v0.1.0-alpha.2", info.Version)
 	}
 	if info.Current != "0.0.0-dev" {
-		t.Errorf("current = %q, attendu 0.0.0-dev", info.Current)
+		t.Errorf("current = %q, expected 0.0.0-dev", info.Current)
 	}
 	// The test runs on Linux → the linux artifact must be selected.
 	if !strings.Contains(info.DownloadURL, "linux.tar.gz") {
-		t.Errorf("download_url = %q, attendu un artefact linux", info.DownloadURL)
+		t.Errorf("download_url = %q, expected a linux artefact", info.DownloadURL)
 	}
 	if !strings.Contains(info.ChecksumURL, "sha256") {
-		t.Errorf("checksum_url = %q, attendu un .sha256", info.ChecksumURL)
+		t.Errorf("checksum_url = %q, expected a .sha256", info.ChecksumURL)
 	}
 	if info.ReleaseNotes != "Notes de version alpha 2" {
 		t.Errorf("release_notes = %q", info.ReleaseNotes)
@@ -158,7 +158,7 @@ func TestCheckUpdateDejaAJour(t *testing.T) {
 		t.Fatalf("CheckForUpdate: %v", err)
 	}
 	if info != nil {
-		t.Errorf("attendu nil (déjà à jour), obtenu %+v", info)
+		t.Errorf("expected nil (already up to date), got %+v", info)
 	}
 }
 
@@ -180,24 +180,24 @@ func TestSelectionArtefact(t *testing.T) {
 
 	dl, cs := selectionnerArtefact(assets, "windows")
 	if !strings.Contains(dl, "setup.exe") {
-		t.Errorf("windows download_url = %q, attendu setup.exe", dl)
+		t.Errorf("windows download_url = %q, expected setup.exe", dl)
 	}
 	if !strings.Contains(cs, "sha256") {
-		t.Errorf("windows checksum_url = %q, attendu .sha256", cs)
+		t.Errorf("windows checksum_url = %q, expected .sha256", cs)
 	}
 
 	dl, cs = selectionnerArtefact(assets, "linux")
 	if !strings.Contains(dl, "linux.tar.gz") {
-		t.Errorf("linux download_url = %q, attendu linux.tar.gz", dl)
+		t.Errorf("linux download_url = %q, expected linux.tar.gz", dl)
 	}
 	if !strings.Contains(cs, "sha256") {
-		t.Errorf("linux checksum_url = %q, attendu .sha256", cs)
+		t.Errorf("linux checksum_url = %q, expected .sha256", cs)
 	}
 
 	// No matching artifact → empty URLs.
 	dl, cs = selectionnerArtefact(assets, "darwin")
 	if dl != "" || cs != "" {
-		t.Errorf("darwin: attendu URLs vides, obtenu dl=%q cs=%q", dl, cs)
+		t.Errorf("darwin: expected empty URLs, got dl=%q cs=%q", dl, cs)
 	}
 }
 
@@ -320,11 +320,11 @@ func TestParseVersion(t *testing.T) {
 	for _, c := range cases {
 		maj, min, patch, ok := parseVersion(c.v)
 		if ok != c.ok {
-			t.Errorf("parseVersion(%q): ok=%v, attendu %v", c.v, ok, c.ok)
+			t.Errorf("parseVersion(%q): ok=%v, expected %v", c.v, ok, c.ok)
 			continue
 		}
 		if ok && (maj != c.maj || min != c.min || patch != c.patch) {
-			t.Errorf("parseVersion(%q): %d.%d.%d, attendu %d.%d.%d", c.v, maj, min, patch, c.maj, c.min, c.patch)
+			t.Errorf("parseVersion(%q): %d.%d.%d, expected %d.%d.%d", c.v, maj, min, patch, c.maj, c.min, c.patch)
 		}
 	}
 }
@@ -350,7 +350,7 @@ func TestVersionSuperieure(t *testing.T) {
 	for _, c := range cases {
 		got := versionSuperieure(c.a, c.b)
 		if got != c.attendu {
-			t.Errorf("versionSuperieure(%q, %q) = %v, attendu %v", c.a, c.b, got, c.attendu)
+			t.Errorf("versionSuperieure(%q, %q) = %v, expected %v", c.a, c.b, got, c.attendu)
 		}
 	}
 }
@@ -361,6 +361,6 @@ func TestSelectionArtefactUtiliseRuntimeGOOSParDefaut(t *testing.T) {
 		{Name: "edusync-ad-linux-amd64.tar.gz", BrowserDownloadURL: "https://gh.example.com/linux.tar.gz"},
 	}, runtime.GOOS)
 	if runtime.GOOS == "linux" && !strings.Contains(dl, "linux.tar.gz") {
-		t.Errorf("download_url = %q, attendu linux.tar.gz sur %s", dl, runtime.GOOS)
+		t.Errorf("download_url = %q, expected linux.tar.gz on %s", dl, runtime.GOOS)
 	}
 }

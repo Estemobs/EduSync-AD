@@ -118,13 +118,13 @@ func nouveauBouchonTest(t *testing.T) *bouchonTest {
 func (b *bouchonTest) dernierCode(t *testing.T) string {
 	t.Helper()
 	if len(b.envois) == 0 {
-		t.Fatal("aucun courriel envoyé")
+		t.Fatal("no email sent")
 	}
 	corps := b.envois[len(b.envois)-1].corps
 	const marqueur = "Your verification code is: "
 	index := strings.Index(corps, marqueur)
 	if index < 0 {
-		t.Fatalf("code absent du courriel : %s", corps)
+		t.Fatalf("code missing from the email: %s", corps)
 	}
 	reste := corps[index+len(marqueur):]
 	ligne, _, _ := strings.Cut(reste, "\n")
@@ -136,12 +136,12 @@ func (b *bouchonTest) entreesJournal(t *testing.T) []audit.Entry {
 	t.Helper()
 	journal, err := audit.Open(b.journal)
 	if err != nil {
-		t.Fatalf("ouverture du journal: %v", err)
+		t.Fatalf("opening the log: %v", err)
 	}
 	defer journal.Close()
 	entrees, err := journal.List(audit.Filter{})
 	if err != nil {
-		t.Fatalf("lecture du journal: %v", err)
+		t.Fatalf("reading the log: %v", err)
 	}
 	return entrees
 }
@@ -153,34 +153,34 @@ func TestDemanderCodeCompteInconnu(t *testing.T) {
 
 	message, ticket := b.service.DemanderCode("inconnu", ScopeReinitialisation)
 	if ticket != "" {
-		t.Fatalf("ticket inattendu : %q", ticket)
+		t.Fatalf("unexpected ticket: %q", ticket)
 	}
 	if message != MessageCodeGenerique {
 		t.Fatalf("message = %q", message)
 	}
 	if len(b.envois) != 0 {
-		t.Fatalf("courriel envoyé à tort : %+v", b.envois)
+		t.Fatalf("email sent by mistake: %+v", b.envois)
 	}
 
 	// Account without a mail address: same response, nothing sent.
 	message, ticket = b.service.DemanderCode("q.sansmail", ScopeReinitialisation)
 	if ticket != "" || message != MessageCodeGenerique {
-		t.Fatalf("compte sans mail : %q %q", message, ticket)
+		t.Fatalf("account without mail: %q %q", message, ticket)
 	}
 
 	// Empty request: specific message.
 	if message, ticket := b.service.DemanderCode("   ", ScopeReinitialisation); ticket != "" ||
 		!strings.Contains(message, "Enter your identifier") {
-		t.Fatalf("requête vide : %q %q", message, ticket)
+		t.Fatalf("empty request: %q %q", message, ticket)
 	}
 
 	journal := b.entreesJournal(t)
 	if len(journal) != 2 {
-		t.Fatalf("journal = %d entrées", len(journal))
+		t.Fatalf("log = %d entries", len(journal))
 	}
 	for _, entree := range journal {
 		if entree.Utilisateur != "portail" || entree.Resultat != "echec" {
-			t.Fatalf("entrée = %+v", entree)
+			t.Fatalf("entry = %+v", entree)
 		}
 	}
 }
@@ -205,13 +205,13 @@ func TestDemanderCodePuisVerificationConsultation(t *testing.T) {
 	// Mauvais code.
 	resultat := b.service.VerifierCode(ticket, "000000", ScopeConsultation, "")
 	if resultat.Succes || !strings.Contains(resultat.Message, "Incorrect or expired code") {
-		t.Fatalf("mauvais code : %+v", resultat)
+		t.Fatalf("wrong code: %+v", resultat)
 	}
 
 	// Bon code.
 	resultat = b.service.VerifierCode(ticket, code, ScopeConsultation, "")
 	if !resultat.Succes || resultat.Consultation == nil {
-		t.Fatalf("bon code : %+v", resultat)
+		t.Fatalf("right code: %+v", resultat)
 	}
 	if resultat.Consultation.Identifiant != "l.martin" ||
 		resultat.Consultation.Mail != "lea.martin@college.fr" ||
@@ -222,13 +222,13 @@ func TestDemanderCodePuisVerificationConsultation(t *testing.T) {
 	// The code can only be used once.
 	resultat = b.service.VerifierCode(ticket, code, ScopeConsultation, "")
 	if resultat.Succes || !strings.Contains(resultat.Message, "already been used") {
-		t.Fatalf("rejeu : %+v", resultat)
+		t.Fatalf("replay: %+v", resultat)
 	}
 
 	// The search by mail address works too.
 	if _, ticket2 := b.service.DemanderCode("lea.martin@college.fr",
 		ScopeConsultation); ticket2 == "" {
-		t.Fatal("aucun ticket pour la recherche par adresse")
+		t.Fatal("no ticket for the search by address")
 	}
 }
 
@@ -243,23 +243,23 @@ func TestVerifierCodeReinitialisation(t *testing.T) {
 	// Password too weak: rejected, but the code can still be used.
 	resultat := b.service.VerifierCode(ticket, code, ScopeReinitialisation, "court")
 	if resultat.Succes || len(resultat.ErreursMDP) == 0 {
-		t.Fatalf("mot de passe faible : %+v", resultat)
+		t.Fatalf("weak password: %+v", resultat)
 	}
 	if !strings.Contains(resultat.Message, "at least 8 characters") {
 		t.Fatalf("message = %q", resultat.Message)
 	}
 	if len(b.annuaire.mdpDefinis) != 0 {
-		t.Fatal("aucun mot de passe ne doit être écrit pour un refus")
+		t.Fatal("no password must be written after a refusal")
 	}
 
 	// Valid password.
 	resultat = b.service.VerifierCode(ticket, code, ScopeReinitialisation, "Voyage2026!")
 	if !resultat.Succes {
-		t.Fatalf("réinitialisation : %+v", resultat)
+		t.Fatalf("reset: %+v", resultat)
 	}
 	dn := utilisateurTest().DN
 	if b.annuaire.mdpDefinis[dn] != "Voyage2026!" {
-		t.Fatalf("mot de passe défini = %q", b.annuaire.mdpDefinis[dn])
+		t.Fatalf("password set = %q", b.annuaire.mdpDefinis[dn])
 	}
 
 	journal := b.entreesJournal(t)
@@ -271,7 +271,7 @@ func TestVerifierCodeReinitialisation(t *testing.T) {
 		}
 	}
 	if !succes {
-		t.Fatalf("journal = %+v", journal)
+		t.Fatalf("log = %+v", journal)
 	}
 }
 
@@ -284,15 +284,15 @@ func TestVerifierCodeCompteDesactive(t *testing.T) {
 
 	resultat := b.service.VerifierCode(ticket, code, ScopeReinitialisation, "Voyage2026!")
 	if resultat.Succes || !strings.Contains(resultat.Message, "account is disabled") {
-		t.Fatalf("compte désactivé : %+v", resultat)
+		t.Fatalf("disabled account: %+v", resultat)
 	}
 	if len(b.annuaire.mdpDefinis) != 0 {
-		t.Fatal("aucun mot de passe ne doit être écrit")
+		t.Fatal("no password must be written")
 	}
 	// The ticket was consumed.
 	if resultat = b.service.VerifierCode(ticket, code, ScopeReinitialisation,
 		"Voyage2026!"); resultat.Succes {
-		t.Fatalf("le ticket devait être épuisé : %+v", resultat)
+		t.Fatalf("the ticket should have been used up: %+v", resultat)
 	}
 }
 
@@ -302,12 +302,12 @@ func TestDemanderCodeLimitation(t *testing.T) {
 	for i := 0; i < b.service.Config.EnvoisMax; i++ {
 		b.moment = b.moment.Add(time.Second)
 		if _, ticket := b.service.DemanderCode("l.martin", ScopeConsultation); ticket == "" {
-			t.Fatalf("envoi %d refusé", i+1)
+			t.Fatalf("sending %d refused", i+1)
 		}
 	}
 	message, ticket := b.service.DemanderCode("l.martin", ScopeConsultation)
 	if ticket != "" || !strings.Contains(message, "Too many requests") {
-		t.Fatalf("limitation : %q %q", message, ticket)
+		t.Fatalf("rate limit: %q %q", message, ticket)
 	}
 }
 
@@ -319,7 +319,7 @@ func TestDemanderCodeEchecEnvoi(t *testing.T) {
 
 	message, ticket := b.service.DemanderCode("l.martin", ScopeReinitialisation)
 	if ticket != "" || !strings.Contains(message, "could not be sent") {
-		t.Fatalf("échec d'envoi : %q %q", message, ticket)
+		t.Fatalf("sending failure: %q %q", message, ticket)
 	}
 }
 
@@ -341,7 +341,7 @@ func TestSoumettreDemande(t *testing.T) {
 	for _, c := range cas {
 		accepte, msg := b.service.SoumettreDemande(c.champs)
 		if accepte || !strings.Contains(msg, c.attendu) {
-			t.Errorf("champs %v : %v %q", c.champs, accepte, msg)
+			t.Errorf("fields %v: %v %q", c.champs, accepte, msg)
 		}
 	}
 
@@ -350,14 +350,14 @@ func TestSoumettreDemande(t *testing.T) {
 		"mail": "lea.martin@college.fr", "classe": "6e A", "motif": "arrivée",
 	})
 	if !accepte || !strings.Contains(msg, "sent to the administrator") {
-		t.Fatalf("demande : %v %q", accepte, msg)
+		t.Fatalf("request: %v %q", accepte, msg)
 	}
 	demandes, err := b.service.ListerDemandes(StatutEnAttente)
 	if err != nil || len(demandes) != 1 {
-		t.Fatalf("demandes = %+v (%v)", demandes, err)
+		t.Fatalf("requests = %+v (%v)", demandes, err)
 	}
 	if demandes[0].Prenom != "Léa" || demandes[0].Nom != "Martin" {
-		t.Fatalf("demande = %+v", demandes[0])
+		t.Fatalf("request = %+v", demandes[0])
 	}
 }
 
@@ -378,12 +378,12 @@ func TestApprouverDemande(t *testing.T) {
 		t.Fatalf("ApprouverDemande: %v", err)
 	}
 	if len(b.annuaire.comptes) != 1 {
-		t.Fatalf("comptes créés = %+v", b.annuaire.comptes)
+		t.Fatalf("created accounts = %+v", b.annuaire.comptes)
 	}
 	compte := b.annuaire.comptes[0]
 	if compte.OU != "OU=Eleves,DC=college,DC=fr" || compte.Nom != "Léa Martin" ||
 		compte.Famille != "Martin" || compte.Prenom != "Léa" {
-		t.Fatalf("compte = %+v", compte)
+		t.Fatalf("account = %+v", compte)
 	}
 	if compte.Identifiant != "lea.martin" {
 		t.Fatalf("identifiant = %q", compte.Identifiant)
@@ -403,19 +403,19 @@ func TestApprouverDemande(t *testing.T) {
 		t.Fatalf("notification = %+v", b.envois)
 	}
 	if !strings.Contains(b.envois[0].corps, infos["mot_de_passe"]) {
-		t.Fatal("le courriel doit contenir le mot de passe généré")
+		t.Fatal("the email must contain the generated password")
 	}
 
 	// The request is marked as approved.
 	relue, _ := b.store.DemandeParID(demande.ID)
 	if relue.Statut != StatutApprouvee || relue.TraitePar != "interface" {
-		t.Fatalf("demande = %+v", relue)
+		t.Fatalf("request = %+v", relue)
 	}
 
 	// Second approval: refused.
 	if _, err := b.service.ApprouverDemande(demande.ID); err == nil ||
 		!strings.Contains(err.Error(), "already been processed") {
-		t.Fatalf("double validation : %v", err)
+		t.Fatalf("double approval: %v", err)
 	}
 }
 
@@ -431,7 +431,7 @@ func TestApprouverDemandeIdentifiantUnique(t *testing.T) {
 		t.Fatalf("ApprouverDemande: %v", err)
 	}
 	if infos["identifiant"] != "l.martin2" {
-		t.Fatalf("identifiant = %q, attendu l.martin2", infos["identifiant"])
+		t.Fatalf("identifier = %q, expected l.martin2", infos["identifiant"])
 	}
 }
 
@@ -444,7 +444,7 @@ func TestApprouverDemandeSansOU(t *testing.T) {
 	demande, _ := b.store.CreerDemande(ProfilEleve, "Léa", "Martin", "", "", "", b.moment)
 	if _, err := b.service.ApprouverDemande(demande.ID); err == nil ||
 		!strings.Contains(err.Error(), "target OU") {
-		t.Fatalf("erreur = %v", err)
+		t.Fatalf("error = %v", err)
 	}
 }
 
@@ -457,11 +457,11 @@ func TestApprouverDemandeEchecAD(t *testing.T) {
 	demande, _ := b.store.CreerDemande(ProfilEleve, "Léa", "Martin", "", "", "", b.moment)
 	_, err := b.service.ApprouverDemande(demande.ID)
 	if err == nil || !strings.Contains(err.Error(), "Cannot create the account") {
-		t.Fatalf("erreur = %v", err)
+		t.Fatalf("error = %v", err)
 	}
 	relue, _ := b.store.DemandeParID(demande.ID)
 	if relue.Statut != StatutEnAttente {
-		t.Fatalf("demande = %+v", relue)
+		t.Fatalf("request = %+v", relue)
 	}
 }
 
@@ -475,15 +475,15 @@ func TestRefuserDemande(t *testing.T) {
 	}
 	relue, _ := b.store.DemandeParID(demande.ID)
 	if relue.Statut != StatutRefusee || relue.Note != "doublon" {
-		t.Fatalf("demande = %+v", relue)
+		t.Fatalf("request = %+v", relue)
 	}
 	if err := b.service.RefuserDemande(demande.ID, ""); err == nil ||
 		!strings.Contains(err.Error(), "already been processed") {
-		t.Fatalf("double refus : %v", err)
+		t.Fatalf("second rejection: %v", err)
 	}
 	if err := b.service.RefuserDemande("inconnue", ""); err == nil ||
 		!strings.Contains(err.Error(), "no longer exists") {
-		t.Fatalf("demande inconnue : %v", err)
+		t.Fatalf("unknown request: %v", err)
 	}
 }
 
@@ -495,7 +495,7 @@ func TestPolitiqueParProfil(t *testing.T) {
 	b.service.AppConfig.PolitiqueMDPPersonnel = models.PasswordPolicy{Longueur: 12}
 
 	if got := b.service.politiqueProfil(ProfilEleve); got.Longueur != 8 {
-		t.Errorf("élève = %d", got.Longueur)
+		t.Errorf("student = %d", got.Longueur)
 	}
 	if got := b.service.politiqueProfil(ProfilPersonnel); got.Longueur != 12 {
 		t.Errorf("personnel = %d", got.Longueur)
@@ -504,7 +504,7 @@ func TestPolitiqueParProfil(t *testing.T) {
 	// The verification policy follows `config.politique`.
 	b.service.Config.Politique = ProfilPersonnel
 	if got := b.service.politique(); got.Longueur != 12 {
-		t.Errorf("vérification = %d", got.Longueur)
+		t.Errorf("verification = %d", got.Longueur)
 	}
 }
 
@@ -542,6 +542,6 @@ func TestIdentifiantUniqueErreur(t *testing.T) {
 	b.annuaire.existants["dup"] = true
 	_, err := b.service.identifiantUnique("dup")
 	if err == nil || !strings.Contains(err.Error(), "Cannot generate a unique identifier") {
-		t.Fatalf("erreur = %v", err)
+		t.Fatalf("error = %v", err)
 	}
 }

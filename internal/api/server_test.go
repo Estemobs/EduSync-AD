@@ -20,7 +20,7 @@ func TestAuthentificationObligatoire(t *testing.T) {
 	requete := httptest.NewRequest(http.MethodGet, "/api/v1/health", nil)
 	b.serveur.servir(sansCle, requete)
 	if sansCle.Code != http.StatusUnauthorized {
-		t.Fatalf("statut sans clé = %d", sansCle.Code)
+		t.Fatalf("status without a key = %d", sansCle.Code)
 	}
 	if code := codeErreur(t, sansCle); code != "unauthorized" {
 		t.Errorf("code = %q", code)
@@ -32,7 +32,7 @@ func TestAuthentificationObligatoire(t *testing.T) {
 	requete.Header.Set("X-API-Key", "edusync_inexistante")
 	b.serveur.servir(inconnue, requete)
 	if inconnue.Code != http.StatusUnauthorized {
-		t.Fatalf("statut clé inconnue = %d", inconnue.Code)
+		t.Fatalf("unknown key status = %d", inconnue.Code)
 	}
 
 	// Valid key through `Authorization: Bearer`.
@@ -41,18 +41,18 @@ func TestAuthentificationObligatoire(t *testing.T) {
 	requete.Header.Set("Authorization", "Bearer "+b.cle)
 	b.serveur.servir(valide, requete)
 	if valide.Code != http.StatusOK {
-		t.Fatalf("statut avec Bearer = %d (%s)", valide.Code, valide.Body.String())
+		t.Fatalf("status with Bearer = %d (%s)", valide.Code, valide.Body.String())
 	}
 	bloc := donnees(t, valide)
 	if bloc["status"] != "ok" || bloc["api_version"] != VersionAPI || bloc["version"] != "4.0.0" {
-		t.Errorf("données = %v", bloc)
+		t.Errorf("data = %v", bloc)
 	}
 
 	// The OpenAPI document is public.
 	publique := httptest.NewRecorder()
 	b.serveur.servir(publique, httptest.NewRequest(http.MethodGet, "/openapi.json", nil))
 	if publique.Code != http.StatusOK {
-		t.Fatalf("statut OpenAPI sans clé = %d", publique.Code)
+		t.Fatalf("OpenAPI status without a key = %d", publique.Code)
 	}
 }
 
@@ -61,24 +61,24 @@ func TestPermissionsRefusees(t *testing.T) {
 	b := nouveauBanc(t)
 	cle, _, err := b.magasin.Creer("Read only", []string{"users:read"}, 0, time.Now().UTC())
 	if err != nil {
-		t.Fatalf("création de la clé: %v", err)
+		t.Fatalf("creating the key: %v", err)
 	}
 	b.cle = cle
 
 	// Reading allowed.
 	if enregistreur := b.appeler(t, http.MethodGet, "/api/v1/users", ""); enregistreur.Code != http.StatusOK {
-		t.Fatalf("statut GET = %d (%s)", enregistreur.Code, enregistreur.Body.String())
+		t.Fatalf("GET status = %d (%s)", enregistreur.Code, enregistreur.Body.String())
 	}
 	// Writing refused: 403 with the expected permission.
 	enregistreur := b.appeler(t, http.MethodPost, "/api/v1/users",
 		`{"sam":"x.y","mail":"x@y.fr"}`)
 	if enregistreur.Code != http.StatusForbidden {
-		t.Fatalf("statut POST = %d (%s)", enregistreur.Code, enregistreur.Body.String())
+		t.Fatalf("POST status = %d (%s)", enregistreur.Code, enregistreur.Body.String())
 	}
 	bloc := charge(t, enregistreur)["error"].(map[string]any)
 	if bloc["code"] != "forbidden" ||
 		!strings.Contains(bloc["message"].(string), "users:write") {
-		t.Errorf("erreur = %v", bloc)
+		t.Errorf("error = %v", bloc)
 	}
 }
 
@@ -87,19 +87,19 @@ func TestRoutageInconnu(t *testing.T) {
 	b := nouveauBanc(t)
 
 	if enregistreur := b.appeler(t, http.MethodGet, "/api/v1/inconnu", ""); enregistreur.Code != http.StatusNotFound {
-		t.Errorf("statut 404 = %d", enregistreur.Code)
+		t.Errorf("404 status = %d", enregistreur.Code)
 	}
 	// `/api/v1/users` exists for GET and POST: DELETE must answer 405.
 	if enregistreur := b.appeler(t, http.MethodDelete, "/api/v1/users", ""); enregistreur.Code != http.StatusMethodNotAllowed {
-		t.Errorf("statut 405 = %d (%s)", enregistreur.Code, enregistreur.Body.String())
+		t.Errorf("405 status = %d (%s)", enregistreur.Code, enregistreur.Body.String())
 	}
 	// The trailing slash is ignored.
 	if enregistreur := b.appeler(t, http.MethodGet, "/api/v1/users/", ""); enregistreur.Code != http.StatusOK {
-		t.Errorf("statut avec « / » final = %d", enregistreur.Code)
+		t.Errorf("status with a trailing slash = %d", enregistreur.Code)
 	}
 	// The routes are also exposed without a prefix (`api_routes.py`).
 	if enregistreur := b.appeler(t, http.MethodGet, "/users", ""); enregistreur.Code != http.StatusOK {
-		t.Errorf("statut sans préfixe = %d", enregistreur.Code)
+		t.Errorf("status without the prefix = %d", enregistreur.Code)
 	}
 }
 
@@ -112,7 +112,7 @@ func TestEnTetesSecuriteEtCORS(t *testing.T) {
 		enregistreur.Header().Get("X-Frame-Options") != "DENY" ||
 		enregistreur.Header().Get("Cache-Control") != "no-store" ||
 		enregistreur.Header().Get("Content-Type") != "application/json; charset=utf-8" {
-		t.Errorf("en-têtes = %v", enregistreur.Header())
+		t.Errorf("headers = %v", enregistreur.Header())
 	}
 
 	// Allowed origin (`*` by default).
@@ -133,7 +133,7 @@ func TestEnTetesSecuriteEtCORS(t *testing.T) {
 	requete.Header.Set("Origin", "https://admin.edusync.local")
 	b.serveur.servir(refusee, requete)
 	if obtenu := refusee.Header().Get("Access-Control-Allow-Origin"); obtenu != "" {
-		t.Errorf("origine refusée = %q", obtenu)
+		t.Errorf("refused origin = %q", obtenu)
 	}
 
 	// Preflight.
@@ -143,7 +143,7 @@ func TestEnTetesSecuriteEtCORS(t *testing.T) {
 	b.serveur.servir(preflight, requete)
 	if preflight.Code != http.StatusNoContent ||
 		preflight.Header().Get("Access-Control-Allow-Methods") == "" {
-		t.Errorf("préflight = %d (%v)", preflight.Code, preflight.Header())
+		t.Errorf("preflight = %d (%v)", preflight.Code, preflight.Header())
 	}
 }
 
@@ -163,7 +163,7 @@ func TestLimitationDebit(t *testing.T) {
 	}
 	refuse := b.appeler(t, http.MethodGet, "/api/v1/health", "")
 	if refuse.Code != http.StatusTooManyRequests {
-		t.Fatalf("statut = %d (%s)", refuse.Code, refuse.Body.String())
+		t.Fatalf("status = %d (%s)", refuse.Code, refuse.Body.String())
 	}
 	if refuse.Header().Get("Retry-After") != "60" {
 		t.Errorf("Retry-After = %q", refuse.Header().Get("Retry-After"))
@@ -174,7 +174,7 @@ func TestLimitationDebit(t *testing.T) {
 	// A limit of zero disables the cap.
 	b.serveur.Config.LimiteRPM = 0
 	if enregistreur := b.appeler(t, http.MethodGet, "/api/v1/health", ""); enregistreur.Code != http.StatusOK {
-		t.Errorf("sans limite = %d", enregistreur.Code)
+		t.Errorf("without a limit = %d", enregistreur.Code)
 	}
 }
 
@@ -184,7 +184,7 @@ func TestCorpsTropVolumineux(t *testing.T) {
 	enorme := `{"sam":"` + strings.Repeat("x", CorpsMax) + `"}`
 	enregistreur := b.appeler(t, http.MethodPost, "/api/v1/users", enorme)
 	if enregistreur.Code != http.StatusRequestEntityTooLarge {
-		t.Fatalf("statut = %d", enregistreur.Code)
+		t.Fatalf("status = %d", enregistreur.Code)
 	}
 	if code := codeErreur(t, enregistreur); code != "payload_too_large" {
 		t.Errorf("code = %q", code)
@@ -196,7 +196,7 @@ func TestCorpsIllisible(t *testing.T) {
 	b := nouveauBanc(t)
 	enregistreur := b.appeler(t, http.MethodPost, "/api/v1/users", "pas du json")
 	if enregistreur.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("statut = %d (%s)", enregistreur.Code, enregistreur.Body.String())
+		t.Fatalf("status = %d (%s)", enregistreur.Code, enregistreur.Body.String())
 	}
 	if code := codeErreur(t, enregistreur); code != "validation_error" {
 		t.Errorf("code = %q", code)
@@ -217,7 +217,7 @@ func TestSansAnnuaire(t *testing.T) {
 	requete.Header.Set("X-API-Key", b.cle)
 	serveur.servir(enregistreur, requete)
 	if enregistreur.Code != http.StatusServiceUnavailable {
-		t.Fatalf("statut = %d (%s)", enregistreur.Code, enregistreur.Body.String())
+		t.Fatalf("status = %d (%s)", enregistreur.Code, enregistreur.Body.String())
 	}
 	if code := codeErreur(t, enregistreur); code != "annuaire_indisponible" {
 		t.Errorf("code = %q", code)
@@ -229,28 +229,28 @@ func TestCycleDeVieServeur(t *testing.T) {
 	b := nouveauBanc(t)
 	b.serveur.Config.Port = portLibre(t)
 	if b.serveur.EnEcoute() {
-		t.Fatal("le serveur ne doit pas être en écoute avant le démarrage")
+		t.Fatal("the server must not listen before it is started")
 	}
 	if err := b.serveur.Demarrer(); err != nil {
-		t.Fatalf("démarrage: %v", err)
+		t.Fatalf("start: %v", err)
 	}
 	defer func() {
 		if err := b.serveur.Arreter(); err != nil {
-			t.Errorf("arrêt: %v", err)
+			t.Errorf("stop: %v", err)
 		}
 	}()
 	if !b.serveur.EnEcoute() || b.serveur.Config.Port == 0 {
-		t.Fatalf("état = %v, port = %d", b.serveur.EnEcoute(), b.serveur.Config.Port)
+		t.Fatalf("state = %v, port = %d", b.serveur.EnEcoute(), b.serveur.Config.Port)
 	}
 	// A second start has no effect (idempotent).
 	if err := b.serveur.Demarrer(); err != nil {
-		t.Fatalf("second démarrage: %v", err)
+		t.Fatalf("second start: %v", err)
 	}
 
 	adresse := b.serveur.URL() + PrefixeAPI + "/health"
 	requete, err := http.NewRequest(http.MethodGet, adresse, nil)
 	if err != nil {
-		t.Fatalf("requête: %v", err)
+		t.Fatalf("request: %v", err)
 	}
 	requete.Header.Set("X-API-Key", b.cle)
 	reponse, err := (&http.Client{Timeout: 5 * time.Second}).Do(requete)
@@ -260,27 +260,27 @@ func TestCycleDeVieServeur(t *testing.T) {
 	defer reponse.Body.Close()
 	corps, _ := io.ReadAll(reponse.Body)
 	if reponse.StatusCode != http.StatusOK || !strings.Contains(string(corps), `"status":"ok"`) {
-		t.Fatalf("réponse = %d %s", reponse.StatusCode, corps)
+		t.Fatalf("response = %d %s", reponse.StatusCode, corps)
 	}
 
 	// Without a key, the server refuses.
 	reponse, err = http.Get(b.serveur.URL() + PrefixeAPI + "/health")
 	if err != nil {
-		t.Fatalf("appel sans clé: %v", err)
+		t.Fatalf("call without a key: %v", err)
 	}
 	defer reponse.Body.Close()
 	if reponse.StatusCode != http.StatusUnauthorized {
-		t.Errorf("statut sans clé = %d", reponse.StatusCode)
+		t.Errorf("status without a key = %d", reponse.StatusCode)
 	}
 
 	if err := b.serveur.Arreter(); err != nil {
-		t.Fatalf("arrêt: %v", err)
+		t.Fatalf("stop: %v", err)
 	}
 	if b.serveur.EnEcoute() {
-		t.Error("le serveur ne doit plus être en écoute")
+		t.Error("the server must no longer listen")
 	}
 	if err := b.serveur.Arreter(); err != nil {
-		t.Errorf("second arrêt: %v", err)
+		t.Errorf("second stop: %v", err)
 	}
 }
 
@@ -290,7 +290,7 @@ func TestDemarrageConfigurationInvalide(t *testing.T) {
 	b.serveur.Config.Port = 0
 	b.serveur.Config.Hote = ""
 	if err := b.serveur.Demarrer(); err == nil {
-		t.Fatal("une configuration invalide doit empêcher le démarrage")
+		t.Fatal("an invalid configuration must prevent the start")
 	}
 }
 
@@ -304,11 +304,11 @@ func TestClientTest(t *testing.T) {
 	}
 	defer reponse.Body.Close()
 	if reponse.StatusCode != http.StatusOK {
-		t.Fatalf("statut = %d", reponse.StatusCode)
+		t.Fatalf("status = %d", reponse.StatusCode)
 	}
 	var charge map[string]any
 	if err := json.NewDecoder(reponse.Body).Decode(&charge); err != nil {
-		t.Fatalf("décodage: %v", err)
+		t.Fatalf("decoding: %v", err)
 	}
 	if charge["success"] != true {
 		t.Errorf("charge = %v", charge)
@@ -322,7 +322,7 @@ func TestClientTest(t *testing.T) {
 	}
 	defer reponse.Body.Close()
 	if reponse.StatusCode != http.StatusUnauthorized {
-		t.Errorf("statut sans clé = %d", reponse.StatusCode)
+		t.Errorf("status without a key = %d", reponse.StatusCode)
 	}
 }
 
@@ -332,7 +332,7 @@ func TestSansMagasinCles(t *testing.T) {
 	b.serveur.Magasin = nil
 	enregistreur := b.appeler(t, http.MethodGet, "/api/v1/health", "")
 	if enregistreur.Code != http.StatusUnauthorized {
-		t.Fatalf("statut = %d", enregistreur.Code)
+		t.Fatalf("status = %d", enregistreur.Code)
 	}
 }
 
@@ -346,7 +346,7 @@ func TestRecuperationPanique(t *testing.T) {
 	enregistreur := httptest.NewRecorder()
 	serveur.servir(enregistreur, httptest.NewRequest(http.MethodGet, "/boum", nil))
 	if enregistreur.Code != http.StatusInternalServerError {
-		t.Fatalf("statut = %d", enregistreur.Code)
+		t.Fatalf("status = %d", enregistreur.Code)
 	}
 	if code := codeErreur(t, enregistreur); code != "internal_error" {
 		t.Errorf("code = %q", code)
@@ -361,11 +361,11 @@ func portLibre(t *testing.T) int {
 	t.Helper()
 	ecouteur, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
-		t.Fatalf("réservation d'un port: %v", err)
+		t.Fatalf("reserving a port: %v", err)
 	}
 	port := ecouteur.Addr().(*net.TCPAddr).Port
 	if err := ecouteur.Close(); err != nil {
-		t.Fatalf("libération du port: %v", err)
+		t.Fatalf("releasing the port: %v", err)
 	}
 	return port
 }
@@ -375,7 +375,7 @@ func codeErreur(t *testing.T, enregistreur *httptest.ResponseRecorder) string {
 	t.Helper()
 	bloc, ok := charge(t, enregistreur)["error"].(map[string]any)
 	if !ok {
-		t.Fatalf("bloc d'erreur absent: %s", enregistreur.Body.String())
+		t.Fatalf("error block missing: %s", enregistreur.Body.String())
 	}
 	code, _ := bloc["code"].(string)
 	return code

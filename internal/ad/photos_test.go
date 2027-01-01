@@ -24,11 +24,11 @@ func ecrireJPEGTemp(t *testing.T, largeur, hauteur int) string {
 	chemin := filepath.Join(t.TempDir(), "photo.jpg")
 	f, err := os.Create(chemin)
 	if err != nil {
-		t.Fatalf("création du fichier test: %v", err)
+		t.Fatalf("creating the test file: %v", err)
 	}
 	defer f.Close()
 	if err := jpeg.Encode(f, img, &jpeg.Options{Quality: 90}); err != nil {
-		t.Fatalf("encodage du JPEG test: %v", err)
+		t.Fatalf("encoding the test JPEG: %v", err)
 	}
 	return chemin
 }
@@ -45,7 +45,7 @@ func TestPhotoTypeValide(t *testing.T) {
 	}
 	for _, c := range cas {
 		if c.typ.Valide() != c.valide {
-			t.Errorf("PhotoType %q.Valide() = %v, attendu %v", c.typ, !c.valide, c.valide)
+			t.Errorf("PhotoType %q.Valide() = %v, expected %v", c.typ, !c.valide, c.valide)
 		}
 	}
 }
@@ -55,31 +55,31 @@ func TestPhotoParamsValidate(t *testing.T) {
 	// DN manquant.
 	p := &PhotoParams{Chemin: "/photos/jean.jpg"}
 	if err := p.Validate(); !errors.Is(err, ErrUserDNManquant) {
-		t.Errorf("Validate sans DN: err=%v, attendu ErrUserDNManquant", err)
+		t.Errorf("Validate without DN: err=%v, expected ErrUserDNManquant", err)
 	}
 
 	// Type invalide.
 	p = &PhotoParams{UserDN: "CN=Test,OU=Users,DC=X", Type: "invalide", Chemin: "/photos/jean.jpg"}
 	if err := p.Validate(); !errors.Is(err, ErrPhotoTypeInvalide) {
-		t.Errorf("Validate type invalide: err=%v, attendu ErrPhotoTypeInvalide", err)
+		t.Errorf("Validate invalid type: err=%v, expected ErrPhotoTypeInvalide", err)
 	}
 
 	// Chemin vide.
 	p = &PhotoParams{UserDN: "CN=Test,OU=Users,DC=X", Type: PhotoTypeVignette, Chemin: ""}
 	if err := p.Validate(); !errors.Is(err, ErrCheminPhotoManquant) {
-		t.Errorf("Validate chemin vide: err=%v, attendu ErrCheminPhotoManquant", err)
+		t.Errorf("Validate empty path: err=%v, expected ErrCheminPhotoManquant", err)
 	}
 
 	// Announced size too large.
 	p = &PhotoParams{UserDN: "CN=Test,OU=Users,DC=X", Type: PhotoTypeVignette, Chemin: "/photos/jean.jpg", Taille: TailleMaxPhoto + 1}
 	if err := p.Validate(); !errors.Is(err, ErrPhotoTropGrosse) {
-		t.Errorf("Validate taille trop grande: err=%v, attendu ErrPhotoTropGrosse", err)
+		t.Errorf("Validate size too large: err=%v, expected ErrPhotoTropGrosse", err)
 	}
 
 	// Valide complet.
 	p = &PhotoParams{UserDN: "CN=Test,OU=Users,DC=X", Type: PhotoTypeVignette, Chemin: "/photos/jean.jpg", Taille: 150 * 1024}
 	if err := p.Validate(); err != nil {
-		t.Errorf("Validate complet: err=%v, attendu nil", err)
+		t.Errorf("Validate complete: err=%v, expected nil", err)
 	}
 }
 
@@ -88,25 +88,25 @@ func TestPhotoBulkParamsValidate(t *testing.T) {
 	// Neither DN nor OU.
 	p := &PhotoBulkParams{}
 	if err := p.Validate(); err == nil {
-		t.Error("Validate sans DN ni OU devrait échouer")
+		t.Error("Validate without DN or OU should fail")
 	}
 
 	// Without a folder.
 	p = &PhotoBulkParams{OU: "OU=Users,DC=X", Type: PhotoTypeVignette}
 	if err := p.Validate(); err == nil {
-		t.Error("Validate sans dossier devrait échouer")
+		t.Error("Validate without a folder should fail")
 	}
 
 	// With an OU only.
 	p = &PhotoBulkParams{OU: "OU=Users,DC=X", Type: PhotoTypeVignette, Dossier: "/photos"}
 	if err := p.Validate(); err != nil {
-		t.Errorf("Validate avec OU: err=%v, attendu nil", err)
+		t.Errorf("Validate with OU: err=%v, expected nil", err)
 	}
 
 	// With UserDNs only.
 	p = &PhotoBulkParams{UserDNs: []string{"CN=Test,OU=Users,DC=X"}, Type: PhotoTypeVignette, Dossier: "/photos"}
 	if err := p.Validate(); err != nil {
-		t.Errorf("Validate avec UserDNs: err=%v, attendu nil", err)
+		t.Errorf("Validate with UserDNs: err=%v, expected nil", err)
 	}
 }
 
@@ -115,7 +115,7 @@ func TestLireFichierPhoto(t *testing.T) {
 	chemin := filepath.Join(t.TempDir(), "donnees.bin")
 	contenu := []byte{0x01, 0x02, 0xFF, 0x00, 0x42}
 	if err := os.WriteFile(chemin, contenu, 0o600); err != nil {
-		t.Fatalf("écriture du fichier test: %v", err)
+		t.Fatalf("writing the test file: %v", err)
 	}
 
 	obtenu, err := lireFichierPhoto(chemin)
@@ -123,11 +123,11 @@ func TestLireFichierPhoto(t *testing.T) {
 		t.Fatalf("lireFichierPhoto: %v", err)
 	}
 	if string(obtenu) != string(contenu) {
-		t.Errorf("contenu = %v, attendu %v", obtenu, contenu)
+		t.Errorf("content = %v, expected %v", obtenu, contenu)
 	}
 
 	if _, err := lireFichierPhoto(filepath.Join(t.TempDir(), "absent.jpg")); err == nil {
-		t.Error("lireFichierPhoto sur fichier absent devrait échouer")
+		t.Error("lireFichierPhoto on a missing file should fail")
 	}
 }
 
@@ -135,7 +135,7 @@ func TestLireFichierPhoto(t *testing.T) {
 func TestTailleFichier(t *testing.T) {
 	chemin := filepath.Join(t.TempDir(), "donnees.bin")
 	if err := os.WriteFile(chemin, make([]byte, 1234), 0o600); err != nil {
-		t.Fatalf("écriture du fichier test: %v", err)
+		t.Fatalf("writing the test file: %v", err)
 	}
 
 	taille, err := tailleFichier(chemin)
@@ -143,11 +143,11 @@ func TestTailleFichier(t *testing.T) {
 		t.Fatalf("tailleFichier: %v", err)
 	}
 	if taille != 1234 {
-		t.Errorf("taille = %d, attendu 1234", taille)
+		t.Errorf("size = %d, expected 1234", taille)
 	}
 
 	if _, err := tailleFichier(filepath.Join(t.TempDir(), "absent.jpg")); err == nil {
-		t.Error("tailleFichier sur fichier absent devrait échouer")
+		t.Error("tailleFichier on a missing file should fail")
 	}
 }
 
@@ -157,19 +157,19 @@ func TestRecadrerRatio(t *testing.T) {
 	source := image.NewRGBA(image.Rect(0, 0, 400, 400))
 	obtenu := recadrerRatio(source, 96, 128)
 	if obtenu.Bounds().Dx() != 96 || obtenu.Bounds().Dy() != 128 {
-		t.Errorf("dimensions = %dx%d, attendu 96x128", obtenu.Bounds().Dx(), obtenu.Bounds().Dy())
+		t.Errorf("dimensions = %dx%d, expected 96x128", obtenu.Bounds().Dx(), obtenu.Bounds().Dy())
 	}
 
 	// Very wide image: the width must not overflow.
 	obtenu = recadrerRatio(image.NewRGBA(image.Rect(0, 0, 800, 200)), 96, 128)
 	if obtenu.Bounds().Dx() != 96 || obtenu.Bounds().Dy() != 128 {
-		t.Errorf("dimensions (large) = %dx%d, attendu 96x128", obtenu.Bounds().Dx(), obtenu.Bounds().Dy())
+		t.Errorf("dimensions (wide) = %dx%d, expected 96x128", obtenu.Bounds().Dx(), obtenu.Bounds().Dy())
 	}
 
 	// Very tall image: the height must not overflow.
 	obtenu = recadrerRatio(image.NewRGBA(image.Rect(0, 0, 200, 800)), 96, 128)
 	if obtenu.Bounds().Dx() != 96 || obtenu.Bounds().Dy() != 128 {
-		t.Errorf("dimensions (haut) = %dx%d, attendu 96x128", obtenu.Bounds().Dx(), obtenu.Bounds().Dy())
+		t.Errorf("dimensions (tall) = %dx%d, expected 96x128", obtenu.Bounds().Dx(), obtenu.Bounds().Dy())
 	}
 }
 
@@ -178,7 +178,7 @@ func TestPreparerImageJPEG(t *testing.T) {
 	chemin := ecrireJPEGTemp(t, 400, 400)
 	donnees, err := lireFichierPhoto(chemin)
 	if err != nil {
-		t.Fatalf("lecture: %v", err)
+		t.Fatalf("read: %v", err)
 	}
 
 	prete, err := preparerImageJPEG(donnees, photoVignetteLargeur, photoVignetteHauteur)
@@ -188,15 +188,15 @@ func TestPreparerImageJPEG(t *testing.T) {
 
 	img, err := jpeg.Decode(bytes.NewReader(prete))
 	if err != nil {
-		t.Fatalf("l'image préparée n'est pas un JPEG valide: %v", err)
+		t.Fatalf("the prepared image is not a valid JPEG: %v", err)
 	}
 	if img.Bounds().Dx() != photoVignetteLargeur || img.Bounds().Dy() != photoVignetteHauteur {
-		t.Errorf("dimensions = %dx%d, attendu %dx%d",
+		t.Errorf("dimensions = %dx%d, expected %dx%d",
 			img.Bounds().Dx(), img.Bounds().Dy(), photoVignetteLargeur, photoVignetteHauteur)
 	}
 
 	if _, err := preparerImageJPEG([]byte("pas une image"), 96, 128); !errors.Is(err, ErrPhotoIllisible) {
-		t.Errorf("données non-JPEG: err=%v, attendu ErrPhotoIllisible", err)
+		t.Errorf("non-JPEG data: err=%v, expected ErrPhotoIllisible", err)
 	}
 }
 
@@ -210,38 +210,38 @@ func TestPreparerPhotoFichier(t *testing.T) {
 		t.Fatalf("preparerPhotoFichier: %v", err)
 	}
 	if int64(len(donnees)) != taille {
-		t.Errorf("taille annoncée %d != %d octets", taille, len(donnees))
+		t.Errorf("announced size %d != %d bytes", taille, len(donnees))
 	}
 	img, err := jpeg.Decode(bytes.NewReader(donnees))
 	if err != nil {
-		t.Fatalf("image préparée invalide: %v", err)
+		t.Fatalf("invalid prepared image: %v", err)
 	}
 	if img.Bounds().Dx() != photoPasseportLargeur || img.Bounds().Dy() != photoPasseportHauteur {
-		t.Errorf("dimensions passeport = %dx%d, attendu %dx%d",
+		t.Errorf("passport dimensions = %dx%d, expected %dx%d",
 			img.Bounds().Dx(), img.Bounds().Dy(), photoPasseportLargeur, photoPasseportHauteur)
 	}
 
 	// File too large.
 	gros := filepath.Join(t.TempDir(), "gros.jpg")
 	if err := os.WriteFile(gros, make([]byte, TailleMaxPhoto+1), 0o600); err != nil {
-		t.Fatalf("écriture du gros fichier: %v", err)
+		t.Fatalf("writing the large file: %v", err)
 	}
 	if _, _, err := preparerPhotoFichier(PhotoParams{Type: PhotoTypeVignette, Chemin: gros}); !errors.Is(err, ErrPhotoTropGrosse) {
-		t.Errorf("fichier trop gros: err=%v, attendu ErrPhotoTropGrosse", err)
+		t.Errorf("file too large: err=%v, expected ErrPhotoTropGrosse", err)
 	}
 
 	// Missing file.
 	if _, _, err := preparerPhotoFichier(PhotoParams{Type: PhotoTypeVignette, Chemin: filepath.Join(t.TempDir(), "absent.jpg")}); err == nil {
-		t.Error("fichier absent devrait échouer")
+		t.Error("a missing file should fail")
 	}
 }
 
 // TestAttributPhoto checks which LDAP attribute is chosen for each type.
 func TestAttributPhoto(t *testing.T) {
 	if got := attributPhoto(PhotoTypeVignette); got != "thumbnailPhoto" {
-		t.Errorf("attributPhoto(vignette) = %q, attendu thumbnailPhoto", got)
+		t.Errorf("attributPhoto(vignette) = %q, expected thumbnailPhoto", got)
 	}
 	if got := attributPhoto(PhotoTypePasseport); got != "jpegPhoto" {
-		t.Errorf("attributPhoto(passeport) = %q, attendu jpegPhoto", got)
+		t.Errorf("attributPhoto(passeport) = %q, expected jpegPhoto", got)
 	}
 }

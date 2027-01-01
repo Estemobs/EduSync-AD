@@ -16,10 +16,10 @@ func TestConfigDefaut(t *testing.T) {
 		cfg.TentativesMax != 5 || cfg.EnvoisMax != 3 || cfg.Politique != ProfilEleve ||
 		cfg.OUAccueil != "" || !cfg.NotificationMail ||
 		cfg.Titre != "Self-service portal" || cfg.Actif {
-		t.Fatalf("réglages par défaut inattendus : %+v", cfg)
+		t.Fatalf("unexpected default settings: %+v", cfg)
 	}
 	if err := cfg.Valider(); len(err) != 0 {
-		t.Fatalf("les défauts doivent être valides : %v", err)
+		t.Fatalf("the defaults must be valid: %v", err)
 	}
 }
 
@@ -50,7 +50,7 @@ func TestConfigValider(t *testing.T) {
 			}
 		}
 		if !trouve {
-			t.Errorf("attendu %q dans %v", c.attendu, erreurs)
+			t.Errorf("expected %q in %v", c.attendu, erreurs)
 		}
 	}
 
@@ -58,7 +58,7 @@ func TestConfigValider(t *testing.T) {
 	cfg := ConfigDefaut()
 	cfg.OUAccueil = "OU=Eleves,DC=college,DC=fr"
 	if erreurs := cfg.Valider(); len(erreurs) != 0 {
-		t.Errorf("OU valide refusée : %v", erreurs)
+		t.Errorf("valid OU refused: %v", erreurs)
 	}
 }
 
@@ -100,7 +100,7 @@ func TestConfigJSONClesPython(t *testing.T) {
   "titre": "Self-service portal"
 }`
 	if string(brut) != attendu {
-		t.Fatalf("JSON inattendu :\n%s\nattendu :\n%s", brut, attendu)
+		t.Fatalf("unexpected JSON:\n%s\nexpected:\n%s", brut, attendu)
 	}
 }
 
@@ -110,7 +110,7 @@ func TestChargerConfigTolerant(t *testing.T) {
 	dossier := t.TempDir()
 
 	if cfg := ChargerConfig(filepath.Join(dossier, "absent.json")); cfg.Port != 8787 {
-		t.Errorf("fichier absent : port = %d", cfg.Port)
+		t.Errorf("missing file: port = %d", cfg.Port)
 	}
 
 	partiel := filepath.Join(dossier, "partiel.json")
@@ -119,7 +119,7 @@ func TestChargerConfigTolerant(t *testing.T) {
 	}
 	cfg := ChargerConfig(partiel)
 	if cfg.Port != 9000 || cfg.Hote != "127.0.0.1" || cfg.Politique != ProfilEleve {
-		t.Errorf("fusion des défauts incorrecte : %+v", cfg)
+		t.Errorf("wrong merge of the defaults: %+v", cfg)
 	}
 
 	illisible := filepath.Join(dossier, "illisible.json")
@@ -127,7 +127,7 @@ func TestChargerConfigTolerant(t *testing.T) {
 		t.Fatal(err)
 	}
 	if cfg := ChargerConfig(illisible); cfg.Port != 8787 {
-		t.Errorf("fichier illisible : port = %d", cfg.Port)
+		t.Errorf("unreadable file: port = %d", cfg.Port)
 	}
 }
 
@@ -142,13 +142,13 @@ func TestSauvegarderConfigAllerRetour(t *testing.T) {
 
 	ecrit, err := SauvegarderConfig(cfg, chemin)
 	if err != nil {
-		t.Fatalf("sauvegarde: %v", err)
+		t.Fatalf("save: %v", err)
 	}
 	if ecrit != chemin {
-		t.Errorf("chemin = %q", ecrit)
+		t.Errorf("path = %q", ecrit)
 	}
 	if relu := ChargerConfig(chemin); relu != cfg {
-		t.Errorf("relecture = %+v, attendu %+v", relu, cfg)
+		t.Errorf("read again = %+v, expected %+v", relu, cfg)
 	}
 
 	// No accented character is escaped (ensure_ascii=False on the Python side).
@@ -157,13 +157,13 @@ func TestSauvegarderConfigAllerRetour(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !strings.Contains(string(brut), "collège") {
-		t.Errorf("accents échappés : %s", brut)
+		t.Errorf("escaped accents: %s", brut)
 	}
 
 	invalide := ConfigDefaut()
 	invalide.Port = -1
 	if _, err := SauvegarderConfig(invalide, chemin); err == nil {
-		t.Error("une configuration invalide doit être refusée")
+		t.Error("an invalid configuration must be refused")
 	}
 }
 
@@ -178,7 +178,7 @@ func TestHorodatageISOFormatPython(t *testing.T) {
 	// An instant expressed in another time zone is converted to UTC.
 	paris, err := time.LoadLocation("Europe/Paris")
 	if err != nil {
-		t.Skipf("fuseau indisponible : %v", err)
+		t.Skipf("time zone unavailable: %v", err)
 	}
 	local := time.Date(2026, 10, 17, 14, 34, 56, 0, paris) // 12:34:56 UTC (CEST)
 	if got := horodatageISO(local); got != "2026-10-17T12:34:56+00:00" {
@@ -186,11 +186,11 @@ func TestHorodatageISOFormatPython(t *testing.T) {
 	}
 	relu, err := analyserISO("2026-10-17T12:34:56+00:00")
 	if err != nil || !relu.Equal(moment) {
-		t.Fatalf("relecture = %v, %v", relu, err)
+		t.Fatalf("read again = %v, %v", relu, err)
 	}
 	// The dates written by Python may also carry "Z".
 	if _, err := analyserISO("2026-10-17T12:34:56Z"); err != nil {
-		t.Fatalf("relecture « Z » : %v", err)
+		t.Fatalf("reading \"Z\" again: %v", err)
 	}
 }
 

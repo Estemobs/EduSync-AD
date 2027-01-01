@@ -25,7 +25,7 @@ func TestRDSCollectionScript(t *testing.T) {
 		"-UserGroup @('LYCEE\\Profs', 'LYCEE\\Eleves')",
 	} {
 		if !strings.Contains(out, attendu) {
-			t.Errorf("script sans %q", attendu)
+			t.Errorf("script without %q", attendu)
 		}
 	}
 }
@@ -38,23 +38,23 @@ func TestRDSCollectionScriptFichier(t *testing.T) {
 		t.Fatalf("collection-script: %v", err)
 	}
 	if !strings.Contains(out, dest) {
-		t.Errorf("confirmation absente : %q", out)
+		t.Errorf("confirmation missing: %q", out)
 	}
 	donnees, err := os.ReadFile(dest)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(donnees) < 3 || donnees[0] != 0xEF || donnees[1] != 0xBB || donnees[2] != 0xBF {
-		t.Error("BOM UTF-8 absent")
+		t.Error("UTF-8 BOM missing")
 	}
 }
 
 func TestRDSCollectionScriptErreurs(t *testing.T) {
 	if _, err := execution(t, "rds", "collection-script", "--broker", "b", "--hosts", "h1"); err == nil {
-		t.Error("nom de collection manquant accepté")
+		t.Error("missing collection name accepted")
 	}
 	if _, err := execution(t, "rds", "collection-script", "--name", "C1", "--hosts", "h1"); err == nil {
-		t.Error("broker manquant accepté")
+		t.Error("missing broker accepted")
 	}
 }
 
@@ -74,7 +74,7 @@ func TestRDSRemoteAppScript(t *testing.T) {
 		"-UserGroups @('LYCEE\\Profs')",
 	} {
 		if !strings.Contains(out, attendu) {
-			t.Errorf("script sans %q :\n%s", attendu, out)
+			t.Errorf("script without %q:\n%s", attendu, out)
 		}
 	}
 }
@@ -87,7 +87,7 @@ func TestRDSRemoteAppScriptMasque(t *testing.T) {
 		t.Fatalf("remoteapp-script: %v", err)
 	}
 	if !strings.Contains(out, "-ShowInWebAccess $false") || !strings.Contains(out, "-RequiredCommandLine '/x=1'") {
-		t.Errorf("options absentes :\n%s", out)
+		t.Errorf("options missing:\n%s", out)
 	}
 }
 
@@ -105,11 +105,11 @@ func TestRDSFSLogixScript(t *testing.T) {
 		`@('\\sr01\FSLogix$', '\\sr02\FSLogix$') -Type MultiString`,
 	} {
 		if !strings.Contains(out, attendu) {
-			t.Errorf("script sans %q :\n%s", attendu, out)
+			t.Errorf("script without %q:\n%s", attendu, out)
 		}
 	}
 	if _, err := execution(t, "rds", "fslogix-script", "--broker", "b"); err == nil {
-		t.Error("mode non-FSLogix accepté")
+		t.Error("non-FSLogix mode accepted")
 	}
 }
 
@@ -125,21 +125,21 @@ func TestRDSConfigEtPlans(t *testing.T) {
 		t.Fatalf("JSON: %v\n%s", err, out)
 	}
 	if cfg.ProfileMode != "none" || cfg.Broker != "" {
-		t.Errorf("config initiale = %+v", cfg)
+		t.Errorf("initial config = %+v", cfg)
 	}
 
 	if _, err := execution(t, "rds", "config", "--broker", "rdcb.lycee.local", "--domain", "LYCEE", "--save"); err != nil {
-		t.Fatalf("sauvegarde: %v", err)
+		t.Fatalf("save: %v", err)
 	}
 	out, err = execution(t, "rds", "config", "--json")
 	if err != nil {
-		t.Fatalf("relecture: %v", err)
+		t.Fatalf("reading again: %v", err)
 	}
 	if err := json.Unmarshal([]byte(out), &cfg); err != nil {
 		t.Fatal(err)
 	}
 	if cfg.Broker != "rdcb.lycee.local" || cfg.Domain != "LYCEE" {
-		t.Errorf("config relue = %+v", cfg)
+		t.Errorf("config read again = %+v", cfg)
 	}
 
 	out, err = execution(t, "rds", "plans", "--json")
@@ -160,6 +160,6 @@ func TestRDSConfigEtPlans(t *testing.T) {
 
 func TestRDSSousCommandeInconnue(t *testing.T) {
 	if _, err := execution(t, "rds", "bogus"); err == nil {
-		t.Error("sous-commande inconnue acceptée")
+		t.Error("unknown subcommand accepted")
 	}
 }

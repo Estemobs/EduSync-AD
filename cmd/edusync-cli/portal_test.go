@@ -38,10 +38,10 @@ func TestPortalConfigAfficheEtEnregistre(t *testing.T) {
 		t.Fatalf("JSON: %v\n%s", err, out)
 	}
 	if charge.Config["port"].(float64) != 8787 || charge.Config["actif"].(bool) {
-		t.Fatalf("config par défaut = %+v", charge.Config)
+		t.Fatalf("default config = %+v", charge.Config)
 	}
 	if !strings.HasSuffix(charge.File, "portail.json") {
-		t.Errorf("fichier = %q", charge.File)
+		t.Errorf("file = %q", charge.File)
 	}
 
 	// The changes are not written without --save.
@@ -49,7 +49,7 @@ func TestPortalConfigAfficheEtEnregistre(t *testing.T) {
 		t.Fatalf("config --port: %v", err)
 	}
 	if _, err := os.Stat(charge.File); !os.IsNotExist(err) {
-		t.Fatalf("le fichier ne doit pas exister sans --save : %v", err)
+		t.Fatalf("the file must not exist without --save: %v", err)
 	}
 
 	if _, err := execution(t, "portal", "config", "--port", "9123", "--host", "0.0.0.0",
@@ -64,10 +64,10 @@ func TestPortalConfigAfficheEtEnregistre(t *testing.T) {
 		relu.TentativesMax != 4 || relu.EnvoisMax != 2 || relu.Politique != "personnel" ||
 		relu.OUAccueil != "OU=Eleves,DC=college,DC=fr" || relu.Titre != "Portail du collège" ||
 		!relu.Actif {
-		t.Fatalf("réglages enregistrés = %+v", relu)
+		t.Fatalf("saved settings = %+v", relu)
 	}
 	if erreurs := relu.Valider(); len(erreurs) != 0 {
-		t.Fatalf("les réglages enregistrés doivent être valides : %v", erreurs)
+		t.Fatalf("the saved settings must be valid: %v", erreurs)
 	}
 
 	// --reset starts again from the defaults.
@@ -76,12 +76,12 @@ func TestPortalConfigAfficheEtEnregistre(t *testing.T) {
 		t.Fatalf("config --reset: %v", err)
 	}
 	if !strings.Contains(out, `"port": 8787`) {
-		t.Fatalf("réinitialisation: %s", out)
+		t.Fatalf("reset: %s", out)
 	}
 
 	// An invalid port is refused when saving.
 	if _, err := execution(t, "portal", "config", "--port", "70000", "--save"); err == nil {
-		t.Fatal("un port invalide doit être refusé")
+		t.Fatal("an invalid port must be refused")
 	}
 }
 
@@ -91,15 +91,15 @@ func TestPortalRequestsEtRefuse(t *testing.T) {
 
 	store, err := portal.OuvrirStore(base)
 	if err != nil {
-		t.Fatalf("ouverture: %v", err)
+		t.Fatalf("open: %v", err)
 	}
 	demande, err := store.CreerDemande(portal.ProfilEleve, "Léa", "Martin",
 		"lea.martin@college.fr", "6e A", "", time.Now())
 	if err != nil {
-		t.Fatalf("création: %v", err)
+		t.Fatalf("creation: %v", err)
 	}
 	if err := store.Fermer(); err != nil {
-		t.Fatalf("fermeture: %v", err)
+		t.Fatalf("close: %v", err)
 	}
 
 	out, err := execution(t, "portal", "requests", "--db", base, "--json")
@@ -111,7 +111,7 @@ func TestPortalRequestsEtRefuse(t *testing.T) {
 		t.Fatalf("JSON: %v\n%s", err, out)
 	}
 	if len(demandes) != 1 || demandes[0]["id"] != demande.ID {
-		t.Fatalf("demandes = %+v", demandes)
+		t.Fatalf("requests = %+v", demandes)
 	}
 
 	// The text listing and the filter by status work.
@@ -120,7 +120,7 @@ func TestPortalRequestsEtRefuse(t *testing.T) {
 		t.Fatalf("requests --statut: %v", err)
 	}
 	if !strings.Contains(out, "No request") {
-		t.Fatalf("liste = %q", out)
+		t.Fatalf("list = %q", out)
 	}
 
 	// Without --id, the refusal is rejected.
@@ -134,18 +134,18 @@ func TestPortalRequestsEtRefuse(t *testing.T) {
 	}
 	store, err = portal.OuvrirStore(base)
 	if err != nil {
-		t.Fatalf("réouverture: %v", err)
+		t.Fatalf("reopening: %v", err)
 	}
 	defer store.Fermer()
 	relue, err := store.DemandeParID(demande.ID)
 	if err != nil || relue == nil || relue.Statut != portal.StatutRefusee ||
 		relue.Note != "doublon" {
-		t.Fatalf("demande = %+v (%v)", relue, err)
+		t.Fatalf("request = %+v (%v)", relue, err)
 	}
 
 	// A second refusal of the same request fails.
 	if _, err := execution(t, "portal", "refuse", "--db", base, "--id", demande.ID); err == nil {
-		t.Fatal("une demande déjà traitée ne peut pas être refusée deux fois")
+		t.Fatal("a request that is already processed cannot be rejected twice")
 	}
 }
 
@@ -155,7 +155,7 @@ func TestPortalStatus(t *testing.T) {
 
 	store, err := portal.OuvrirStore(base)
 	if err != nil {
-		t.Fatalf("ouverture: %v", err)
+		t.Fatalf("open: %v", err)
 	}
 	if _, err := store.CreerCode(portal.ScopeConsultation, "l.martin",
 		portal.Utilisateur{SAM: "l.martin"}, "123456", 10, time.Now()); err != nil {
@@ -163,7 +163,7 @@ func TestPortalStatus(t *testing.T) {
 	}
 	if _, err := store.CreerDemande(portal.ProfilPersonnel, "Jean", "Durand", "", "", "",
 		time.Now()); err != nil {
-		t.Fatalf("demande: %v", err)
+		t.Fatalf("request: %v", err)
 	}
 	_ = store.Fermer()
 
@@ -178,19 +178,19 @@ func TestPortalStatus(t *testing.T) {
 	if etat["service"] != "portail" || etat["base_url"] != "http://127.0.0.1:8787" ||
 		etat["demandes_en_attente"].(float64) != 1 ||
 		etat["code_minutes"].(float64) != 10 {
-		t.Fatalf("état = %+v", etat)
+		t.Fatalf("state = %+v", etat)
 	}
 	if etat["base"] != base {
-		t.Errorf("base = %v", etat["base"])
+		t.Errorf("database = %v", etat["base"])
 	}
 
 	out, err = execution(t, "portal", "status", "--db", base)
 	if err != nil {
-		t.Fatalf("status texte: %v", err)
+		t.Fatalf("text status: %v", err)
 	}
 	for _, attendu := range []string{"Service", "portal", "Pending requests : 1", base} {
 		if !strings.Contains(out, attendu) {
-			t.Errorf("sortie sans %q :\n%s", attendu, out)
+			t.Errorf("output without %q:\n%s", attendu, out)
 		}
 	}
 }
@@ -202,12 +202,12 @@ func TestPortalApproveSansSite(t *testing.T) {
 
 	store, err := portal.OuvrirStore(base)
 	if err != nil {
-		t.Fatalf("ouverture: %v", err)
+		t.Fatalf("open: %v", err)
 	}
 	demande, err := store.CreerDemande(portal.ProfilEleve, "Léa", "Martin", "", "", "",
 		time.Now())
 	if err != nil {
-		t.Fatalf("création: %v", err)
+		t.Fatalf("creation: %v", err)
 	}
 	_ = store.Fermer()
 
@@ -216,14 +216,14 @@ func TestPortalApproveSansSite(t *testing.T) {
 	}
 	_, err = execution(t, "portal", "approve", "--db", base, "--id", demande.ID)
 	if err == nil || !strings.Contains(err.Error(), "no saved site") {
-		t.Fatalf("erreur = %v", err)
+		t.Fatalf("error = %v", err)
 	}
 
 	// The requested site must exist in domaines.json.
 	_, err = execution(t, "portal", "approve", "--db", base, "--id", demande.ID,
 		"--site", "inconnu")
 	if err == nil || !strings.Contains(err.Error(), "no saved site") {
-		t.Fatalf("site inconnu : %v", err)
+		t.Fatalf("unknown site: %v", err)
 	}
 }
 
@@ -232,10 +232,10 @@ func TestPortalSousCommandeInconnue(t *testing.T) {
 	nouveauPortailTest(t)
 
 	if _, err := execution(t, "portal"); err == nil {
-		t.Fatal("sans sous-commande, une erreur est attendue")
+		t.Fatal("an error is expected without a subcommand")
 	}
 	_, err := execution(t, "portal", "bidon")
 	if err == nil || !strings.Contains(err.Error(), "unknown subcommand") {
-		t.Fatalf("erreur = %v", err)
+		t.Fatalf("error = %v", err)
 	}
 }

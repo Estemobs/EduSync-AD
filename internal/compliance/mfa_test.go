@@ -15,7 +15,7 @@ func cleTest(t *testing.T) []byte {
 	t.Helper()
 	cle, err := crypto.NewKey()
 	if err != nil {
-		t.Fatalf("génération de clé: %v", err)
+		t.Fatalf("generating the key: %v", err)
 	}
 	return cle
 }
@@ -25,17 +25,17 @@ func TestVerifierMFAAdmin(t *testing.T) {
 	// No MFA: status "none", two gaps reported.
 	rapport := VerifierMFAAdmin(ConfigDefaut())
 	if rapport.Statut != MFAAucun {
-		t.Fatalf("statut = %q", rapport.Statut)
+		t.Fatalf("status = %q", rapport.Statut)
 	}
 	if len(rapport.Details) < 2 || len(rapport.Recommandations) < 2 {
-		t.Fatalf("rapport = %+v", rapport)
+		t.Fatalf("report = %+v", rapport)
 	}
 
 	// MFA on but without a secret or recovery codes: "partial".
 	partiel := Config{MFAActif: true, MFAMethode: MethodeTOTP, DureeSessionMinutes: 480, ConservationJours: 365}
 	rapport = VerifierMFAAdmin(partiel)
 	if rapport.Statut != MFAPartiel {
-		t.Fatalf("statut = %q (%+v)", rapport.Statut, rapport)
+		t.Fatalf("status = %q (%+v)", rapport.Statut, rapport)
 	}
 
 	// Complete configuration.
@@ -49,17 +49,17 @@ func TestVerifierMFAAdmin(t *testing.T) {
 	complet.MFACodesSecours = empreintes
 	rapport = VerifierMFAAdmin(complet)
 	if rapport.Statut != MFAComplet {
-		t.Fatalf("statut = %q (%+v)", rapport.Statut, rapport)
+		t.Fatalf("status = %q (%+v)", rapport.Statut, rapport)
 	}
 	if len(rapport.Details) != 0 {
-		t.Errorf("détails = %v", rapport.Details)
+		t.Errorf("details = %v", rapport.Details)
 	}
 
 	// Unknown method: reported.
 	inconnu := complet
 	inconnu.MFAMethode = "sms"
 	if rapport := VerifierMFAAdmin(inconnu); rapport.Statut != MFAPartiel {
-		t.Errorf("statut = %q", rapport.Statut)
+		t.Errorf("status = %q", rapport.Statut)
 	}
 }
 
@@ -75,31 +75,31 @@ func TestGenererCleSeche(t *testing.T) {
 		t.Errorf("admin = %q", seche.AdminID)
 	}
 	if seche.DateCreation != "2026-10-17T12:00:00+00:00" {
-		t.Errorf("création = %q", seche.DateCreation)
+		t.Errorf("creation = %q", seche.DateCreation)
 	}
 	attendu := moment.AddDate(0, 0, ValiditeCleSecheJours).Format(formatISO)
 	if seche.DateExpiration != attendu {
-		t.Errorf("expiration = %q, attendu %q", seche.DateExpiration, attendu)
+		t.Errorf("expiry = %q, expected %q", seche.DateExpiration, attendu)
 	}
 	if seche.Description == "" {
-		t.Error("description vide")
+		t.Error("empty description")
 	}
 
 	// The key is read back with the local AES key and is 32 bytes long (64
 	// hexadecimal characters in the Python version).
 	clair, err := crypto.Decrypt(cle, seche.CleChiffree)
 	if err != nil {
-		t.Fatalf("déchiffrement: %v", err)
+		t.Fatalf("decryption: %v", err)
 	}
 	if len(clair) != 64 {
-		t.Errorf("clé en clair = %d caractères", len(clair))
+		t.Errorf("clear-text key = %d characters", len(clair))
 	}
 
 	if _, err := GenererCleSeche("  ", cle, moment); err == nil {
-		t.Error("un identifiant vide doit être refusé")
+		t.Error("an empty identifier must be refused")
 	}
 	if _, err := GenererCleSeche("admin", []byte("court"), moment); err == nil {
-		t.Error("une clé AES invalide doit être refusée")
+		t.Error("an invalid AES key must be refused")
 	}
 }
 
@@ -110,7 +110,7 @@ func TestVerifierSessionUnique(t *testing.T) {
 	// No session: compliant.
 	rapport := VerifierSessionUnique(cfg, nil)
 	if rapport.Statut != "compliant" || len(rapport.Doublons) != 0 {
-		t.Fatalf("rapport = %+v", rapport)
+		t.Fatalf("report = %+v", rapport)
 	}
 
 	// Two sessions for the same operator: violation named.
@@ -121,7 +121,7 @@ func TestVerifierSessionUnique(t *testing.T) {
 	}
 	rapport = VerifierSessionUnique(cfg, sessions)
 	if rapport.Statut != "violation" {
-		t.Fatalf("statut = %q", rapport.Statut)
+		t.Fatalf("status = %q", rapport.Statut)
 	}
 	if len(rapport.Doublons) != 1 || !strings.Contains(rapport.Doublons[0], "admin@edusync.local") {
 		t.Fatalf("doublons = %v", rapport.Doublons)
@@ -134,7 +134,7 @@ func TestVerifierSessionUnique(t *testing.T) {
 	cfg.SessionUnique = false
 	rapport = VerifierSessionUnique(cfg, sessions)
 	if rapport.Statut != "desactive" {
-		t.Fatalf("statut = %q", rapport.Statut)
+		t.Fatalf("status = %q", rapport.Statut)
 	}
 }
 
@@ -146,13 +146,13 @@ func TestAnalyserGranulariteMDP(t *testing.T) {
 		t.Fatalf("politiques = %+v", analyse.Politiques)
 	}
 	if analyse.Politiques[0].Longueur < 12 || analyse.Politiques[1].Longueur < 14 {
-		t.Errorf("longueurs relevées insuffisantes : %+v", analyse.Politiques)
+		t.Errorf("not enough lengths reported: %+v", analyse.Politiques)
 	}
 	if len(analyse.Differences) == 0 {
-		t.Error("les politiques par défaut diffèrent : un écart est attendu")
+		t.Error("the default policies differ: a gap is expected")
 	}
 	if analyse.Score >= 100 {
-		t.Errorf("score = %d, attendu < 100", analyse.Score)
+		t.Errorf("score = %d, expected < 100", analyse.Score)
 	}
 
 	// Hardened and identical policies: no more length gap.
@@ -163,11 +163,11 @@ func TestAnalyserGranulariteMDP(t *testing.T) {
 	cfg.PolitiqueMDPPersonnel = cfg.PolitiqueMDPEleve
 	analyse = AnalyserGranulariteMDP(cfg)
 	if analyse.Score < 90 {
-		t.Errorf("score = %d, attendu ≥ 90 (%+v)", analyse.Score, analyse.Differences)
+		t.Errorf("score = %d, expected ≥ 90 (%+v)", analyse.Score, analyse.Differences)
 	}
 	for _, difference := range analyse.Differences {
 		if strings.Contains(difference, "Different lengths") {
-			t.Errorf("écart de longueur inattendu : %q", difference)
+			t.Errorf("unexpected length gap: %q", difference)
 		}
 	}
 }
@@ -183,11 +183,11 @@ func TestScriptPSO(t *testing.T) {
 		"DC=lycee,DC=local",
 	} {
 		if !strings.Contains(script, attendu) {
-			t.Errorf("script sans %q", attendu)
+			t.Errorf("script without %q", attendu)
 		}
 	}
 	if strings.Contains(script, "Nom inconnu") {
-		t.Error("script incohérent")
+		t.Error("inconsistent script")
 	}
 }
 
@@ -204,26 +204,26 @@ func TestSignerEtVerifierExport(t *testing.T) {
 		t.Errorf("algorithme = %q", signature.Algorithm)
 	}
 	if len(signature.Signature) != 64 || len(signature.DataHash) != 64 {
-		t.Errorf("empreintes de taille inattendue : %+v", signature)
+		t.Errorf("hashes with an unexpected size: %+v", signature)
 	}
 	if signature.Horodatage != "2026-10-17T12:00:00+00:00" {
 		t.Errorf("horodatage = %q", signature.Horodatage)
 	}
 
 	if err := VerifierExport(donnees, signature, cle); err != nil {
-		t.Fatalf("vérification: %v", err)
+		t.Fatalf("verification: %v", err)
 	}
 
 	// Modified data: refused.
 	modifie := map[string]any{"eleves": 43, "etablissement": "Collège Jean Moulin", "actif": true}
 	if err := VerifierExport(modifie, signature, cle); err == nil {
-		t.Error("des données modifiées doivent être détectées")
+		t.Error("modified data must be detected")
 	}
 
 	// Wrong key: refused (same data, identical digest but different
 	// signature).
 	if err := VerifierExport(donnees, signature, cleTest(t)); err == nil {
-		t.Error("une mauvaise clé doit invalider la signature")
+		t.Error("a wrong key must invalidate the signature")
 	}
 
 	// The signature is deterministic for identical data.
@@ -232,16 +232,16 @@ func TestSignerEtVerifierExport(t *testing.T) {
 		t.Fatal(err)
 	}
 	if autre.Signature != signature.Signature || autre.DataHash != signature.DataHash {
-		t.Error("la signature ne doit dépendre ni de l'instant ni de l'ordre d'appel")
+		t.Error("the signature must depend neither on the time nor on the call order")
 	}
 	if autre.Horodatage == signature.Horodatage {
-		t.Error("les horodatages doivent différer")
+		t.Error("the timestamps must differ")
 	}
 
 	if _, err := SignerExport(donnees, []byte("court"), moment); err == nil {
-		t.Error("une clé invalide doit être refusée")
+		t.Error("an invalid key must be refused")
 	}
 	if err := VerifierExport(donnees, signature, []byte("court")); err == nil {
-		t.Error("une clé invalide doit être refusée à la vérification")
+		t.Error("an invalid key must be refused by the verification")
 	}
 }

@@ -21,10 +21,10 @@ func TestGroupTemplatesListEtShow(t *testing.T) {
 		t.Fatalf("JSON: %v\n%s", err, out)
 	}
 	if len(modeles) != 4 {
-		t.Fatalf("modeles = %d", len(modeles))
+		t.Fatalf("templates = %d", len(modeles))
 	}
 	if modeles[0]["id"] != "classe_eleve" {
-		t.Errorf("premier modèle = %v", modeles[0]["id"])
+		t.Errorf("first template = %v", modeles[0]["id"])
 	}
 
 	outShow, err := execution(t, "group-templates", "show", "--id", "classe_eleve", "--json")
@@ -36,10 +36,10 @@ func TestGroupTemplatesListEtShow(t *testing.T) {
 		t.Fatalf("JSON: %v", err)
 	}
 	if modele["ou_rdn_pattern"] != "Eleves-{classe}" {
-		t.Errorf("motif OU = %v", modele["ou_rdn_pattern"])
+		t.Errorf("OU pattern = %v", modele["ou_rdn_pattern"])
 	}
 	if modele["hours_preset"] != "Heures cours" {
-		t.Errorf("préréglage = %v", modele["hours_preset"])
+		t.Errorf("preset = %v", modele["hours_preset"])
 	}
 }
 
@@ -55,12 +55,12 @@ func TestGroupTemplatesValidate(t *testing.T) {
 		t.Fatalf("JSON: %v", err)
 	}
 	if len(resultats) != 1 || resultats[0]["valid"] != true {
-		t.Fatalf("validation inattendue : %v", resultats)
+		t.Fatalf("unexpected validation: %v", resultats)
 	}
 
 	// Valeur manquante → invalide.
 	if _, err := execution(t, "group-templates", "validate", "--id", "classe_eleve", "--value", "classe=", "--json"); err == nil {
-		t.Fatal("une valeur vide doit rendre le modèle invalide")
+		t.Fatal("an empty value must make the template invalid")
 	}
 }
 
@@ -76,7 +76,7 @@ func TestGroupTemplatesDuplicateEtRemove(t *testing.T) {
 		t.Fatalf("JSON: %v", err)
 	}
 	if copie["id"] != "classe_eleve-2" || copie["name"] != "Student class (copy)" {
-		t.Fatalf("copie inattendue : %v", copie)
+		t.Fatalf("unexpected copy: %v", copie)
 	}
 
 	outList, err := execution(t, "group-templates", "list", "--json")
@@ -88,7 +88,7 @@ func TestGroupTemplatesDuplicateEtRemove(t *testing.T) {
 		t.Fatalf("JSON: %v", err)
 	}
 	if len(apres) != 5 {
-		t.Fatalf("5 modèles attendus après duplication, obtenu %d", len(apres))
+		t.Fatalf("expected 5 templates after the duplication, got %d", len(apres))
 	}
 
 	if _, err := execution(t, "group-templates", "remove", "--id", "classe_eleve-2", "--json"); err != nil {
@@ -103,7 +103,7 @@ func TestGroupTemplatesDuplicateEtRemove(t *testing.T) {
 		t.Fatalf("JSON: %v", err)
 	}
 	if len(finaux) != 4 {
-		t.Fatalf("4 modèles attendus après suppression, obtenu %d", len(finaux))
+		t.Fatalf("expected 4 templates after the deletion, got %d", len(finaux))
 	}
 }
 
@@ -121,7 +121,7 @@ func TestGroupTemplatesExportImport(t *testing.T) {
 	}
 	for _, chemin := range []string{jsonPath, xmlPath} {
 		if _, err := os.Stat(chemin); err != nil {
-			t.Fatalf("fichier exporté absent : %v", err)
+			t.Fatalf("exported file missing: %v", err)
 		}
 	}
 
@@ -134,14 +134,14 @@ func TestGroupTemplatesExportImport(t *testing.T) {
 	}
 	out, err := execution(t, "group-templates", "show", "--id", "classe_eleve", "--json")
 	if err != nil {
-		t.Fatalf("show après import: %v", err)
+		t.Fatalf("show after import: %v", err)
 	}
 	var modele map[string]any
 	if err := json.Unmarshal([]byte(out), &modele); err != nil {
 		t.Fatalf("JSON: %v", err)
 	}
 	if modele["ou_rdn_pattern"] != "Eleves-{classe}" {
-		t.Fatalf("modèle mal restauré : %v", modele["ou_rdn_pattern"])
+		t.Fatalf("template badly restored: %v", modele["ou_rdn_pattern"])
 	}
 }
 
@@ -168,11 +168,11 @@ func TestGroupTemplatesPlan(t *testing.T) {
 		t.Fatalf("OU = %v", resultat["ou_dn"])
 	}
 	if resultat["resume"] == "" {
-		t.Fatal("résumé manquant")
+		t.Fatal("summary missing")
 	}
 	groupes, _ := resultat["groupes"].([]any)
 	if len(groupes) != 1 {
-		t.Fatalf("groupes = %v", groupes)
+		t.Fatalf("groups = %v", groupes)
 	}
 
 	entrees, err := os.ReadDir(artefacts)
@@ -191,7 +191,7 @@ func TestGroupTemplatesPlan(t *testing.T) {
 
 	// Without --scope, no scoped config is saved.
 	if _, err := os.Stat(filepath.Join(dir, "EduSyncAD", "profile_configs.json")); !os.IsNotExist(err) {
-		t.Fatal("les configs scopées ne doivent pas être écrites sans --scope")
+		t.Fatal("the scoped configs must not be written without --scope")
 	}
 
 	// With --scope, the scoped configs are written.
@@ -207,7 +207,7 @@ func TestGroupTemplatesPlan(t *testing.T) {
 	}
 	profils := filepath.Join(dir, "EduSyncAD", "profile_configs.json")
 	if _, err := os.Stat(profils); err != nil {
-		t.Fatalf("profile_configs.json attendu avec --scope : %v", err)
+		t.Fatalf("expected profile_configs.json with --scope: %v", err)
 	}
 }
 
@@ -224,9 +224,9 @@ func TestGroupTemplatesBuiltinsForce(t *testing.T) {
 		t.Fatalf("JSON: %v", err)
 	}
 	if resultat["written"] == "" {
-		t.Fatal("chemin d'écriture manquant")
+		t.Fatal("write path missing")
 	}
 	if _, err := os.Stat(filepath.Join(dir, "EduSyncAD", "group_templates.json")); err != nil {
-		t.Fatalf("fichier de modèles absent : %v", err)
+		t.Fatalf("template file missing: %v", err)
 	}
 }

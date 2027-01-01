@@ -34,10 +34,10 @@ func TestCacheSchemaEtStats(t *testing.T) {
 	c := cacheTest(t)
 
 	if s := c.Stats(); s.OUsCount != 0 || s.GroupsCount != 0 || s.UsersCount != 0 {
-		t.Errorf("cache neuf non vide : %+v", s)
+		t.Errorf("new cache not empty: %+v", s)
 	}
 	if !c.IsStale() {
-		t.Error("un cache jamais synchronisé doit être périmé")
+		t.Error("a cache that was never synchronised must be stale")
 	}
 }
 
@@ -71,7 +71,7 @@ func TestCacheRemplaceEtRequetes(t *testing.T) {
 
 	toutes, err := c.GetOUs("")
 	if err != nil || len(toutes) != 2 {
-		t.Fatalf("GetOUs = %d (%v), attendu 2", len(toutes), err)
+		t.Fatalf("GetOUs = %d (%v), expected 2", len(toutes), err)
 	}
 	if toutes[0].Name != "Classes" || toutes[1].Name != "6emeA" {
 		t.Errorf("ordre GetOUs = %s, %s", toutes[0].Name, toutes[1].Name)
@@ -87,19 +87,19 @@ func TestCacheRemplaceEtRequetes(t *testing.T) {
 		t.Fatalf("GetGroups = %+v (%v)", grp, err)
 	}
 	if grp[0].MemberCount != 2 {
-		t.Errorf("MemberCount = %d, attendu 2", grp[0].MemberCount)
+		t.Errorf("MemberCount = %d, expected 2", grp[0].MemberCount)
 	}
 
 	users, err := c.GetUsersInOU(sixieme)
 	if err != nil || len(users) != 2 {
-		t.Fatalf("GetUsersInOU = %d (%v), attendu 2", len(users), err)
+		t.Fatalf("GetUsersInOU = %d (%v), expected 2", len(users), err)
 	}
 	for _, u := range users {
 		if u.SAM == "bbernard" && !u.Desactive {
-			t.Error("bbernard devrait être désactivé (uac 514)")
+			t.Error("bbernard should be disabled (uac 514)")
 		}
 		if u.SAM == "amartin" && u.Desactive {
-			t.Error("amartin ne devrait pas être désactivé (uac 512)")
+			t.Error("amartin should not be disabled (uac 512)")
 		}
 	}
 
@@ -141,15 +141,15 @@ func TestCacheUpsert(t *testing.T) {
 
 	users, err := c.SearchUsers("", 10)
 	if err != nil || len(users) != 2 {
-		t.Fatalf("SearchUsers = %d (%v), attendu 2", len(users), err)
+		t.Fatalf("SearchUsers = %d (%v), expected 2", len(users), err)
 	}
 	for _, u := range users {
 		if u.SAM == "amartin" {
 			if u.CN != "Alice Martin" {
-				t.Errorf("CN non mis à jour : %q", u.CN)
+				t.Errorf("CN not updated: %q", u.CN)
 			}
 			if !u.Desactive {
-				t.Error("amartin devrait être désactivé après upsert")
+				t.Error("amartin should be disabled after the upsert")
 			}
 		}
 	}
@@ -171,20 +171,20 @@ func TestCacheTTLEtPersistance(t *testing.T) {
 	// Synchronised 10 minutes ago → stale with a short TTL.
 	marquerSynchronise(t, c, time.Now().Add(-10*time.Minute))
 	if !c.IsStale() {
-		t.Error("le cache datant de 10 min doit être périmé")
+		t.Error("a cache that is 10 min old must be stale")
 	}
 	_ = c.Close()
 
 	c2, err := NewADCache(chemin, 0)
 	if err != nil {
-		t.Fatalf("réouverture: %v", err)
+		t.Fatalf("reopening: %v", err)
 	}
 	defer func() { _ = c2.Close() }()
 	if s := c2.Stats(); s.LastUSNChanged != 42 {
-		t.Errorf("LastUSNChanged = %d, attendu 42", s.LastUSNChanged)
+		t.Errorf("LastUSNChanged = %d, expected 42", s.LastUSNChanged)
 	}
 	if s := c2.Stats(); s.OUsCount != 1 {
-		t.Errorf("OUsCount = %d, attendu 1", s.OUsCount)
+		t.Errorf("OUsCount = %d, expected 1", s.OUsCount)
 	}
 }
 
@@ -192,7 +192,7 @@ func TestCacheFraisNonStale(t *testing.T) {
 	c := cacheTest(t)
 	marquerSynchronise(t, c, time.Now())
 	if c.IsStale() {
-		t.Error("un cache synchronisé à l'instant ne doit pas être périmé")
+		t.Error("a cache synchronised just now must not be stale")
 	}
 
 	// A non-numeric date leaves the cache stale (safe fallback).
@@ -203,7 +203,7 @@ func TestCacheFraisNonStale(t *testing.T) {
 		t.Fatalf("chargerEtat: %v", err)
 	}
 	if !c.IsStale() {
-		t.Error("une date non numérique doit laisser le cache périmé")
+		t.Error("a non-numeric date must leave the cache stale")
 	}
 }
 
@@ -229,7 +229,7 @@ func TestEnfantsExplorateurEtGetSubTree(t *testing.T) {
 		t.Fatalf("EnfantsExplorateur: %v", err)
 	}
 	if len(nodes) != 3 {
-		t.Fatalf("EnfantsExplorateur = %d nœuds, attendu 3", len(nodes))
+		t.Fatalf("EnfantsExplorateur = %d nodes, expected 3", len(nodes))
 	}
 
 	// Integration: GetSubTree must be served from the cache without an LDAP connection.
@@ -250,6 +250,6 @@ func TestEnfantsExplorateurEtGetSubTree(t *testing.T) {
 		t.Fatalf("GetSubTree via cache: %v", err)
 	}
 	if len(arbre) != 3 {
-		t.Errorf("GetSubTree = %d nœuds, attendu 3", len(arbre))
+		t.Errorf("GetSubTree = %d nodes, expected 3", len(arbre))
 	}
 }

@@ -18,10 +18,10 @@ func TestDeriverCodeParitePython(t *testing.T) {
 
 	got := deriverCode("123456", sel)
 	if hex.EncodeToString(got) != attendu {
-		t.Fatalf("deriverCode = %s, attendu %s", hex.EncodeToString(got), attendu)
+		t.Fatalf("deriverCode = %s, expected %s", hex.EncodeToString(got), attendu)
 	}
 	if len(got) != sha256.Size {
-		t.Fatalf("longueur = %d, attendu %d", len(got), sha256.Size)
+		t.Fatalf("length = %d, expected %d", len(got), sha256.Size)
 	}
 }
 
@@ -31,7 +31,7 @@ func TestPbkdf2SHA256VecteurComplementaire(t *testing.T) {
 	attendu := "95abefbc37c2569f135a34dc49f1c883f900c7663173cbf4c83eb8839c81e219"
 	got := deriverCode("000000", []byte("edusync"))
 	if hex.EncodeToString(got) != attendu {
-		t.Fatalf("deriverCode = %s, attendu %s", hex.EncodeToString(got), attendu)
+		t.Fatalf("deriverCode = %s, expected %s", hex.EncodeToString(got), attendu)
 	}
 }
 
@@ -46,7 +46,7 @@ func TestChiffresAleatoires(t *testing.T) {
 		}
 		for _, r := range code {
 			if r < '0' || r > '9' {
-				t.Fatalf("code non numérique : %q", code)
+				t.Fatalf("non-numeric code: %q", code)
 			}
 		}
 	}
@@ -59,7 +59,7 @@ func TestIdentifiantAleatoireHex(t *testing.T) {
 			t.Fatalf("identifiantAleatoireHex(%d): %v", n, err)
 		}
 		if len(valeur) != n {
-			t.Fatalf("longueur = %d, attendu %d (%q)", len(valeur), n, valeur)
+			t.Fatalf("length = %d, expected %d (%q)", len(valeur), n, valeur)
 		}
 	}
 }

@@ -15,13 +15,13 @@ func TestPhotosSimulate(t *testing.T) {
 		t.Fatalf("photos simulate: %v", err)
 	}
 	if !strings.Contains(out, "CN=Jean Dupont,OU=Users,DC=X") {
-		t.Errorf("user-dn absent: %s", out)
+		t.Errorf("user-dn missing: %s", out)
 	}
 	if !strings.Contains(out, "vignette") {
-		t.Errorf("type absent: %s", out)
+		t.Errorf("type missing: %s", out)
 	}
 	if !strings.Contains(out, "attente_ad") {
-		t.Errorf("statut attendu attente_ad: %s", out)
+		t.Errorf("expected status attente_ad: %s", out)
 	}
 }
 
@@ -43,19 +43,19 @@ func TestPhotosSimulateJSON(t *testing.T) {
 		Detaille string `json:"Detaille"`
 	}
 	if err := json.Unmarshal([]byte(out), &r); err != nil {
-		t.Fatalf("sortie non JSON: %v\n%s", err, out)
+		t.Fatalf("output is not JSON: %v\n%s", err, out)
 	}
 	if r.UserDN != "CN=Jean Dupont,OU=Users,DC=X" {
 		t.Errorf("UserDN = %q", r.UserDN)
 	}
 	if r.Type != "passeport" {
-		t.Errorf("Type = %q, attendu passeport", r.Type)
+		t.Errorf("Type = %q, expected passeport", r.Type)
 	}
 	if r.Chemin != "/photos/jean.jpg" {
-		t.Errorf("Chemin = %q, attendu /photos/jean.jpg", r.Chemin)
+		t.Errorf("Chemin = %q, expected /photos/jean.jpg", r.Chemin)
 	}
 	if r.Statut != "attente_ad" {
-		t.Errorf("Statut = %q, attendu attente_ad", r.Statut)
+		t.Errorf("Statut = %q, expected attente_ad", r.Statut)
 	}
 }
 
@@ -68,24 +68,24 @@ func TestPhotosExecute(t *testing.T) {
 		t.Fatalf("photos execute: %v", err)
 	}
 	if !strings.Contains(out, "vignette") {
-		t.Errorf("type absent: %s", out)
+		t.Errorf("type missing: %s", out)
 	}
 	if !strings.Contains(out, "attente_ad") {
-		t.Errorf("statut attendu attente_ad: %s", out)
+		t.Errorf("expected status attente_ad: %s", out)
 	}
 }
 
 func TestPhotosSansSousCommande(t *testing.T) {
 	_, err := execution(t, "photos")
 	if err == nil {
-		t.Fatal("sous-commande manquante doit echouer")
+		t.Fatal("a missing subcommand must fail")
 	}
 }
 
 func TestPhotosSansUserDN(t *testing.T) {
 	_, err := execution(t, "photos", "simulate")
 	if err == nil {
-		t.Fatal("--user-dn manquant doit echouer")
+		t.Fatal("a missing --user-dn must fail")
 	}
 }
 
@@ -93,6 +93,6 @@ func TestPhotosSansChemin(t *testing.T) {
 	_, err := execution(t, "photos", "simulate",
 		"--user-dn", "CN=Test,OU=Users,DC=X")
 	if err == nil {
-		t.Fatal("--chemin manquant doit echouer")
+		t.Fatal("a missing --chemin must fail")
 	}
 }

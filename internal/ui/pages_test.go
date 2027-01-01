@@ -31,47 +31,47 @@ func TestGabaritsModulesEnregistres(t *testing.T) {
 
 	attendus := fichiersGabarits(t, true)
 	if len(attendus) < 5 {
-		t.Fatalf("découverte des gabarits de page suspecte : %d trouvé(s)", len(attendus))
+		t.Fatalf("suspicious discovery of the page templates: %d found", len(attendus))
 	}
 	for _, page := range attendus {
 		rec := httptest.NewRecorder()
 		s.rendre(rec, http.StatusOK, page, d)
 		if rec.Code != http.StatusOK {
-			t.Errorf("rendu %s → code %d : %.120s", page, rec.Code, rec.Body.String())
+			t.Errorf("rendering %s → code %d: %.120s", page, rec.Code, rec.Body.String())
 		}
 	}
 }
 
-// TestGabaritsExécutionSansErreur executes each page (complete layout) and
+// TestTemplatesRunWithoutError executes each page (complete layout) and
 // each fragment (root alone) with rich data. Unlike
 // rendre(), which traces the execution error on stderr, this test fails
 // explicitly: it is the one that catches bugs such as "tr .Langue inside a
 // range" (there the dot is the element of the list, not PageData).
-func TestGabaritsExécutionSansErreur(t *testing.T) {
+func TestTemplatesRunWithoutError(t *testing.T) {
 	s := newTestServer(t)
 	d := donneesTestCompletes()
 
 	for _, page := range fichiersGabarits(t, true) {
 		tmpl, ok := s.pages[page]
 		if !ok {
-			t.Errorf("page %s non enregistrée par New()", page)
+			t.Errorf("page %s not registered by New()", page)
 			continue
 		}
 		var buf bytes.Buffer
 		if err := tmpl.ExecuteTemplate(&buf, "layout", d); err != nil {
-			t.Errorf("exécution page %s : %v", page, err)
+			t.Errorf("executing page %s: %v", page, err)
 		}
 	}
 	for _, fragment := range fichiersGabarits(t, false) {
 		tmpl, ok := s.pages[fragment]
 		if !ok {
-			t.Errorf("fragment %s non enregistré par New()", fragment)
+			t.Errorf("fragment %s not registered by New()", fragment)
 			continue
 		}
 		racine := s.racines[fragment]
 		var buf bytes.Buffer
 		if err := tmpl.ExecuteTemplate(&buf, racine, d); err != nil {
-			t.Errorf("exécution fragment %s (racine %s) : %v", fragment, racine, err)
+			t.Errorf("executing fragment %s (root %s): %v", fragment, racine, err)
 		}
 	}
 }
@@ -233,7 +233,7 @@ func TestGabaritsRacinesConnues(t *testing.T) {
 	}
 	for fichier, racine := range cas {
 		if got := s.racines[fichier]; got != racine {
-			t.Errorf("racine de %s = %q, attendu %q", fichier, got, racine)
+			t.Errorf("root of %s = %q, expected %q", fichier, got, racine)
 		}
 	}
 }
@@ -274,14 +274,14 @@ func TestGabaritsFragmentsRendus(t *testing.T) {
 		rec := httptest.NewRecorder()
 		s.rendreFragment(rec, http.StatusOK, frag, d)
 		if rec.Code != http.StatusOK {
-			t.Errorf("fragment %s → code %d : %.120s", frag, rec.Code, rec.Body.String())
+			t.Errorf("fragment %s → code %d: %.120s", frag, rec.Code, rec.Body.String())
 			continue
 		}
 		if bytes.Contains(rec.Body.Bytes(), []byte("<!doctype html>")) {
-			t.Errorf("fragment %s : le layout complet a été rendu dans le fragment", frag)
+			t.Errorf("fragment %s: the full layout was rendered in the fragment", frag)
 		}
 		if bytes.Contains(rec.Body.Bytes(), []byte("%!")) {
-			t.Errorf("fragment %s : erreur de rendu dans la sortie : %.200s", frag, rec.Body.String())
+			t.Errorf("fragment %s: rendering error in the output: %.200s", frag, rec.Body.String())
 		}
 	}
 }

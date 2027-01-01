@@ -38,12 +38,12 @@ func TestChiffrementDechiffrement(t *testing.T) {
 		t.Fatalf("encryption: %v", err)
 	}
 	if token == "MotDePasse-Secrète-éà" {
-		t.Fatal("le texte clair ne doit jamais être renvoyé tel quel")
+		t.Fatal("the clear text must never be returned as is")
 	}
 
 	plain, err := Decrypt(key, token)
 	if err != nil {
-		t.Fatalf("déchiffrement: %v", err)
+		t.Fatalf("decryption: %v", err)
 	}
 	if plain != "MotDePasse-Secrète-éà" {
 		t.Errorf("round-trip = %q", plain)
@@ -55,10 +55,10 @@ func TestChiffrementDechiffrement(t *testing.T) {
 func TestCompatibilitePython(t *testing.T) {
 	plain, err := Decrypt(cleDeTest(), vecteurPython)
 	if err != nil {
-		t.Fatalf("déchiffrement d'un vecteur Python: %v", err)
+		t.Fatalf("decrypting a Python vector: %v", err)
 	}
 	if plain != texteVecteur {
-		t.Errorf("texte = %q, attendu %q", plain, texteVecteur)
+		t.Errorf("text = %q, expected %q", plain, texteVecteur)
 	}
 }
 
@@ -73,21 +73,21 @@ func TestNonceUnique(t *testing.T) {
 		t.Fatal(err)
 	}
 	if a == b {
-		t.Error("deux chiffrements du même texte doivent différer (nonce aléatoire)")
+		t.Error("two encryptions of the same text must differ (random nonce)")
 	}
 	rawA, _ := base64.StdEncoding.DecodeString(a)
 	rawB, _ := base64.StdEncoding.DecodeString(b)
 	if string(rawA[:NonceSize]) == string(rawB[:NonceSize]) {
-		t.Error("les nonces doivent être distincts")
+		t.Error("the nonces must be different")
 	}
 }
 
 func TestRejetCleInvalide(t *testing.T) {
 	if _, err := Encrypt([]byte("trop-court"), "x"); !errors.Is(err, ErrInvalidKey) {
-		t.Errorf("attendu ErrInvalidKey, obtenu %v", err)
+		t.Errorf("expected ErrInvalidKey, got %v", err)
 	}
 	if _, err := Decrypt(make([]byte, 16), vecteurPython); !errors.Is(err, ErrInvalidKey) {
-		t.Errorf("attendu ErrInvalidKey, obtenu %v", err)
+		t.Errorf("expected ErrInvalidKey, got %v", err)
 	}
 }
 
@@ -95,10 +95,10 @@ func TestRejetEmpreinteAbimee(t *testing.T) {
 	key := cleDeTest()
 
 	if _, err := Decrypt(key, "!!pas-du-base64!!"); !errors.Is(err, ErrInvalidToken) {
-		t.Errorf("attendu ErrInvalidToken, obtenu %v", err)
+		t.Errorf("expected ErrInvalidToken, got %v", err)
 	}
 	if _, err := Decrypt(key, base64.StdEncoding.EncodeToString([]byte("court"))); !errors.Is(err, ErrInvalidToken) {
-		t.Errorf("attendu ErrInvalidToken pour une empreinte tronquée, obtenu %v", err)
+		t.Errorf("expected ErrInvalidToken for a truncated hash, got %v", err)
 	}
 }
 
@@ -112,7 +112,7 @@ func TestChiffrementSansMauvaiseCle(t *testing.T) {
 	autreCle := make([]byte, KeySize)
 	autreCle[0] = 1
 	if _, err := Decrypt(autreCle, token); !errors.Is(err, ErrDecryptFailed) {
-		t.Errorf("attendu ErrDecryptFailed, obtenu %v", err)
+		t.Errorf("expected ErrDecryptFailed, got %v", err)
 	}
 }
 
@@ -131,7 +131,7 @@ func TestDonneesAlterees(t *testing.T) {
 	raw[len(raw)-1] ^= 0xFF
 
 	if _, err := Decrypt(key, base64.StdEncoding.EncodeToString(raw)); !errors.Is(err, ErrDecryptFailed) {
-		t.Errorf("attendu ErrDecryptFailed après altération, obtenu %v", err)
+		t.Errorf("expected ErrDecryptFailed after tampering, got %v", err)
 	}
 }
 
@@ -140,10 +140,10 @@ func TestCleCreeeUneSeuleFois(t *testing.T) {
 
 	premiere, err := LoadOrCreateKey(path)
 	if err != nil {
-		t.Fatalf("création: %v", err)
+		t.Fatalf("creation: %v", err)
 	}
 	if len(premiere) != KeySize {
-		t.Fatalf("taille de clé = %d, attendu %d", len(premiere), KeySize)
+		t.Fatalf("key size = %d, expected %d", len(premiere), KeySize)
 	}
 
 	if runtime.GOOS != "windows" {
@@ -152,16 +152,16 @@ func TestCleCreeeUneSeuleFois(t *testing.T) {
 			t.Fatal(err)
 		}
 		if perm := info.Mode().Perm(); perm&0o077 != 0 {
-			t.Errorf("la clé doit être privée (0600), permissions = %o", perm)
+			t.Errorf("the key must be private (0600), permissions = %o", perm)
 		}
 	}
 
 	seconde, err := LoadOrCreateKey(path)
 	if err != nil {
-		t.Fatalf("relecture: %v", err)
+		t.Fatalf("reading again: %v", err)
 	}
 	if string(seconde) != string(premiere) {
-		t.Error("une clé existante ne doit jamais être régénérée")
+		t.Error("an existing key must never be generated again")
 	}
 }
 
@@ -171,13 +171,13 @@ func TestCleCorrompue(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := LoadOrCreateKey(path); !errors.Is(err, ErrInvalidKey) {
-		t.Errorf("attendu ErrInvalidKey, obtenu %v", err)
+		t.Errorf("expected ErrInvalidKey, got %v", err)
 	}
 }
 
 func TestCheminVide(t *testing.T) {
 	if _, err := LoadOrCreateKey(""); err == nil {
-		t.Error("un chemin vide doit être refusé")
+		t.Error("an empty path must be refused")
 	}
 }
 
@@ -189,9 +189,9 @@ func TestFormatEstBase64Standard(t *testing.T) {
 		t.Fatal(err)
 	}
 	if strings.ContainsAny(token, "-_") {
-		t.Error("l'empreinte doit utiliser l'alphabet base64 standard")
+		t.Error("the hash must use the standard base64 alphabet")
 	}
 	if !strings.HasSuffix(token, "=") && len(token)%4 != 0 {
-		t.Error("l'empreinte doit être paddée comme base64.b64encode")
+		t.Error("the hash must be padded like base64.b64encode")
 	}
 }

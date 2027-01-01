@@ -12,7 +12,7 @@ import (
 func TestNouveauCollecteurADNil(t *testing.T) {
 	collecteur := NouveauCollecteurAD(nil)
 	if _, err := collecteur.Collecter(context.Background(), "DC=lycee,DC=local"); err == nil {
-		t.Fatal("une erreur est attendue sans pool AD")
+		t.Fatal("an error is expected without an AD pool")
 	}
 }
 
@@ -22,7 +22,7 @@ func TestCollecterSansBaseDN(t *testing.T) {
 	collecteur := NouveauCollecteurAD(&ad.Pool{})
 	_, err := collecteur.Collecter(context.Background(), "")
 	if err == nil || !strings.Contains(err.Error(), "base DN") {
-		t.Fatalf("erreur = %v", err)
+		t.Fatalf("error = %v", err)
 	}
 }
 
@@ -46,9 +46,9 @@ func TestCollecterAnnuaireInjoignable(t *testing.T) {
 
 	_, err = collecteur.Collecter(ctx, "")
 	if err == nil {
-		t.Fatal("une erreur est attendue quand l'annuaire est injoignable")
+		t.Fatal("an error is expected when the directory is unreachable")
 	}
 	if !strings.Contains(err.Error(), "collecting the accounts") {
-		t.Fatalf("erreur = %v", err)
+		t.Fatalf("error = %v", err)
 	}
 }

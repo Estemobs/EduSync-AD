@@ -31,7 +31,7 @@ func TestAnalyserSecuritePolitiqueCourte(t *testing.T) {
 
 	rapport := AnalyserSecurite(cfg, ContexteSecurite{})
 	if rapport.Score >= 100 {
-		t.Fatalf("score = %d, attendu < 100", rapport.Score)
+		t.Fatalf("score = %d, expected < 100", rapport.Score)
 	}
 	trouve := false
 	for _, recommandation := range rapport.Recommandations {
@@ -40,7 +40,7 @@ func TestAnalyserSecuritePolitiqueCourte(t *testing.T) {
 		}
 	}
 	if !trouve {
-		t.Fatalf("recommandation critique absente : %+v", rapport.Recommandations)
+		t.Fatalf("critical recommendation missing: %+v", rapport.Recommandations)
 	}
 }
 
@@ -58,7 +58,7 @@ func TestAnalyserSecuriteSuperAdminEtPorteesVides(t *testing.T) {
 		types[recommandation.Type] = true
 	}
 	if !types["rbac"] {
-		t.Fatalf("recommandations RBAC absentes : %+v", rapport.Recommandations)
+		t.Fatalf("RBAC recommendations missing: %+v", rapport.Recommandations)
 	}
 	if rapport.Score != 100-penaliteInfo-penaliteAvertissement {
 		t.Fatalf("score = %d", rapport.Score)
@@ -95,19 +95,19 @@ func TestAnalyserJournal(t *testing.T) {
 	rapport := AnalyserJournal(entrees)
 
 	if rapport.Total != 4 || rapport.Simulations != 1 || rapport.Echecs != 1 {
-		t.Fatalf("rapport = %+v", rapport)
+		t.Fatalf("report = %+v", rapport)
 	}
 	if rapport.HorsHoraires != 1 {
-		t.Fatalf("hors horaires = %d", rapport.HorsHoraires)
+		t.Fatalf("outside working hours = %d", rapport.HorsHoraires)
 	}
 	if len(rapport.ParType) == 0 || rapport.ParType[0].Cle != "create_user" || rapport.ParType[0].Nombre != 2 {
-		t.Fatalf("par type = %+v", rapport.ParType)
+		t.Fatalf("by type = %+v", rapport.ParType)
 	}
 	if len(rapport.ParOperateur) == 0 || rapport.ParOperateur[0].Cle != "admin" {
-		t.Fatalf("par opérateur = %+v", rapport.ParOperateur)
+		t.Fatalf("by operator = %+v", rapport.ParOperateur)
 	}
 	if len(rapport.Recommandations) == 0 {
-		t.Fatalf("aucune recommandation sur un journal dégradé")
+		t.Fatalf("no recommendation for a degraded log")
 	}
 }
 
@@ -121,12 +121,12 @@ func TestAnalyserJournalSain(t *testing.T) {
 	}
 	rapport := AnalyserJournal(entrees)
 	if rapport.Echecs != 0 || rapport.HorsHoraires != 0 || len(rapport.Recommandations) != 0 {
-		t.Fatalf("rapport = %+v", rapport)
+		t.Fatalf("report = %+v", rapport)
 	}
 	// The lists must be serialized as `[]` (and not `null`) so that a JSON
 	// client can use them directly.
 	if rapport.Recommandations == nil || rapport.ParType == nil {
-		t.Fatalf("listes nil : %+v", rapport)
+		t.Fatalf("nil lists: %+v", rapport)
 	}
 }
 
@@ -168,6 +168,6 @@ func TestCompteursTries(t *testing.T) {
 		t.Fatalf("compteurs = %+v", compteurs)
 	}
 	if compteurs[1].Cle != "a" || compteurs[2].Cle != "b" {
-		t.Fatalf("ordre instable : %+v", compteurs)
+		t.Fatalf("unstable order: %+v", compteurs)
 	}
 }

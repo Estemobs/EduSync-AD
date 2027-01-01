@@ -26,11 +26,11 @@ func preparerAPI(t *testing.T) (*Server, string, map[string]string, string) {
 
 	magasin, err := api.OuvrirMagasinCles(filepath.Join(dir, api.NomFichierCles))
 	if err != nil {
-		t.Fatalf("ouverture du magasin de clés: %v", err)
+		t.Fatalf("opening the key store: %v", err)
 	}
 	cle, _, err := magasin.Creer("Supervision", []string{"*"}, 0, time.Now().UTC())
 	if err != nil {
-		t.Fatalf("création de la clé: %v", err)
+		t.Fatalf("creating the key: %v", err)
 	}
 	return s, dir, entetesSession(cookie), cle
 }
@@ -52,12 +52,12 @@ func TestAPIPageEtConfig(t *testing.T) {
 		"/api/v1/users", "/openapi.json",
 	} {
 		if !strings.Contains(body, attendu) {
-			t.Errorf("page sans %q", attendu)
+			t.Errorf("page without %q", attendu)
 		}
 	}
 	// The full key never appears in the page: only the prefix.
 	if !strings.Contains(body, "edusync_") {
-		t.Error("le préfixe de la clé devrait apparaître")
+		t.Error("the key prefix should appear")
 	}
 
 	// The settings saved by the form are read back from the disk.
@@ -70,12 +70,12 @@ func TestAPIPageEtConfig(t *testing.T) {
 		"actif":          {"1"},
 	}, entetes)
 	if w.Code != http.StatusSeeOther {
-		t.Fatalf("code = %d, attendu 303 (corps: %.300s)", w.Code, w.Body.String())
+		t.Fatalf("code = %d, expected 303 (body: %.300s)", w.Code, w.Body.String())
 	}
 	cfg := api.ChargerConfig(filepath.Join(dir, api.NomFichier))
 	if cfg.Port != 18788 || cfg.LimiteRPM != 120 || cfg.Titre != "API du lycée" ||
 		!cfg.Actif || len(cfg.CORSOrigines) != 2 {
-		t.Fatalf("réglages enregistrés = %+v", cfg)
+		t.Fatalf("saved settings = %+v", cfg)
 	}
 
 	// An invalid setting is refused and does not overwrite the file.
@@ -84,18 +84,18 @@ func TestAPIPageEtConfig(t *testing.T) {
 		"rate_limit_rpm": {"60"}, "titre": {"API"},
 	}, entetes)
 	if w.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("code = %d, attendu 422", w.Code)
+		t.Fatalf("code = %d, expected 422", w.Code)
 	}
 	if body := w.Body.String(); !strings.Contains(body, "Invalid port") {
-		t.Fatalf("message d'erreur absent : %.300s", body)
+		t.Fatalf("error message missing: %.300s", body)
 	}
 	if relu := api.ChargerConfig(filepath.Join(dir, api.NomFichier)); relu.Port != 18788 {
-		t.Fatalf("le fichier ne doit pas être écrasé : port = %d", relu.Port)
+		t.Fatalf("the file must not be overwritten: port = %d", relu.Port)
 	}
 
 	// Without a session, the page is protected.
 	if w := demander(t, s, "GET", "/app/api", nil, nil); w.Code != http.StatusSeeOther {
-		t.Fatalf("code = %d, attendu 303 vers /login", w.Code)
+		t.Fatalf("code = %d, expected 303 to /login", w.Code)
 	}
 }
 
@@ -109,10 +109,10 @@ func TestAPIClesInterface(t *testing.T) {
 		"nom": {"Script"}, "jours": {"30"},
 	}, entetes)
 	if w.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("code = %d (corps: %.200s)", w.Code, w.Body.String())
+		t.Fatalf("code = %d (body: %.200s)", w.Code, w.Body.String())
 	}
 	if body := w.Body.String(); !strings.Contains(body, "au moins une permission") {
-		t.Fatalf("corps = %.300s", body)
+		t.Fatalf("body = %.300s", body)
 	}
 
 	// Without a name: refused by the store.
@@ -120,7 +120,7 @@ func TestAPIClesInterface(t *testing.T) {
 		"nom": {"  "}, "permissions": {"audit:read"},
 	}, entetes)
 	if w.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("code = %d (corps: %.200s)", w.Code, w.Body.String())
+		t.Fatalf("code = %d (body: %.200s)", w.Code, w.Body.String())
 	}
 
 	// Successful creation: the full key is displayed once.
@@ -129,16 +129,16 @@ func TestAPIClesInterface(t *testing.T) {
 		"permissions": {"audit:read", "users:read"},
 	}, entetes)
 	if w.Code != http.StatusOK {
-		t.Fatalf("code = %d (corps: %.300s)", w.Code, w.Body.String())
+		t.Fatalf("code = %d (body: %.300s)", w.Code, w.Body.String())
 	}
 	body := w.Body.String()
 	if !strings.Contains(body, "Clé créée") || !strings.Contains(body, "edusync_") {
-		t.Fatalf("corps = %.300s", body)
+		t.Fatalf("body = %.300s", body)
 	}
 	// Extract the displayed key to check that it is unique on disk.
 	debut := strings.Index(body, "edusync_")
 	if debut < 0 {
-		t.Fatal("clé absente du fragment")
+		t.Fatal("key missing from the fragment")
 	}
 	cle := body[debut:]
 	if fin := strings.IndexAny(cle, "<\n \""); fin >= 0 {
@@ -147,28 +147,28 @@ func TestAPIClesInterface(t *testing.T) {
 
 	magasin, err := api.OuvrirMagasinCles(filepath.Join(dir, api.NomFichierCles))
 	if err != nil {
-		t.Fatalf("ouverture: %v", err)
+		t.Fatalf("open: %v", err)
 	}
 	info := magasin.Valider(cle, time.Now().UTC())
 	if info == nil || info.Nom != "Script de sauvegarde" || len(info.Permissions) != 2 {
-		t.Fatalf("clé créée = %+v", info)
+		t.Fatalf("created key = %+v", info)
 	}
 	donnees, err := os.ReadFile(filepath.Join(dir, api.NomFichierCles))
 	if err != nil {
-		t.Fatalf("lecture: %v", err)
+		t.Fatalf("read: %v", err)
 	}
 	if strings.Contains(string(donnees), cle) {
-		t.Fatal("la clé complète ne doit jamais être écrite sur disque")
+		t.Fatal("the full key must never be written to disk")
 	}
 
 	// Revocation then deletion.
 	w = demander(t, s, "POST", "/app/api/cles/revoquer", url.Values{"id": {info.ID}}, entetes)
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "révoquée") {
-		t.Fatalf("révocation = %d (corps: %.200s)", w.Code, w.Body.String())
+		t.Fatalf("revocation = %d (body: %.200s)", w.Code, w.Body.String())
 	}
 	w = demander(t, s, "POST", "/app/api/cles/supprimer", url.Values{"id": {info.ID}}, entetes)
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "supprimée") {
-		t.Fatalf("suppression = %d (corps: %.200s)", w.Code, w.Body.String())
+		t.Fatalf("deletion = %d (body: %.200s)", w.Code, w.Body.String())
 	}
 	// A second deletion returns a displayable error.
 	w = demander(t, s, "POST", "/app/api/cles/supprimer", url.Values{"id": {info.ID}}, entetes)
@@ -176,7 +176,7 @@ func TestAPIClesInterface(t *testing.T) {
 		t.Fatalf("code = %d", w.Code)
 	}
 	if body := w.Body.String(); !strings.Contains(body, "Clé inconnue") {
-		t.Fatalf("corps = %.200s", body)
+		t.Fatalf("body = %.200s", body)
 	}
 	// So does an unknown revocation.
 	if w := demander(t, s, "POST", "/app/api/cles/revoquer",
@@ -202,13 +202,13 @@ func TestAPIWebhooksInterface(t *testing.T) {
 		t.Fatalf("code = %d", w.Code)
 	}
 	if body := w.Body.String(); !strings.Contains(body, "obligatoires") {
-		t.Fatalf("corps = %.200s", body)
+		t.Fatalf("body = %.200s", body)
 	}
 	// Without an event: the validation of the store refuses.
 	w = demander(t, s, "POST", "/app/api/webhooks/ajouter",
 		url.Values{"nom": {"Vide"}, "url": {receveur.URL}}, entetes)
 	if w.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("code = %d (corps: %.200s)", w.Code, w.Body.String())
+		t.Fatalf("code = %d (body: %.200s)", w.Code, w.Body.String())
 	}
 
 	// Complete addition, with an encrypted secret.
@@ -220,16 +220,16 @@ func TestAPIWebhooksInterface(t *testing.T) {
 		"retry_policy": {"fixed"},
 	}, entetes)
 	if w.Code != http.StatusOK {
-		t.Fatalf("code = %d (corps: %.300s)", w.Code, w.Body.String())
+		t.Fatalf("code = %d (body: %.300s)", w.Code, w.Body.String())
 	}
 	if body := w.Body.String(); !strings.Contains(body, "Webhook") {
-		t.Fatalf("corps = %.300s", body)
+		t.Fatalf("body = %.300s", body)
 	}
 
 	store, err := webhooks.OuvrirStore(filepath.Join(dir, webhooks.NomFichier),
 		filepath.Join(dir, webhooks.NomFichierLivraisons))
 	if err != nil {
-		t.Fatalf("ouverture: %v", err)
+		t.Fatalf("open: %v", err)
 	}
 	defer func() { _ = store.Fermer() }()
 	liste := store.Lister(false)
@@ -237,7 +237,7 @@ func TestAPIWebhooksInterface(t *testing.T) {
 		t.Fatalf("webhooks = %+v", liste)
 	}
 	if liste[0].Secret == "s3cr3t" || liste[0].Secret == "" {
-		t.Fatalf("secret non chiffré = %q", liste[0].Secret)
+		t.Fatalf("secret not encrypted = %q", liste[0].Secret)
 	}
 	identifiant := liste[0].ID
 
@@ -253,10 +253,10 @@ func TestAPIWebhooksInterface(t *testing.T) {
 		"id": {identifiant}, "event": {"system.startup"},
 	}, entetes)
 	if w.Code != http.StatusOK {
-		t.Fatalf("test = %d (corps: %.300s)", w.Code, w.Body.String())
+		t.Fatalf("test = %d (body: %.300s)", w.Code, w.Body.String())
 	}
 	if body := w.Body.String(); !strings.Contains(body, "success") {
-		t.Fatalf("corps = %.300s", body)
+		t.Fatalf("body = %.300s", body)
 	}
 	livraisons, err := store.Livraisons(identifiant, 10)
 	if err != nil || len(livraisons) != 1 {
@@ -273,11 +273,11 @@ func TestAPIWebhooksInterface(t *testing.T) {
 	w = demander(t, s, "POST", "/app/api/webhooks/supprimer",
 		url.Values{"id": {identifiant}}, entetes)
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "supprimé") {
-		t.Fatalf("suppression = %d (corps: %.200s)", w.Code, w.Body.String())
+		t.Fatalf("deletion = %d (body: %.200s)", w.Code, w.Body.String())
 	}
 	if w := demander(t, s, "POST", "/app/api/webhooks/supprimer",
 		url.Values{"id": {identifiant}}, entetes); w.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("seconde suppression = %d", w.Code)
+		t.Fatalf("second deletion = %d", w.Code)
 	}
 }
 
@@ -285,18 +285,18 @@ func TestAPIWebhooksInterface(t *testing.T) {
 func TestAPIDemarrageSansCle(t *testing.T) {
 	s, dir, entetes, _ := preparerAPI(t)
 	if err := os.Remove(filepath.Join(dir, api.NomFichierCles)); err != nil {
-		t.Fatalf("suppression des clés: %v", err)
+		t.Fatalf("deleting the keys: %v", err)
 	}
 
 	w := demander(t, s, "POST", "/app/api/demarrer", url.Values{}, entetes)
 	if w.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("code = %d (corps: %.300s)", w.Code, w.Body.String())
+		t.Fatalf("code = %d (body: %.300s)", w.Code, w.Body.String())
 	}
 	if body := w.Body.String(); !strings.Contains(body, "au moins une clé") {
-		t.Fatalf("corps = %.300s", body)
+		t.Fatalf("body = %.300s", body)
 	}
 	if enEcoute, _ := s.etatAPI(); enEcoute {
-		t.Fatal("aucun serveur ne doit écouter après un échec")
+		t.Fatal("no server must listen after a failure")
 	}
 }
 
@@ -310,41 +310,41 @@ func TestAPICycleDeVieServeur(t *testing.T) {
 		"cors_origins": {"*"}, "rate_limit_rpm": {"60"}, "titre": {"API de test"},
 	}, entetes)
 	if w.Code != http.StatusSeeOther {
-		t.Fatalf("réglages: code = %d (corps: %.300s)", w.Code, w.Body.String())
+		t.Fatalf("settings: code = %d (body: %.300s)", w.Code, w.Body.String())
 	}
 
 	w = demander(t, s, "POST", "/app/api/demarrer", url.Values{}, entetes)
 	if w.Code != http.StatusOK {
-		t.Fatalf("démarrage: code = %d (corps: %.300s)", w.Code, w.Body.String())
+		t.Fatalf("start: code = %d (body: %.300s)", w.Code, w.Body.String())
 	}
 	body := w.Body.String()
 	if !strings.Contains(body, "API démarrée") {
-		t.Fatalf("corps = %.300s", body)
+		t.Fatalf("body = %.300s", body)
 	}
 	// Without an AD connection, the warning goes with the start.
 	if !strings.Contains(body, "Aucune connexion AD") {
-		t.Errorf("avertissement AD absent : %.300s", body)
+		t.Errorf("AD warning missing: %.300s", body)
 	}
 	enEcoute, adresse := s.etatAPI()
 	if !enEcoute || !strings.HasSuffix(adresse, ":"+strconv.Itoa(port)) {
-		t.Fatalf("état = %v %q", enEcoute, adresse)
+		t.Fatalf("state = %v %q", enEcoute, adresse)
 	}
 
 	// The server really answers: health with the key, refusal without a key.
 	requete, err := http.NewRequest(http.MethodGet, adresse+"/api/v1/health", nil)
 	if err != nil {
-		t.Fatalf("requête: %v", err)
+		t.Fatalf("request: %v", err)
 	}
 	requete.Header.Set("X-API-Key", cle)
 	reponse, err := (&http.Client{Timeout: 5 * time.Second}).Do(requete)
 	if err != nil {
-		t.Fatalf("appel de l'API: %v", err)
+		t.Fatalf("calling the API: %v", err)
 	}
 	corps := make([]byte, 1024)
 	n, _ := reponse.Body.Read(corps)
 	_ = reponse.Body.Close()
 	if reponse.StatusCode != http.StatusOK || !strings.Contains(string(corps[:n]), `"status"`) {
-		t.Fatalf("réponse = %d %.200s", reponse.StatusCode, corps[:n])
+		t.Fatalf("response = %d %.200s", reponse.StatusCode, corps[:n])
 	}
 	anonyme, err := http.Get(adresse + "/api/v1/health")
 	if err != nil {
@@ -352,7 +352,7 @@ func TestAPICycleDeVieServeur(t *testing.T) {
 	}
 	_ = anonyme.Body.Close()
 	if anonyme.StatusCode != http.StatusUnauthorized {
-		t.Errorf("statut sans clé = %d", anonyme.StatusCode)
+		t.Errorf("status without a key = %d", anonyme.StatusCode)
 	}
 	// Publishing (AD routes) answers 503 as long as no AD connection is
 	// available: the server stays stable.
@@ -364,32 +364,32 @@ func TestAPICycleDeVieServeur(t *testing.T) {
 	}
 	_ = reponse.Body.Close()
 	if reponse.StatusCode != http.StatusServiceUnavailable {
-		t.Errorf("statut /users sans AD = %d", reponse.StatusCode)
+		t.Errorf("/users status without AD = %d", reponse.StatusCode)
 	}
 
 	// The page reflects that the server is listening.
 	w = demander(t, s, "GET", "/app/api", nil, entetes)
 	if body := w.Body.String(); !strings.Contains(body, "en écoute") ||
 		!strings.Contains(body, adresse) {
-		t.Fatalf("la page doit refléter l'écoute : %.300s", body)
+		t.Fatalf("the page must show that the server listens: %.300s", body)
 	}
 
 	// A second start does not create a second server.
 	w = demander(t, s, "POST", "/app/api/demarrer", url.Values{}, entetes)
 	if body := w.Body.String(); !strings.Contains(body, "déjà en écoute") {
-		t.Fatalf("second démarrage : %.300s", body)
+		t.Fatalf("second start: %.300s", body)
 	}
 
 	w = demander(t, s, "POST", "/app/api/arreter", url.Values{}, entetes)
 	if body := w.Body.String(); !strings.Contains(body, "API arrêtée") {
-		t.Fatalf("arrêt : %.300s", body)
+		t.Fatalf("stop: %.300s", body)
 	}
 	if enEcoute, _ := s.etatAPI(); enEcoute {
-		t.Fatal("l'API doit être arrêtée")
+		t.Fatal("the API must be stopped")
 	}
 	// The port is released: the resources were properly closed.
 	if ecoute, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(port)); err != nil {
-		t.Fatalf("le port devrait être libéré : %v", err)
+		t.Fatalf("the port should be released: %v", err)
 	} else {
 		_ = ecoute.Close()
 	}
@@ -415,6 +415,6 @@ func TestAPIArretSansServeur(t *testing.T) {
 	s, _, entetes, _ := preparerAPI(t)
 	w := demander(t, s, "POST", "/app/api/arreter", url.Values{}, entetes)
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "API arrêtée") {
-		t.Fatalf("code = %d (corps: %.200s)", w.Code, w.Body.String())
+		t.Fatalf("code = %d (body: %.200s)", w.Code, w.Body.String())
 	}
 }

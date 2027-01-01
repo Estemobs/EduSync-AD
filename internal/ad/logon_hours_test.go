@@ -17,14 +17,14 @@ func TestLogonHoursFromBytesEtRetour(t *testing.T) {
 	for j := 0; j < 7; j++ {
 		for hh := 0; hh < 24; hh++ {
 			if !h.EstAutorise(j, hh) {
-				t.Errorf("attendu autorisé jour=%d heure=%d", j, hh)
+				t.Errorf("expected allowed day=%d hour=%d", j, hh)
 			}
 		}
 	}
 	out := h.ToBytes()
 	for i, b := range out {
 		if b != 0xFF {
-			t.Errorf("octet %d = 0x%02x, attendu 0xFF", i, b)
+			t.Errorf("byte %d = 0x%02x, expected 0xFF", i, b)
 		}
 	}
 
@@ -34,14 +34,14 @@ func TestLogonHoursFromBytesEtRetour(t *testing.T) {
 	for j := 0; j < 7; j++ {
 		for hh := 0; hh < 24; hh++ {
 			if h.EstAutorise(j, hh) {
-				t.Errorf("attendu interdit jour=%d heure=%d", j, hh)
+				t.Errorf("expected denied day=%d hour=%d", j, hh)
 			}
 		}
 	}
 	out = h.ToBytes()
 	for i, b := range out {
 		if b != 0x00 {
-			t.Errorf("octet %d = 0x%02x, attendu 0x00", i, b)
+			t.Errorf("byte %d = 0x%02x, expected 0x00", i, b)
 		}
 	}
 }
@@ -53,16 +53,16 @@ func TestLogonHoursBitUnique(t *testing.T) {
 	h.Definir(0, 0, true)
 	out := h.ToBytes()
 	if out[0] != 0x01 {
-		t.Errorf("premier octet = 0x%02x, attendu 0x01 (dimanche 00h)", out[0])
+		t.Errorf("first byte = 0x%02x, expected 0x01 (Sunday 00h)", out[0])
 	}
 	if !h.EstAutorise(0, 0) {
-		t.Error("dimanche 00h devrait être autorisé")
+		t.Error("Sunday 00h should be allowed")
 	}
 	if h.EstAutorise(0, 1) {
-		t.Error("dimanche 01h ne devrait pas être autorisé")
+		t.Error("Sunday 01h should not be allowed")
 	}
 	if h.EstAutorise(1, 0) {
-		t.Error("lundi 00h ne devrait pas être autorisé")
+		t.Error("Monday 00h should not be allowed")
 	}
 
 	// Bit 167 = samedi 23h-00h (dernier octet, bit de poids fort).
@@ -70,10 +70,10 @@ func TestLogonHoursBitUnique(t *testing.T) {
 	h2.Definir(6, 23, true)
 	out2 := h2.ToBytes()
 	if out2[20] != 0x80 {
-		t.Errorf("dernier octet = 0x%02x, attendu 0x80 (samedi 23h)", out2[20])
+		t.Errorf("last byte = 0x%02x, expected 0x80 (Saturday 23h)", out2[20])
 	}
 	if !h2.EstAutorise(6, 23) {
-		t.Error("samedi 23h devrait être autorisé")
+		t.Error("Saturday 23h should be allowed")
 	}
 }
 
@@ -84,22 +84,22 @@ func TestLogonHoursHeuresCours(t *testing.T) {
 	for jour := 1; jour <= 5; jour++ {
 		for hh := 8; hh < 17; hh++ {
 			if !h.EstAutorise(jour, hh) {
-				t.Errorf("heures cours: attendu autorisé jour=%d heure=%d", jour, hh)
+				t.Errorf("school hours: expected allowed day=%d hour=%d", jour, hh)
 			}
 		}
 	}
 	// En dehors (samedi-dimanche, nuit).
 	if h.EstAutorise(0, 12) {
-		t.Error("dimanche midi ne devrait pas être autorisé (heures cours)")
+		t.Error("Sunday noon should not be allowed (school hours)")
 	}
 	if h.EstAutorise(6, 12) {
-		t.Error("samedi midi ne devrait pas être autorisé (heures cours)")
+		t.Error("Saturday noon should not be allowed (school hours)")
 	}
 	if h.EstAutorise(1, 7) {
-		t.Error("lundi 7h ne devrait pas être autorisé (heures cours)")
+		t.Error("Monday 7h should not be allowed (school hours)")
 	}
 	if h.EstAutorise(1, 17) {
-		t.Error("lundi 17h ne devrait pas être autorisé (heures cours)")
+		t.Error("Monday 17h should not be allowed (school hours)")
 	}
 }
 
@@ -109,7 +109,7 @@ func TestLogonHoursHeuresAdmin(t *testing.T) {
 	for j := 0; j < 7; j++ {
 		for hh := 0; hh < 24; hh++ {
 			if !h.EstAutorise(j, hh) {
-				t.Errorf("heures admin: attendu autorisé jour=%d heure=%d", j, hh)
+				t.Errorf("admin hours: expected allowed day=%d hour=%d", j, hh)
 			}
 		}
 	}
@@ -120,19 +120,19 @@ func TestLogonHoursParamsValidate(t *testing.T) {
 	// DN manquant.
 	p := &LogonHoursParams{}
 	if err := p.Validate(); err == nil || !errors.Is(err, ErrUserDNManquant) {
-		t.Errorf("Validate sans DN: err=%v, attendu ErrUserDNManquant", err)
+		t.Errorf("Validate without DN: err=%v, expected ErrUserDNManquant", err)
 	}
 
 	// Nil hours (no change) = valid.
 	p = &LogonHoursParams{UserDN: "CN=Test,OU=Users,DC=X"}
 	if err := p.Validate(); err != nil {
-		t.Errorf("Validate heures nil: err=%v, attendu nil", err)
+		t.Errorf("Validate nil hours: err=%v, expected nil", err)
 	}
 
 	// Hours set = valid.
 	p = &LogonHoursParams{UserDN: "CN=Test,OU=Users,DC=X", Heures: &LogonHours{}}
 	if err := p.Validate(); err != nil {
-		t.Errorf("Validate heures définies: err=%v, attendu nil", err)
+		t.Errorf("Validate defined hours: err=%v, expected nil", err)
 	}
 }
 
@@ -149,7 +149,7 @@ func TestResoudreIndexBit(t *testing.T) {
 	}
 	for _, c := range cas {
 		if got := indexBit(c.jour, c.heure); got != c.attendu {
-			t.Errorf("indexBit(%d, %d) = %d, attendu %d", c.jour, c.heure, got, c.attendu)
+			t.Errorf("indexBit(%d, %d) = %d, expected %d", c.jour, c.heure, got, c.attendu)
 		}
 	}
 }
@@ -159,19 +159,19 @@ func TestLogonHoursBulkParamsValidate(t *testing.T) {
 	// Neither DN nor OU.
 	p := &LogonHoursBulkParams{}
 	if err := p.Validate(); err == nil {
-		t.Error("Validate sans DN ni OU devrait échouer")
+		t.Error("Validate without DN or OU should fail")
 	}
 
 	// With an OU only.
 	p = &LogonHoursBulkParams{OU: "OU=Users,DC=X"}
 	if err := p.Validate(); err != nil {
-		t.Errorf("Validate avec OU: err=%v, attendu nil", err)
+		t.Errorf("Validate with OU: err=%v, expected nil", err)
 	}
 
 	// With UserDNs only.
 	p = &LogonHoursBulkParams{UserDNs: []string{"CN=Test,OU=Users,DC=X"}}
 	if err := p.Validate(); err != nil {
-		t.Errorf("Validate avec UserDNs: err=%v, attendu nil", err)
+		t.Errorf("Validate with UserDNs: err=%v, expected nil", err)
 	}
 }
 

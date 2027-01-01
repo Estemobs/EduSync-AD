@@ -22,16 +22,16 @@ func TestRouteurResoudre(t *testing.T) {
 
 	route, parametres := routeur.Resoudre("GET", "/users/l.martin/groupes/Eleves")
 	if route == nil {
-		t.Fatal("la route doit être trouvée")
+		t.Fatal("the route must be found")
 	}
 	if route.Publique {
-		t.Error("la route ne doit pas être publique")
+		t.Error("the route must not be public")
 	}
 	if parametres["sam"] != "l.martin" || parametres["cn"] != "Eleves" {
-		t.Fatalf("paramètres = %v", parametres)
+		t.Fatalf("parameters = %v", parametres)
 	}
 	if _, charge := route.Handler(&Requete{Params: parametres}); charge == nil {
-		t.Error("le handler doit répondre")
+		t.Error("the handler must answer")
 	}
 	if appele != "l.martin/Eleves" {
 		t.Errorf("appel = %q", appele)
@@ -39,25 +39,25 @@ func TestRouteurResoudre(t *testing.T) {
 
 	// The case of the method is normalized.
 	if route, _ := routeur.Resoudre("get", "/users/x/groupes/y"); route == nil {
-		t.Error("la méthode doit être insensible à la casse")
+		t.Error("the method must be case-insensitive")
 	}
 	// An empty segment does not match a parameter.
 	if route, _ := routeur.Resoudre("GET", "/users//groupes/Eleves"); route != nil {
-		t.Error("un paramètre vide ne doit pas correspondre")
+		t.Error("an empty parameter must not match")
 	}
 	if route, _ := routeur.Resoudre("GET", "/inconnu"); route != nil {
-		t.Error("une route inconnue doit retourner nil")
+		t.Error("an unknown route must return nil")
 	}
 	// Publique.
 	if route, _ := routeur.Resoudre("GET", "/openapi.json"); route == nil || !route.Publique {
-		t.Error("la route OpenAPI doit être publique")
+		t.Error("the OpenAPI route must be public")
 	}
 	// Existe: the path is known, even with another method.
 	if !routeur.Existe("/users/x/groupes/y") {
-		t.Error("le chemin doit exister")
+		t.Error("the path must exist")
 	}
 	if routeur.Existe("/jamais") {
-		t.Error("un chemin inconnu ne doit pas exister")
+		t.Error("an unknown path must not exist")
 	}
 	if len(routeur.Routes()) != 2 {
 		t.Errorf("routes = %d", len(routeur.Routes()))
@@ -85,15 +85,15 @@ func TestDocumentOpenAPI(t *testing.T) {
 	// The paths are described without the `/api/v1` prefix and without duplicates.
 	for chemin := range chemins {
 		if strings.HasPrefix(chemin, PrefixeAPI) {
-			t.Errorf("chemin préfixé : %q", chemin)
+			t.Errorf("prefixed path: %q", chemin)
 		}
 		if !strings.HasPrefix(chemin, "/") {
-			t.Errorf("chemin invalide : %q", chemin)
+			t.Errorf("invalid path: %q", chemin)
 		}
 	}
 	// The documentation does not document itself.
 	if _, present := chemins["/openapi.json"]; present {
-		t.Error("la route OpenAPI ne doit pas figurer dans le document")
+		t.Error("the OpenAPI route must not be in the document")
 	}
 
 	// Quelques routes attendues.
@@ -103,7 +103,7 @@ func TestDocumentOpenAPI(t *testing.T) {
 		"/webhooks", "/webhooks/{webhook_id}", "/webhooks/{webhook_id}/test",
 		"/webhooks/events", "/audit", "/health", "/info"} {
 		if _, present := chemins[attendu]; !present {
-			t.Errorf("chemin %q absent du document", attendu)
+			t.Errorf("path %q missing from the document", attendu)
 		}
 	}
 
@@ -111,7 +111,7 @@ func TestDocumentOpenAPI(t *testing.T) {
 	operations := chemins["/users/{sam}"].(map[string]any)
 	detail, ok := operations["get"].(map[string]any)
 	if !ok {
-		t.Fatalf("opération GET absente : %v", operations)
+		t.Fatalf("GET operation missing: %v", operations)
 	}
 	if detail["operationId"] != "get_users_sam" {
 		t.Errorf("operationId = %v", detail["operationId"])
@@ -122,31 +122,31 @@ func TestDocumentOpenAPI(t *testing.T) {
 	parametres, ok := detail["parameters"].([]map[string]any)
 	if !ok || len(parametres) != 1 || parametres[0]["name"] != "sam" ||
 		parametres[0]["in"] != "path" || parametres[0]["required"] != true {
-		t.Errorf("paramètres = %v", detail["parameters"])
+		t.Errorf("parameters = %v", detail["parameters"])
 	}
 	if operations["post"] != nil {
-		t.Errorf("POST ne doit pas exister sur /users/{sam} : %v", operations["post"])
+		t.Errorf("POST must not exist on /users/{sam}: %v", operations["post"])
 	}
 
 	// A write operation declares a body and a 422 response.
 	creation := chemins["/users"].(map[string]any)["post"].(map[string]any)
 	if creation["requestBody"] == nil {
-		t.Error("le corps de requête doit être décrit")
+		t.Error("the request body must be described")
 	}
 	if creation["responses"].(map[string]any)["422"] == nil {
-		t.Error("la réponse 422 doit être décrite")
+		t.Error("the 422 response must be described")
 	}
 	if creation["tags"].([]string)[0] != "users" {
-		t.Errorf("étiquettes = %v", creation["tags"])
+		t.Errorf("tags = %v", creation["tags"])
 	}
 
 	// The schemas and the security schemes are present.
 	composants := document["components"].(map[string]any)
 	if composants["securitySchemes"].(map[string]any)["ApiKeyHeader"] == nil {
-		t.Error("le schéma de sécurité ApiKeyHeader est absent")
+		t.Error("the ApiKeyHeader security scheme is missing")
 	}
 	if composants["schemas"].(map[string]any)["Utilisateur"] == nil {
-		t.Error("le schéma Utilisateur est absent")
+		t.Error("the Utilisateur schema is missing")
 	}
 }
 
@@ -155,7 +155,7 @@ func TestOpenAPIRoute(t *testing.T) {
 	b := nouveauBanc(t)
 	enregistreur := b.appeler(t, "GET", "/api/v1/openapi.json", "")
 	if enregistreur.Code != 200 {
-		t.Fatalf("statut = %d (%s)", enregistreur.Code, enregistreur.Body.String())
+		t.Fatalf("status = %d (%s)", enregistreur.Code, enregistreur.Body.String())
 	}
 	document := donnees(t, enregistreur)
 	if document["openapi"] != "3.0.3" {
@@ -164,7 +164,7 @@ func TestOpenAPIRoute(t *testing.T) {
 	// Without a key too (public documentation).
 	anonyme := httptestGet(t, b, "/openapi.json")
 	if anonyme.Code != 200 {
-		t.Errorf("statut sans clé = %d", anonyme.Code)
+		t.Errorf("status without a key = %d", anonyme.Code)
 	}
 }
 
@@ -174,14 +174,14 @@ func TestEcrireDocumentOpenAPI(t *testing.T) {
 	chemin := filepath.Join(t.TempDir(), NomFichierOpenAPI)
 	obtenu, err := EcrireDocumentOpenAPI(chemin, "4.0.0", b.serveur.Routeur)
 	if err != nil {
-		t.Fatalf("écriture: %v", err)
+		t.Fatalf("write: %v", err)
 	}
 	if obtenu != chemin {
-		t.Errorf("chemin = %q", obtenu)
+		t.Errorf("path = %q", obtenu)
 	}
 	donnees, err := os.ReadFile(chemin)
 	if err != nil {
-		t.Fatalf("lecture: %v", err)
+		t.Fatalf("read: %v", err)
 	}
 	var document map[string]any
 	if err := json.Unmarshal(donnees, &document); err != nil {
@@ -206,7 +206,7 @@ func TestDocumentOpenAPISansRouteur(t *testing.T) {
 		t.Fatalf("document = %v", document)
 	}
 	if len(document["paths"].(map[string]any)) != 0 {
-		t.Errorf("chemins = %v", document["paths"])
+		t.Errorf("paths = %v", document["paths"])
 	}
 	if document["info"].(map[string]any)["version"] != VersionAPI {
 		t.Errorf("info = %v", document["info"])

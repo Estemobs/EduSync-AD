@@ -12,23 +12,23 @@ import (
 
 func TestValiderFiltreLDAP(t *testing.T) {
 	if errs := ValiderFiltreLDAP("(&(objectClass=user)(objectCategory=person))"); len(errs) != 0 {
-		t.Errorf("filtre valide rejeté : %v", errs)
+		t.Errorf("valid filter rejected: %v", errs)
 	}
 	if errs := ValiderFiltreLDAP(""); len(errs) == 0 {
-		t.Error("filtre vide accepté")
+		t.Error("empty filter accepted")
 	}
 	if errs := ValiderFiltreLDAP("objectClass=user"); len(errs) == 0 {
-		t.Error("filtre sans parenthèses accepté")
+		t.Error("filter without parentheses accepted")
 	}
 	if errs := ValiderFiltreLDAP("(&(a=1)"); len(errs) == 0 {
-		t.Error("parenthèses déséquilibrées acceptées")
+		t.Error("unbalanced parentheses accepted")
 	}
 	if errs := ValiderFiltreLDAP("(a=\x00b)"); len(errs) == 0 {
-		t.Error("octet nul accepté")
+		t.Error("null byte accepted")
 	}
 	long := "(" + strings.Repeat("a", 2048) + ")"
 	if errs := ValiderFiltreLDAP(long); len(errs) == 0 {
-		t.Error("filtre trop long accepté")
+		t.Error("too long filter accepted")
 	}
 }
 
@@ -36,29 +36,29 @@ func TestSourceLDAPValidate(t *testing.T) {
 	src := NouvelleSourceLDAP()
 	src.OUDN = "OU=Eleves,DC=l"
 	if errs := src.Validate(); len(errs) != 0 {
-		t.Errorf("source OU valide rejetée : %v", errs)
+		t.Errorf("valid OU source rejected: %v", errs)
 	}
 
 	src.Mode = SourceLDAPOU
 	src.OUDN = ""
 	if errs := src.Validate(); len(errs) == 0 {
-		t.Error("OU vide acceptée")
+		t.Error("empty OU accepted")
 	}
 
 	src.Mode = SourceLDAPFiltre
 	src.BaseDN = "DC=l"
 	src.Filtre = "(objectClass=user)"
 	if errs := src.Validate(); len(errs) != 0 {
-		t.Errorf("source filtre valide rejetée : %v", errs)
+		t.Errorf("valid filter source rejected: %v", errs)
 	}
 	src.Filtre = "objectClass=user"
 	if errs := src.Validate(); len(errs) == 0 {
-		t.Error("filtre invalide accepté")
+		t.Error("invalid filter accepted")
 	}
 
 	src.Mode = "bogus"
 	if errs := src.Validate(); len(errs) == 0 {
-		t.Error("mode inconnu accepté")
+		t.Error("unknown mode accepted")
 	}
 }
 
@@ -68,7 +68,7 @@ func TestSourceLDAPRequete(t *testing.T) {
 	src.OUDN = "OU=Eleves,DC=l"
 	base, filtre := src.RequeteLDAP()
 	if base != "OU=Eleves,DC=l" || filtre != FiltreUtilisateurs {
-		t.Errorf("requête OU = %q / %q", base, filtre)
+		t.Errorf("OU query = %q / %q", base, filtre)
 	}
 
 	src.Mode = SourceLDAPGroupe
@@ -76,14 +76,14 @@ func TestSourceLDAPRequete(t *testing.T) {
 	src.GroupDN = "CN=6A,DC=l"
 	base, filtre = src.RequeteLDAP()
 	if base != "DC=l" || !strings.Contains(filtre, "(memberOf=CN=6A,DC=l)") {
-		t.Errorf("requête groupe = %q / %q", base, filtre)
+		t.Errorf("group query = %q / %q", base, filtre)
 	}
 
 	// The special characters of the DN must be escaped in the filter.
 	src.GroupDN = "CN=a(b),DC=l"
 	_, filtre = src.RequeteLDAP()
 	if strings.Contains(filtre, "(memberOf=CN=a(b)") {
-		t.Errorf("DN non échappé : %q", filtre)
+		t.Errorf("DN not escaped: %q", filtre)
 	}
 }
 
@@ -100,21 +100,21 @@ func TestExportEntreesCSV(t *testing.T) {
 	}
 	donnees, err := os.ReadFile(dest)
 	if err != nil {
-		t.Fatalf("lecture: %v", err)
+		t.Fatalf("read: %v", err)
 	}
 	if !strings.HasPrefix(string(donnees), "\xef\xbb\xbf") {
-		t.Error("BOM UTF-8 absent")
+		t.Error("UTF-8 BOM missing")
 	}
 	contenu := strings.TrimPrefix(string(donnees), "\xef\xbb\xbf")
 	lignes := strings.Split(strings.TrimRight(contenu, "\r\n"), "\r\n")
 	if lignes[0] != "dn;cn;mail;memberOf;photo" {
-		t.Errorf("en-tête = %q", lignes[0])
+		t.Errorf("header = %q", lignes[0])
 	}
 	if !strings.Contains(lignes[1], "x | y") {
-		t.Errorf("liste non jointe : %q", lignes[1])
+		t.Errorf("list not joined: %q", lignes[1])
 	}
 	if !strings.Contains(lignes[2], "b@x.fr") {
-		t.Errorf("valeur mail absente : %q", lignes[2])
+		t.Errorf("mail value missing: %q", lignes[2])
 	}
 }
 
@@ -137,21 +137,21 @@ func TestLDIFNeedsBase64(t *testing.T) {
 	}
 	for _, c := range cas {
 		if got := LDIFNeedsBase64(c.donnees); got != c.attendu {
-			t.Errorf("LDIFNeedsBase64(%q) = %v, attendu %v", c.donnees, got, c.attendu)
+			t.Errorf("LDIFNeedsBase64(%q) = %v, expected %v", c.donnees, got, c.attendu)
 		}
 	}
 }
 
 func TestLigneLDIF(t *testing.T) {
 	if got := LigneLDIF("mail", "j@x.fr"); got != "mail: j@x.fr" {
-		t.Errorf("ligne simple = %q", got)
+		t.Errorf("plain line = %q", got)
 	}
 	attendu := "cn:: " + base64.StdEncoding.EncodeToString([]byte("Müller"))
 	if got := LigneLDIF("cn", "Müller"); got != attendu {
-		t.Errorf("ligne base64 = %q", got)
+		t.Errorf("base64 line = %q", got)
 	}
 	if got := LigneLDIF("description", ""); got != "description:" {
-		t.Errorf("ligne vide = %q", got)
+		t.Errorf("empty line = %q", got)
 	}
 }
 
@@ -159,18 +159,18 @@ func TestLigneLDIFPliage(t *testing.T) {
 	pliees := strings.Split(LigneLDIF("description", strings.Repeat("x", 200)), "\n")
 	for _, l := range pliees {
 		if len(l) > LDIFLigneMax {
-			t.Errorf("ligne trop longue (%d) : %q", len(l), l)
+			t.Errorf("line too long (%d): %q", len(l), l)
 		}
 	}
 	if !strings.HasPrefix(pliees[1], " ") {
-		t.Error("suite non préfixée par une espace")
+		t.Error("continuation not prefixed with a space")
 	}
 	deplie := pliees[0]
 	for _, l := range pliees[1:] {
 		deplie += l[1:]
 	}
 	if deplie != "description: "+strings.Repeat("x", 200) {
-		t.Errorf("dépliage incorrect : %q", deplie)
+		t.Errorf("wrong unfolding: %q", deplie)
 	}
 }
 
@@ -182,18 +182,18 @@ func TestEntreeLDIF(t *testing.T) {
 	bloc := EntreeLDIF(entree, []string{"cn", "mail", "description", "absent"}, "add")
 	lignes := strings.Split(bloc, "\n")
 	if !strings.HasPrefix(lignes[0], "dn:: ") {
-		t.Errorf("DN accentué non encodé : %q", lignes[0])
+		t.Errorf("accented DN not encoded: %q", lignes[0])
 	}
 	if lignes[1] != "changetype: add" {
 		t.Errorf("changetype = %q", lignes[1])
 	}
 	joint := strings.Join(lignes, "\n")
 	if !strings.Contains(joint, "mail: a@x.fr") || !strings.Contains(joint, "mail: b@x.fr") {
-		t.Errorf("multi-valué absent : %q", joint)
+		t.Errorf("multi-valued attribute missing: %q", joint)
 	}
 	for _, l := range lignes {
 		if strings.HasPrefix(l, "description") || strings.HasPrefix(l, "absent") {
-			t.Errorf("ligne inattendue : %q", l)
+			t.Errorf("unexpected line: %q", l)
 		}
 	}
 }
@@ -202,10 +202,10 @@ func TestEntreeLDIFSansAttributs(t *testing.T) {
 	entree := EntreeLDAP{"dn": "CN=A,DC=l", "cn": "A", "mail": "a@x.fr", "empty": ""}
 	bloc := EntreeLDIF(entree, nil, "")
 	if !strings.Contains(bloc, "cn: A") || !strings.Contains(bloc, "mail: a@x.fr") {
-		t.Errorf("attributs manquants : %q", bloc)
+		t.Errorf("attributes missing: %q", bloc)
 	}
 	if strings.Contains(bloc, "empty") {
-		t.Errorf("attribut vide exporté : %q", bloc)
+		t.Errorf("empty attribute exported: %q", bloc)
 	}
 }
 
@@ -218,18 +218,18 @@ func TestExportLDIF(t *testing.T) {
 	contenu, _ := os.ReadFile(dest)
 	texte := string(contenu)
 	if !strings.HasSuffix(texte, "\n") || !strings.Contains(texte, "\n\n") {
-		t.Errorf("format LDIF incorrect : %q", texte)
+		t.Errorf("wrong LDIF format: %q", texte)
 	}
 	if strings.Count(texte, "changetype: add") != 2 {
-		t.Errorf("changetype manquant : %q", texte)
+		t.Errorf("changetype missing: %q", texte)
 	}
 
 	vide := filepath.Join(t.TempDir(), "empty.ldif")
 	if _, err := ExportLDIF(nil, vide, nil, ""); err != nil {
-		t.Fatalf("ExportLDIF vide: %v", err)
+		t.Fatalf("empty ExportLDIF: %v", err)
 	}
 	if donnees, _ := os.ReadFile(vide); len(donnees) != 0 {
-		t.Errorf("fichier vide attendu, obtenu %q", donnees)
+		t.Errorf("expected an empty file, got %q", donnees)
 	}
 }
 
@@ -251,7 +251,7 @@ func TestVCardPour(t *testing.T) {
 	}, false)
 
 	if !strings.HasPrefix(carte, "BEGIN:VCARD\r\nVERSION:3.0\r\n") || !strings.HasSuffix(carte, "END:VCARD") {
-		t.Errorf("bornes vCard invalides : %q", carte)
+		t.Errorf("invalid vCard boundaries: %q", carte)
 	}
 	for _, attendu := range []string{
 		"FN:Jean Durand",
@@ -263,11 +263,11 @@ func TestVCardPour(t *testing.T) {
 		"NOTE:L1\\nL2",
 	} {
 		if !strings.Contains(carte, attendu) {
-			t.Errorf("vCard sans %q :\n%s", attendu, carte)
+			t.Errorf("vCard without %q:\n%s", attendu, carte)
 		}
 	}
 	if !strings.Contains(carte, "ADR;TYPE=WORK:;;1 rue des Écoles;Paris;;75000;France") {
-		t.Errorf("ADR manquante :\n%s", carte)
+		t.Errorf("ADR missing:\n%s", carte)
 	}
 }
 
@@ -280,10 +280,10 @@ func TestVCardFallbackEtChampsVides(t *testing.T) {
 	}
 	carte := VCardPour(EntreeLDAP{"cn": "X"}, false)
 	if strings.Contains(carte, "ORG:") || strings.Contains(carte, "TEL;") || strings.Contains(carte, "ADR;") {
-		t.Errorf("champs vides exportés :\n%s", carte)
+		t.Errorf("empty fields exported:\n%s", carte)
 	}
 	if !strings.Contains(carte, "N:;;;") {
-		t.Errorf("N vide = %q", carte)
+		t.Errorf("empty N = %q", carte)
 	}
 }
 
@@ -292,17 +292,17 @@ func TestVCardPhoto(t *testing.T) {
 	avec := VCardPour(entree, true)
 	attendu := base64.StdEncoding.EncodeToString([]byte{0xff, 0xd8, 'B', 'I', 'N'})
 	if !strings.Contains(avec, "PHOTO;ENCODING=b;TYPE=JPEG:"+attendu) {
-		t.Errorf("photo absente :\n%s", avec)
+		t.Errorf("photo missing:\n%s", avec)
 	}
 	if strings.Contains(VCardPour(entree, false), "PHOTO") {
-		t.Error("photo exportée sans option")
+		t.Error("photo exported without the option")
 	}
 	if strings.Contains(VCardPour(EntreeLDAP{"cn": "X"}, true), "PHOTO") {
-		t.Error("PHOTO émise sans photo")
+		t.Error("PHOTO written without a photo")
 	}
 	thumb := VCardPour(EntreeLDAP{"cn": "X", "thumbnailPhoto": []byte{0xff, 0xd8, 'T', 'H'}}, true)
 	if !strings.Contains(thumb, base64.StdEncoding.EncodeToString([]byte{0xff, 0xd8, 'T', 'H'})) {
-		t.Error("repli thumbnailPhoto absent")
+		t.Error("thumbnailPhoto fallback missing")
 	}
 }
 
@@ -310,7 +310,7 @@ func TestVCardPliage(t *testing.T) {
 	carte := VCardPour(EntreeLDAP{"cn": "X", "description": strings.Repeat("y", 300)}, false)
 	for _, l := range strings.Split(carte, "\r\n") {
 		if len(l) > VCardLigneMax {
-			t.Errorf("ligne vCard trop longue (%d)", len(l))
+			t.Errorf("vCard line too long (%d)", len(l))
 		}
 	}
 }
@@ -325,7 +325,7 @@ func TestExportVCards(t *testing.T) {
 		t.Errorf("cartes = %d", strings.Count(string(donnees), "BEGIN:VCARD"))
 	}
 	if !strings.Contains(string(donnees), "\r\n") {
-		t.Error("CRLF absent")
+		t.Error("CRLF missing")
 	}
 }
 
@@ -337,23 +337,23 @@ func TestTrouverPlaceholders(t *testing.T) {
 		t.Errorf("placeholders = %v", got)
 	}
 	if len(TrouverPlaceholders("aucun")) != 0 {
-		t.Error("placeholders trouvés à tort")
+		t.Error("placeholders found by mistake")
 	}
 }
 
 func TestRendererTemplate(t *testing.T) {
 	if got := RendererTemplate("{{sn}} {{mail}}", EntreeLDAP{"sn": "<b>&", "mail": "a@b.fr"}); got != "&lt;b&gt;&amp; a@b.fr" {
-		t.Errorf("rendu = %q", got)
+		t.Errorf("rendered = %q", got)
 	}
 	if got := RendererTemplate("{{inconnu}}", EntreeLDAP{"cn": "x"}); got != "{{inconnu}}" {
-		t.Errorf("placeholder inconnu = %q", got)
+		t.Errorf("unknown placeholder = %q", got)
 	}
 	if got := RendererTemplate("{{memberOf}}|{{photo}}", EntreeLDAP{"memberOf": []string{"a", "b"}, "photo": []byte{0}}); got != "a, b|" {
 		t.Errorf("listes/octets = %q", got)
 	}
 	for _, champ := range []string{"sn", "sAMAccountName", "mail"} {
 		if !contient(TrouverPlaceholders(GabaritHTMLDefaut), champ) {
-			t.Errorf("gabarit par défaut sans %q", champ)
+			t.Errorf("default template without %q", champ)
 		}
 	}
 }
@@ -381,15 +381,15 @@ func TestMergeHTML(t *testing.T) {
 		t.Fatalf("MergeHTML: %v", err)
 	}
 	if len(chemins) != 2 {
-		t.Fatalf("fichiers = %d", len(chemins))
+		t.Fatalf("files = %d", len(chemins))
 	}
 	noms := []string{filepath.Base(chemins[0]), filepath.Base(chemins[1])}
 	if !contient(noms, "jdurand_conv.html") || !contient(noms, "a_martin_conv.html") {
-		t.Errorf("noms = %v", noms)
+		t.Errorf("names = %v", noms)
 	}
 	contenu, _ := os.ReadFile(chemins[0])
 	if !strings.Contains(string(contenu), "Jean Durand") {
-		t.Errorf("contenu = %q", contenu)
+		t.Errorf("content = %q", contenu)
 	}
 	index, err := os.ReadFile(filepath.Join(dossier, "index.html"))
 	if err != nil {
@@ -408,19 +408,19 @@ func TestMergeHTMLRepliEtSuffixe(t *testing.T) {
 		t.Fatalf("MergeHTML: %v", err)
 	}
 	if filepath.Base(chemins[0]) != "a_b_c.html" {
-		t.Errorf("nom assaini = %q", filepath.Base(chemins[0]))
+		t.Errorf("sanitised name = %q", filepath.Base(chemins[0]))
 	}
 	if _, err := os.Stat(filepath.Join(dossier, "index.html")); !os.IsNotExist(err) {
-		t.Error("index.html généré sans option")
+		t.Error("index.html generated without the option")
 	}
 
 	dossier2 := filepath.Join(t.TempDir(), "sub")
 	chemins2, err := MergeHTML("{{cn}}", rows, dossier2, "{inconnu}.html", true)
 	if err != nil {
-		t.Fatalf("MergeHTML repli: %v", err)
+		t.Fatalf("MergeHTML fallback: %v", err)
 	}
 	if filepath.Base(chemins2[0]) != "document_1.html" || filepath.Base(chemins2[1]) != "document_2.html" {
-		t.Errorf("repli = %q, %q", filepath.Base(chemins2[0]), filepath.Base(chemins2[1]))
+		t.Errorf("fallback = %q, %q", filepath.Base(chemins2[0]), filepath.Base(chemins2[1]))
 	}
 
 	chemins3, err := MergeHTML("{{cn}}", []EntreeLDAP{{"cn": "X", "sAMAccountName": "x"}}, t.TempDir(), "{sAMAccountName}", false)
@@ -445,7 +445,7 @@ func TestMergeHTMLInvalide(t *testing.T) {
 	}
 	for _, c := range cas {
 		if _, err := MergeHTML(c.gabarit, c.lignes, t.TempDir(), "", true); err == nil {
-			t.Errorf("gabarit %q : erreur attendue", c.gabarit)
+			t.Errorf("template %q: expected an error", c.gabarit)
 		}
 	}
 }
@@ -463,7 +463,7 @@ func TestSuggererMappingGEPExact(t *testing.T) {
 	}
 	for champ, valeur := range attendu {
 		if mapping[champ] != valeur {
-			t.Errorf("mapping[%s] = %q, attendu %q", champ, mapping[champ], valeur)
+			t.Errorf("mapping[%s] = %q, expected %q", champ, mapping[champ], valeur)
 		}
 	}
 }
@@ -477,11 +477,11 @@ func TestSuggererMappingGEPSubstring(t *testing.T) {
 		t.Errorf("ou = %q", mapping["ou"])
 	}
 	if got := SuggererMappingGEP([]string{"Prenom", "Nom", "Cours"})["ou"]; got != "" {
-		t.Errorf("« ou » ne doit pas matcher « Cours » (obtenu %q)", got)
+		t.Errorf("\"ou\" must not match \"Cours\" (got %q)", got)
 	}
 	pm := SuggererMappingGEP([]string{"eleve_prenom", "eleve_nom"})
 	if pm["prenom"] != "eleve_prenom" || pm["nom"] != "eleve_nom" {
-		t.Errorf("cross-match prénom/nom : %v", pm)
+		t.Errorf("first name/last name cross-match: %v", pm)
 	}
 }
 
@@ -489,16 +489,16 @@ func TestParseGEPCSV(t *testing.T) {
 	texte := "NOM;PRENOM;CLASSE\nDurand;Jean;6A\n;SansNom;6A\nDubois;;6A\n"
 	resultat := ParseGEPCSV(texte, nil)
 	if len(resultat.Lignes) != 1 || resultat.Lignes[0]["nom"] != "Durand" {
-		t.Fatalf("lignes = %+v", resultat.Lignes)
+		t.Fatalf("rows = %+v", resultat.Lignes)
 	}
 	if len(resultat.LignesIgnorees) != 2 || resultat.LignesIgnorees[0] != 2 || resultat.LignesIgnorees[1] != 3 {
-		t.Errorf("lignes ignorées = %v", resultat.LignesIgnorees)
+		t.Errorf("skipped rows = %v", resultat.LignesIgnorees)
 	}
 	if resultat.Separateur != ";" {
-		t.Errorf("séparateur = %q", resultat.Separateur)
+		t.Errorf("separator = %q", resultat.Separateur)
 	}
 	if len(resultat.Lignes[0]) != len(ColonnesImportEduSync) {
-		t.Errorf("colonnes normalisées = %v", resultat.Lignes[0])
+		t.Errorf("normalised columns = %v", resultat.Lignes[0])
 	}
 }
 
@@ -512,10 +512,10 @@ func TestGEPToEduSyncCSV(t *testing.T) {
 	contenu := strings.TrimPrefix(string(donnees), "\xef\xbb\xbf")
 	lignesFichier := strings.Split(strings.ReplaceAll(contenu, "\r\n", "\n"), "\n")
 	if lignesFichier[0] != strings.Join(ColonnesImportEduSync, ";") {
-		t.Errorf("en-tête = %q", lignesFichier[0])
+		t.Errorf("header = %q", lignesFichier[0])
 	}
 	if !strings.HasPrefix(lignesFichier[1], "Jean;Durand;6A;") {
-		t.Errorf("ligne = %q", lignesFichier[1])
+		t.Errorf("row = %q", lignesFichier[1])
 	}
 }
 
@@ -524,22 +524,22 @@ func TestGEPToEduSyncCSV(t *testing.T) {
 func TestConfigAdvIO(t *testing.T) {
 	dir := t.TempDir()
 	if cfg := ChargerConfigAdvIO(dir); cfg.CheminOutilGEP != "" {
-		t.Errorf("config par défaut non vide : %+v", cfg)
+		t.Errorf("default config not empty: %+v", cfg)
 	}
 	if err := EnregistrerConfigAdvIO(dir, ConfigAdvIO{CheminOutilGEP: "/usr/bin/outil"}); err != nil {
 		t.Fatalf("EnregistrerConfigAdvIO: %v", err)
 	}
 	if cfg := ChargerConfigAdvIO(dir); cfg.CheminOutilGEP != "/usr/bin/outil" {
-		t.Errorf("relecture = %+v", cfg)
+		t.Errorf("read again = %+v", cfg)
 	}
 }
 
 func TestLancerOutilExterne(t *testing.T) {
 	if err := LancerOutilExterne(ConfigAdvIO{}); err == nil {
-		t.Error("chemin vide accepté")
+		t.Error("empty path accepted")
 	}
 	if err := LancerOutilExterne(ConfigAdvIO{CheminOutilGEP: "/inexistant/outil"}); err == nil {
-		t.Error("outil introuvable accepté")
+		t.Error("tool that does not exist accepted")
 	}
 }
 
