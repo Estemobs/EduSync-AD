@@ -833,7 +833,14 @@ func (s *Server) connexion(w http.ResponseWriter, r *http.Request) {
 		MotDePasse:  motDePasse,
 		CreeLe:      time.Now(),
 	}
-	pool, err := s.signIn(r.Context(), sess)
+	pool, err := s.connectAD(r.Context(), sess)
+	if err != nil && sess.MotDePasse != "" && unreachable(err) {
+		// No controller answers: the modules that do not need the directory
+		// stay usable, and getPool checks the password when one that does is
+		// opened.
+		sess.Offline = true
+		err = nil
+	}
 	if err != nil {
 		if s.journal != nil {
 			entree := nouvelleEntree("connexion", utilisateur, "echec",
@@ -883,13 +890,9 @@ func (s *Server) connexion(w http.ResponseWriter, r *http.Request) {
 // signInTimeout bounds each attempt to reach the controller at sign-in.
 const signInTimeout = 5 * time.Second
 
-// signIn checks the password of sess against the controller, over LDAPS then
-// over LDAP + StartTLS, and returns the pool it opened.
-//
-// When no controller answers it returns no pool and no error: the modules that
-// do not need the directory stay usable, and getPool checks the password as
-// soon as one of the others is opened. Any other failure refuses the sign-in.
-func (s *Server) signIn(ctx context.Context, sess *session) (*ad.Pool, error) {
+// connectAD checks the password of sess against the controller, over LDAPS
+// then over LDAP + StartTLS, and returns the pool it opened.
+func (s *Server) connectAD(ctx context.Context, sess *session) (*ad.Pool, error) {
 	if sess.MotDePasse == "" {
 		// A directory may accept a bind without password as anonymous.
 		return nil, ldap.NewError(ldap.LDAPResultInvalidCredentials, errors.New("empty password"))
@@ -910,11 +913,7 @@ func (s *Server) signIn(ctx context.Context, sess *session) (*ad.Pool, error) {
 			return nil, errLDAP
 		}
 	}
-	if !unreachable(err) {
-		return nil, err
-	}
-	sess.Offline = true
-	return nil, nil
+	return nil, err
 }
 
 // openPool opens the AD pool of a session and checks it with a first bind.
@@ -1158,7 +1157,11 @@ func (s *Server) getPool(sess *session) (*ad.Pool, error) {
 	if pool, ok := s.adPools[sess.ID]; ok {
 		return pool, nil
 	}
-	pool, err := s.openPool(context.Background(), sess)
+	open := s.openPool
+	if sess.Offline {
+		open = s.connectAD // the port to use is not known yet
+	}
+	pool, err := open(context.Background(), sess)
 	if err != nil {
 		return nil, err
 	}
@@ -1186,8 +1189,12 @@ func (s *Server) session(r *http.Request) *session {
 	}
 	if time.Since(sess.CreeLe) > dureeSession {
 		delete(s.sessions, c.Value)
-		// Not closed: the portal or the API may still be running on this pool.
-		delete(s.adPools, c.Value)
+		// The portal or the API may still be running on this pool: it stays
+		// usable, and only its idle connections are closed.
+		if pool, ok := s.adPools[c.Value]; ok {
+			pool.CloseIdle()
+			delete(s.adPools, c.Value)
+		}
 		return nil
 	}
 	return sess

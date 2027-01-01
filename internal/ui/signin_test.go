@@ -80,3 +80,25 @@ func TestSignInRefusesWrongPasswordOnRealAD(t *testing.T) {
 	}
 	b.post("/app/explorer/tree", url.Values{}) // and still is
 }
+
+// An offline session connects by itself once the controller is back.
+func TestOfflineSessionReconnectsOnRealAD(t *testing.T) {
+	b := newADBrowser(t)
+	sess := b.session()
+	b.s.mu.Lock()
+	_ = b.s.adPools[sess.ID].Close()
+	delete(b.s.adPools, sess.ID)
+	sess.Offline = true
+	b.s.mu.Unlock()
+	b.post("/app/explorer/tree", url.Values{})
+	if sess.Offline {
+		t.Error("still flagged as offline")
+	}
+
+	// An expired session leaves no pool behind.
+	sess.CreeLe = sess.CreeLe.Add(-2 * dureeSession)
+	demander(t, b.s, "GET", "/app", nil, map[string]string{"Cookie": cookieSession + "=" + sess.ID})
+	if len(b.s.adPools) != 0 {
+		t.Error("pool of the expired session kept")
+	}
+}
