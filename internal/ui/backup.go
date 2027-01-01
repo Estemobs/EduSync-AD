@@ -202,7 +202,7 @@ func (s *Server) backupVerify(w http.ResponseWriter, r *http.Request, _ *session
 	}
 	avertissements, _ := res["avertissements"].([]string)
 	s.backupMessage(w, Tr(langue, "backup.archive_valide"), append([]string{
-		Tr(langue, "backup.verification", res["verification"], res["nb_fichiers"]),
+		Tr(langue, "backup.verification", verificationLabel(langue, res["verification"]), res["nb_fichiers"]),
 	}, avertissements...), false)
 }
 
@@ -290,4 +290,13 @@ func copierCle(src, dest string) error {
 		return err
 	}
 	return os.WriteFile(dest, data, 0o600)
+}
+
+// verificationLabel translates the verification level of an archive, whose
+// stored value is French.
+func verificationLabel(langue string, niveau any) any {
+	if langue == "fr" {
+		return niveau
+	}
+	return backup.VerificationEnglish(niveau)
 }

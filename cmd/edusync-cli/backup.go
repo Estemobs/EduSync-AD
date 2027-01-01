@@ -166,7 +166,7 @@ func cmdBackupVerify(args []string, stdout io.Writer) error {
 			return err
 		}
 	} else if valide {
-		fmt.Fprintf(stdout, "Valid archive (verification %v), %v file(s).\n", res["verification"], res["nb_fichiers"])
+		fmt.Fprintf(stdout, "Valid archive (verification: %v), %v file(s).\n", backup.VerificationEnglish(res["verification"]), res["nb_fichiers"])
 	}
 	if !valide {
 		return &codeSortie{code: 1, err: fmt.Errorf("invalid archive: %v %v", res["erreur"], res["details"])}
