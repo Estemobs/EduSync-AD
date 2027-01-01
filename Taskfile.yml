@@ -1,6 +1,6 @@
-# Taskfile — commandes de développement unifiées d'EduSync-AD.
+# Taskfile — unified development commands of EduSync-AD.
 #
-# `task` sans argument liste toutes les tâches.
+# `task` without an argument lists all tasks.
 version: '3'
 
 vars:
@@ -9,75 +9,75 @@ vars:
 
 tasks:
   default:
-    desc: Liste les tâches disponibles
+    desc: Lists the available tasks
     cmds:
       - task --list
 
   setup:
-    desc: Prépare l'environnement (dépendances Go + CSS)
+    desc: Prepares the environment (Go dependencies + CSS)
     cmds:
       - go mod download
       - task: web:css
 
   dev:
-    desc: Lance l'application desktop (Wails v3) en mode développement
+    desc: Starts the desktop application (Wails v3) in development mode
     deps: [web:css-failli]
     cmds:
       - go run ./cmd/edusync-ad
 
   cli:
-    desc: "Exécute la CLI (ex : task cli -- paths --json)"
+    desc: "Runs the CLI (e.g. task cli -- paths --json)"
     deps: [build:cli]
     cmds:
       - ./bin/edusync-cli {{.CLI_ARGS}}
 
   build:
-    desc: Construit les binaires de la plateforme courante
+    desc: Builds the binaries of the current platform
     deps: [web:css-failli]
     cmds:
       - go build -o bin/{{.APP_NAME}} ./cmd/edusync-ad
       - go build -o bin/edusync-cli ./cmd/edusync-cli
 
   build:cli:
-    desc: Construit uniquement la CLI
+    desc: Builds the CLI only
     cmds:
       - go build -o bin/edusync-cli ./cmd/edusync-cli
 
   build:all:
-    desc: Matrice de cross-build (voir build/cross-build.sh)
+    desc: Cross-build matrix (see build/cross-build.sh)
     cmds:
       - ./build/cross-build.sh
 
   test:
-    desc: Tests Go (unitaires + intégration locale)
+    desc: Go tests (unit + local integration)
     cmds:
       - go test ./...
 
   test:race:
-    desc: Tests Go avec détecteur de données partagées
+    desc: Go tests with the race detector
     cmds:
       - go test -race ./internal/...
 
   lint:
-    desc: gofmt (lecture seule) + go vet
+    desc: gofmt (read-only) + go vet
     cmds:
       - |
-        non_formates=$(gofmt -l cmd internal web 2>/dev/null || true)
-        if [ -n "$non_formates" ]; then
-          echo "Fichiers à formater :"
-          echo "$non_formates"
-          echo "Lancez : task fmt"
+        unformatted=$(gofmt -l cmd internal web 2>/dev/null || true)
+        if [ -n "$unformatted" ]; then
+          echo "Files to format:"
+          echo "$unformatted"
+          echo "Run: task fmt"
           exit 1
         fi
       - go vet ./...
 
   fmt:
-    desc: Formate les sources Go
+    desc: Formats the Go sources
     cmds:
       - gofmt -w cmd internal web
 
   web:css:
-    desc: Recompile Tailwind CSS (résultat versionné dans web/static/css/)
+    desc: Rebuilds Tailwind CSS (result committed in web/static/css/)
     cmds:
       - |
         if command -v tailwindcss >/dev/null 2>&1; then
@@ -87,30 +87,30 @@ tasks:
         fi
 
   web:css-failli:
-    desc: Recompile le CSS sans échouer si l'outil est absent (le fichier versionné suffit)
+    desc: Rebuilds the CSS without failing when the tool is missing (the committed file is enough)
     ignore_error: true
     cmds:
       - task: web:css
 
   ad:start:
-    desc: Démarre l'Active Directory de test (Samba AD DC en container)
+    desc: Starts the test Active Directory (Samba AD DC in a container)
     preconditions:
       - sh: test -f Dockerfile.samba-ad
-        msg: "Dockerfile.samba-ad absent — voir docs/AD_TEST_ENV.md"
+        msg: "Dockerfile.samba-ad missing — see docs/AD_TEST_ENV.md"
     cmds:
       - docker build -f Dockerfile.samba-ad -t edusync-ad-samba .
       - |
         docker rm -f edusync-ad-test >/dev/null 2>&1 || true
-        docker run -d --name edusync-ad-test -p 389:389 -p 636:636 -p 53:53/udp edusync-ad-samba
-        echo "AD de test démarré (EDUSYNC.LOCAL / Administrator / TestPass123)"
+        docker run -d --name edusync-ad-test --hostname edusync-dc --cap-add SYS_ADMIN -p 389:389 -p 636:636 -p 53:53/udp edusync-ad-samba
+        echo "Test AD started (EDUSYNC.LOCAL / Administrator / TestPass123)"
 
   ad:stop:
-    desc: Arrête l'AD de test
+    desc: Stops the test AD
     cmds:
       - docker rm -f edusync-ad-test || true
 
   ad:shell:
-    desc: Ouvre une ldapsearch dans l'AD de test
+    desc: Runs an ldapsearch in the test AD
     cmds:
       - |
         docker exec -it edusync-ad-test \
@@ -118,6 +118,6 @@ tasks:
           -b "DC=EDUSYNC,DC=LOCAL" "(objectClass=user)" dn
 
   clean:
-    desc: Supprime les artefacts de build Go
+    desc: Deletes the Go build artefacts
     cmds:
       - rm -rf bin dist

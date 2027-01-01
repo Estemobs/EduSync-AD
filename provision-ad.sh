@@ -1,63 +1,63 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  provision-ad.sh — Environnement de test Active Directory (Samba AD DC)
+#  provision-ad.sh — Active Directory test environment (Samba AD DC)
 # -----------------------------------------------------------------------------
-#  Entrypoint du conteneur construit à partir de Dockerfile.samba-ad.
+#  Entrypoint of the container built from Dockerfile.samba-ad.
 #
-#  Au premier démarrage du conteneur :
-#    1. provisionne le domaine EDUSYNC.LOCAL (realm identique) ;
-#    2. crée l'arborescence OU : Eleves, Personnels, Groupes, Services, Archive ;
-#    3. crée 50 comptes de test déterministes (25 élèves + 25 personnels,
-#       prénoms/noms français avec accents, sAMAccountName eleveNN / persoNN) ;
-#    4. crée les groupes (5 classes, 3 services, 5 délégations RBAC) et
-#       calcule les adhésions (élèves -> classe, personnels -> service) ;
-#    5. génère un certificat auto-signé et active LDAPS sur le port 636 ;
-#    6. démarre Samba AD DC puis crée les GPO de test et les politiques de
-#       mot de passe granulaires (fine-grained password policies / PSO) ;
-#    7. termine par le message exact : « Samba AD DC ready ».
+#  On the first start of the container:
+#    1. provisions the EDUSYNC.LOCAL domain (same realm);
+#    2. creates the OU tree: Eleves, Personnels, Groupes, Services, Archive;
+#    3. creates 50 deterministic test accounts (25 students + 25 staff,
+#       French names with accents, sAMAccountName eleveNN / persoNN);
+#    4. creates the groups (5 classes, 3 departments, 5 RBAC delegations) and
+#       computes the memberships (students -> class, staff -> department);
+#    5. generates a self-signed certificate and enables LDAPS on port 636;
+#    6. starts Samba AD DC then creates the test GPOs and the fine-grained
+#       password policies (PSO);
+#    7. ends with the exact message: "Samba AD DC ready".
 #
-#  Le script est idempotent : il est relu à chaque démarrage, repère ce qui
-#  existe déjà et ne recrée que ce qui manque (re-lancer ne doit pas échouer).
+#  The script is idempotent: it runs on every start, finds what already
+#  exists and only recreates what is missing (a new run must not fail).
 #
-#  Variables d'environnement lues :
-#    AD_REALM            domaine/realm à provisionner (défaut : EDUSYNC.LOCAL)
-#    AD_ADMIN_PASSWORD   mot de passe du compte Administrator (défaut : TestPass123)
-#    AD_DOMAIN           nom NetBIOS (défaut : 1er composant du realm)
-#    PROVISION_ANNEXE=1  provisionne le 2e domaine de test ANNEXE.LOCAL :
-#                        à lancer dans un 2e conteneur (tests multisite,
-#                        cf. docs/AD_TEST_ENV.md)
-#    PROVISION_FORCE=1   recrée les objets de test même s'ils existent déjà
-#    DNS_FORWARDER       force « dns forwarder » dans smb.conf (défaut : auto)
+#  Environment variables read:
+#    AD_REALM            domain/realm to provision (default: EDUSYNC.LOCAL)
+#    AD_ADMIN_PASSWORD   password of the Administrator account (default: TestPass123)
+#    AD_DOMAIN           NetBIOS name (default: first component of the realm)
+#    PROVISION_ANNEXE=1  provisions the second test domain ANNEXE.LOCAL:
+#                        to start in a second container (multisite tests,
+#                        see docs/AD_TEST_ENV.md)
+#    PROVISION_FORCE=1   recreates the test objects even if they already exist
+#    DNS_FORWARDER       forces "dns forwarder" in smb.conf (default: auto)
 #
-#  ATTENTION : la provision AD de Samba écrit des xattr « security.* » (ACL du
-#  partage SYSVOL), ce qui exige CAP_SYS_ADMIN. Lancer le conteneur avec
-#  `docker run --cap-add SYS_ADMIN ...` sinon la provision échoue avec
-#  « set_nt_acl ... NT_STATUS_ACCESS_DENIED ».
+#  WARNING: the Samba AD provisioning writes "security.*" xattrs (ACLs of the
+#  SYSVOL share), which needs CAP_SYS_ADMIN. Start the container with
+#  `docker run --cap-add SYS_ADMIN ...`, otherwise the provisioning fails with
+#  "set_nt_acl ... NT_STATUS_ACCESS_DENIED".
 # =============================================================================
 
 set -euo pipefail
 
 # -----------------------------------------------------------------------------
-# Paramétrage (surchargeable par variables d'environnement)
+# Settings (can be overridden with environment variables)
 # -----------------------------------------------------------------------------
 REALM="${AD_REALM:-EDUSYNC.LOCAL}"
-# Le second domaine de test se provisionne dans son propre conteneur.
+# The second test domain is provisioned in its own container.
 if [ "${PROVISION_ANNEXE:-0}" = "1" ]; then
     REALM="ANNEXE.LOCAL"
 fi
 DOMAINE="${AD_DOMAIN:-${REALM%%.*}}"          # EDUSYNC.LOCAL -> EDUSYNC
 MDP_ADMIN="${AD_ADMIN_PASSWORD:-TestPass123}"
-REALM_MIN="${REALM,,}"                        # edusync.local (pour les mails)
+REALM_MIN="${REALM,,}"                        # edusync.local (for mail addresses)
 BASE_DN="DC=${REALM//./,DC=}"                 # DC=EDUSYNC,DC=LOCAL
 
-SAMB_ADLIB="/var/lib/samba"                   # répertoire des données Samba
+SAMB_ADLIB="/var/lib/samba"                   # Samba data directory
 SAMDB="$SAMB_ADLIB/private/sam.ldb"
 TLS_DIR="$SAMB_ADLIB/private/tls"
 SMB_CONF="/etc/samba/smb.conf"
 KRBTMP="/etc/krb5.conf"
 RESOLV_CONF="/etc/resolv.conf"
 CA_SYSTEME="/usr/local/share/ca-certificates/edusync-ad.crt"
-# Marqueurs d'état : écrits uniquement quand l'étape a réellement réussi.
+# State markers: only written when the step really succeeded.
 MARQUEUR_PROVISION="$SAMB_ADLIB/.edusync_provision_ok"
 MARQUEUR_SEMIS="$SAMB_ADLIB/.edusync_semis_ok"
 
@@ -66,29 +66,29 @@ PORT_LDAPS=636
 HEURE_DEBUT=$(date +%s)
 
 # -----------------------------------------------------------------------------
-# Journalisation
+# Logging
 # -----------------------------------------------------------------------------
 log()  { printf '[provision-ad] %s\n' "$*"; }
-avert() { printf '[provision-ad] [AVERTISSEMENT] %s\n' "$*" >&2; }
-die()  { printf '[provision-ad] [ERREUR] %s\n' "$*" >&2; exit 1; }
+avert() { printf '[provision-ad] [WARNING] %s\n' "$*" >&2; }
+die()  { printf '[provision-ad] [ERROR] %s\n' "$*" >&2; exit 1; }
 
 # -----------------------------------------------------------------------------
-# Jeu de données de test (déterministe : jamais de valeur aléatoire)
+# Test data set (deterministic: never a random value)
 # -----------------------------------------------------------------------------
 
-# Arborescence OU créée sous DC=...  ->  « nom OU|description »
+# OU tree created under DC=...  ->  "OU name|description"
 OUS=(
-    "Eleves|Comptes des eleves (lycee/college)"
-    "Personnels|Comptes du personnel (enseignants, administration, IT)"
-    "Groupes|Groupes de securite : classes, services, delegations RBAC"
-    "Services|Comptes de service et de machine"
-    "Archive|Comptes archives / departs (purge, gestion des départs)"
+    "Eleves|Student accounts"
+    "Personnels|Staff accounts (teachers, administration, IT)"
+    "Groupes|Security groups: classes, departments, RBAC delegations"
+    "Services|Service and machine accounts"
+    "Archive|Archived accounts / departures (purge)"
 )
 
-# Les 5 groupes de classes (5 eleves par classe -> 25 eleves)
+# The 5 class groups (5 students per class -> 25 students)
 CLASSES=(Classe_6e_A Classe_6e_B Classe_5e_A Classe_4e_A Classe_3e_A)
 
-# Eleves : sAMAccountName|Prenom|Nom  (25 : eleve01 .. eleve25)
+# Students: sAMAccountName|First name|Last name  (25: eleve01 .. eleve25)
 ELEVES=(
     "eleve01|Léa|Martin"
     "eleve02|Çagla|Durand"
@@ -117,7 +117,7 @@ ELEVES=(
     "eleve25|Mathis|Caron"
 )
 
-# Personnels : sAMAccountName|Prenom|Nom|Service|Classes encadrees (CSV, vide si n/a)
+# Staff: sAMAccountName|First name|Last name|Department|Classes taught (CSV, empty if n/a)
 #   perso01-12 -> Enseignants | perso13-18,23,24 -> Administration | perso19-22,25 -> IT
 PERSONNELS=(
     "perso01|Marie|Courtois|Enseignants|Classe_6e_A,Classe_6e_B"
@@ -147,23 +147,23 @@ PERSONNELS=(
     "perso25|Nicolas|Bonhomme|IT|"
 )
 
-# Groupes de service : nom|description
+# Department groups: name|description
 SERVICES=(
-    "Enseignants|Tous les enseignants (matieres et classes)"
-    "Administration|Secretariat, scolarite et direction"
-    "IT|Service informatique et administration technique"
+    "Enseignants|All teachers (subjects and classes)"
+    "Administration|Secretariat, school office and management"
+    "IT|IT department and technical administration"
 )
 
-# Groupes de delgation RBAC (scopes de droits de l'application)
+# RBAC delegation groups (permission scopes of the application)
 RBAC=(
-    "RBAC_Direction_Tous|Delegation globale : toutes les OU (direction)"
-    "RBAC_Scolarite_Eleves|Delegation scolarite : OU Eleves et classes"
-    "RBAC_RH_Personnels|Delegation RH : OU Personnels"
-    "RBAC_IT_Services|Delegation technique : OU Services et Groupes"
-    "RBAC_Lecture_Archive|Delegation lecture seule : OU Archive"
+    "RBAC_Direction_Tous|Global delegation: all OUs (management)"
+    "RBAC_Scolarite_Eleves|School office delegation: OU Eleves and classes"
+    "RBAC_RH_Personnels|HR delegation: OU Personnels"
+    "RBAC_IT_Services|Technical delegation: OU Services and Groupes"
+    "RBAC_Lecture_Archive|Read-only delegation: OU Archive"
 )
 
-# Adhésions des groupes RBAC : groupe|membres (sAMAccountName ou groupe)
+# RBAC group memberships: group|members (sAMAccountName or group)
 RBAC_MEMBRES=(
     "RBAC_Direction_Tous|perso23,perso24,RBAC_Scolarite_Eleves,RBAC_RH_Personnels"
     "RBAC_Scolarite_Eleves|perso13,perso14,perso15"
@@ -172,21 +172,21 @@ RBAC_MEMBRES=(
     "RBAC_Lecture_Archive|perso18"
 )
 
-# GPO de test et politiques de mots de passe granulaires
+# Test GPO and fine-grained password policies
 GPO_NOM="EduSync - Baseline test"
 PSO_ELEVES="PSO_Eleves_Standard"
 PSO_PERSONNELS="PSO_Personnels_Standard"
 
 # -----------------------------------------------------------------------------
-# Utilitaires
+# Helpers
 # -----------------------------------------------------------------------------
 
-# Renvoie 0 si le port TCP passé en argument accepte une connexion sur localhost.
+# Returns 0 if the given TCP port accepts a connection on localhost.
 port_ouvert() {
     (exec 3<>/dev/tcp/127.0.0.1/"$1") 2>/dev/null
 }
 
-# Attendre qu'un port TCP s'ouvre (délai en secondes, défaut 120 s).
+# Waits for a TCP port to open (delay in seconds, default 120 s).
 attendre_port() {
     local port="$1" delai="${2:-120}" i
     for ((i = 1; i <= delai; i++)); do
@@ -198,24 +198,24 @@ attendre_port() {
     return 1
 }
 
-# S'assure que le nom d'hôte du conteneur est résoluble (Samba en a besoin).
+# Makes sure the container host name can be resolved (Samba needs it).
 verifier_hostname() {
     local h ip
     h="$(hostname)"
     if ! getent hosts "$h" >/dev/null 2>&1; then
         ip="$(hostname -i 2>/dev/null | awk '{print $1}' || true)"
         if [ -n "$ip" ]; then
-            log "Ajout de '$h' ($ip) à /etc/hosts (résolution requise par Samba)"
+            log "Adding '$h' ($ip) to /etc/hosts (Samba must resolve it)"
             printf '%s %s\n' "$ip" "$h" >> /etc/hosts
         fi
     fi
 }
 
-# Écrit /etc/krb5.conf pour le domaine courant (idempotent).
+# Writes /etc/krb5.conf for the current domain (idempotent).
 ecrire_krb5_conf() {
-    log "Écriture de $KRBTMP (realm $REALM)"
+    log "Writing $KRBTMP (realm $REALM)"
     cat > "$KRBTMP" <<EOF
-# Généré par provision-ad.sh — domaine de test $REALM
+# Generated by provision-ad.sh — test domain $REALM
 [libdefaults]
     default_realm = $REALM
     dns_lookup_realm = false
@@ -232,8 +232,8 @@ ecrire_krb5_conf() {
 EOF
 }
 
-# Insère des lignes juste après « [global] » dans smb.conf.
-# Utilisé uniquement si le paramètre n'existe pas déjà (idempotent).
+# Inserts lines right after "[global]" in smb.conf.
+# Only used if the setting does not exist yet (idempotent).
 inserer_apres_global() {
     local bloc="$SMB_CONF.bloc.$$" tmp="$SMB_CONF.tmp.$$"
     printf '%s\n' "$@" > "$bloc"
@@ -245,12 +245,12 @@ inserer_apres_global() {
     rm -f "$bloc"
 }
 
-# Provisionne le domaine AD (uniquement au premier démarrage).
+# Provisions the AD domain (first start only).
 provisionner_domaine() {
-    # Le smb.conf fourni par le paquet Debian (« standalone server ») empêche
-    # samba-tool de provisionner : on le retire pour que Samba le régénère.
+    # The smb.conf shipped by the Debian package ("standalone server") prevents
+    # samba-tool from provisioning: remove it so that Samba generates it again.
     rm -f "$SMB_CONF"
-    log "Provisionnement du domaine $REALM (domaine NetBIOS $DOMAINE, serveur $(hostname)) ..."
+    log "Provisioning domain $REALM (NetBIOS domain $DOMAINE, server $(hostname)) ..."
     samba-tool domain provision \
         --realm="$REALM" \
         --domain="$DOMAINE" \
@@ -260,38 +260,38 @@ provisionner_domaine() {
         --adminpass="$MDP_ADMIN" \
         --use-rfc2307 >/dev/null
     touch "$MARQUEUR_PROVISION"
-    log "Domaine $REALM provisionné (Administrator / $MDP_ADMIN)"
+    log "Domain $REALM provisioned (Administrator / $MDP_ADMIN)"
 }
 
-# Nettoie un provisionnement resté inachevé (crash au démarrage précédent).
+# Cleans up an unfinished provisioning (crash during the previous start).
 nettoier_provision_incomplet() {
-    avert "Provisionnement détecté incomplet : nettoyage de l'état partiel"
+    avert "Incomplete provisioning found: cleaning up the partial state"
     rm -rf "$SAMB_ADLIB/private" "$SAMB_ADLIB/sysvol" "$SAMB_ADLIB/netlogon" \
            "$SAMB_ADLIB/lock" "$SAMB_ADLIB/cache"
     rm -f "$SMB_CONF" "$MARQUEUR_PROVISION" "$MARQUEUR_SEMIS"
 }
 
-# --- Étape 2 : arborescence OU ----------------------------------------------
+# --- Step 2 : OU tree ----------------------------------------------
 creer_ous() {
     local ligne nom desc
-    log "Création de l'arborescence OU sous $BASE_DN"
+    log "Creating the OU tree under $BASE_DN"
     for ligne in "${OUS[@]}"; do
         IFS='|' read -r nom desc <<< "$ligne"
         if samba-tool ou list 2>/dev/null | grep -qx "OU=$nom"; then
-            log "  OU=[$nom] déjà présente"
+            log "  OU=[$nom] already there"
         else
             samba-tool ou create "OU=$nom" --description="$desc" >/dev/null
-            log "  OU=[$nom] créée"
+            log "  OU=[$nom] created"
         fi
     done
 }
 
-# --- Étape 3 : groupes (classes, services, délégations RBAC) ----------------
+# --- Step 3 : groups (classes, departments, RBAC delegations) ----------------
 creer_groupes() {
     local classe svc nom desc
-    log "Création des groupes de test dans OU=Groupes"
+    log "Creating the test groups in OU=Groupes"
     for classe in "${CLASSES[@]}"; do
-        _creer_groupe "$classe" "Classe de test ($classe)"
+        _creer_groupe "$classe" "Test class ($classe)"
     done
     for ligne in "${SERVICES[@]}"; do
         IFS='|' read -r nom desc <<< "$ligne"
@@ -306,45 +306,45 @@ creer_groupes() {
 _creer_groupe() {
     local nom="$1" desc="$2"
     if samba-tool group list 2>/dev/null | grep -qx "$nom"; then
-        log "  Groupe [$nom] déjà présent"
+        log "  Group [$nom] already there"
     else
         samba-tool group add "$nom" --groupou="OU=Groupes" \
             --group-scope=Global --group-type=Security \
             --description="$desc" >/dev/null
-        log "  Groupe [$nom] créé"
+        log "  Group [$nom] created"
     fi
 }
 
-# --- Étape 4 : comptes de test ----------------------------------------------
+# --- Step 4 : test accounts ----------------------------------------------
 creer_comptes() {
     local existe i ligne id prenom nom ou classe classe_txt service
-    # Un seul appel : la liste des comptes existants sert d'index de déduplication.
+    # A single call: the list of existing accounts is the deduplication index.
     existe="$(samba-tool user list 2>/dev/null || true)"
-    log "Création des 25 comptes élèves (eleve01..eleve25)"
+    log "Creating the 25 student accounts (eleve01..eleve25)"
 
     i=0
     for ligne in "${ELEVES[@]}"; do
         IFS='|' read -r id prenom nom <<< "$ligne"
         classe="${CLASSES[$((i % ${#CLASSES[@]}))]}"
         if grep -qx "$id" <<< "$existe"; then
-            log "  Compte [$id] déjà présent"
+            log "  Account [$id] already there"
         else
             samba-tool user create "$id" "$MDP_ADMIN" \
                 --use-username-as-cn \
                 --userou="OU=Eleves" \
                 --given-name="$prenom" --surname="$nom" \
                 --mail-address="$id@$REALM_MIN" \
-                --description="Eleve de test - $classe" >/dev/null
-            log "  Compte [CN=$id,OU=Eleves,$BASE_DN] créé ($prenom $nom)"
+                --description="Test student - $classe" >/dev/null
+            log "  Account [CN=$id,OU=Eleves,$BASE_DN] created ($prenom $nom)"
         fi
         i=$((i + 1))
     done
 
-    log "Création des 25 comptes personnels (perso01..perso25)"
+    log "Creating the 25 staff accounts (perso01..perso25)"
     for ligne in "${PERSONNELS[@]}"; do
         IFS='|' read -r id prenom nom service classe_txt <<< "$ligne"
         if grep -qx "$id" <<< "$existe"; then
-            log "  Compte [$id] déjà présent"
+            log "  Account [$id] already there"
         else
             samba-tool user create "$id" "$MDP_ADMIN" \
                 --use-username-as-cn \
@@ -352,18 +352,18 @@ creer_comptes() {
                 --given-name="$prenom" --surname="$nom" \
                 --mail-address="$id@$REALM_MIN" \
                 --department="$service" \
-                --description="Personnel de test - service $service" >/dev/null
-            log "  Compte [CN=$id,OU=Personnels,$BASE_DN] créé ($prenom $nom)"
+                --description="Test staff - department $service" >/dev/null
+            log "  Account [CN=$id,OU=Personnels,$BASE_DN] created ($prenom $nom)"
         fi
     done
 }
 
-# --- Étape 5 : adhésions (élèves -> classes, personnels -> services) --------
+# --- Step 5 : memberships (students -> classes, staff -> departments) --------
 gerer_adhesions() {
-    local -A voulus=()                      # groupe -> liste CSV de membres
+    local -A voulus=()                      # group -> CSV list of members
     local ligne id service classe_txt g membre manquants existants i
 
-    # Élèves : chaque élève rejoint sa classe (déterministe, par index).
+    # Students: each student joins a class (deterministic, by index).
     i=0
     for ligne in "${ELEVES[@]}"; do
         id="${ligne%%|*}"
@@ -372,7 +372,7 @@ gerer_adhesions() {
         i=$((i + 1))
     done
 
-    # Personnels : service + classes encadrées.
+    # Staff: department + classes taught.
     for ligne in "${PERSONNELS[@]}"; do
         IFS='|' read -r id _ _ service classe_txt <<< "$ligne"
         voulus["$service"]="${voulus[$service]:+${voulus[$service]},}$id"
@@ -384,13 +384,13 @@ gerer_adhesions() {
         fi
     done
 
-    # Délégations RBAC (membres fixes, groupes imbriqués compris).
+    # RBAC delegations (fixed members, nested groups included).
     for ligne in "${RBAC_MEMBRES[@]}"; do
         g="${ligne%%|*}"
         voulus["$g"]="${ligne#*|}"
     done
 
-    log "Calcul des adhésions aux groupes"
+    log "Computing the group memberships"
     for g in "${!voulus[@]}"; do
         existants="$(samba-tool group listmembers "$g" 2>/dev/null || true)"
         manquants=""
@@ -410,89 +410,89 @@ gerer_adhesions() {
     done
 }
 
-# --- Étape 5bis : politique de mot de passe au niveau domaine ----------------
-# On conserve les valeurs « Windows Server » par défaut (complexité, historique,
-# âge minimum, lockout désactivé) mais on désactive l'expiration : un
-# conteneur de test reste en cache plusieurs jours/semaines et un mot de passe
-# expiré ferait échouer les tests. Les PSO, eux, imposent des durées de vie
-# réelles (90 j pour les élèves, 180 j pour les personnels).
+# --- Step 5b: domain password policy ----------------
+# The default "Windows Server" values are kept (complexity, history,
+# minimum age, lockout disabled) but expiry is disabled: a test container
+# stays in cache for days or weeks, and an expired password would make the
+# tests fail. The PSOs do impose real lifetimes
+# (90 days for students, 180 days for staff).
 ajuster_politique_domaine() {
     local age_max
     age_max="$(samba-tool domain passwordsettings show 2>/dev/null \
                | awk -F': ' '/Maximum password age/{print $2}')"
     if [ "$age_max" = "0" ]; then
-        log "Politique domaine : expiration des mots de passe déjà désactivée"
+        log "Domain policy: password expiry already disabled"
         return 0
     fi
     if samba-tool domain passwordsettings set --max-pwd-age=0 >/dev/null 2>&1; then
-        log "Politique domaine : expiration désactivée (${age_max:-?} j -> 0 j, PSO inchangés)"
+        log "Domain policy: expiry disabled (${age_max:-?} d -> 0 d, PSOs unchanged)"
     else
-        avert "Réglage de la politique de mots de passe impossible (non bloquant)"
+        avert "Could not set the password policy (not blocking)"
     fi
 }
 
-# --- Étape 6 : LDAPS (certificat auto-signé + smb.conf) ----------------------
+# --- Step 6 : LDAPS (self-signed certificate + smb.conf) ----------------------
 configurer_ldaps() {
     local ip courant
     ip="$(hostname -i 2>/dev/null | awk '{print $1}' || true)"
 
     if [ ! -s "$TLS_DIR/cert.pem" ] || [ ! -s "$TLS_DIR/key.pem" ]; then
-        log "Génération du certificat auto-signé LDAPS (10 ans, RSA 2048)"
+        log "Generating the self-signed LDAPS certificate (10 years, RSA 2048)"
         mkdir -p "$TLS_DIR"
         openssl req -newkey rsa:2048 -nodes \
             -keyout "$TLS_DIR/key.pem" \
             -x509 -days 3650 -out "$TLS_DIR/cert.pem" \
-            -subj "/C=FR/O=EduSync-AD/OU=AD de test/CN=$(hostname)" \
+            -subj "/C=FR/O=EduSync-AD/OU=Test AD/CN=$(hostname)" \
             -addext "subjectAltName=DNS:$(hostname),DNS:localhost,DNS:edusync-dc,DNS:$REALM,DNS:$REALM_MIN,IP:127.0.0.1,IP:$ip" \
             >/dev/null 2>&1
-        # Le CA auto-signé est le certificat lui-même (les tests lui font confiance).
+        # The self-signed CA is the certificate itself (the tests trust it).
         cp "$TLS_DIR/cert.pem" "$TLS_DIR/ca.pem"
         chmod 600 "$TLS_DIR/key.pem"
-        log "  Écrit : $TLS_DIR/{cert.pem,key.pem,ca.pem}"
+        log "  Written: $TLS_DIR/{cert.pem,key.pem,ca.pem}"
     else
-        log "Certificat TLS déjà présent : $TLS_DIR/cert.pem"
+        log "TLS certificate already there: $TLS_DIR/cert.pem"
     fi
 
-    # On enregistre le CA dans le magasin système du conteneur : les outils
-    # (ldapsearch -H ldaps://..., openssl) font alors confiance au certificat
-    # sans avoir à désactiver la vérification. Les clients extérieurs doivent
-    # importer ce même fichier (cf. docs/AD_TEST_ENV.md).
+    # Register the CA in the system store of the container: the tools
+    # (ldapsearch -H ldaps://..., openssl) then trust the certificate without
+    # having to disable the verification. Outside clients must import this
+    # same file (see docs/AD_TEST_ENV.md).
     if [ ! -f "$CA_SYSTEME" ]; then
         cp "$TLS_DIR/ca.pem" "$CA_SYSTEME"
         update-ca-certificates >/dev/null 2>&1 || true
-        log "CA auto-signé ajouté au magasin système du conteneur ($CA_SYSTEME)"
+        log "Self-signed CA added to the system store of the container ($CA_SYSTEME)"
     fi
 
-    # smb.conf généré par la provision ne contient aucun paramètre TLS.
+    # The smb.conf generated by the provisioning has no TLS setting.
     if grep -qE '^[[:space:]]*tls enabled[[:space:]]*=' "$SMB_CONF"; then
-        log "Paramètres TLS déjà présents dans smb.conf"
+        log "TLS settings already in smb.conf"
     else
         inserer_apres_global \
             "	tls enabled = yes" \
             "	tls keyfile = $TLS_DIR/key.pem" \
             "	tls certfile = $TLS_DIR/cert.pem" \
             "	tls cafile = $TLS_DIR/ca.pem"
-        log "LDAPS activé : port 636 (tls enabled = yes)"
+        log "LDAPS enabled: port 636 (tls enabled = yes)"
     fi
 
-    # Par défaut, Samba exige une liaison LDAP « forte » (TLS ou SASL) : toute
-    # simple bind en clair sur 389 est rejetée (erreur 8). Windows Server
-    # accepte lui la liaison simple en clair (« LDAP server signing = None »),
-    # et les tests doivent pouvoir vérifier le repli LDAP 389 non chiffré.
+    # By default Samba requires a "strong" LDAP bind (TLS or SASL): any
+    # clear-text simple bind on 389 is rejected (error 8). Windows Server
+    # accepts a clear-text simple bind ("LDAP server signing = None"),
+    # and the tests must be able to check the unencrypted LDAP 389 fallback.
     if grep -qE '^[[:space:]]*ldap server require strong auth[[:space:]]*=' "$SMB_CONF"; then
         sed -i "s|^[[:space:]]*ldap server require strong auth[[:space:]]*=.*|\tldap server require strong auth = no|" "$SMB_CONF"
-        log "Liaison simple LDAP autorisée en clair (ldap server require strong auth = no)"
+        log "Clear-text LDAP simple bind allowed (ldap server require strong auth = no)"
     else
         inserer_apres_global "	ldap server require strong auth = no"
-        log "Liaison simple LDAP autorisée en clair (ldap server require strong auth = no)"
+        log "Clear-text LDAP simple bind allowed (ldap server require strong auth = no)"
     fi
 
-    # Forwarder DNS : conservé tel qu'écrit par la provision s'il n'est pas forcé.
+    # DNS forwarder: kept as written by the provisioning unless forced.
     if [ -n "${DNS_FORWARDER:-}" ]; then
         if grep -qE '^[[:space:]]*dns forwarder[[:space:]]*=' "$SMB_CONF"; then
             courant="$(grep -E '^[[:space:]]*dns forwarder[[:space:]]*=' "$SMB_CONF" | head -1)"
             sed -i "s|^[[:space:]]*dns forwarder[[:space:]]*=.*|\tdns forwarder = ${DNS_FORWARDER}|" "$SMB_CONF"
-            log "dns forwarder : ${courant#*= } -> $DNS_FORWARDER"
+            log "dns forwarder: ${courant#*= } -> $DNS_FORWARDER"
         else
             inserer_apres_global "	dns forwarder = $DNS_FORWARDER"
             log "dns forwarder = $DNS_FORWARDER"
@@ -500,12 +500,12 @@ configurer_ldaps() {
     fi
 }
 
-# --- Étape 7 : démarrage de Samba AD DC --------------------------------------
+# --- Step 7 : start of Samba AD DC --------------------------------------
 SAMBA_PID=""
 
 arreter_samba() {
     if [ -n "$SAMBA_PID" ]; then
-        log "Arrêt de Samba (signal reçu)"
+        log "Stopping Samba (signal received)"
         kill -TERM "$SAMBA_PID" 2>/dev/null || true
     fi
 }
@@ -513,132 +513,132 @@ trap 'arreter_samba' TERM INT
 
 demarrer_samba() {
     if port_ouvert "$PORT_LDAP"; then
-        log "Samba AD DC déjà en cours d'exécution (port $PORT_LDAP ouvert)"
+        log "Samba AD DC already running (port $PORT_LDAP open)"
         return 0
     fi
-    log "Démarrage de Samba AD DC (journal Samba -> sortie standard)"
-    # -F : pas de démonisation ; --debug-stdout : logs visibles via docker logs.
+    log "Starting Samba AD DC (Samba log -> standard output)"
+    # -F: stay in the foreground; --debug-stdout: logs visible with docker logs.
     samba -F --debug-stdout --no-process-group &
     SAMBA_PID=$!
-    log "PID Samba : $SAMBA_PID"
+    log "Samba PID: $SAMBA_PID"
 
-    # Attente du port LDAP : on échoue vite si Samba meurt au démarrage
-    # (port 53 déjà pris, config invalide, droits insuffisants...).
+    # Wait for the LDAP port: fail fast if Samba dies at startup
+    # (port 53 already taken, invalid configuration, missing permissions...).
     local i
     for ((i = 1; i <= 120; i++)); do
         if ! kill -0 "$SAMBA_PID" 2>/dev/null; then
-            die "Samba s'est arrêté au démarrage (voir journal ci-dessus)"
+            die "Samba stopped at startup (see the log above)"
         fi
         if port_ouvert "$PORT_LDAP"; then
             break
         fi
         if [ "$i" -eq 120 ]; then
-            die "Samba n'a pas ouvert le port LDAP $PORT_LDAP (timeout 120 s)"
+            die "Samba did not open LDAP port $PORT_LDAP (timeout 120 s)"
         fi
         sleep 1
     done
-    log "LDAP répond sur le port $PORT_LDAP"
+    log "LDAP answers on port $PORT_LDAP"
 
     if ! attendre_port "$PORT_LDAPS" 60; then
-        die "LDAPS indisponible : le port $PORT_LDAPS ne répond pas"
+        die "LDAPS unavailable: port $PORT_LDAPS does not answer"
     fi
-    log "LDAPS répond sur le port $PORT_LDAPS"
+    log "LDAPS answers on port $PORT_LDAPS"
 }
 
-# --- Étape 8 : résolution DNS locale -----------------------------------------
-# Les commandes Samba (découverte du DC via SRV _ldap._tcp) et Kerberos ont
-# besoin de résoudre la zone du domaine : elle n'est servie que par Samba.
-# On pointe donc /etc/resolv.conf vers le DNS intégré du DC (comme sur un
-# Windows Server qui se référence lui-même), le forwarder externe étant déjà
-# renseigné dans smb.conf lors de la provision.
+# --- Step 8 : local DNS resolution -----------------------------------------
+# The Samba commands (DC discovery through SRV _ldap._tcp) and Kerberos need
+# to resolve the zone of the domain, which only Samba serves.
+# So /etc/resolv.conf points to the built-in DNS of the DC (like a
+# Windows Server that references itself); the external forwarder was already
+# written to smb.conf by the provisioning.
 configurer_resolution_dns() {
     local ancien
     if ! port_ouvert 53; then
-        avert "DNS du domaine non à l'écoute (port 53) : /etc/resolv.conf inchangé"
+        avert "Domain DNS not listening (port 53): /etc/resolv.conf unchanged"
         return 0
     fi
     if grep -qE '^[[:space:]]*nameserver[[:space:]]+127\.0\.0\.1$' "$RESOLV_CONF"; then
-        log "Résolution DNS déjà locale (127.0.0.1 = DNS du domaine)"
+        log "DNS resolution already local (127.0.0.1 = domain DNS)"
         return 0
     fi
     ancien="$(grep -E '^[[:space:]]*nameserver' "$RESOLV_CONF" | head -1 | awk '{print $2}')"
     cp -a "$RESOLV_CONF" "$RESOLV_CONF.edusync-bak" 2>/dev/null || true
     printf 'nameserver 127.0.0.1\nsearch %s\n' "$REALM_MIN" > "$RESOLV_CONF"
-    log "Résolution DNS : ${ancien:-inconnu} -> 127.0.0.1 (DNS Samba, zone $REALM)"
+    log "DNS resolution: ${ancien:-unknown} -> 127.0.0.1 (Samba DNS, zone $REALM)"
 }
 
-# --- Étape 9 : GPO et politiques de mots de passe granulaires ----------------
-# Les commandes « gpo » interrogent le DC via CLDAP : elles exigent donc la
-# résolution DNS locale (ci-dessus) ET des identifiants (la liaison anonyme
-# ne donne pas les droits d'écriture sur CN=Policies).
-GPO_ETAT="absente"
+# --- Step 9 : GPO and fine-grained password policies ----------------
+# The "gpo" commands query the DC through CLDAP: they need the local DNS
+# resolution (above) AND credentials (the anonymous bind gives no write
+# permission on CN=Policies).
+GPO_ETAT="missing"
 
 creer_gpo_de_test() {
     local sortie guid
     if samba-tool gpo listall -U "Administrator%$MDP_ADMIN" 2>/dev/null | grep -qF "$GPO_NOM"; then
-        GPO_ETAT="présente"
-        log "GPO [$GPO_NOM] déjà présente"
+        GPO_ETAT="present"
+        log "GPO [$GPO_NOM] already there"
         return 0
     fi
     if ! sortie="$(samba-tool gpo create "$GPO_NOM" -U "Administrator%$MDP_ADMIN" 2>&1)"; then
-        avert "Création de la GPO de test impossible (non bloquant)"
+        avert "Could not create the test GPO (not blocking)"
         avert "  $(printf '%s' "$sortie" | grep -m1 -E '^(ERROR|LDAP)' || printf '%s' "$sortie" | tail -1)"
-        GPO_ETAT="échec"
+        GPO_ETAT="failed"
         return 0
     fi
     guid="$(printf '%s' "$sortie" | grep -oE '\{[0-9A-Fa-f-]{36}\}' | head -1)"
-    GPO_ETAT="présente"
-    log "GPO créée : [$GPO_NOM] $guid"
-    # Liaison à l'OU Eleves (best-effort) : samba-tool gpo setlink attend le GUID.
+    GPO_ETAT="present"
+    log "GPO created: [$GPO_NOM] $guid"
+    # Link to OU Eleves (best effort): samba-tool gpo setlink expects the GUID.
     if [ -n "$guid" ] && samba-tool gpo setlink "OU=Eleves,$BASE_DN" "$guid" \
             -U "Administrator%$MDP_ADMIN" >/dev/null 2>&1; then
-        log "  liée à OU=Eleves"
+        log "  linked to OU=Eleves"
     else
-        avert "Liaison GPO -> OU=Eleves non appliquée (non bloquant)"
+        avert "GPO link -> OU=Eleves not applied (not blocking)"
     fi
 }
 
 creer_pso_de_test() {
-    # Politique granulaire 1 : élèves (appliquée aux 5 groupes de classes).
+    # Fine-grained policy 1: students (applied to the 5 class groups).
     if samba-tool domain passwordsettings pso list 2>/dev/null | grep -q "$PSO_ELEVES"; then
-        log "PSO [$PSO_ELEVES] déjà présent"
+        log "PSO [$PSO_ELEVES] already there"
     else
         samba-tool domain passwordsettings pso create "$PSO_ELEVES" 10 \
             --min-pwd-length=8 --complexity=on --history-length=5 \
             --min-pwd-age=0 --max-pwd-age=90 \
             --account-lockout-threshold=5 --account-lockout-duration=10 \
             --reset-account-lockout-after=10 >/dev/null 2>&1 \
-            || { avert "Création PSO élèves impossible (non bloquant)"; return 0; }
-        log "PSO créé : [$PSO_ELEVES] (priorité 10, 8 car. min, lockout 5)"
+            || { avert "Could not create the student PSO (not blocking)"; return 0; }
+        log "PSO created: [$PSO_ELEVES] (priority 10, 8 chars min, lockout 5)"
         local classe
         for classe in "${CLASSES[@]}"; do
             samba-tool domain passwordsettings pso apply "$PSO_ELEVES" "$classe" \
                 >/dev/null 2>&1 || true
         done
-        log "  appliqué aux groupes : ${CLASSES[*]}"
+        log "  applied to the groups: ${CLASSES[*]}"
     fi
 
-    # Politique granulaire 2 : personnels (appliquée aux 3 groupes de service).
+    # Fine-grained policy 2: staff (applied to the 3 department groups).
     if samba-tool domain passwordsettings pso list 2>/dev/null | grep -q "$PSO_PERSONNELS"; then
-        log "PSO [$PSO_PERSONNELS] déjà présent"
+        log "PSO [$PSO_PERSONNELS] already there"
     else
         samba-tool domain passwordsettings pso create "$PSO_PERSONNELS" 20 \
             --min-pwd-length=12 --complexity=on --history-length=12 \
             --min-pwd-age=1 --max-pwd-age=180 \
             --account-lockout-threshold=10 --account-lockout-duration=15 \
             --reset-account-lockout-after=30 >/dev/null 2>&1 \
-            || { avert "Création PSO personnels impossible (non bloquant)"; return 0; }
-        log "PSO créé : [$PSO_PERSONNELS] (priorité 20, 12 car. min)"
+            || { avert "Could not create the staff PSO (not blocking)"; return 0; }
+        log "PSO created: [$PSO_PERSONNELS] (priority 20, 12 chars min)"
         local svc
         for svc in Enseignants Administration IT; do
             samba-tool domain passwordsettings pso apply "$PSO_PERSONNELS" "$svc" \
                 >/dev/null 2>&1 || true
         done
-        log "  appliqué aux groupes : Enseignants Administration IT"
+        log "  applied to the groups: Enseignants Administration IT"
     fi
 }
 
-# --- Étape 10 : récapitulatif ------------------------------------------------
+# --- Step 10 : summary ------------------------------------------------
 afficher_resume() {
     local nb_eleves nb_persos nb_ous duree
     nb_eleves="$(samba-tool user list 2>/dev/null | grep -cE '^eleve[0-9]+$' || true)"
@@ -647,40 +647,40 @@ afficher_resume() {
     duree=$(( $(date +%s) - HEURE_DEBUT ))
 
     log "-----------------------------------------------------------"
-    log "Domaine ............ $REALM (NetBIOS $DOMAINE)"
+    log "Domain ............. $REALM (NetBIOS $DOMAINE)"
     log "Base DN ............ $BASE_DN"
-    log "Identifiants ....... Administrator@$REALM / $MDP_ADMIN"
-    log "LDAP / LDAPS ....... ports $PORT_LDAP / $PORT_LDAPS (certificat auto-signé)"
+    log "Credentials ........ Administrator@$REALM / $MDP_ADMIN"
+    log "LDAP / LDAPS ....... ports $PORT_LDAP / $PORT_LDAPS (self-signed certificate)"
     log "SMB / DNS / Kerberos  445 / 53 / 88"
-    log "OUs de test ........ $nb_ous/5 (Eleves, Personnels, Groupes, Services, Archive)"
-    log "Comptes élèves ..... $nb_eleves/25 (CN=eleveNN,OU=Eleves,$BASE_DN)"
-    log "Comptes personnels . $nb_persos/25 (CN=persoNN,OU=Personnels,$BASE_DN)"
-    log "Groupes ............ ${#CLASSES[@]} classes + ${#SERVICES[@]} services + ${#RBAC[@]} délégations RBAC"
-    log "GPO / PSO .......... GPO [$GPO_NOM] : $GPO_ETAT | PSO [$PSO_ELEVES] + [$PSO_PERSONNELS]"
-    log "Provisionnement terminé en ${duree}s"
+    log "Test OUs ........... $nb_ous/5 (Eleves, Personnels, Groupes, Services, Archive)"
+    log "Student accounts ... $nb_eleves/25 (CN=eleveNN,OU=Eleves,$BASE_DN)"
+    log "Staff accounts ..... $nb_persos/25 (CN=persoNN,OU=Personnels,$BASE_DN)"
+    log "Groups ............. ${#CLASSES[@]} classes + ${#SERVICES[@]} departments + ${#RBAC[@]} RBAC delegations"
+    log "GPO / PSO .......... GPO [$GPO_NOM]: $GPO_ETAT | PSO [$PSO_ELEVES] + [$PSO_PERSONNELS]"
+    log "Provisioning finished in ${duree}s"
     log "-----------------------------------------------------------"
 }
 
 # =============================================================================
-# Déroulement principal
+# Main flow
 # =============================================================================
 verifier_hostname
 ecrire_krb5_conf
 
-# 1. Domaine AD ---------------------------------------------------------------
+# 1. AD domain ----------------------------------------------------------------
 if [ -f "$MARQUEUR_PROVISION" ]; then
-    log "Domaine déjà provisionné : $REALM (skip)"
+    log "Domain already provisioned: $REALM (skip)"
 elif [ -f "$SAMDB" ]; then
-    # sam.ldb présent mais sans marqueur = provisionnement interrompu.
+    # sam.ldb there without the marker = interrupted provisioning.
     nettoier_provision_incomplet
     provisionner_domaine
 else
     provisionner_domaine
 fi
 
-# 2. Objets de test (OU, groupes, comptes, adhésions) -------------------------
+# 2. Test objects (OUs, groups, accounts, memberships) -------------------------
 if [ -f "$MARQUEUR_SEMIS" ] && [ "${PROVISION_FORCE:-0}" != "1" ]; then
-    log "Objets de test déjà créés : passage en idempotent (skip)"
+    log "Test objects already created: nothing to do (skip)"
 else
     creer_ous
     creer_groupes
@@ -688,7 +688,7 @@ else
     gerer_adhesions
     ajuster_politique_domaine
     touch "$MARQUEUR_SEMIS"
-    log "Objets de test créés (OU, groupes, 50 comptes, adhésions)"
+    log "Test objects created (OUs, groups, 50 accounts, memberships)"
 fi
 
 # 3. LDAPS --------------------------------------------------------------------
@@ -697,18 +697,18 @@ configurer_ldaps
 # 4. Samba AD DC --------------------------------------------------------------
 demarrer_samba
 
-# 5. Résolution locale de la zone du domaine (découverte du DC, Kerberos) -----
+# 5. Local resolution of the domain zone (DC discovery, Kerberos) -----
 configurer_resolution_dns
 
-# 6. GPO + politiques granulaires (après démarrage : accès LDAP garanti) -------
+# 6. GPO + fine-grained policies (after the start: LDAP access guaranteed) -------
 creer_gpo_de_test
 creer_pso_de_test
 
-# 7. Récapitulatif puis message d'appel (attendu par testcontainers) ----------
+# 7. Summary then the final message (testcontainers waits for it) ----------
 afficher_resume
 printf 'Samba AD DC ready\n'
 
-# Le conteneur reste actif tant que Samba tourne (docker stop → SIGTERM → exit).
+# The container stays alive as long as Samba runs (docker stop → SIGTERM → exit).
 code_statut=0
 if [ -n "$SAMBA_PID" ]; then
     set +e
@@ -716,12 +716,12 @@ if [ -n "$SAMBA_PID" ]; then
     code_statut=$?
     set -e
 else
-    # Samba est déjà supervisé (script relancé à l'intérieur du conteneur) :
-    # on garde simplement le conteneur vivant.
-    log "Samba supervisé par un autre processus : le conteneur reste actif"
+    # Samba is already supervised (script started again inside the container):
+    # just keep the container alive.
+    log "Samba supervised by another process: the container stays alive"
     while :; do
         sleep 5
     done
 fi
-log "Samba AD DC s'est arrêté (code $code_statut)"
+log "Samba AD DC stopped (code $code_statut)"
 exit "$code_statut"

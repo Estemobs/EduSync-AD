@@ -1,51 +1,51 @@
-# 🧪 Environnement de test Active Directory (Samba AD DC)
+# 🧪 Active Directory test environment (Samba AD DC)
 
-> **Référence** : `ROADMAP_GO_MIGRATION.md` — §5 « Environnement de test AD » et
-> §3 « Architecture cible ».
-> **Fichiers** : `Dockerfile.samba-ad` et `provision-ad.sh` (racine du dépôt),
-> ce guide dans `docs/`.
+> **Reference**: `ROADMAP_GO_MIGRATION.md` — §5 (AD test environment) and
+> §3 (target architecture).
+> **Files**: `Dockerfile.samba-ad` and `provision-ad.sh` (repository root),
+> this guide in `docs/`.
 >
-> Cet AD de test sert aux tests d'intégration Go (`testcontainers-go`), aux
-> tests manuels CLI/UI et au développement quotidien. C'est un **vrai
-> Active Directory** (Samba 4) : LDAP, LDAPS, Kerberos, DNS, GPO,
-> politiques de mots de passe granulaires, schéma AD.
+> This test AD is used by the Go integration tests (`testcontainers-go`), the
+> manual CLI/UI tests and daily development. It is a **real Active Directory**
+> (Samba 4): LDAP, LDAPS, Kerberos, DNS, GPO, fine-grained password policies,
+> AD schema.
 
 ---
 
-## 1. Ce que contient l'image
+## 1. What the image contains
 
-| Élément | Détail |
+| Item | Detail |
 |---|---|
 | Base | Ubuntu 24.04 (LTS) |
-| Moteur | Samba 4.19 (rôle *domain controller*), Winbind, Kerberos, BIND9 (outillage), `ldap-utils`, OpenSSL |
-| Domaine principal | **`EDUSYNC.LOCAL`** (realm identique, NetBIOS `EDUSYNC`) |
-| Domaine secondaire | **`ANNEXE.LOCAL`** (optionnel, variable `PROVISION_ANNEXE=1`) |
-| Provisioning | `provision-ad.sh` (ENTRYPOINT), au **premier** démarrage uniquement |
-| Portées exposées | 389, 636, 88/tcp+udp, 53/tcp+udp, 445 |
-| Santé | `HEALTHCHECK` = `samba-tool domain level show` **et** port 389 joignable |
+| Engine | Samba 4.19 (*domain controller* role), Winbind, Kerberos, BIND9 (tools), `ldap-utils`, OpenSSL |
+| Main domain | **`EDUSYNC.LOCAL`** (same realm, NetBIOS `EDUSYNC`) |
+| Secondary domain | **`ANNEXE.LOCAL`** (optional, variable `PROVISION_ANNEXE=1`) |
+| Provisioning | `provision-ad.sh` (ENTRYPOINT), on the **first** start only |
+| Exposed ports | 389, 636, 88/tcp+udp, 53/tcp+udp, 445 |
+| Health | `HEALTHCHECK` = `samba-tool domain level show` **and** port 389 reachable |
 
 ---
 
-## 2. Prérequis
+## 2. Requirements
 
-* Docker installé et daemon actif (`docker version` répond).
-* **`--cap-add SYS_ADMIN` est obligatoire** (voir §11) : Samba écrit des ACL
-  NT (`xattr security.*`) sur le partage SYSVOL lors de la provision.
+* Docker installed with the daemon running (`docker version` answers).
+* **`--cap-add SYS_ADMIN` is mandatory** (see §11): Samba writes NT ACLs
+  (`security.*` xattrs) on the SYSVOL share during the provisioning.
 
 ---
 
-## 3. Construire l'image
+## 3. Build the image
 
 ```bash
 docker build -f Dockerfile.samba-ad -t edusync-ad-samba .
 ```
 
-* Première construction : 2 à 5 min (téléchargement des paquets Samba).
-* Constructions suivantes : quelques secondes (couche apt en cache).
+* First build: 2 to 5 min (download of the Samba packages).
+* Next builds: a few seconds (cached apt layer).
 
 ---
 
-## 4. Démarrer le domaine de test
+## 4. Start the test domain
 
 ```bash
 docker run -d \
@@ -62,50 +62,50 @@ docker run -d \
   edusync-ad-samba
 ```
 
-Attendre la fin du provisioning :
+Wait for the end of the provisioning:
 
 ```bash
 docker logs -f edusync-ad-test | grep --line-buffered "Samba AD DC ready"
-# ou simplement :
+# or simply:
 docker logs edusync-ad-test | tail -20
 ```
 
-**Le provisioning est terminé quand la dernière ligne vaut exactement :**
+**The provisioning is finished when the last line is exactly:**
 
 ```
 Samba AD DC ready
 ```
 
-| Passage | Durée mesurée (voir §13) |
+| Step | Measured time (see §13) |
 |---|---|
-| Premier démarrage (provision + 50 comptes + GPO + PSO) | **45 à 50 s** |
-| Relance / `docker restart` (déjà provisionné) | **2 à 5 s** |
+| First start (provisioning + 50 accounts + GPO + PSO) | **45 to 50 s** |
+| New start / `docker restart` (already provisioned) | **2 to 5 s** |
 
-| Port hôte | Port conteneur | Service |
+| Host port | Container port | Service |
 |---|---|---|
-| 10389 | 389 | LDAP (clair + StartTLS) |
-| 10636 | 636 | **LDAPS** (certificat auto-signé) |
+| 10389 | 389 | LDAP (clear text + StartTLS) |
+| 10636 | 636 | **LDAPS** (self-signed certificate) |
 | 10088 / 10888 | 88/tcp / 88/udp | Kerberos (KDC) |
-| 10053 | 53/tcp + 53/udp | DNS du domaine (zone `EDUSYNC.LOCAL`) |
+| 10053 | 53/tcp + 53/udp | Domain DNS (zone `EDUSYNC.LOCAL`) |
 | 10445 | 445 | SMB/CIFS (SYSVOL, NETLOGON) |
 
-> Les numéros de port hôte (10389, 10636…) sont libres de choix : seule la
-> colonne « port conteneur » est imposée.
+> The host port numbers (10389, 10636…) are up to you: only the "container
+> port" column is fixed.
 
 ---
 
-## 5. Variables d'environnement
+## 5. Environment variables
 
-| Variable | Défaut | Rôle |
+| Variable | Default | Role |
 |---|---|---|
-| `AD_REALM` | `EDUSYNC.LOCAL` | Realm/domaine à provisionner |
-| `AD_ADMIN_PASSWORD` | `TestPass123` | Mot de passe du compte `Administrator` |
-| `AD_DOMAIN` | 1ᵉʳ composant du realm | Nom NetBIOS (`EDUSYNC`) |
-| `PROVISION_ANNEXE` | `0` | `1` → provisionne le **second domaine** `ANNEXE.LOCAL` (voir §8) |
-| `PROVISION_FORCE` | `0` | `1` → recrée les objets de test même s'ils existent |
-| `DNS_FORWARDER` | *(celui détecté à la provision)* | Force `dns forwarder` dans `smb.conf` (ex. `1.1.1.1`) |
+| `AD_REALM` | `EDUSYNC.LOCAL` | Realm/domain to provision |
+| `AD_ADMIN_PASSWORD` | `TestPass123` | Password of the `Administrator` account |
+| `AD_DOMAIN` | first component of the realm | NetBIOS name (`EDUSYNC`) |
+| `PROVISION_ANNEXE` | `0` | `1` → provisions the **second domain** `ANNEXE.LOCAL` (see §8) |
+| `PROVISION_FORCE` | `0` | `1` → recreates the test objects even if they exist |
+| `DNS_FORWARDER` | *(the one found during the provisioning)* | Forces `dns forwarder` in `smb.conf` (e.g. `1.1.1.1`) |
 
-Exemple :
+Example:
 
 ```bash
 docker run -d --name ad-custom --hostname ad-dc --cap-add SYS_ADMIN \
@@ -113,43 +113,43 @@ docker run -d --name ad-custom --hostname ad-dc --cap-add SYS_ADMIN \
   -p 10389:389 -p 10636:636 edusync-ad-samba
 ```
 
-> ⚠️ Si `AD_ADMIN_PASSWORD` change, **le healthcheck reste valable** (il ne
-> dépend d'aucun identifiant), mais toutes les commandes d'exemple de ce guide
-> doivent utiliser le nouveau mot de passe.
+> ⚠️ If `AD_ADMIN_PASSWORD` changes, **the healthcheck still works** (it does
+> not depend on any credentials), but every example command of this guide must
+> use the new password.
 
 ---
 
-## 6. Vérifications
+## 6. Checks
 
-### 6.1 État de santé
+### 6.1 Health
 
 ```bash
 docker inspect -f '{{.State.Health.Status}}' edusync-ad-test   # → healthy
-docker inspect -f '{{.State.Health.Log}}'   edusync-ad-test    # derniers checks
+docker inspect -f '{{.State.Health.Log}}'   edusync-ad-test    # last checks
 ```
 
-### 6.2 LDAP clair (port 389)
+### 6.2 Clear-text LDAP (port 389)
 
-L'accès **anonyme est refusé** : il faut toujours passer un identifiant.
+**Anonymous access is refused**: always give credentials.
 
 ```bash
-# 25 élèves
+# 25 students
 ldapsearch -x -H ldap://localhost:10389 \
   -D "Administrator@EDUSYNC.LOCAL" -w TestPass123 \
   -b "DC=EDUSYNC,DC=LOCAL" "(objectClass=user)" dn | grep -c "^dn: CN=eleve"
 
-# 25 personnels
+# 25 staff members
 ldapsearch -x -H ldap://localhost:10389 \
   -D "Administrator@EDUSYNC.LOCAL" -w TestPass123 \
   -b "DC=EDUSYNC,DC=LOCAL" "(objectClass=user)" dn | grep -c "^dn: CN=perso"
 
-# 5 OU de test (+ « Domain Controllers » créée par Samba)
+# 5 test OUs (+ "Domain Controllers", created by Samba)
 ldapsearch -x -H ldap://localhost:10389 \
   -D "Administrator@EDUSYNC.LOCAL" -w TestPass123 \
   -b "DC=EDUSYNC,DC=LOCAL" -s one "(objectClass=organizationalUnit)" ou
 ```
 
-Résultat attendu : `25`, `25`, puis
+Expected result: `25`, `25`, then
 
 ```
 ou: Groupes
@@ -160,7 +160,7 @@ ou: Eleves
 ou: Archive
 ```
 
-DN d'un compte (prévisible, `CN` = `sAMAccountName`) :
+DN of an account (predictable, `CN` = `sAMAccountName`):
 
 ```
 CN=eleve01,OU=Eleves,DC=EDUSYNC,DC=LOCAL
@@ -168,8 +168,8 @@ CN=perso01,OU=Personnels,DC=EDUSYNC,DC=LOCAL
 CN=Classe_6e_A,OU=Groupes,DC=EDUSYNC,DC=LOCAL
 ```
 
-Depuis **dans** le conteneur, utilisez `ldap://127.0.0.1:389` (ou
-`ldaps://localhost:636`) :
+From **inside** the container, use `ldap://127.0.0.1:389` (or
+`ldaps://localhost:636`):
 
 ```bash
 docker exec edusync-ad-test ldapsearch -x -H ldap://127.0.0.1:389 \
@@ -177,7 +177,7 @@ docker exec edusync-ad-test ldapsearch -x -H ldap://127.0.0.1:389 \
   -b "DC=EDUSYNC,DC=LOCAL" "(sAMAccountName=eleve01)" dn givenName surname
 ```
 
-### 6.3 Accès anonyme (refusé — comportement voulu)
+### 6.3 Anonymous access (refused on purpose)
 
 ```bash
 ldapsearch -x -H ldap://localhost:10389 \
@@ -195,7 +195,7 @@ text: 00002020: Operation unavailable without authentication
 docker exec edusync-ad-test ldapsearch -x -H ldaps://localhost:636 \
   -D "Administrator@EDUSYNC.LOCAL" -w TestPass123 \
   -b "DC=EDUSYNC,DC=LOCAL" "(objectClass=user)" dn | grep -c "^dn: CN=eleve"
-# → 25   (le conteneur fait déjà confiance à son propre CA, cf. §7)
+# → 25   (the container already trusts its own CA, see §7)
 ```
 
 ### 6.5 `samba-tool`
@@ -213,8 +213,8 @@ docker exec edusync-ad-test samba-tool domain passwordsettings pso show-user ele
 docker exec edusync-ad-test samba-tool dbcheck
 ```
 
-> `samba-tool` s'exécute en local sur la base AD du conteneur : aucune
-> identification n'est nécessaire à l'intérieur du conteneur.
+> `samba-tool` works directly on the AD database of the container: no
+> authentication is needed inside the container.
 
 ### 6.6 Kerberos
 
@@ -230,64 +230,64 @@ krbtgt/EDUSYNC.LOCAL@EDUSYNC.LOCAL
 
 ---
 
-## 7. LDAPS : certificat auto-signé
+## 7. LDAPS: self-signed certificate
 
-| Élément | Valeur |
+| Item | Value |
 |---|---|
-| Certificat | `/var/lib/samba/private/tls/cert.pem` (auto-signé, RSA 2048, 10 ans) |
-| Clé privée | `/var/lib/samba/private/tls/key.pem` |
-| **CA** | `/var/lib/samba/private/tls/ca.pem` (copie du certificat lui-même) |
-| Émis pour | `CN=<hostname>` + `subjectAltName` : `DNS:<hostname>`, `DNS:localhost`, `DNS:edusync-dc`, `DNS:EDUSYNC.LOCAL`, `DNS:edusync.local`, `IP:127.0.0.1`, `IP:<IP du conteneur>` |
-| Paramètres | `tls enabled = yes` + les 3 chemins ci-dessus dans `smb.conf` `[global]` |
-| Magasin système | `/usr/local/share/ca-certificates/edusync-ad.crt` (le conteneur fait confiance à son CA) |
+| Certificate | `/var/lib/samba/private/tls/cert.pem` (self-signed, RSA 2048, 10 years) |
+| Private key | `/var/lib/samba/private/tls/key.pem` |
+| **CA** | `/var/lib/samba/private/tls/ca.pem` (copy of the certificate itself) |
+| Issued for | `CN=<hostname>` + `subjectAltName`: `DNS:<hostname>`, `DNS:localhost`, `DNS:edusync-dc`, `DNS:EDUSYNC.LOCAL`, `DNS:edusync.local`, `IP:127.0.0.1`, `IP:<container IP>` |
+| Settings | `tls enabled = yes` + the 3 paths above in `smb.conf` `[global]` |
+| System store | `/usr/local/share/ca-certificates/edusync-ad.crt` (the container trusts its CA) |
 
-### 7.1 Extraire le CA pour les clients extérieurs
+### 7.1 Extract the CA for outside clients
 
 ```bash
 docker cp edusync-ad-test:/var/lib/samba/private/tls/ca.pem ./edusync-ad-ca.pem
 ```
 
-### 7.2 Faire confiance au CA
+### 7.2 Trust the CA
 
-**OpenLDAP (`ldapsearch`, `ldapmodify`) :**
+**OpenLDAP (`ldapsearch`, `ldapmodify`):**
 
 ```bash
-# méthode 1 : CA explicite (recommandée)
+# method 1: explicit CA (recommended)
 LDAPTLS_CACERT=./edusync-ad-ca.pem ldapsearch -x -H ldaps://localhost:10636 \
   -D "Administrator@EDUSYNC.LOCAL" -w TestPass123 \
   -b "DC=EDUSYNC,DC=LOCAL" "(objectClass=user)" dn | grep -c "^dn: CN=eleve"
 
-# méthode 2 : désactiver la vérification (tests jetables uniquement)
+# method 2: disable the verification (throwaway tests only)
 LDAPTLS_REQCERT=never ldapsearch -x -H ldaps://localhost:10636 \
   -D "Administrator@EDUSYNC.LOCAL" -w TestPass123 -b "DC=EDUSYNC,DC=LOCAL" dn
 
-# méthode 3 : le faire confiance au système (Linux)
+# method 3: trust it system-wide (Linux)
 sudo cp ./edusync-ad-ca.pem /usr/local/share/ca-certificates/edusync-ad-ca.crt
 sudo update-ca-certificates
 ```
 
-**Go (go-ldap v3) :**
+**Go (go-ldap v3):**
 
 ```go
 pool := x509.NewCertPool()
 pem, err := os.ReadFile("edusync-ad-ca.pem")
 if err != nil {
-    return fmt.Errorf("ad: charger le CA: %w", err)
+    return fmt.Errorf("ad: load the CA: %w", err)
 }
 if !pool.AppendCertsFromPEM(pem) {
-    return fmt.Errorf("ad: CA invalide")
+    return fmt.Errorf("ad: invalid CA")
 }
 tlsCfg := &tls.Config{
     RootCAs:    pool,
-    ServerName: "edusync-dc", // ou "localhost" si connexion via port publié
+    ServerName: "edusync-dc", // or "localhost" when connecting through a published port
 }
 // LDAP := fmt.Sprintf("ldaps://localhost:%d", mappedPort)
 ```
 
-> En phase de démarrage des tests, `InsecureSkipVerify: true` est acceptable
-> **uniquement** pour valider le chemin LDAP avant le chargement du CA.
+> While starting the tests, `InsecureSkipVerify: true` is acceptable **only**
+> to validate the LDAP path before the CA is loaded.
 
-### 7.3 Vérifier le certificat depuis l'hôte
+### 7.3 Check the certificate from the host
 
 ```bash
 echo | openssl s_client -connect 127.0.0.1:10636 -CAfile ./edusync-ad-ca.pem 2>/dev/null | grep "Verify return code"
@@ -296,10 +296,10 @@ echo | openssl s_client -connect 127.0.0.1:10636 -CAfile ./edusync-ad-ca.pem 2>/
 
 ---
 
-## 8. Second domaine `ANNEXE.LOCAL` (tests multisite)
+## 8. Second domain `ANNEXE.LOCAL` (multisite tests)
 
-Le second domaine tourne dans **un deuxième conteneur** (un AD DC ne peut pas
-héberger deux domaines) :
+The second domain runs in **a second container** (an AD DC cannot host two
+domains):
 
 ```bash
 docker run -d \
@@ -311,13 +311,13 @@ docker run -d \
   edusync-ad-samba
 ```
 
-* Realm : `ANNEXE.LOCAL`, base DN : `DC=ANNEXE,DC=LOCAL`
-* Identiques : `Administrator` / `TestPass123`, arborescence OU, 50 comptes,
-  groupes, GPO, PSO (le jeu de données complet est donc dupliqué).
-* Les deux conteneurs cohabitent sans conflit (chaque réseau de conteneur est
-  isolé).
+* Realm: `ANNEXE.LOCAL`, base DN: `DC=ANNEXE,DC=LOCAL`
+* Identical: `Administrator` / `TestPass123`, OU tree, 50 accounts, groups,
+  GPO, PSOs (the whole data set is duplicated).
+* Both containers live side by side without conflict (each container network is
+  isolated).
 
-Vérification :
+Check:
 
 ```bash
 docker exec edusync-annexe ldapsearch -x -H ldap://127.0.0.1:389 \
@@ -327,20 +327,20 @@ docker exec edusync-annexe ldapsearch -x -H ldap://127.0.0.1:389 \
 
 ---
 
-## 9. Relance, réinitialisation, nettoyage
+## 9. Restart, reset, clean-up
 
-| Besoin | Commande |
+| Need | Command |
 |---|---|
-| Relance propre (idempotent, ~3 s) | `docker restart edusync-ad-test` |
-| Recréer les objets de test sans re-provisionner | `docker rm -f edusync-ad-test` puis relancer, ou `-e PROVISION_FORCE=1` |
-| Repartir de zéro (domaine neuf) | `docker rm -f edusync-ad-test` puis relancer la commande §4 |
-| Voir les logs | `docker logs -f edusync-ad-test` (les logs Samba sont en stdout) |
-| Shell dans le conteneur | `docker exec -it edusync-ad-test bash` |
-| Libérer l'espace (image + conteneurs orphelins) | `docker rm -f edusync-ad-test edusync-annexe; docker rmi edusync-ad-samba; docker image prune -f` |
+| Clean restart (idempotent, ~3 s) | `docker restart edusync-ad-test` |
+| Recreate the test objects without provisioning again | `docker rm -f edusync-ad-test` then start again, or `-e PROVISION_FORCE=1` |
+| Start from scratch (new domain) | `docker rm -f edusync-ad-test` then run the command of §4 again |
+| Read the logs | `docker logs -f edusync-ad-test` (the Samba logs go to stdout) |
+| Shell in the container | `docker exec -it edusync-ad-test bash` |
+| Free the space (image + orphan containers) | `docker rm -f edusync-ad-test edusync-annexe; docker rmi edusync-ad-samba; docker image prune -f` |
 
-Les données du domaine vivent dans la couche écrite du conteneur : **`docker rm`
-efface définitivement le domaine**. Pour conserver un domaine entre deux
-sessions, montez un volume sur `/var/lib/samba` :
+The domain data lives in the writable layer of the container: **`docker rm`
+erases the domain for good**. To keep a domain between two sessions, mount a
+volume on `/var/lib/samba`:
 
 ```bash
 docker volume create edusync-ad-data
@@ -350,10 +350,10 @@ docker run -d --name edusync-ad-test --cap-add SYS_ADMIN \
 
 ---
 
-## 10. Utilisation depuis les tests Go (`testcontainers-go`)
+## 10. Use from the Go tests (`testcontainers-go`)
 
-Éléments d'attente à coder dans `internal/testutil/samba.go` (la roadmap
-prévoit `NewSambaADContainer(ctx, t)`) :
+The tests start this container through `internal/testutil`. The settings that
+matter:
 
 ```go
 req := testcontainers.ContainerRequest{
@@ -362,37 +362,37 @@ req := testcontainers.ContainerRequest{
         Repo:       ".",
     },
     Hostname:     "edusync-dc",
-    CapAdd:       []string{"SYS_ADMIN"}, // indispensable
+    CapAdd:       []string{"SYS_ADMIN"}, // required
     ExposedPorts: []string{"389/tcp", "636/tcp", "88/udp", "53/udp", "445/tcp"},
     WaitingFor: wait.ForLog("Samba AD DC ready").
         WithStartupTimeout(3 * time.Minute),
 }
 ```
 
-À retourner dans l'`ADConfig` de test :
+Values to connect with:
 
-| Champ | Valeur |
+| Field | Value |
 |---|---|
-| Domaine | `EDUSYNC.LOCAL` |
+| Domain | `EDUSYNC.LOCAL` |
 | Base DN | `DC=EDUSYNC,DC=LOCAL` |
-| Contrôleur | `edusync-dc` (ou `localhost` + port publié) |
-| LDAP / LDAPS | `ldap://…:1389` / `ldaps://…:1366` (ports publiés) |
-| Compte | `Administrator` / `TestPass123` (bind `Administrator@EDUSYNC.LOCAL`) |
-| CA | `ca.pem` récupéré par `container.CopyFileFromContainer` |
+| Controller | `edusync-dc` (or `localhost` + published port) |
+| LDAP / LDAPS | `ldap://localhost:<mapped port>` / `ldaps://localhost:<mapped port>` |
+| Account | `Administrator` / `TestPass123` (bind `Administrator@EDUSYNC.LOCAL`) |
+| CA | `ca.pem` fetched with `container.CopyFileFromContainer` |
 
 ---
 
-## 11. Dépannage (troubleshooting)
+## 11. Troubleshooting
 
-### `set_nt_acl … NT_STATUS_ACCESS_DENIED` pendant la provision
+### `set_nt_acl … NT_STATUS_ACCESS_DENIED` during the provisioning
 
 ```
 Provision failed … setsysvolacl … fset_nt_acl returned NT_STATUS_ACCESS_DENIED.
 ```
 
-**Cause** : `CAP_SYS_ADMIN` manquant → les xattr `security.*` sont refusés.
-**Correction** : `--cap-add SYS_ADMIN` (ou `--privileged`). Le script détecte
-un provisioning interrompu et repart proprement au démarrage suivant.
+**Cause**: `CAP_SYS_ADMIN` is missing → the `security.*` xattrs are refused.
+**Fix**: `--cap-add SYS_ADMIN` (or `--privileged`). The script detects an
+interrupted provisioning and starts again cleanly the next time.
 
 ### `ldap_bind: Strong(er) authentication required (8)`
 
@@ -400,169 +400,168 @@ un provisioning interrompu et repart proprement au démarrage suivant.
 additional info: BindSimple: Transport encryption required.
 ```
 
-**Cause** : le paramètre `ldap server require strong auth` vaut `Yes`
-(défaut Samba). **Correction** : le script écrit
-`ldap server require strong auth = no` dans `smb.conf` (aligné sur le défaut
-Windows « LDAP server signing = None »). Si vous modifiez `smb.conf` à la main,
-redémarrez : `docker restart edusync-ad-test`.
+**Cause**: the setting `ldap server require strong auth` is `Yes` (Samba
+default). **Fix**: the script writes `ldap server require strong auth = no` to
+`smb.conf` (same as the Windows default, "LDAP server signing = None"). If you
+edit `smb.conf` by hand, restart: `docker restart edusync-ad-test`.
 
-### Port 53 ou 389 déjà utilisés sur l'hôte
+### Port 53 or 389 already used on the host
 
 ```
 Bind for 0.0.0.0:53 failed: port is already allocated
 ```
 
-* `53` : souvent **systemd-resolved** (`sudo ss -ulnp | grep :53` →
-  `127.0.0.53:53`). Ne publiez pas le 53 hôte, ou utilisez un autre numéro :
-  `-p 10053:53` (c'est ce que fait le §4).
-* `389` : un autre annuaire/AD tourne déjà → changez le port hôte
-  (`-p 20389:389`) ou arrêtez-le.
-* Aucun de ces ports n'est requis **à l'intérieur** du conteneur : ils ne
-  conflictent que lors de la publication (`-p`).
+* `53`: often **systemd-resolved** (`sudo ss -ulnp | grep :53` →
+  `127.0.0.53:53`). Do not publish host port 53, or use another number:
+  `-p 10053:53` (as §4 does).
+* `389`: another directory/AD is already running → change the host port
+  (`-p 20389:389`) or stop it.
+* None of these ports conflicts **inside** the container: the conflict only
+  comes from publishing them (`-p`).
 
-Pour vérifier ce qui écoute sur l'hôte :
+To see what listens on the host:
 
 ```bash
 sudo ss -tlnp | grep -E ':(53|389|636|445)\b'
 ```
 
-### Résolution DNS et découverte du DC
+### DNS resolution and DC discovery
 
-* À chaque démarrage, `provision-ad.sh` réécrit `/etc/resolv.conf` vers
-  `127.0.0.1` (le DNS intégré de Samba) : la zone `EDUSYNC.LOCAL` (enregistrements
-  SRV `_ldap._tcp`, `_kerberos._tcp`) n'est résolue nulle part ailleurs.
-* Les commandes `samba-tool gpo …` utilisent la découverte CLDAP : sans cette
-  résolution elles échouent avec `The object name is not found`.
-* Depuis l'hôte, interrogez le DNS publié : `dig @127.0.0.1 -p 10053 SRV _ldap._tcp.edusync.local`.
+* On every start, `provision-ad.sh` rewrites `/etc/resolv.conf` to `127.0.0.1`
+  (the built-in DNS of Samba): the zone `EDUSYNC.LOCAL` (SRV records
+  `_ldap._tcp`, `_kerberos._tcp`) is not resolved anywhere else.
+* The `samba-tool gpo …` commands use the CLDAP discovery: without this
+  resolution they fail with `The object name is not found`.
+* From the host, query the published DNS: `dig @127.0.0.1 -p 10053 SRV _ldap._tcp.edusync.local`.
 
 ### `samba_dnsupdate: ERROR … Record already exists`
 
-**Bénin** : Samba tente d'actualiser les enregistrements DNS créés à la
-provision (`WERR_DNS_ERROR_RECORD_ALREADY_EXISTS`). Cela n'empêche ni le
-démarrage ni les tests.
+**Harmless**: Samba tries to refresh the DNS records created by the
+provisioning (`WERR_DNS_ERROR_RECORD_ALREADY_EXISTS`). It prevents neither the
+start nor the tests.
 
-### Le conteneur reste `unhealthy` pendant le premier démarrage
+### The container stays `unhealthy` during the first start
 
-Normal : le `HEALTHCHECK` a un `start-period` de 120 s, le provisioning prend
-~45 s. Vérifiez plutôt l'apparition de `Samba AD DC ready`.
+Normal: the `HEALTHCHECK` has a `start-period` of 120 s and the provisioning
+takes ~45 s. Look for `Samba AD DC ready` instead.
 
-### Relance propre après un provisioning raté
+### Clean start after a failed provisioning
 
 ```bash
-docker rm -f edusync-ad-test       # le domaine partiel est dans le conteneur
-docker run ...                     # repart de zéro (§4)
+docker rm -f edusync-ad-test       # the partial domain is in the container
+docker run ...                     # starts from scratch (§4)
 ```
 
-Le script nettoie aussi de lui-même un provisioning interrompu (fichiers
-`/var/lib/samba/private` sans le marqueur `.edusync_provision_ok`).
+The script also cleans up an interrupted provisioning by itself (files in
+`/var/lib/samba/private` without the marker `.edusync_provision_ok`).
 
-### Libérer de l'espace disque
+### Free disk space
 
 ```bash
-docker ps -a                       # voir ce qui traîne
+docker ps -a                       # see what is left
 docker rm -f edusync-ad-test edusync-annexe
 docker rmi edusync-ad-samba
-docker image prune -f              # couches orphelines
-docker system df                   # bilan
+docker image prune -f              # orphan layers
+docker system df                   # summary
 ```
 
 ---
 
-## 12. Récapitulatif
+## 12. Summary
 
-| Élément | Valeur |
+The names of the OUs, groups and accounts are French on purpose: they are the
+data the tests rely on.
+
+| Item | Value |
 |---|---|
-| Domaine (realm) | **`EDUSYNC.LOCAL`** (NetBIOS `EDUSYNC`) |
-| Second domaine (optionnel) | **`ANNEXE.LOCAL`** (`PROVISION_ANNEXE=1`) |
+| Domain (realm) | **`EDUSYNC.LOCAL`** (NetBIOS `EDUSYNC`) |
+| Second domain (optional) | **`ANNEXE.LOCAL`** (`PROVISION_ANNEXE=1`) |
 | Base DN | **`DC=EDUSYNC,DC=LOCAL`** |
-| Contrôleur (hostname) | `edusync-dc` |
-| Administrateur | **`Administrator@EDUSYNC.LOCAL`** / **`TestPass123`** |
-| Comptes de test | **50** : `eleve01`…`eleve25` (OU=Eleves), `perso01`…`perso25` (OU=Personnels), mdp `TestPass123`, `userPrincipalName` `…@EDUSYNC.LOCAL`, mail `…@edusync.local` |
-| Arborescence OU | `OU=Eleves`, `OU=Personnels`, `OU=Groupes`, `OU=Services`, `OU=Archive` |
-| Groupes de classes | `Classe_6e_A`, `Classe_6e_B`, `Classe_5e_A`, `Classe_4e_A`, `Classe_3e_A` (5 élèves + 2 enseignants chacun) |
-| Groupes de service | `Enseignants` (12), `Administration` (8), `IT` (5) |
-| Délégations RBAC | `RBAC_Direction_Tous` (dont `RBAC_Scolarite_Eleves` et `RBAC_RH_Personnels` en imbrication), `RBAC_Scolarite_Eleves`, `RBAC_RH_Personnels`, `RBAC_IT_Services`, `RBAC_Lecture_Archive` |
-| GPO | `EduSync - Baseline test` (liée à `OU=Eleves`) + 2 GPO par défaut Windows |
-| PSO | `PSO_Eleves_Standard` (priorité 10, 8 car. min, 90 j, lockout 5) sur les 5 classes ; `PSO_Personnels_Standard` (priorité 20, 12 car. min, 180 j) sur `Enseignants`, `Administration`, `IT` |
-| Ports LDAP / LDAPS | **389** / **636** (certificat auto-signé) |
-| Ports SMB / DNS / Kerberos | **445** / **53** (tcp+udp) / **88** (tcp+udp) |
-| Anonyme | **Refusé** (`Operation unavailable without authentication`) |
-| Politique domaine | complexité **ON**, historique 24, longueur min 7, âge min 1 j, **expiration désactivée (0 j)**, lockout désactivé |
-| Message de fin de provisioning | `Samba AD DC ready` |
+| Controller (hostname) | `edusync-dc` |
+| Administrator | **`Administrator@EDUSYNC.LOCAL`** / **`TestPass123`** |
+| Test accounts | **50**: `eleve01`…`eleve25` (students, OU=Eleves), `perso01`…`perso25` (staff, OU=Personnels), password `TestPass123`, `userPrincipalName` `…@EDUSYNC.LOCAL`, mail `…@edusync.local` |
+| OU tree | `OU=Eleves`, `OU=Personnels`, `OU=Groupes`, `OU=Services`, `OU=Archive` |
+| Class groups | `Classe_6e_A`, `Classe_6e_B`, `Classe_5e_A`, `Classe_4e_A`, `Classe_3e_A` (5 students + 4 or 5 teachers each) |
+| Department groups | `Enseignants` (12), `Administration` (8), `IT` (5) |
+| RBAC delegations | `RBAC_Direction_Tous` (with `RBAC_Scolarite_Eleves` and `RBAC_RH_Personnels` nested), `RBAC_Scolarite_Eleves`, `RBAC_RH_Personnels`, `RBAC_IT_Services`, `RBAC_Lecture_Archive` |
+| GPO | `EduSync - Baseline test` (linked to `OU=Eleves`) + the 2 default Windows GPOs |
+| PSO | `PSO_Eleves_Standard` (priority 10, 8 chars min, 90 d, lockout 5) on the 5 classes; `PSO_Personnels_Standard` (priority 20, 12 chars min, 180 d) on `Enseignants`, `Administration`, `IT` |
+| LDAP / LDAPS ports | **389** / **636** (self-signed certificate) |
+| SMB / DNS / Kerberos ports | **445** / **53** (tcp+udp) / **88** (tcp+udp) |
+| Anonymous | **Refused** (`Operation unavailable without authentication`) |
+| Domain policy | complexity **ON**, history 24, min length 7, min age 1 d, **expiry disabled (0 d)**, lockout disabled |
+| Message at the end of the provisioning | `Samba AD DC ready` |
 
-### Journal attendu au premier démarrage (extrait réel)
+### Expected log of the first start (real excerpt)
 
 ```
-[provision-ad] Provisionnement du domaine EDUSYNC.LOCAL (domaine NetBIOS EDUSYNC, serveur edusync-dc) ...
-[provision-ad] Domaine EDUSYNC.LOCAL provisionné (Administrator / TestPass123)
-[provision-ad]   OU=[Eleves] créée
+[provision-ad] Provisioning domain EDUSYNC.LOCAL (NetBIOS domain EDUSYNC, server edusync-dc) ...
+[provision-ad] Domain EDUSYNC.LOCAL provisioned (Administrator / TestPass123)
+[provision-ad]   OU=[Eleves] created
 ...
-[provision-ad]   Compte [CN=eleve24,OU=Eleves,DC=EDUSYNC,DC=LOCAL] créé (Éloïse Barthélémy)
+[provision-ad]   Account [CN=eleve24,OU=Eleves,DC=EDUSYNC,DC=LOCAL] created (Éloïse Barthélémy)
 ...
-[provision-ad] Génération du certificat auto-signé LDAPS (10 ans, RSA 2048)
-[provision-ad] LDAPS activé : port 636 (tls enabled = yes)
-[provision-ad] Liaison simple LDAP autorisée en clair (ldap server require strong auth = no)
-[provision-ad] LDAP répond sur le port 389
-[provision-ad] LDAPS répond sur le port 636
-[provision-ad] Résolution DNS : 10.2.0.1 -> 127.0.0.1 (DNS Samba, zone EDUSYNC.LOCAL)
-[provision-ad] GPO créée : [EduSync - Baseline test] {2C5ACEDC-…}
-[provision-ad]   liée à OU=Eleves
-[provision-ad] PSO créé : [PSO_Eleves_Standard] (priorité 10, 8 car. min, lockout 5)
-[provision-ad] OUs de test ........ 5/5 (Eleves, Personnels, Groupes, Services, Archive)
-[provision-ad] Comptes élèves ..... 25/25 (CN=eleveNN,OU=Eleves,DC=EDUSYNC,DC=LOCAL)
-[provision-ad] Comptes personnels . 25/25 (CN=persoNN,OU=Personnels,DC=EDUSYNC,DC=LOCAL)
-[provision-ad] Provisionnement terminé en 46s
+[provision-ad] Generating the self-signed LDAPS certificate (10 years, RSA 2048)
+[provision-ad] LDAPS enabled: port 636 (tls enabled = yes)
+[provision-ad] Clear-text LDAP simple bind allowed (ldap server require strong auth = no)
+[provision-ad] LDAP answers on port 389
+[provision-ad] LDAPS answers on port 636
+[provision-ad] DNS resolution: 10.2.0.1 -> 127.0.0.1 (Samba DNS, zone EDUSYNC.LOCAL)
+[provision-ad] GPO created: [EduSync - Baseline test] {0F6ABDA9-…}
+[provision-ad]   linked to OU=Eleves
+[provision-ad] PSO created: [PSO_Eleves_Standard] (priority 10, 8 chars min, lockout 5)
+[provision-ad] Test OUs ........... 5/5 (Eleves, Personnels, Groupes, Services, Archive)
+[provision-ad] Student accounts ... 25/25 (CN=eleveNN,OU=Eleves,DC=EDUSYNC,DC=LOCAL)
+[provision-ad] Staff accounts ..... 25/25 (CN=persoNN,OU=Personnels,DC=EDUSYNC,DC=LOCAL)
+[provision-ad] Provisioning finished in 37s
 Samba AD DC ready
 ```
 
 ---
 
-## 13. État connu
+## 13. Known state
 
-Validé le **12 octobre 2026** avec `ubuntu:24.04` + `samba 4.19.5`, Docker 29.
+Validated on **12 October 2026** with `ubuntu:24.04` + `samba 4.19.5`, Docker 29.
 
-**Contrôles passés** (à l'identique des exemples ci-dessus) :
+**Checks passed** (same commands as the examples above):
 
-| Contrôle | Résultat |
+| Check | Result |
 |---|---|
-| `docker build -f Dockerfile.samba-ad` | OK (1ʳᵉ tentative) |
-| Premier démarrage → `Samba AD DC ready` | OK en **49 s** |
-| `ldapsearch` LDAP 389 (élèves / personnels / OU) | **25 / 25 / 5** |
-| `ldapsearch` LDAPS 636 (élèves / personnels) | **25 / 25** |
-| Accès anonyme | refusé (comportement voulu) |
-| Port 636 : certificat + `Verify return code: 0` avec le CA extrait | OK |
-| Ports hôte 10389 / 10636 / 10445 joignables | OK |
+| `docker build -f Dockerfile.samba-ad` | OK (first attempt) |
+| First start → `Samba AD DC ready` | OK in **49 s** |
+| `ldapsearch` LDAP 389 (students / staff / OUs) | **25 / 25 / 5** |
+| `ldapsearch` LDAPS 636 (students / staff) | **25 / 25** |
+| Anonymous access | refused (on purpose) |
+| Port 636: certificate + `Verify return code: 0` with the extracted CA | OK |
+| Host ports 10389 / 10636 / 10445 reachable | OK |
 | `HEALTHCHECK` | `healthy` |
-| Relance (`docker restart`) | OK en **2 à 5 s**, aucun objet recréé |
-| GPO créée + liée à `OU=Eleves` | OK |
-| 2 PSO créés + appliqués (`pso show-user eleve01`) | OK |
+| New start (`docker restart`) | OK in **2 to 5 s**, no object recreated |
+| GPO created + linked to `OU=Eleves` | OK |
+| 2 PSOs created + applied (`pso show-user eleve01`) | OK |
 | Kerberos (`kinit` + SRV `_kerberos._tcp`, `_ldap._tcp`) | OK |
-| 2ᵉ domaine `ANNEXE.LOCAL` (`PROVISION_ANNEXE=1`) | OK en 46 s, 25/25 comptes, LDAPS OK |
+| Second domain `ANNEXE.LOCAL` (`PROVISION_ANNEXE=1`) | OK in 46 s, 25/25 accounts, LDAPS OK |
 
-**Écarts assumés par rapport à un Windows Server / au défaut Samba :**
+**Deliberate differences from a Windows Server / from the Samba defaults:**
 
-1. **`ldap server require strong auth = no`** : Samba exige par défaut TLS ou
-   SASL (erreur 8 sur une simple bind en clair) ; Windows accepte la liaison
-   simple en clair. Sans ce réglage, le test « repli LDAP 389 » de la roadmap
-   serait impossible.
-2. **Expiration des mots de passe désactivée** (`max-pwd-age = 0` au niveau
-   domaine, contre 42 j par défaut) : un conteneur conservé en cache CI ne
-   doit jamais voir ses mots de passe expirer. Les PSO gardent des durées
-   réelles (90 j / 180 j).
-3. **GPO `EduSync - Baseline test` vide** : `samba-tool gpo create` crée
-   l'objet et sa structure SYSVOL mais aucun réglage ; utilisez
-   `samba-tool gpo load` si un test doit lire un vrai contenu ADMX.
-4. **`/etc/resolv.conf` réécrit** à chaque démarrage vers `127.0.0.1`
-   (DNS Samba) ; le forwarder externe reste celui détecté à la provision
-   (`dns forwarder` dans `smb.conf`, surchargeable par `DNS_FORWARDER`).
-5. **`ldbsearch`/`ldbadd` ne sont pas installés** (paquet `ldb-utils`) :
-   utilisez `ldapsearch` ou `samba-tool`.
-6. **Bruit de logs bénin** : `samba_dnsupdate … Record already exists` au
-   démarrage (les enregistrements existent déjà depuis la provision).
-7. **`task ad:start` / `task ad:reset` / `task ad:shell`** (roadmap §5) ne
-   sont pas encore câblés : le `Taskfile.yml` n'existe pas encore dans ce
-   dépôt. Les commandes Docker brutes de ce guide font foi ; à réutiliser
-   telles quelles quand le Taskfile sera créé.
-8. Le réseau `--network` par défaut (bridge) convient ; sur un réseau
-   *user-defined*, le DNS intégré de Docker (`127.0.0.11`) et celui de Samba
-   coexistent (vérifié : le bind du port 53 fonctionne dans les deux cas).
+1. **`ldap server require strong auth = no`**: by default Samba requires TLS or
+   SASL (error 8 on a clear-text simple bind); Windows accepts the clear-text
+   simple bind. Without this setting, the "LDAP 389 fallback" test of the
+   roadmap would be impossible.
+2. **Password expiry disabled** (`max-pwd-age = 0` at domain level, instead of
+   42 d by default): a container kept in a CI cache must never see its
+   passwords expire. The PSOs keep real lifetimes (90 d / 180 d).
+3. **Empty GPO `EduSync - Baseline test`**: `samba-tool gpo create` creates the
+   object and its SYSVOL structure but no setting; use `samba-tool gpo load` if
+   a test must read real ADMX content.
+4. **`/etc/resolv.conf` rewritten** to `127.0.0.1` (Samba DNS) on every start;
+   the external forwarder stays the one found during the provisioning
+   (`dns forwarder` in `smb.conf`, can be overridden with `DNS_FORWARDER`).
+5. **`ldbsearch`/`ldbadd` are not installed** (package `ldb-utils`): use
+   `ldapsearch` or `samba-tool`.
+6. **Harmless log noise**: `samba_dnsupdate … Record already exists` at startup
+   (the records already exist since the provisioning).
+7. **Task shortcuts**: the `ad:*` tasks of `Taskfile.yml` wrap the most common
+   commands of this guide (`task --list` shows them).
+8. The default Docker network (bridge) is fine; on a *user-defined* network, the
+   built-in DNS of Docker (`127.0.0.11`) and the one of Samba live side by side
+   (checked: binding port 53 works in both cases).
