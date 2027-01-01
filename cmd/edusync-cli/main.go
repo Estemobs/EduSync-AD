@@ -3,7 +3,7 @@
 // Meant for scripts, continuous integration and AI: all the
 // commands speak JSON, return an explicit exit code and do not depend
 // on any graphical interface. The shared core is the one of the desktop
-// application (internal/…), in line with ROADMAP_GO_MIGRATION.md §3.
+// application (internal/…), in line with docs/ARCHITECTURE.md.
 //
 // Status: the real AD connection (LDAP/GSSAPI bind) comes with the connection
 // pool of Phase 0 (days 5-6); the "connect" command already validates

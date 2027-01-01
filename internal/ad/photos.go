@@ -1,7 +1,7 @@
 // Package ad handles the identity photos (M12 of the roadmap).
 //
 // Every operation follows the pattern: Validate() → Simulate() → Execute() → Audit()
-// (ROADMAP_GO_MIGRATION.md §3). The simulation mode is the default path.
+// (docs/ARCHITECTURE.md). The simulation mode is the default path.
 //
 // The photos are stored in the LDAP attribute thumbnailPhoto (thumbnail
 // shown by Windows Explorer) or jpegPhoto (passport-type photo used by the

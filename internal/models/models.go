@@ -3,7 +3,7 @@
 // These types are the Go mirror of the Python dataclasses of
 // src/edusync_ad/core/models.py. The JSON keys stay in French
 // snake_case so that the exchanged files (configuration, exports)
-// stay readable by both implementations, see ROADMAP_GO_MIGRATION.md §8.
+// stay readable by both implementations, see docs/ARCHITECTURE.md.
 //
 // Project rule: no functional loss. Any change to this file
 // must stay compatible with the files produced by the Python version.

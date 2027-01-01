@@ -8,7 +8,7 @@
 //	Windows : %APPDATA%\EduSyncAD, %LOCALAPPDATA%\EduSyncAD
 //
 // A config.json file written by Python loads as is in Go and the other way
-// round, see ROADMAP_GO_MIGRATION.md §8 (lossless migration).
+// round, see docs/ARCHITECTURE.md (lossless migration).
 package config
 
 import (

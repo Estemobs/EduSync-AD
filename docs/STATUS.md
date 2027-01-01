@@ -1,12 +1,12 @@
 # Status — EduSync AD (Go migration)
 
-> **Updated: 13 December 2026**, checked against the code (routes in
+> **Updated: 1 January 2027**, checked against the code (routes in
 > `internal/ui/server.go`, templates in `web/templates/`, commands in
 > `cmd/edusync-cli/`).
 >
 > - **Every M1→M30 page has its routes and template** in the Wails/HTMX UI,
 >   and is reachable from the module menu. "Wired" does not mean "validated
->   on a real AD": the AD test campaign is still to do (priority 3).
+>   on a real AD": the AD test campaign is still to do.
 > - 5/12: M32 backup/restore delivered (backend fixes, CLI, UI with restores
 >   applied at the next start) and `edusync-cli migrate --from-python`.
 > - 13/12: **M31 is out of scope** (product decision: the Python version only
@@ -79,8 +79,7 @@ up to the file server.
 | M31 DFS/IIS/WebDAV/FTP | ⚠️ Skeleton only (`core/dfs/topology.py` returns fixed values, `TODO`s) | ➖ Out of scope |
 | M32 Backup/restore | 🚧 In progress | ✅ Backend + CLI + UI (`/app/backup`) |
 
-M31 is marked ✅ in the Python roadmap, but the Python code is a stub: there
-is no behaviour to port for parity. Building it is a product decision.
+The Python code of M31 was a stub: there is no behaviour to port.
 
 ---
 
@@ -117,25 +116,12 @@ is no behaviour to port for parity. Building it is a product decision.
 
 ## Next steps
 
-1. Samba AD test campaign, then a stable Go release (latest: `v0.1.0-alpha.5`).
-2. ~~M31 (DFS/IIS/WebDAV/FTP)~~: dropped from scope on 13/12.
-
----
-
-## Work order (reminder)
-
-1. **Batch A**: finish wiring core M1-M11 (A1 → A13)
-2. **Batch B**: advanced modules M12-M24 + T2 cache
-3. **Batch C**: v4.0 modules M25-M32 + password vault
-4. **P1 close**: `edusync-cli migrate --from-python` + full §4 checklist → **Gate 1**
-5. **Priority 2**: Windows (Setup.exe) + Linux (tar.gz) alpha → **Gate 2**
-6. **Priority 3**: test campaign (integration, e2e, benchmarks) → **Gate 3**
+Latest alpha: `v0.1.0-alpha.9`. What is left is in [`ROADMAP.md`](ROADMAP.md).
 
 ---
 
 ## Links
 
-- [Detailed roadmap](../ROADMAP_GO_MIGRATION.md)
+- [Roadmap](ROADMAP.md)
 - [Go architecture](ARCHITECTURE.md)
 - [AD test environment](AD_TEST_ENV.md)
-- [Full module inventory](../ROADMAP_GO_MIGRATION.md#4-inventaire--la-r%C3%A9f%C3%A9rence-logiciel-fini)

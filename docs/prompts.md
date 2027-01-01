@@ -13,7 +13,7 @@ Create the "X" module for EduSync-AD in Go.
 4. Add the UI routes + fr/en i18n keys + template web/templates/<x>.html.
 5. Add the matching CLI command (JSON output).
 6. gofmt, go vet, go test, task lint: all green.
-7. Update ROADMAP_GO_MIGRATION.md (module status).
+7. Update docs/STATUS.md (module status).
 ```
 
 ### Bug fix

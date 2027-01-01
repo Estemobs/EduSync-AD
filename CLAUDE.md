@@ -2,8 +2,7 @@
 
 > Context file: read it **before** any change. Conventions, commands, rules
 > and reusable prompts.
-> Roadmap: `ROADMAP_GO_MIGRATION.md` and `docs/ROADMAP_python_v1.md`
-> (original functional scope).
+> Roadmap: `docs/ROADMAP.md`.
 
 ## Overview
 
@@ -97,14 +96,14 @@ _ = s.journal.Record(entree)     // never a Delete nor an UPDATE
   container needed, paths redirected to `t.TempDir()`).
 - **Real AD**: `task ad:start` then `AD_TEST=1 go test ./internal/ad/...`
   (Samba AD DC container, `docs/AD_TEST_ENV.md`) — base delivered
-  (`internal/testutil`, `tests/integration/`); the full campaign starts
-  **after the alpha** (see priority 3 of the roadmap).
+  (`internal/testutil`, `tests/integration/`); the campaign on
+  a real Windows Server is still to do (`docs/ROADMAP.md`).
 - **Benchmarks**: `go test -bench=. ./internal/...`.
 
 ## Status of the migration
 
-The up-to-date status is in `docs/STATUS.md`; the history and the detailed
-plan are in §0 of `ROADMAP_GO_MIGRATION.md`. The `task lint && task test` loop
+The up-to-date status is in `docs/STATUS.md`; what is
+left to do is in `docs/ROADMAP.md`. The `task lint && task test` loop
 stays mandatory for every delivery.
 
 ## Reusable prompts

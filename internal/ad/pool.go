@@ -1,7 +1,7 @@
 // Package ad handles the Active Directory connection and operations.
 //
 // Universal pattern of every operation: Validate() → Simulate() → Execute() → Audit()
-// (ROADMAP_GO_MIGRATION.md §3). No AD write without a preview.
+// (docs/ARCHITECTURE.md). No AD write without a preview.
 package ad
 
 import (
