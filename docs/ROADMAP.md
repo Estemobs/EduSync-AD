@@ -16,6 +16,7 @@ notes.
 
 - [x] Actions on accounts in the AD Explorer: edit, move, password,
       enable/disable, groups, delete (issue #104).
+- [x] Publish `v2.1.0`: actions on accounts in the AD Explorer.
 - [ ] Major dependency updates: gofpdf v2, Ubuntu 26.04 for the Samba test image
       (PR #15).
 - [x] End-to-end tests of the interface in a real browser
