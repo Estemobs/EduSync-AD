@@ -286,12 +286,13 @@ func TestAssetsStatiques(t *testing.T) {
 		"/static/js/alpine.min.js",
 		"/static/js/app.js",
 		"/static/css/tailwind.css",
+		"/static/icon.svg",
 	} {
 		w := demander(t, s, "GET", chemin, nil, nil)
 		if w.Code != http.StatusOK {
 			t.Errorf("%s: code = %d", chemin, w.Code)
 		}
-		if ct := w.Header().Get("Content-Type"); !strings.Contains(ct, "text/css") && !strings.Contains(ct, "javascript") {
+		if ct := w.Header().Get("Content-Type"); !strings.Contains(ct, "text/css") && !strings.Contains(ct, "javascript") && !strings.Contains(ct, "image/svg+xml") {
 			t.Errorf("%s: Content-Type = %q", chemin, ct)
 		}
 	}
