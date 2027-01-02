@@ -3,16 +3,16 @@ module github.com/estemobs/EduSync-AD
 go 1.27.2
 
 require (
-	github.com/boombuler/barcode v1.1.0
-	github.com/chromedp/cdproto v0.162.7
+	github.com/boombuler/barcode v1.2.0
+	github.com/chromedp/cdproto v0.162.8
 	github.com/chromedp/chromedp v0.25.0
 	github.com/go-asn1-ber/asn1-ber v1.5.8
 	github.com/go-ldap/ldap/v3 v3.4.15
 	github.com/jcmturner/gokrb5/v8 v8.4.4
-	github.com/jung-kurt/gofpdf v1.16.2
+	github.com/jung-kurt/gofpdf/v2 v2.17.3
 	github.com/testcontainers/testcontainers-go v0.45.0
-	github.com/wailsapp/wails/v3 v3.0.0-beta.34
-	modernc.org/sqlite v1.61.0
+	github.com/wailsapp/wails/v3 v3.2.0
+	modernc.org/sqlite v1.64.0
 )
 
 require (

@@ -13,7 +13,7 @@
 # (provision-ad.sh) does it on the first start of the container.
 # =============================================================================
 
-FROM ubuntu:24.04
+FROM ubuntu:26.04
 
 # --- Global settings ------------------------------------------------------
 # DEBIAN_FRONTEND=noninteractive : no interactive question during apt.
