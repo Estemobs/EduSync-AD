@@ -37,7 +37,7 @@ import (
 
 	"github.com/boombuler/barcode"
 	"github.com/boombuler/barcode/qr"
-	"github.com/jung-kurt/gofpdf"
+	"github.com/jung-kurt/gofpdf/v2"
 
 	"github.com/estemobs/EduSync-AD/internal/config"
 )
