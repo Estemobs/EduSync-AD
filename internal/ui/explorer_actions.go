@@ -161,15 +161,15 @@ func (s *Server) explorerActionForm(w http.ResponseWriter, r *http.Request, sess
 	case "edit":
 		view.Fields = editableFields(u)
 	case "move":
-		ous, err := pool.OUSearch(r.Context(), pool.BaseDN(), "")
+		ous, err := pool.OUSubtree(r.Context(), pool.BaseDN())
 		if err != nil {
 			s.erreur(w, err.Error())
 			return
 		}
 		policy := s.politique(sess)
 		for _, ou := range ous {
-			if !strings.EqualFold(ou.DN, u.OU) && policy.Check("move_user", u.DN, ou.DN) == nil {
-				view.OUs = append(view.OUs, ou.DN)
+			if !strings.EqualFold(ou, u.OU) && policy.Check("move_user", u.DN, ou) == nil {
+				view.OUs = append(view.OUs, ou)
 			}
 		}
 		slices.Sort(view.OUs)

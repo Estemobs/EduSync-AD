@@ -244,3 +244,108 @@ func TestBrowserOpensEveryPageOnRealAD(t *testing.T) {
 		}
 	}
 }
+
+// Every action on an account, run from its details window in the explorer. The
+// result is read in the directory with a connection of its own.
+func TestBrowserExplorerActionsOnRealAD(t *testing.T) {
+	p := openWebPage(t)
+	admin, err := dialAD(t, testAdminUPN, "TestPass123")
+	if err != nil {
+		t.Fatalf("admin bind: %v", err)
+	}
+	lab := newExplorerLab(t, admin)
+	dn := lab.user
+	// The pages show the names as the directory writes them, case included.
+	group, target := lab.attr(lab.group, "distinguishedName"), lab.attr(lab.target, "distinguishedName")
+	moved := `CN=Martin\, Léa,` + lab.target
+	t.Cleanup(func() { _ = admin.Del(ldap.NewDelRequest(moved, nil)) }) // left there by a failure
+
+	p.signIn("TestPass123")
+	p.run("dashboard", waitText("header", "Administrator"))
+
+	const window = "#explorer-details-content "
+	confirmForm := window + "form:has(input[name=token]) "
+	// start opens the account and clicks the button of the action.
+	start := func(kind string) {
+		t.Helper()
+		p.run(kind+": open the account", p.open("/app/explorer"),
+			chromedp.Click(chromedp.CSS("input[name=include_disabled]")), // off by default
+			chromedp.SendKeys(chromedp.CSS("#search-query"), lab.sam+"\r"),
+			waitText("#explorer-results", lab.sam),
+			chromedp.Click(chromedp.CSS("#explorer-results tr[data-dn^='CN=Martin']")), // the search also finds the group and the OU
+			chromedp.Click(chromedp.CSS(window+"button[data-kind="+kind+"]")))
+	}
+	simulate := func(kind string, fill ...chromedp.Action[chromedp.Void]) {
+		t.Helper()
+		p.run(kind+": simulate", append(fill,
+			chromedp.Click(chromedp.CSS(window+"form button[type=submit]")),
+			chromedp.WaitVisible(chromedp.CSS(confirmForm+"button[type=submit]")))...)
+	}
+	confirm := func(kind string) {
+		t.Helper()
+		p.run(kind+": confirm",
+			chromedp.Click(chromedp.CSS(confirmForm+"button[type=submit]")),
+			chromedp.WaitVisible(chromedp.CSS(window+"[data-action-done]")))
+	}
+	check := func(what, dn, attr, want string) {
+		t.Helper()
+		if got := lab.attr(dn, attr); !strings.EqualFold(got, want) {
+			t.Fatalf("%s: %s is %q, want %q", what, attr, got, want)
+		}
+	}
+
+	start("edit")
+	simulate("edit", chromedp.SetValue(chromedp.CSS(window+"input[name=department]"), "Sciences"))
+	check("simulated edit", dn, "department", "")
+	confirm("edit")
+	check("edit", dn, "department", "Sciences")
+
+	start("groups")
+	simulate("groups", chromedp.Click(chromedp.CSS(window+"input[name=groups][value='"+group+"']")))
+	confirm("groups")
+	check("groups", dn, "memberOf", lab.group)
+
+	password := fmt.Sprintf("Browser-Pass-%d", time.Now().UnixNano())
+	start("password")
+	simulate("password",
+		chromedp.SetValue(chromedp.CSS(window+"input[name=password]"), password),
+		chromedp.Click(chromedp.CSS(window+"input[name=force_change]"))) // not at the next sign-in
+	confirm("password")
+	if _, err := dialAD(t, lab.sam+"@EDUSYNC.LOCAL", password); err != nil {
+		t.Fatalf("sign-in with the new password: %v", err)
+	}
+
+	lab.set(dn, "userAccountControl", "66048") // password never expires: kept below
+	start("disable")
+	confirm("disable")
+	check("disable", dn, "userAccountControl", "66050")
+	start("enable")
+	confirm("enable")
+	check("enable", dn, "userAccountControl", "66048")
+
+	start("move") // to an OU inside another one
+	simulate("move", chromedp.SetValue(chromedp.CSS(window+"select[name=ou]"), target))
+	confirm("move")
+	check("move", moved, "sAMAccountName", lab.sam)
+
+	if problems := p.takeProblems(); len(problems) > 0 {
+		t.Errorf("errors in the browser:\n%s", strings.Join(problems, "\n"))
+	}
+
+	// A wrong username deletes nothing and says so in the window.
+	start("delete")
+	p.run("delete: wrong username",
+		chromedp.SetValue(chromedp.CSS(confirmForm+"input[name=confirm]"), "other"),
+		chromedp.Click(chromedp.CSS(confirmForm+"button[type=submit]")),
+		chromedp.WaitVisible(chromedp.CSS(window+"[data-action-errors] *")))
+	check("refused deletion", moved, "sAMAccountName", lab.sam)
+	if problems := p.takeProblems(); len(problems) != 1 || !strings.Contains(problems[0], "HTTP 422") {
+		t.Errorf("wrong username: want one HTTP 422, got %v", problems)
+	}
+	p.run("delete: right username", chromedp.SetValue(chromedp.CSS(confirmForm+"input[name=confirm]"), lab.sam))
+	confirm("delete")
+	check("delete", moved, "sAMAccountName", "")
+	if problems := p.takeProblems(); len(problems) > 0 {
+		t.Errorf("errors in the browser:\n%s", strings.Join(problems, "\n"))
+	}
+}

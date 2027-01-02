@@ -381,8 +381,8 @@ Values to connect with:
 ### Browser tests
 
 `internal/ui/browser_ad_test.go` uses the interface in a real browser, without a
-window: sign-in, CSV import, creation, explorer, log, then every page of the menu
-in French and English. A JavaScript error or a refused request fails the test.
+window: sign-in, CSV import, creation, explorer, log, every action of the explorer
+on an account, then every page of the menu in French and English. A JavaScript error or a refused request fails the test.
 
 They need the test domain on ports 389 and 636 (`task ad:start`) and Chrome or
 Chromium:

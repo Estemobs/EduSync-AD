@@ -223,6 +223,27 @@ func (p *Pool) OUSearch(ctx context.Context, parentDN, filter string) ([]*OU, er
 	return ous, nil
 }
 
+// OUSubtree returns the DNs of every OU under base, at any depth.
+func (p *Pool) OUSubtree(ctx context.Context, base string) ([]string, error) {
+	conn, err := p.Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer p.Put(conn)
+
+	req := ldap.NewSearchRequest(base, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 0, 0, false,
+		"(objectClass=organizationalUnit)", []string{"1.1"}, nil)
+	res, err := conn.SearchWithPaging(req, 500)
+	if err != nil {
+		return nil, fmt.Errorf("ad: searching for OUs under %s: %w", base, err)
+	}
+	dns := make([]string, 0, len(res.Entries))
+	for _, e := range res.Entries {
+		dns = append(dns, e.DN)
+	}
+	return dns, nil
+}
+
 // OccupiedParents returns the DNs (lowercase) that directly hold an object other
 // than an OU: account, group, computer, printer…
 func (p *Pool) OccupiedParents(ctx context.Context, base string) (map[string]bool, error) {
