@@ -313,7 +313,7 @@ func fichiersGabarits(t *testing.T, pagesSeulement bool) []string {
 }
 
 // newTestServer builds a test server (temporary paths).
-func newTestServer(t *testing.T) *Server {
+func newTestServer(t testing.TB) *Server {
 	t.Helper()
 	configPath := t.TempDir() + "/config.json"
 	saveFrenchConfig(t, configPath)

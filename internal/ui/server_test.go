@@ -24,7 +24,7 @@ import (
 
 // saveFrenchConfig selects French, the language the page assertions are
 // written in (English is the default).
-func saveFrenchConfig(t *testing.T, path string) {
+func saveFrenchConfig(t testing.TB, path string) {
 	t.Helper()
 	cfg := config.DefaultAppConfig()
 	cfg.Langue = "fr"
@@ -70,7 +70,7 @@ func nouveauServeur(t *testing.T) (*Server, string) {
 	return s, dir
 }
 
-func demander(t *testing.T, s *Server, methode, chemin string, form url.Values, entetes map[string]string) *httptest.ResponseRecorder {
+func demander(t testing.TB, s *Server, methode, chemin string, form url.Values, entetes map[string]string) *httptest.ResponseRecorder {
 	t.Helper()
 
 	var corps io.Reader
@@ -286,12 +286,13 @@ func TestAssetsStatiques(t *testing.T) {
 		"/static/js/alpine.min.js",
 		"/static/js/app.js",
 		"/static/css/tailwind.css",
+		"/static/icon.svg",
 	} {
 		w := demander(t, s, "GET", chemin, nil, nil)
 		if w.Code != http.StatusOK {
 			t.Errorf("%s: code = %d", chemin, w.Code)
 		}
-		if ct := w.Header().Get("Content-Type"); !strings.Contains(ct, "text/css") && !strings.Contains(ct, "javascript") {
+		if ct := w.Header().Get("Content-Type"); !strings.Contains(ct, "text/css") && !strings.Contains(ct, "javascript") && !strings.Contains(ct, "image/svg+xml") {
 			t.Errorf("%s: Content-Type = %q", chemin, ct)
 		}
 	}

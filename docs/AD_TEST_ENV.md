@@ -378,6 +378,22 @@ Values to connect with:
 | Account | `Administrator` / `TestPass123` (bind `Administrator@EDUSYNC.LOCAL`) |
 | CA | `ca.pem` fetched with `container.CopyFileFromContainer` |
 
+### Browser tests
+
+`internal/ui/browser_ad_test.go` uses the interface in a real browser, without a
+window: sign-in, CSV import, creation, explorer, log, then every page of the menu
+in French and English. A JavaScript error or a refused request fails the test.
+
+They need the test domain on ports 389 and 636 (`task ad:start`) and Chrome or
+Chromium:
+
+```bash
+AD_TEST=1 go test -count=1 -run TestBrowser ./internal/ui
+```
+
+`EDUSYNC_BROWSER=/path/to/chrome` chooses another browser. Without any browser
+the tests are skipped, except in CI, where they fail.
+
 ---
 
 ## 11. Troubleshooting
