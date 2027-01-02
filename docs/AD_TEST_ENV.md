@@ -14,7 +14,7 @@
 
 | Item | Detail |
 |---|---|
-| Base | Ubuntu 24.04 (LTS) |
+| Base | Ubuntu 26.04 (LTS) |
 | Engine | Samba 4.19 (*domain controller* role), Winbind, Kerberos, BIND9 (tools), `ldap-utils`, OpenSSL |
 | Main domain | **`EDUSYNC.LOCAL`** (same realm, NetBIOS `EDUSYNC`) |
 | Secondary domain | **`ANNEXE.LOCAL`** (optional, variable `PROVISION_ANNEXE=1`) |
@@ -535,7 +535,7 @@ Samba AD DC ready
 
 ## 13. Known state
 
-Validated on **12 October 2026** with `ubuntu:24.04` + `samba 4.19.5`, Docker 29.
+Validated on **2 January 2027** with `ubuntu:26.04` + `samba 4.23.6`, Docker 29.
 
 **Checks passed** (same commands as the examples above):
 

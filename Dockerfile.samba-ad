@@ -7,13 +7,13 @@
 #
 #   docker build -f Dockerfile.samba-ad -t edusync-ad-samba .
 #
-# Content: Ubuntu 24.04 (LTS) + Samba 4 ("domain controller" role) +
+# Content: Ubuntu 26.04 (LTS) + Samba 4 ("domain controller" role) +
 #          Winbind + Kerberos + BIND9 + ldap-utils + OpenSSL.
 # The domain is NOT provisioned at build time: the ENTRYPOINT
 # (provision-ad.sh) does it on the first start of the container.
 # =============================================================================
 
-FROM ubuntu:24.04
+FROM ubuntu:26.04
 
 # --- Global settings ------------------------------------------------------
 # DEBIAN_FRONTEND=noninteractive : no interactive question during apt.
@@ -41,6 +41,8 @@ RUN printf 'krb5-admin-server krb5/default_realm string EDUSYNC.LOCAL\n' \
 
 # --- 2. Package installation ---------------------------------------------
 #   samba (+ samba-common / samba-common-bin : samba-tool, ldb*) = AD DC
+#   samba-ad-dc + samba-ad-provision = DC role and schema files, split out of
+#                         samba since Ubuntu 26.04 (required)
 #   samba-dsdb-modules  = AD database modules (required)
 #   samba-vfs-modules   = SYSVOL/NETLOGON VFS (required)
 #   winbind             = NSS/Winbind bridge
@@ -55,6 +57,8 @@ RUN apt-get update \
       samba \
       samba-common \
       samba-common-bin \
+      samba-ad-dc \
+      samba-ad-provision \
       samba-dsdb-modules \
       samba-vfs-modules \
       winbind \
