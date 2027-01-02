@@ -38,7 +38,7 @@
 | **M2** | Migration / restructuring | ✅ `/app/migration` plan · simulate · execute |
 | **M3** | Departures | ✅ `/app/departs` simulate · execute · archive OU · confirmed planned deletions |
 | **M4** | Password reset | ✅ `/app/password` simulate · execute |
-| **M5** | AD explorer | ✅ `/app/explorer` search · tree |
+| **M5** | AD explorer | ✅ `/app/explorer` search · tree · actions on accounts |
 | **M6** | CSV/PDF export | ✅ `/app/export` csv · pdf · photo board |
 | **M7** | Action log | ✅ `/app/audit` + filters |
 | **M8** | Global settings | ✅ `/app/parametres` accounts · passwords · appearance |

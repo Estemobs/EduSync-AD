@@ -21,6 +21,18 @@
       </div>
     </div>
 
+    {{if .ExplorerActions}}
+    <div class="flex flex-wrap gap-2" data-dn="{{.ExplorerUser.DN}}">
+      {{range .ExplorerActions}}
+      <button type="button" data-kind="{{.}}" @click="openAction($el.dataset.kind, $el.parentElement.dataset.dn)"
+              class="rounded-md px-3 py-2 text-sm font-semibold {{if eq . "delete"}}bg-red-600 text-white{{else}}bg-slate-200 text-slate-700 hover:bg-slate-300 dark:bg-slate-700 dark:text-slate-200{{end}}">{{tr $.Langue (printf "explorer.act_%s" .)}}</button>
+      {{end}}
+    </div>
+    <div data-action-errors></div>
+    {{else if .ExplorerUser.Critical}}
+    <p class="text-sm text-slate-500">{{tr .Langue "explorer.err_critical"}}</p>
+    {{end}}
+
     <dl class="grid gap-4 sm:grid-cols-2">
       <div>
         <dt class="text-sm text-slate-500">{{tr .Langue "explorer.user_details"}}</dt>

@@ -14,7 +14,7 @@ notes.
 
 ## After v2.0.0
 
-- [ ] Actions on accounts in the AD Explorer: edit, move, password,
+- [x] Actions on accounts in the AD Explorer: edit, move, password,
       enable/disable, groups, delete (issue #104).
 - [ ] Major dependency updates: gofpdf v2, Ubuntu 26.04 for the Samba test image
       (PR #15).

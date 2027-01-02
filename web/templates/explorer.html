@@ -111,6 +111,9 @@ function explorerApp() {
     searchQuery: '',
     searchDebounce: null,
     lastRequest: 0,
+    lastListing: null,
+    actionBusy: false,
+    lastDetails: 0,
 
     init() {
       // The tree is rendered on the server side; it is only reloaded if it is
@@ -166,6 +169,7 @@ function explorerApp() {
 
     showResults(formData) {
       const request = ++this.lastRequest;
+      this.lastListing = formData;
       fetch('/app/explorer/search', {
         method: 'POST',
         body: formData,
@@ -197,6 +201,7 @@ function explorerApp() {
 
     clearSearch() {
       this.lastRequest++;
+      this.lastListing = null;
       this.searchQuery = '';
       const champ = document.getElementById('search-query');
       if (champ) champ.value = '';
@@ -209,6 +214,7 @@ function explorerApp() {
 
     showDetails(dn) {
       this.detailsOpen = true;
+      const request = ++this.lastDetails;
       fetch('/app/explorer/details', {
         method: 'POST',
         body: new URLSearchParams({ dn }),
@@ -217,13 +223,66 @@ function explorerApp() {
       })
         .then((reponse) => reponse.text())
         .then((html) => {
+          // The window may have been closed or show another object since.
+          if (request !== this.lastDetails) return;
           document.getElementById('explorer-details-content').innerHTML = html;
         });
     },
 
+    // Account actions: form, then simulation, then confirmation. Each answer
+    // replaces the content of the details window.
+    openAction(kind, dn) {
+      this.postAction('/app/explorer/action/form', new URLSearchParams({ kind, dn }));
+    },
+
+    submitAction(step, form) {
+      const url = step === 'execute' ? '/app/explorer/action/execute' : '/app/explorer/action/simulate';
+      this.postAction(url, new URLSearchParams(new FormData(form)));
+    },
+
+    async postAction(url, body) {
+      if (this.actionBusy) return;
+      this.actionBusy = true;
+      const request = this.lastDetails;
+      const content = document.getElementById('explorer-details-content');
+      const showError = (html) => {
+        if (request !== this.lastDetails) return;
+        const errors = content.querySelector('[data-action-errors]');
+        if (errors) errors.innerHTML = html;
+      };
+      try {
+        const answer = await fetch(url, {
+          method: 'POST',
+          body,
+          headers: { 'HX-Request': 'true' },
+          credentials: 'same-origin',
+        });
+        const redirect = answer.headers.get('HX-Redirect');
+        if (redirect) {
+          window.location.href = redirect;
+          return;
+        }
+        const html = await answer.text();
+        if (!answer.ok) {
+          showError(html);
+          return;
+        }
+        if (request === this.lastDetails) content.innerHTML = html;
+        if (html.includes('data-action-done') && this.lastListing) {
+          this.showResults(this.lastListing);
+        }
+      } catch {
+        showError('<p class="text-sm text-red-500">{{tr .Langue "erreur.connexion_ad"}}</p>');
+      } finally {
+        this.actionBusy = false;
+      }
+    },
+
     closeDetails() {
       this.detailsOpen = false;
+      const request = ++this.lastDetails;
       setTimeout(() => {
+        if (request !== this.lastDetails) return;
         document.getElementById('explorer-details-content').innerHTML = '';
       }, 200);
     },

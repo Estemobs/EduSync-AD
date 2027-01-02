@@ -32,14 +32,14 @@ func portLibre(t *testing.T) int {
 	return ecoute.Addr().(*net.TCPAddr).Port
 }
 
-// ouvrirSessionLocale opens a session whose controller is local: without a
-// reachable directory, the connection attempts fail immediately
-// (connection refused) instead of waiting for a DNS resolution.
+// ouvrirSessionLocale opens a session whose controller never answers: names are
+// not looked up in the tests (TestMain). 127.0.0.1 would reach the test AD when
+// its container is running.
 func ouvrirSessionLocale(t *testing.T, s *Server) *http.Cookie {
 	t.Helper()
 	w := demander(t, s, "POST", "/login", url.Values{
 		"domaine":     {"EDUSYNC.LOCAL"},
-		"controleur":  {"127.0.0.1"},
+		"controleur":  {"dc1.edusync.local"},
 		"utilisateur": {"Administrator"},
 		"motdepasse":  {"TestPass123"}, "verify_cert": {"0"},
 	}, nil)
